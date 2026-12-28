@@ -1,0 +1,22 @@
+{
+ "voice": "hesk.orla",
+ "name": "Orla",
+ "description": "55-year-old woman, broad, weathered, strong arms; a road tan, her Kalaja mother in her looks. Sounds: a big trader’s laugh, brisk and warm.",
+ "line": "Three wagons, nine guards, and the whole waste between.",
+ "scores": [
+  1.0,
+  1.0,
+  1.0
+ ],
+ "picked": 1,
+ "trials": [
+  {
+   "text": "Loading. Lift or get out of the way.",
+   "style": "sleepy, calm"
+  },
+  {
+   "text": "When I was a girl, ships came from Kalaja with olives. One of them never made it in. It lies on Kalaja's shore, north-east of here, across the sea.",
+   "style": ""
+  }
+ ]
+}

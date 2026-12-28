@@ -1,0 +1,22 @@
+{
+ "voice": "lanternwell.benedek",
+ "name": "Benedek",
+ "description": "55-year-old man, tall, gaunt, oil-black to the elbow; eats too little. Sounds: slow, low and deliberate; every distance counted.",
+ "line": "Forty paces to the gate. You took fifty.",
+ "scores": [
+  1.0,
+  1.0,
+  1.0
+ ],
+ "picked": 1,
+ "trials": [
+  {
+   "text": "Lamp covered? Good. Walk the derricks with me.",
+   "style": "quiet, low, tired"
+  },
+  {
+   "text": "I measure everything in paces. From the Well to Cinderwick is a great many of them, and I have walked every one, carrying oil.",
+   "style": ""
+  }
+ ]
+}

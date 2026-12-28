@@ -1,0 +1,22 @@
+{
+ "voice": "emberhollow.pell",
+ "name": "Pell",
+ "description": "41-year-old man, thin, pale from the shafts, a miner’s cough. Sounds: a soft, watchful voice in a loud town.",
+ "line": "Every lamp that goes down, I count. Every lamp up.",
+ "scores": [
+  1.0,
+  1.0,
+  1.0
+ ],
+ "picked": 1,
+ "trials": [
+  {
+   "text": "I sit here a while. Until it’s quiet below.",
+   "style": "quiet, low, tired"
+  },
+  {
+   "text": "I trim the lamps down the shafts so the diggers can see. When a lamp goes out down there, someone has to go and find out why.",
+   "style": ""
+  }
+ ]
+}

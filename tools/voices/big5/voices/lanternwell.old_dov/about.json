@@ -1,0 +1,22 @@
+{
+ "voice": "lanternwell.old_dov",
+ "name": "Old Dov",
+ "description": "72-year-old man, small, rope-hard hands, rheumy eyes; slightly deaf. Sounds: old and creaky, half a whisper, as if listening to the well.",
+ "line": "Rope’s spliced. It’ll hold a man. Maybe two.",
+ "scores": [
+  1.0,
+  1.0,
+  1.0
+ ],
+ "picked": 1,
+ "trials": [
+  {
+   "text": "The well’s quiet tonight. I don’t trust quiet.",
+   "style": "quiet, low, tired"
+  },
+  {
+   "text": "Carts out. Mara counts twice. I count once. We both get it right.",
+   "style": ""
+  }
+ ]
+}

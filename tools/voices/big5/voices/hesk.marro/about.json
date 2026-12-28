@@ -1,0 +1,22 @@
+{
+ "voice": "hesk.marro",
+ "name": "Marro",
+ "description": "56-year-old man, well-fed, soft hands, rings; good teeth. Sounds: the smoothest voice in the waste: polite, warm on the surface, a price in every line.",
+ "line": "The Hesks held this bridge five lifetimes. I mean to see a sixth.",
+ "scores": [
+  1.0,
+  1.0,
+  1.0
+ ],
+ "picked": 1,
+ "trials": [
+  {
+   "text": "The lamp’s late tonight. The Guild doesn’t sleep.",
+   "style": "quiet, low, tired"
+  },
+  {
+   "text": "The Order kept its records in a tower north-east of the Crossing. The ledgers would be worth a great deal to me. And to you.",
+   "style": ""
+  }
+ ]
+}

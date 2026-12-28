@@ -1,0 +1,22 @@
+{
+ "voice": "lanternwell.sister_agna",
+ "name": "Sister Agna",
+ "description": "60-year-old woman, slight, upright, cool hands; tired eyes. Sounds: rarely speaks; when she does, a quiet, dry, exact voice.",
+ "line": "You are bleeding somewhere. You always are, out there.",
+ "scores": [
+  1.0,
+  1.0,
+  1.0
+ ],
+ "picked": 1,
+ "trials": [
+  {
+   "text": "You did well.",
+   "style": "friendly"
+  },
+  {
+   "text": "I was a novice of the Silent Clerics when the night came down. The Order taught me to bind wounds and to keep silence. I have kept the first.",
+   "style": ""
+  }
+ ]
+}

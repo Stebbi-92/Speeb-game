@@ -1,0 +1,22 @@
+{
+ "voice": "kiln.old_hal",
+ "name": "Old Hal",
+ "description": "68-year-old man, broad, heavy shoulders, burn-scarred forearms; half-deaf from the hammer; a bad hip. Sounds: the deepest voice in town, gravel and few words, loud from deafness.",
+ "line": "Bring that gun here. I’ll hear what’s wrong.",
+ "scores": [
+  1.0,
+  1.0,
+  1.0
+ ],
+ "picked": 1,
+ "trials": [
+  {
+   "text": "You keep your guns clean. I see that.",
+   "style": "friendly"
+  },
+  {
+   "text": "It will turn a claw. It will not turn the glare on the salt, or the heat of the black stone, or the tar. For that you want a ward. Every hard land has one.",
+   "style": ""
+  }
+ ]
+}

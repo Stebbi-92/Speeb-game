@@ -1,0 +1,22 @@
+{
+ "voice": "mourners.ione",
+ "name": "Ione",
+ "description": "52-year-old woman, tall, thin, grave-dirt on her knees; pale, sleeps badly. Sounds: calm and dreamy, a little far away; present tense for the dead.",
+ "line": "My mother kept these rows. She still checks my work.",
+ "scores": [
+  1.0,
+  1.0,
+  1.0
+ ],
+ "picked": 1,
+ "trials": [
+  {
+   "text": "They speak well of you. The old ones especially.",
+   "style": "friendly"
+  },
+  {
+   "text": "There is a vault in the hills where the Order put its dead. The dead in it are not quiet. Something was sealed in from the inside.",
+   "style": ""
+  }
+ ]
+}

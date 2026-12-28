@@ -1,0 +1,22 @@
+{
+ "voice": "gallowmere.corvin",
+ "name": "Corvin",
+ "description": "59-year-old man, tall, gaunt, grey, sleepless; holds himself very still. Sounds: the flattest, most formal voice in the waste; never raised.",
+ "line": "Not here. Come to the hall in the morning.",
+ "scores": [
+  1.0,
+  1.0,
+  1.0
+ ],
+ "picked": 1,
+ "trials": [
+  {
+   "text": "Leave me. I’ll see you at the hall.",
+   "style": "quiet, low, tired"
+  },
+  {
+   "text": "Then pour the oil. The thing below will come up to put it out. If you keep that flame, it will have to go back down, and stay down.",
+   "style": ""
+  }
+ ]
+}

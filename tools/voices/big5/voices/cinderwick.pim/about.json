@@ -1,0 +1,22 @@
+{
+ "voice": "cinderwick.pim",
+ "name": "Pim",
+ "description": "9-year-old girl, thin, quick, sharp-eyed; always grubby at the knees. Sounds: a bright child’s voice that asks what adults won’t.",
+ "line": "Tobin told a fib today. Only a small one.",
+ "scores": [
+  1.0,
+  1.0,
+  1.0
+ ],
+ "picked": 1,
+ "trials": [
+  {
+   "text": "I’m going in. You should too.",
+   "style": "quiet, low, tired"
+  },
+  {
+   "text": "Old Marl’s lesson. I can count to a thousand. Nearly.",
+   "style": ""
+  }
+ ]
+}

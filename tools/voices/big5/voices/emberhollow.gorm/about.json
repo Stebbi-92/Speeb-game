@@ -1,0 +1,22 @@
+{
+ "voice": "emberhollow.gorm",
+ "name": "Gorm",
+ "description": "62-year-old man, massive, coal-black, forge-burnt, a heavy chest. Sounds: a huge booming bass, the boast of the edge.",
+ "line": "Best iron in the waste! Tell Old Hal I said it. Loudly.",
+ "scores": [
+  1.0,
+  1.0,
+  1.0
+ ],
+ "picked": 1,
+ "trials": [
+  {
+   "text": "Here. Ember iron. Don’t sell it to Hal.",
+   "style": "friendly"
+  },
+  {
+   "text": "Kill what prowls near the town. Every one you put down makes the roads a little safer, and we remember who did it.",
+   "style": ""
+  }
+ ]
+}

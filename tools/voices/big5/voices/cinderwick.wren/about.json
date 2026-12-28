@@ -1,0 +1,22 @@
+{
+ "voice": "cinderwick.wren",
+ "name": "Wren",
+ "description": "32-year-old woman, lean, hard, a scar on her chin; sleeps by day and looks it. Sounds: short, cool and dry, a little hoarse from night air.",
+ "line": "Four new notches. Go and look, if you like.",
+ "scores": [
+  1.0,
+  1.0,
+  1.0
+ ],
+ "picked": 1,
+ "trials": [
+  {
+   "text": "Edric says all quiet. Edric’s kind. That’s not the same.",
+   "style": "quiet, low, tired"
+  },
+  {
+   "text": "I keep the wall at night. I have counted every form I have put down since my brother died. The number is very large and it does not help.",
+   "style": ""
+  }
+ ]
+}

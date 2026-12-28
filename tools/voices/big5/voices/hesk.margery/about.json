@@ -1,0 +1,22 @@
+{
+ "voice": "hesk.margery",
+ "name": "Margery",
+ "description": "60-year-old woman, stout, red-cheeked, strong from the kitchen. Sounds: rich and hearty, an innkeeper’s welcome.",
+ "line": "Lamp at dusk, never before. That’s the inn.",
+ "scores": [
+  1.0,
+  1.0,
+  1.0
+ ],
+ "picked": 1,
+ "trials": [
+  {
+   "text": "Kitchen’s on. The bread’s not. Wait.",
+   "style": "sleepy, calm"
+  },
+  {
+   "text": "The cast-out are not welcome in the quarters, not at first. Do something for the little towns, and word gets here before you do.",
+   "style": ""
+  }
+ ]
+}

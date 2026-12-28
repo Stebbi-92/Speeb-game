@@ -1,0 +1,22 @@
+{
+ "voice": "cinderwick.tobin",
+ "name": "Tobin",
+ "description": "45-year-old man, broad, sun-cracked hands, a paunch from drink; salt-raw throat. Sounds: warm and chatty, a trader’s patter, a rasp from the salt.",
+ "line": "Half four. Salt doesn’t wait. Neither do I.",
+ "scores": [
+  1.0,
+  1.0,
+  1.0
+ ],
+ "picked": 1,
+ "trials": [
+  {
+   "text": "For you, the good salt. From the bottom of the pan.",
+   "style": "friendly"
+  },
+  {
+   "text": "Three. She will want to keep them, not eat them. I will tell her they hatch if a hen sits on them, and then I will have to stop her trying it herself.",
+   "style": ""
+  }
+ ]
+}

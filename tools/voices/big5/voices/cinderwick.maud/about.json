@@ -1,0 +1,22 @@
+{
+ "voice": "cinderwick.maud",
+ "name": "Maud",
+ "description": "61-year-old woman, small, straight-backed, wiry; stiff knees in the cold; sound teeth. Sounds: the camp’s authority: low, even and unhurried, every word placed.",
+ "line": "Sit if you’re staying. Stand if you’re not.",
+ "scores": [
+  1.0,
+  1.0,
+  1.0
+ ],
+ "picked": 1,
+ "trials": [
+  {
+   "text": "You’ve done this camp good. I won’t say it twice.",
+   "style": "warm, grateful"
+  },
+  {
+   "text": "Every soul in this camp came to that wall with nothing, or was born to someone who did. We let them in. You know what I say about this camp.",
+   "style": ""
+  }
+ ]
+}

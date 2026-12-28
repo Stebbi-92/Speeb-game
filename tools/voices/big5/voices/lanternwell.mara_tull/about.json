@@ -1,0 +1,22 @@
+{
+ "voice": "lanternwell.mara_tull",
+ "name": "Mara Tull",
+ "description": "40-year-old woman, rangy, strong, a carter’s tan; one knee bad. Sounds: firm and wary; counts twice in speech too.",
+ "line": "Twelve barrels. Twelve. I’ll count again.",
+ "scores": [
+  1.0,
+  1.0,
+  1.0
+ ],
+ "picked": 1,
+ "trials": [
+  {
+   "text": "Loading. One barrel. Two. One. Two. Again.",
+   "style": "sleepy, calm"
+  },
+  {
+   "text": "Yard fire. My feet are done.",
+   "style": ""
+  }
+ ]
+}

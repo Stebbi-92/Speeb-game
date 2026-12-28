@@ -1,0 +1,22 @@
+{
+ "voice": "cinderwick.jessa_coldpan",
+ "name": "Jessa Coldpan",
+ "description": "40-year-old woman, strong forearms, hands scalded white to the wrist; ruddy from the pans. Sounds: the singer: full and warm, a chest voice, steam-roughened.",
+ "line": "Peg hums, I sing, Ludo tastes. That’s the boiling house.",
+ "scores": [
+  1.0,
+  1.0,
+  1.0
+ ],
+ "picked": 1,
+ "trials": [
+  {
+   "text": "Chimney’s cold. I hate it cold.",
+   "style": "muffled, coughing slightly"
+  },
+  {
+   "text": "Rake it thin. Thin and white.",
+   "style": ""
+  }
+ ]
+}

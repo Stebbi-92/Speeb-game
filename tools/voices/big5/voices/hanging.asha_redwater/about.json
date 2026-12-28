@@ -1,0 +1,22 @@
+{
+ "voice": "hanging.asha_redwater",
+ "name": "Asha Redwater",
+ "description": "48-year-old woman, tall, sun-dark, strong. Sounds: a rich, commanding bargaining voice.",
+ "line": "I pay in water. Coin is for people with rivers.",
+ "scores": [
+  1.0,
+  1.0,
+  1.0
+ ],
+ "picked": 1,
+ "trials": [
+  {
+   "text": "I pay well for bells. And for people who find them.",
+   "style": "friendly"
+  },
+  {
+   "text": "Eleven more are out there. One is enough for now. Tobiah has been asking for you. He says the rock is talking about a cistern.",
+   "style": ""
+  }
+ ]
+}

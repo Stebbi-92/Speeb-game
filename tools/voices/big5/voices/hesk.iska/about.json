@@ -1,0 +1,22 @@
+{
+ "voice": "hesk.iska",
+ "name": "Iska",
+ "description": "46-year-old woman, compact, powder-burnt hands, deaf in the left ear from the butts. Sounds: short and hard like the Kiln, a little loud from deafness.",
+ "line": "Every gun on the Row has a voice. I know them all.",
+ "scores": [
+  1.0,
+  1.0,
+  1.0
+ ],
+ "picked": 1,
+ "trials": [
+  {
+   "text": "Bring me your gun. I’ll make it sing.",
+   "style": "friendly"
+  },
+  {
+   "text": "My mother made guns for the Order. I mend them for anyone who pays. She would not have liked that, but she would have liked that they still fire.",
+   "style": ""
+  }
+ ]
+}

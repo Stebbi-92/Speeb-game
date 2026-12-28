@@ -1,0 +1,22 @@
+{
+ "voice": "kiln.ysolde",
+ "name": "Ysolde",
+ "description": "45-year-old woman, slim, clay-dried hands, chalk behind her ear. Sounds: soft and careful, says names often; the gentlest voice at the Kiln.",
+ "line": "A jar a morning. More, if the clay’s kind.",
+ "scores": [
+  1.0,
+  1.0,
+  1.0
+ ],
+ "picked": 1,
+ "trials": [
+  {
+   "text": "Four thousand names tonight. Sit by me a while.",
+   "style": "solemn"
+  },
+  {
+   "text": "My brother went out north-east of here to see if it could be lit. He did not come back. His name is Piet. I have not made his jar.",
+   "style": ""
+  }
+ ]
+}

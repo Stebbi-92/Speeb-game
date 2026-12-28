@@ -1,0 +1,22 @@
+{
+ "voice": "cinderwick.joss",
+ "name": "Joss",
+ "description": "48-year-old woman, broad, solid, burn marks on her forearms. Sounds: loud and commanding, a kitchen voice.",
+ "line": "Lute’s not driving a wagon. Not while I breathe.",
+ "scores": [
+  1.0,
+  1.0,
+  1.0
+ ],
+ "picked": 1,
+ "trials": [
+  {
+   "text": "Ovens on at three. You’re late for breakfast. Sit anyway.",
+   "style": "sleepy, calm"
+  },
+  {
+   "text": "Out, Colm. Door’s shutting.",
+   "style": ""
+  }
+ ]
+}

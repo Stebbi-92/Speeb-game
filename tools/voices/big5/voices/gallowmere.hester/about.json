@@ -1,0 +1,22 @@
+{
+ "voice": "gallowmere.hester",
+ "name": "Hester",
+ "description": "50-year-old woman, thin, tight-lipped, lamp soot on her fingers. Sounds: a low, anxious, careful voice.",
+ "line": "Trimming the stair lamps. It must never be dark.",
+ "scores": [
+  1.0,
+  1.0,
+  1.0
+ ],
+ "picked": 1,
+ "trials": [
+  {
+   "text": "Waiting up for Corvin. He forgets the time.",
+   "style": "quiet, low, tired"
+  },
+  {
+   "text": "The chapel isn’t for visitors.",
+   "style": ""
+  }
+ ]
+}

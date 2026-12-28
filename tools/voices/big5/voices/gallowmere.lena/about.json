@@ -1,0 +1,22 @@
+{
+ "voice": "gallowmere.lena",
+ "name": "Lena",
+ "description": "64-year-old woman, small, weathered, tar on her hands from the boat she mends. Sounds: the one warm voice in town, wry and gentle, always about water.",
+ "line": "The water came up to here. The children swam.",
+ "scores": [
+  1.0,
+  1.0,
+  1.0
+ ],
+ "picked": 1,
+ "trials": [
+  {
+   "text": "Feel that? Water. It remembers.",
+   "style": "raised over the rain"
+  },
+  {
+   "text": "She goes in the water tonight, off the old jetty. Stand on the shore there. Whatever comes up, it comes up to look at her, and I would rather it looked at you.",
+   "style": ""
+  }
+ ]
+}

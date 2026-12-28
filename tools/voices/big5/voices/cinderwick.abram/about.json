@@ -1,0 +1,22 @@
+{
+ "voice": "cinderwick.abram",
+ "name": "Abram",
+ "description": "50-year-old man, weathered, rangy, a bad shoulder from the harness; few teeth on one side. Sounds: low and sparse; talks more softly to the mule than to anyone.",
+ "line": "She says no. When she says no, she means it.",
+ "scores": [
+  1.0,
+  1.0,
+  1.0
+ ],
+ "picked": 1,
+ "trials": [
+  {
+   "text": "Roads are fine by day. Never be out after.",
+   "style": "friendly"
+  },
+  {
+   "text": "Dusk soon. I’m in. Are you?",
+   "style": ""
+  }
+ ]
+}

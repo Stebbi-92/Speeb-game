@@ -174,12 +174,13 @@ class App:
         self.job = Job(work, manifest)
         self._r = None
         self._r_at = 0.0
+        self._status, self._status_at = None, 0.0
         self.lock = threading.RLock()   # requests come on threads of their own; the renderer below is shared
         self.prefs_path = work / "gui_prefs.json"
 
     def r(self, fresh=False):
         """A renderer for reading state (never for rendering: that is the job's)."""
-        if fresh or self._r is None or time.time() - self._r_at > 3.0:
+        if fresh or self._r is None or time.time() - self._r_at > 15.0:
             ns = argparse.Namespace(manifest=str(self.manifest), work=str(self.work), stage=0, device="cpu",
                                     no_review=False, no_wait=False)
             self._r = rv.Renderer(ns)
@@ -214,6 +215,17 @@ class App:
         return d
 
     def status(self) -> dict:
+        """Computed at most every 3 seconds; every request in between gets the same answer (the page asks every
+        couple of seconds, and the job's own log and state are what change). Actions clear it."""
+        if self._status and time.time() - self._status_at < 3.0:
+            return self._status
+        t0 = time.time()
+        self._status = self._status_now()
+        self._status_at = time.time()
+        self._status["took"] = round(self._status_at - t0, 2)
+        return self._status
+
+    def _status_now(self) -> dict:
         r = self.r()
         s = r.summary()
         s["live"] = self.live()
@@ -224,6 +236,7 @@ class App:
         s["review_waiting"] = sum(x["designed"] for x in s["stages"] if x["stage"] == s["stage_now"])
         # Each focus group: how far its lines are, and what holds them (voices to design or to pick)
         s["focus"] = []
+        done_ids = r.clip_sets()[0]
         for k, (about, pick) in rv.FOCUS.items():
             ls = [l for l in r.lines if pick(l)]
             if not ls:
@@ -232,12 +245,20 @@ class App:
             for vid in {l["voice"] for l in ls}:
                 st = r.voice_state(r.voices[vid]) if vid in r.voices else "waiting"
                 states[st] = states.get(st, 0) + 1
-            s["focus"].append({"key": k, "about": about, "lines": len(ls), "done": sum(1 for l in ls if r._done(l)),
+            s["focus"].append({"key": k, "about": about, "lines": len(ls), "done": sum(1 for l in ls if l["id"] in done_ids),
                                "voices": states})
         s["review_waiting"] = max(s["review_waiting"], sum(f["voices"].get("designed", 0) for f in s["focus"]))
         return s
 
-    def voices(self, stage: int) -> list:
+    def voice(self, vid: str) -> dict:
+        """One voice, as voices() gives it: what the Approve tab shows, without loading the whole stage."""
+        r = self.r()
+        v = r.voices.get(vid)
+        if not v:
+            return {"error": f"no voice {vid}"}
+        return self.voices(0, only=v)
+
+    def voices(self, stage: int, only=None) -> list:
         r = self.r()
         out = []
         done = {}
@@ -247,7 +268,8 @@ class App:
         total = {}
         for l in r.lines:
             total[l["voice"]] = total.get(l["voice"], 0) + 1
-        for v in r.stage_voices(stage):
+        notes = self.notes()
+        for v in [only] if only else r.stage_voices(stage):
             vid = v["id"]
             s = r.state.voice(vid) or {}
             d = r.vdir(vid)
@@ -263,7 +285,7 @@ class App:
                       for j, t in enumerate(about.get("trials", []), 1)]
             out.append({"id": vid, "name": v["name"], "title": v.get("title", ""), "kind": v["kind"],
                         "town": v.get("town", ""), "stage": int(v["stage"]), "trials": trials,
-                        "notes": self.notes().get(vid, []),
+                        "notes": notes.get(vid, []),
                         "description": v["description"], "edited": bool(v.get("edited")),
                         "state": r.voice_state(v), "chosen": s.get("chosen"),
                         "scores": json.loads(s.get("scores") or "[]"), "candidates": cands, "before": befores,
@@ -272,7 +294,7 @@ class App:
                         "changed": s.get("status") == "approved" and bool(s.get("approved_desc"))
                                    and s.get("approved_desc") != v["description"], "line": about.get("line", ""),
                         "done": done.get(vid, 0), "lines": total.get(vid, 0)})
-        return out
+        return out[0] if only else out
 
     def notes(self) -> dict:
         """What was said about voices sent back (work/feedback.json): voice -> [{at, why, note, description}]."""
@@ -350,7 +372,10 @@ class App:
 
     # ---------------------------------------------------------------- writes
     def act(self, what: str, d: dict) -> dict:
-        r = self.r(fresh=True)
+        self._status = None   # the next status shows what this did
+        # A pick, an undo or a listen only touches the database, which is read live: no need to load the whole
+        # manifest again for it (that took a second or more each time, and picks come quickly)
+        r = self.r(fresh=what not in ("approve", "unapprove", "heard", "send-back", "skip"))
         busy_outside = self.live()["alive"] and not self.job.running()
         if what == "start":
             if busy_outside:
@@ -645,12 +670,15 @@ def make_handler(app: App):
             return host in ("127.0.0.1", "localhost") and (not origin or "//127.0.0.1" in origin or "//localhost" in origin)
 
         def _send(self, code, body: bytes, kind="application/json"):
-            self.send_response(code)
-            self.send_header("Content-Type", kind)
-            self.send_header("Content-Length", str(len(body)))
-            self.send_header("Cache-Control", "no-store")
-            self.end_headers()
-            self.wfile.write(body)
+            try:
+                self.send_response(code)
+                self.send_header("Content-Type", kind)
+                self.send_header("Content-Length", str(len(body)))
+                self.send_header("Cache-Control", "no-store")
+                self.end_headers()
+                self.wfile.write(body)
+            except ConnectionError:   # the browser hung up first (a reload, a closed tab, a skipped clip): nothing to tell
+                self.close_connection = True
 
         def _json(self, obj, code=200):
             self._send(code, json.dumps(obj, ensure_ascii=False).encode("utf-8"))
@@ -665,7 +693,8 @@ def make_handler(app: App):
                     return self._send(200, page, "text/html; charset=utf-8")
                 api = {"/api/status": app.status, "/api/queue": app.queue, "/api/checks": app.checks,
                        "/api/samples": app.samples, "/api/ab": app.ab, "/api/upload": app.upload_info,
-                       "/api/voices": lambda: app.voices(int(q.get("stage", ["1"])[0]))}
+                       "/api/voices": lambda: app.voices(int(q.get("stage", ["1"])[0])),
+                       "/api/voice": lambda: app.voice(q.get("id", [""])[0])}
                 if u.path in api:
                     with app.lock:   # one request at a time uses the shared renderer and its database
                         return self._json(api[u.path]())
