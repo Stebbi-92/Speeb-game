@@ -23,6 +23,8 @@ Brelm is in alpha. Each version is on the [Releases page](https://github.com/Ste
 - **Gunmen use the cover on the road:** the Hearthless and the Unlit go up to 12 paces for a cart, a wall, a stone or a stack of sacks that hides them, to shoot from, to see to a wound or to drag a friend behind. No two take the same place.
 - **Bandits lose heart:** when half a band is down, the rest may break and run for good. Those who run count toward clearing a camp or a road.
 - **Spare a downed bandit:** one who lies bleeding asks for help. Hold the key that treats a wound, and he gets up, leaves what he carries and goes. It counts as much as slaying him, for your skill and for the town's roads.
+- **A bandit you spared comes back, once.** Some days later someone stands by the road and waves. Hear him out and he marks a camp of the Hearthless on your map.
+- **Bandits and their wounded:** a friend now comes for a downed bandit from up to 36 m off (it was 26, and in a wide fight nobody came). A bandit who had run away no longer stands still for good when you go into a town: he goes on his way and is gone.
 - **A bestiary in the journal:** a page for each form you have slain or wounded. The first time you strike a part of its insides (a lung, an artery, the bile sac of a Bile Choir) the page writes down what that does.
 - **Wounds are seen treated:** the gun goes down and the bandage, strap, moss, splint or patch is worked low in your sight. Friends see you kneel to it. Wounded townsfolk hold the place that hurts.
 - **Bodies fall as far off as you can see them well:** one shot through a scope at 200 paces goes down by its joints, as one at the gate does. Before, any past 32 paces toppled stiffly.

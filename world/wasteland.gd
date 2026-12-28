@@ -11205,6 +11205,7 @@ func _rq_foe_bind(by: int, nid: int) -> void:
 	rr.randomize()
 	_rq_satchel(by, e.global_position + Vector3(0.7, 0, 0), Items.roll("corpse", 2, rr) + Items.roll("camp", 1, rr), false)
 	flags["hl_spared"] = int(flags.get("hl_spared", 0)) + 1
+	WSpared.let_go(self, e.wound_voice(), str(e.kind))
 	shared("_w_foe_bound", [nid, by, WVoices.wounded_line(e.wound_voice(), "after")])
 
 
@@ -11223,6 +11224,42 @@ func _w_foe_bound(nid: int, by: int, line: String) -> void:
 	if near_town != "":
 		shared("_w_safety", [near_town, WTownRoads.SAFETY_KILL, Net.my_name()])
 	WPlaylog.note("Bound a %s" % str(e.spec.name))
+
+
+## One who was let go waits by the road (WSpared.meet).
+func _w_spared(at: Vector3, voice: String, kind: String, camp: Vector3, camp_name: String) -> void:
+	if is_instance_valid(WSpared.now):
+		WSpared.now.queue_free()
+	var s := WSpared.new().setup(self, at, voice, kind, camp, camp_name)
+	add_child(s)
+	if not Net.dedicated and player.global_position.distance_to(at) < 160.0:
+		hud.notify("Someone stands by the road to the %s, and waves." % WPlaces.dir_word(Vector2(player.global_position.x, player.global_position.z), Vector2(at.x, at.z)))
+
+
+## A pilgrim has heard him out. The first to do so is enough for the fellowship.
+func _rq_spared_heard(by: int) -> void:
+	var s := WSpared.now
+	var at := _where(by)
+	if not Net.authority() or not is_instance_valid(s) or s.leaving or at == Vector3.INF or at.distance_to(s.global_position) > 12.0:
+		return
+	flags["hl_back"] = true
+	flags.erase("hl_due")
+	shared("_w_spared_told", [s.camp, s.camp_name, by])
+
+
+func _w_spared_told(camp: Vector3, camp_name: String, by: int) -> void:
+	flags["hl_back"] = true
+	if is_instance_valid(WSpared.now):
+		WSpared.now.leave()
+	if not map_marks.any(func(m): return Vector2(m[0].x - camp.x, m[0].z - camp.z).length() < 60.0):
+		_w_mark(Vector3(camp.x, 0, camp.z), by)
+	hud.notify("The Hearthless hold %s. It is marked on your map." % camp_name)
+	autosave_soon(3.0)
+
+
+func _w_spared_gone() -> void:
+	if is_instance_valid(WSpared.now):
+		WSpared.now.queue_free()
 
 
 func foe_by_net(nid: int):
@@ -13056,7 +13093,8 @@ func _road_tick(step: float) -> void:
 		at = ground_below(Vector3(at.x, terrain.height_at(at.x, at.z) + 2.0, at.z))
 		if terrain.normal_at(at.x, at.z).y < 0.75 or safe_at(at):
 			continue
-		_road_event(at, p)
+		if not WSpared.meet(self, at):
+			_road_event(at, p)
 		note_met()
 		_road_t = randf_range(70.0, 130.0)
 		return

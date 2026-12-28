@@ -2131,6 +2131,8 @@ func debug_undercare() -> void:
 				at_it += 1
 				seen[e._care.state] = true
 		most = maxi(most, at_it)
+		if seen.is_empty() and int(t * 10.0) % 60 == 0:
+			print("(no one has gone: %s)" % [a.slice(1).map(func(e): return "%s %s, %.0f m from him, %.0f from me, quiet %s, hurt %.2f, helper %s, bind %s" % [e.mind, e._care.state if e._care else "-", e.global_position.distance_to(a[0].global_position), e.global_position.distance_to(player.global_position), FoeCare.quiet(e), e.hurt_k(), a[0].has_meta("helper"), a[0].can_be_bound()])])
 		far = a[0].global_position.distance_to(from)
 		if a[0]._limp and is_instance_valid(a[0]._limp) and far > 0.8:
 			trail = maxf(trail, Vector2(a[0]._limp.head_at().x - a[0].global_position.x, a[0]._limp.head_at().z - a[0].global_position.z).length())
@@ -2153,14 +2155,31 @@ func debug_undercare() -> void:
 	var off: bool = a[3].global_position.distance_to(player.global_position) > d0 + 4.0
 	a[3].global_position = player.global_position + (a[3].global_position - player.global_position).normalized() * (FoeCare.GONE + 5.0)
 	a[3].global_position.y = gpos(Vector2(a[3].global_position.x, a[3].global_position.z)).y + 1.0
-	for i in 25:
+	for i in 80:
 		await get_tree().create_timer(0.2).timeout
 		if not is_instance_valid(a[3]) or not a[3].is_alive():
 			break
 	var gone: bool = not is_instance_valid(a[3]) or (not a[3].is_alive() and a[3].has_meta("beaten"))
 	if not gone:
-		print("(still there: %s, %.0f m off)" % ["%s, mind %s, stagger %.1f" % [a[3]._care.state, a[3].mind, a[3]._stagger], a[3].global_position.distance_to(player.global_position)])
+		print("(still there: %s, %.0f m off)" % ["%s, mind %s, stagger %.1f, alive %s, down %s, busy %.1f, spent %.1f, prowl %s, y %.0f, target %s, physics %s, vel %s" % [a[3]._care.state, a[3].mind, a[3]._stagger, a[3].is_alive(), a[3].is_down(), a[3]._busy, a[3]._spent, a[3]._prowl, a[3].global_position.y - player.global_position.y, nearest_target(a[3].global_position), a[3].is_physics_processing(), a[3].velocity], a[3].global_position.distance_to(player.global_position)])
 	print("UNDERCARE nerve before=%d early=%d ran=%s off=%s gone=%s" % [n0, n1, ran, off, gone])
+	# with the pilgrim gone in to a town's watch, and he far off, he goes all the same
+	a = band.call(["hl_rifle", "hl_knife"])
+	await get_tree().create_timer(0.3).timeout
+	FoeCare.of(a[1]).leave(a[1], "broke")
+	a[1].global_position += (a[1].global_position - player.global_position).normalized() * 40.0
+	a[1].global_position.y = gpos(Vector2(a[1].global_position.x, a[1].global_position.z)).y + 1.0
+	var stood := player.global_position
+	var sp: Vector2 = WPlaces.spos(WPlaces.SETTLEMENTS.keys()[0])
+	player.global_position = gpos(sp) + Vector3(0, 2, 0)
+	var in_town: bool = nearest_target(a[1].global_position) == null
+	for i in 25:
+		await get_tree().create_timer(0.2).timeout
+		if not is_instance_valid(a[1]) or not a[1].is_alive():
+			break
+	print("UNDERCARE town sheltered=%s gone=%s" % [in_town, not is_instance_valid(a[1]) or not a[1].is_alive()])
+	player.global_position = stood
+	clear.call(a.filter(func(e): return is_instance_valid(e)))
 	var r := spawn_at("hl_rifle", at + Vector3(0, 1, 0))
 	r.set_meta("raid", true)
 	await get_tree().create_timer(0.3).timeout
@@ -26574,4 +26593,121 @@ func debug_coveruse() -> void:
 		if near_it and int(FoeTactics.counts.get("peek", 0)) > 0:
 			break
 	print("COVERUSE goes=%s peeks=%s known=%s" % [near_it, int(FoeTactics.counts.get("peek", 0)) > 0, int(FoeTactics.counts.get("cover_known", 0)) > 0])
+	get_tree().quit()
+
+
+## Testing aid: one who was let go is met again, once (WSpared): not before his day, not by night, only with a camp to
+## tell of; he waves, speaks as one comes near, the camp is marked for everyone, he walks off, and no other comes.
+func debug_sparedback() -> void:
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	_debug_open()
+	await get_tree().create_timer(0.5).timeout
+	player.set_physics_process(false)
+	combat_frozen = true
+	for k in ["hl_due", "hl_back", "hl_spared"]:
+		flags.erase(k)
+	clock = 11.0
+	night = false
+	var camp := {}
+	for ru in ruins:
+		if WHearthless.held(self, ru):
+			camp = ru
+			break
+	var at: Vector3 = Vector3.INF
+	for i in 48:
+		var p: Vector3 = camp.pos + Vector3(cos(i * 0.7), 0, sin(i * 0.7)) * (200.0 + i * 6.0)
+		if terrain.normal_at(p.x, p.z).y > 0.9 and not terrain.is_water(p.x, p.z, 3.0) and WSpared.camp_near(self, p).get("id", "") == camp.id:
+			at = Vector3(p.x, terrain.height_at(p.x, p.z), p.z)
+			break
+	var none: bool = not WSpared.meet(self, at)
+	WSpared.let_go(self, "road.bandit_3", "hl_shot")
+	var early: bool = not WSpared.meet(self, at)
+	day += 3
+	night = true
+	var dark: bool = not WSpared.meet(self, at)
+	night = false
+	var stands := func(p: Vector3) -> void:
+		player.global_position = Vector3(p.x, terrain.height_at(p.x, p.z) + 1.0, p.z)
+	stands.call(at + Vector3(0, 0, 60))
+	var met: bool = WSpared.meet(self, at)
+	await get_tree().create_timer(1.2).timeout
+	var s: WSpared = WSpared.now
+	var waves: bool = s.form.care == WoundPose.HAIL and s.form.visible and s.form.care_k > 0.9
+	var hand: float = (s.form.skel.get_bone_global_pose(s.form._d.arms[0].idx[2]) as Transform3D).origin.y
+	var head_y: float = s.form.head_at().y - s.global_position.y
+	stands.call(at + Vector3(0, 0, 7))
+	await get_tree().create_timer(1.0).timeout
+	var speaks: bool = s._hailed and s.form.care == 0
+	map_marks.clear()
+	s.talk()
+	var said := [s.current()[0]]
+	for i in 2:
+		s.current()[1][0][1].call()
+		said.append(s.current()[0])
+	s.current()[1][0][1].call()
+	await get_tree().create_timer(0.3).timeout
+	var marked: bool = map_marks.size() == 1 and Vector2(map_marks[0][0].x - camp.pos.x, map_marks[0][0].z - camp.pos.z).length() < 5.0
+	var from: Vector3 = s.global_position
+	await get_tree().create_timer(4.0).timeout
+	var walks: bool = is_instance_valid(s) and s.global_position.distance_to(from) > 2.5
+	stands.call(at + Vector3(0, 0, 200))
+	await get_tree().create_timer(1.0).timeout
+	var off := not is_instance_valid(s)
+	day += 9
+	WSpared.let_go(self, "road.bandit_2", "hl_rifle")
+	print("SPAREDBACK none=%s early=%s dark=%s met=%s waves=%s high=%s speaks=%s marked=%s walks=%s gone=%s once=%s" % [none, early, dark, met, waves, hand > head_y, speaks, marked, walks, off, not WSpared.meet(self, at)])
+	print("SPAREDSAID %s" % " / ".join(said))
+	get_tree().quit()
+
+
+## Testing aid (tools/spared_coop.sh): the host's spared man is seen by a joiner, who hears him out; the camp is then on
+## both their maps, and he leaves on both.
+func debug_sparedhost() -> void:
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	combat_frozen = true
+	dev.god = true
+	clock = 11.0
+	night = false
+	map_marks.clear()
+	print("SPAREDHOST ready")
+	for t in 1200:
+		await get_tree().create_timer(0.1).timeout
+		if avatars.values().any(func(a): return is_instance_valid(a) and a.placed()):
+			break
+	await get_tree().create_timer(2.0).timeout
+	var at := ground_below(player.global_position + Vector3(12, 3, 0))
+	shared("_w_spared", [at, "road.bandit_2", "hl_pistol", at + Vector3(300, 0, 0), "the test camp"])
+	for t in 2000:   # (the joiner may still be raising the land)
+		await get_tree().create_timer(0.1).timeout
+		if flags.has("hl_back"):
+			break
+	await get_tree().create_timer(1.0).timeout
+	print("SPAREDHOST done=%s marks=%d leaving=%s" % [flags.has("hl_back"), map_marks.size(), not is_instance_valid(WSpared.now) or WSpared.now.leaving])
+	await get_tree().create_timer(60.0).timeout
+	get_tree().quit()
+
+
+func debug_sparedclient() -> void:
+	while not ready_world:
+		await get_tree().create_timer(0.5).timeout
+	combat_frozen = true
+	shared("_w_spared", [player.global_position, "road.bandit_1", "hl_rifle", Vector3.ZERO, "a lie"])   # (not a joiner's to say)
+	await get_tree().create_timer(1.0).timeout
+	var refused := not is_instance_valid(WSpared.now) or WSpared.now.camp_name != "a lie"
+	for t in 600:
+		await get_tree().create_timer(0.1).timeout
+		if is_instance_valid(WSpared.now) and WSpared.now.camp_name == "the test camp":
+			break
+	var saw := is_instance_valid(WSpared.now)
+	if saw:
+		player.global_position = WSpared.now.global_position + Vector3(0, 0.5, 2.0)
+		await get_tree().create_timer(1.5).timeout
+		WSpared.now.done()
+	for t in 300:
+		await get_tree().create_timer(0.1).timeout
+		if flags.has("hl_back"):
+			break
+	print("SPAREDCLIENT refused=%s saw=%s marks=%d leaving=%s" % [refused, saw, map_marks.size(), not is_instance_valid(WSpared.now) or WSpared.now.leaving])
 	get_tree().quit()

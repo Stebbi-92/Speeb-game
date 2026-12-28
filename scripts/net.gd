@@ -789,7 +789,7 @@ const HOST_ONLY := ["_w_flock", "_w_snapshot", "_w_snap_part", "_w_rules", "_w_e
 	"_w_roam_great", "_w_robbed", "_w_safety_all", "_w_satchel", "_w_scavenged", "_w_sea4", "_w_settler_gone",
 	"_w_sleep_broken", "_w_sleep_count", "_w_sleep_through", "_w_smelt", "_w_smelt_taken", "_w_spend_short", "_w_style",
 	"_w_taken", "_w_tale_felled", "_w_tdoor", "_w_tier", "_w_tracer", "_w_track", "_w_tree_cut", "_w_vault_gate",
-	"_w_vault_wind", "_w_vigil", "_w_treated", "_w_treat_ok", "_w_learnt", "_w_foe_bound"]
+	"_w_vault_wind", "_w_vigil", "_w_treated", "_w_treat_ok", "_w_learnt", "_w_foe_bound", "_w_spared", "_w_spared_told", "_w_spared_gone"]
 ## (The second row: the world's own turning, which only the host's watch ever says: the clock, night and
 ## dawn, the weather, raids and the great raid, vigils, beasts, nodes, settlers, lamp-houses, vaults. A
 ## joiner saying dawn would end the night for all and hand out its gifts again, as often as it liked.

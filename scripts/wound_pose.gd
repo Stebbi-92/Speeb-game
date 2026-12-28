@@ -175,6 +175,7 @@ const DRAG := 5
 const THROAT := 6
 const BELLY := 7
 const UP := 8        ## getting up: on one knee, a hand to where it hurts (Limp.rise)
+const HAIL := 9      ## no wound at all: an open hand held high and waved, by one who would not be shot (WSpared)
 
 static func _care(f: SculptForm, a: float) -> void:
 	var d := f._d
@@ -190,8 +191,8 @@ static func _care(f: SculptForm, a: float) -> void:
 	var L2: float = legs[0]["len"][1]
 	var t := Time.get_ticks_msec() * 0.001 + f._off * 7.0
 	var hip_y: float = (glob[legs[0].idx[0]] as Transform3D).origin.y
-	var down := hip * 0.1 if what == DRAG else 0.12 * hip if what == BELLY else 0.05 * hip if what == THROAT else maxf(hip_y - (L1 + 0.07 * hip), 0.0)
-	var pitch: float = {TIE_LEG: 0.3, TIE_ARM: 0.12, PRESS: 0.2, TEND: 0.62, DRAG: 0.66, THROAT: 0.35, BELLY: 0.85}.get(what, 0.2)
+	var down := hip * 0.1 if what == DRAG else 0.12 * hip if what == BELLY else 0.05 * hip if what == THROAT else 0.0 if what == HAIL else maxf(hip_y - (L1 + 0.07 * hip), 0.0)
+	var pitch: float = {TIE_LEG: 0.3, TIE_ARM: 0.12, PRESS: 0.2, TEND: 0.62, DRAG: 0.66, THROAT: 0.35, BELLY: 0.85, HAIL: 0.0}.get(what, 0.2)
 	var tug := 0.0
 	if what == DRAG:
 		tug = maxf(0.0, sin(a * 2.0)) * 0.12   # it heaves with each step
@@ -199,7 +200,7 @@ static func _care(f: SculptForm, a: float) -> void:
 	loc[0] = Transform3D(Basis(Vector3.RIGHT, pitch * 0.35 * k) * root.basis, root.origin - Vector3(0, down * k, 0))
 	_turn(names, loc, "spine", Vector3((pitch * 0.55 - tug) * k, 0, 0))
 	_turn(names, loc, "chest", Vector3(pitch * 0.3 * k, 0, 0))
-	_turn(names, loc, "head", Vector3((0.25 if what != DRAG else -0.5) * k, 0, 0))   # (one who drags looks up, to where the shots come from)
+	_turn(names, loc, "head", Vector3((0.0 if what == HAIL else 0.25 if what != DRAG else -0.5) * k, 0, 0))   # (one who drags looks up, to where the shots come from)
 	for i in loc.size():
 		var p: int = d.parent[i]
 		glob[i] = (glob[p] * loc[i]) if p >= 0 else loc[i]
@@ -248,6 +249,10 @@ static func _care(f: SculptForm, a: float) -> void:
 				to = glob[names.find("neck")] * (Vector3(s * 0.05, 0.03 - 0.03 * s, 0.1 + 0.006 * sin(t * 13.0)) * hip)
 			BELLY:
 				to = chest * (Vector3(s * 0.07, -0.26 - 0.04 * s, 0.17) * hip)
+			HAIL:
+				if i == 1:
+					continue   # (its other hand: the one that held the gun is made to close about it)
+				to = (glob[ar.idx[0]].origin as Vector3) + Vector3(s * (0.24 + 0.13 * sin(t * 5.0)), 0.4, 0.14) * hip
 		if i == 1 and armed and what >= THROAT:   # what it carries hangs from that hand, forgotten
 			to = (glob[ar.idx[0]].origin as Vector3) + Vector3(s * 0.16, -0.62, 0.16) * hip
 		var hand: Vector3 = glob[ar.idx[2]].origin
