@@ -12,6 +12,7 @@ Brelm is in alpha. Each version is on the [Releases page](https://github.com/Ste
 - **More base pieces polished:** the planter box is planks with a rim, the candles are wax, the brazier's basket is iron and the paw stone is pale stone with grit.
 - **Each land grows its own:** the Dead Forest has spore-caps whose gills glow a faint violet at night, the Rust Dunes have dry thorn scrub flecked with yellow blossom, and the Ash Plains have cinderwort, a grey rosette with an ember glow at its heart.
 - **Rain by land:** rain soaks the ground and it dries after. The Ash Plains turn dark and slick as mud; the Rust Dunes drink it, barely darken and dry fast, and the rain there falls thin; the Dead Forest floor stays wet longest, and a low mist hangs between the trees while it does.
+- **Townsfolk talk of the moment:** the folk chattering in town now speak of the weather (rain, storms, ash, snow, a fair sky), the season, how hard their land is, and a festival when one is on, and these lines come first when they fit. About 5,700 recorded lines that were never heard before.
 
 ## 0.49.0 (the open road)
 
