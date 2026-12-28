@@ -2,7 +2,7 @@
 
 Brelm is in alpha. Each version is on the [Releases page](https://github.com/Stebbi-92/Speeb-game/releases).
 
-## Next version
+## 0.50.0 (settler towns)
 
 - **Settler towns:** at three settlers you can name your base, and it shows on the map and the compass. Named, with a well and a cooking station, it becomes a hamlet that keeps up to six settlers. A hamlet short of food, wood or shelter brings half at dawn, but no one leaves for it. A hamlet of six with a **Watch-fire** (after the fifth fire), a gate and a wall about it becomes a village of up to ten, where the night does not come in. Farmers take in and resow the planters, guards shoot at raiders and are knocked down (never killed), and a trader's caravan leaves goods every seventh dawn.
 - **New base pieces:** a **Well** (drink for your breath back; makes a place snug), a **Smokehouse** (4 raw meat a day become smoked meat, which keeps you fed half again as long as a roast), a **Ledger Board** (the last dawn's tally from your settlers), a **Cat Basket** (your cat mends there and gets its breath back twice as fast) and a **Tripwire Flare** (at night a foe crossing it lights the ground and shows every foe within 40 paces).
