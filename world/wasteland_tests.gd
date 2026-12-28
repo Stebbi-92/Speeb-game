@@ -19340,6 +19340,7 @@ func debug_uirule() -> void:
 		"build": func(): ui.open_inventory("build"),
 		"journal": func(): ui.open_journal(),
 		"character": func(): ui.open_journal(); ui._jtab = "character"; ui._redraw(),
+		"people": func(): ui.open_dialogue("maud"); ui.close_all(); ui.open_journal(); ui._jtab = "people"; ui._redraw(),
 		"map": func(): ui.open_map(),
 		"skills": func(): ui.open_skills(),
 		"trade": func(): ui.open_trade(),
@@ -26456,6 +26457,46 @@ func debug_barks() -> void:
 					kept += 1
 					kinds[l[1]] = true
 	print("BARKS rain=%s clear=%s danger=%s season=%s feast=%s kept=%d kinds=%d" % [rain_ok, clear_ok, danger_ok, season_ok, feast_ok, kept, kinds.size()])
+	get_tree().quit()
+
+
+## Testing aid: the journal's People. One spoken with is written there, by town, with where they are and what they
+## do at this hour; a world from before the page lists those of the towns the pilgrim is known in; a joiner may say
+## whom they met; and the page is drawn.
+func debug_people() -> void:
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	for f in flags.keys():
+		if str(f).begins_with("met_"):
+			flags.erase(f)
+	var none: bool = ui.met_people().is_empty() or not rep.is_empty()
+	ui.open_dialogue("maud")
+	await get_tree().process_frame
+	ui.close_all()
+	var met: bool = ui.met_people() == ["maud"]
+	clock = 12.0
+	var by_day: String = ui.person_now("maud")
+	clock = 23.0
+	var by_night: String = ui.person_now("maud")
+	clock = 12.0
+	var hours: bool = by_day.begins_with("In Cinderwick") and by_day != by_night
+	ui.open_journal()
+	ui._jtab = "people"
+	ui._redraw()
+	await get_tree().process_frame
+	var drawn := false
+	for n in ui.find_children("*", "Label", true, false):
+		if (n as Label).text == "Maud" and (n as Label).is_visible_in_tree():
+			drawn = true
+	ui.close_all()
+	# A world from before: nobody marked met, but the pilgrim is known in Cinderwick
+	flags.erase("met_maud")
+	var r0: Dictionary = rep.duplicate()
+	rep["cinderwick"] = 1
+	var old: bool = ui.met_people().has("tobin") and not ui.met_people().has("hesk_marro")
+	rep = r0
+	var joiner: bool = Net.JOINER_FLAGS.any(func(p): return "met_maud".begins_with(p))
+	print("PEOPLE none=%s met=%s hours=%s drawn=%s old=%s joiner=%s (%s / %s)" % [none, met, hours, drawn, old, joiner, by_day, by_night])
 	get_tree().quit()
 
 
