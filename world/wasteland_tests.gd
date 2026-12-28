@@ -2131,6 +2131,8 @@ func debug_undercare() -> void:
 				at_it += 1
 				seen[e._care.state] = true
 		most = maxi(most, at_it)
+		if seen.is_empty() and int(t * 10.0) % 60 == 0:
+			print("(no one has gone: %s)" % [a.slice(1).map(func(e): return "%s %s, %.0f m from him, %.0f from me, quiet %s, hurt %.2f, helper %s, bind %s" % [e.mind, e._care.state if e._care else "-", e.global_position.distance_to(a[0].global_position), e.global_position.distance_to(player.global_position), FoeCare.quiet(e), e.hurt_k(), a[0].has_meta("helper"), a[0].can_be_bound()])])
 		far = a[0].global_position.distance_to(from)
 		if a[0]._limp and is_instance_valid(a[0]._limp) and far > 0.8:
 			trail = maxf(trail, Vector2(a[0]._limp.head_at().x - a[0].global_position.x, a[0]._limp.head_at().z - a[0].global_position.z).length())
@@ -2153,14 +2155,31 @@ func debug_undercare() -> void:
 	var off: bool = a[3].global_position.distance_to(player.global_position) > d0 + 4.0
 	a[3].global_position = player.global_position + (a[3].global_position - player.global_position).normalized() * (FoeCare.GONE + 5.0)
 	a[3].global_position.y = gpos(Vector2(a[3].global_position.x, a[3].global_position.z)).y + 1.0
-	for i in 25:
+	for i in 80:
 		await get_tree().create_timer(0.2).timeout
 		if not is_instance_valid(a[3]) or not a[3].is_alive():
 			break
 	var gone: bool = not is_instance_valid(a[3]) or (not a[3].is_alive() and a[3].has_meta("beaten"))
 	if not gone:
-		print("(still there: %s, %.0f m off)" % ["%s, mind %s, stagger %.1f" % [a[3]._care.state, a[3].mind, a[3]._stagger], a[3].global_position.distance_to(player.global_position)])
+		print("(still there: %s, %.0f m off)" % ["%s, mind %s, stagger %.1f, alive %s, down %s, busy %.1f, spent %.1f, prowl %s, y %.0f, target %s, physics %s, vel %s" % [a[3]._care.state, a[3].mind, a[3]._stagger, a[3].is_alive(), a[3].is_down(), a[3]._busy, a[3]._spent, a[3]._prowl, a[3].global_position.y - player.global_position.y, nearest_target(a[3].global_position), a[3].is_physics_processing(), a[3].velocity], a[3].global_position.distance_to(player.global_position)])
 	print("UNDERCARE nerve before=%d early=%d ran=%s off=%s gone=%s" % [n0, n1, ran, off, gone])
+	# with the pilgrim gone in to a town's watch, and he far off, he goes all the same
+	a = band.call(["hl_rifle", "hl_knife"])
+	await get_tree().create_timer(0.3).timeout
+	FoeCare.of(a[1]).leave(a[1], "broke")
+	a[1].global_position += (a[1].global_position - player.global_position).normalized() * 40.0
+	a[1].global_position.y = gpos(Vector2(a[1].global_position.x, a[1].global_position.z)).y + 1.0
+	var stood := player.global_position
+	var sp: Vector2 = WPlaces.spos(WPlaces.SETTLEMENTS.keys()[0])
+	player.global_position = gpos(sp) + Vector3(0, 2, 0)
+	var in_town: bool = nearest_target(a[1].global_position) == null
+	for i in 25:
+		await get_tree().create_timer(0.2).timeout
+		if not is_instance_valid(a[1]) or not a[1].is_alive():
+			break
+	print("UNDERCARE town sheltered=%s gone=%s" % [in_town, not is_instance_valid(a[1]) or not a[1].is_alive()])
+	player.global_position = stood
+	clear.call(a.filter(func(e): return is_instance_valid(e)))
 	var r := spawn_at("hl_rifle", at + Vector3(0, 1, 0))
 	r.set_meta("raid", true)
 	await get_tree().create_timer(0.3).timeout
