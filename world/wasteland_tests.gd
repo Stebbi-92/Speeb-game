@@ -26596,6 +26596,93 @@ func debug_coveruse() -> void:
 	get_tree().quit()
 
 
+## The Guild Post between camps (0.51, WPost): the post box opens with the post; it sends what lies in it to another
+## of the fellowship's camps (a fire with a chest or a bed by it, far enough off), not its own; the goods go into the
+## bag at once and the carriage is paid; a near camp is reached straight over open ground, a far one by the roads;
+## and the goods come out in a post-crate by the other camp's fire.
+func debug_postcarry() -> void:
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	await _debug_home()
+	night = false
+	flags.erase("done_guild_post")
+	var shut: bool = not "post_box" in WBuildTiers.open_pieces(self)
+	flags["done_guild_post"] = true
+	var opens: bool = "post_box" in WBuildTiers.open_pieces(self) and "post_box" in Items.PIECE_ORDER
+	post.mine = {}
+	# Two camps some 400 paces apart, on dry ground
+	var a: Vector3 = gpos(Vector2(player.global_position.x + 12, player.global_position.z + 4))
+	var b := Vector3.INF
+	for k in 16:
+		var ang := k * TAU / 16.0
+		var q := a + Vector3(cos(ang), 0, sin(ang)) * 420.0
+		if not terrain.is_water(q.x, q.z, 4.0) and post._dry(Vector2(a.x, a.z), Vector2(q.x, q.z)):
+			b = gpos(Vector2(q.x, q.z))
+			break
+	_rq_build(Net.me(), "campfire", a, 0.0)
+	_rq_build(Net.me(), "chest", a + Vector3(3, 0, 0), 0.0)
+	_rq_build(Net.me(), "post_box", a + Vector3(-3, 0, 1), 0.0)
+	_rq_build(Net.me(), "campfire", b, 0.0)
+	_rq_build(Net.me(), "bedroll", b + Vector3(2.5, 0, 0), 0.0)
+	await get_tree().process_frame
+	var box := -1
+	var fire_b := -1
+	for pid in pieces:
+		if pieces[pid].kind == "post_box":
+			box = pid
+		elif pieces[pid].kind == "campfire" and (pieces[pid].pos as Vector3).distance_to(b) < 1.0:
+			fire_b = pid
+	var made: bool = box >= 0 and containers.has("p%d" % box) and WBuilder.acts("post_box") == "postbox"
+	var list: Array = post.camps(pieces[box].pos) if box >= 0 else []
+	var lists: bool = list.size() >= 1 and int(list[0].fire) == fire_b and not list.any(func(c): return (c.pos as Vector3).distance_to(a) < 1.0)
+	ui.open_postbox(box)
+	await get_tree().process_frame
+	var panel: bool = ui._panel_name == "postbox"
+	ui.close_all()
+	var empty: bool = post.carry(box, fire_b).contains("empty") and post.mine.is_empty()
+	var bi := Inventory.new(8)
+	bi.add("scrap", 12)
+	bi.add("oil", 3)
+	containers["p%d" % box] = bi.to_data()
+	clock = weather.dawn() + 2.0
+	inv.add("salt", 300)
+	var salt0: int = inv.count("salt")
+	var said: String = post.carry(box, fire_b)
+	var r: Dictionary = post.mine
+	var len: float = float(r.get("len", 0.0))
+	var left := Inventory.new(8)
+	left.from_data(containers["p%d" % box])
+	var sent: bool = not r.is_empty() and r.get("carry", false) and left.is_empty() and inv.count("salt") == salt0 - WPost.carry_price(len) and said.begins_with("Paid")
+	var pts := WPost.pts_of(r)
+	var straight: bool = pts.size() == 2 and pts[pts.size() - 1].distance_to(Vector2(b.x, b.z)) < 0.5
+	# A far pair goes by the roads
+	var t1 := Vector2.ZERO
+	var t2 := Vector2.ZERO
+	for rd in WPlaces.roads:
+		for rd2 in WPlaces.roads:
+			var p1: Vector2 = PackedVector2Array(rd[2])[1]
+			var p2: Vector2 = PackedVector2Array(rd2[2])[1]
+			if t1 == Vector2.ZERO and p1.distance_to(p2) > 1600.0 and p1.distance_to(p2) < 3500.0:
+				t1 = p1 + Vector2(30, 0)
+				t2 = p2 + Vector2(30, 0)
+	var far: PackedVector2Array = post.route_between(t1, t2)
+	var roads: bool = far.size() > 4 and WPost.path_len(far) >= t1.distance_to(t2) and far[0] == t1 and far[far.size() - 1] == t2
+	# In at the other camp
+	player.place(b + Vector3(4, 1.0, 4), 0.0)
+	clock = float(r.out) - day * 24.0 + len / WPost.SPEED / (DAY_SECONDS / 24.0) + 0.05
+	await get_tree().create_timer(0.4).timeout
+	var crate := -1
+	for pid in pieces:
+		if pieces[pid].kind == WPost.CRATE and (pieces[pid].pos as Vector3).distance_to(b) < 4.0:
+			crate = pid
+	var holds := false
+	if crate >= 0 and containers.has("p%d" % crate):
+		var ci := Inventory.new(16)
+		ci.from_data(containers["p%d" % crate])
+		holds = ci.count("scrap") == 12 and ci.count("oil") == 3
+	var arrived: bool = crate >= 0 and holds and post.mine.is_empty()
+	print("POSTCARRY shut=%s opens=%s made=%s lists=%s panel=%s empty=%s sent=%s straight=%s roads=%s arrived=%s len=%d far=%d" % [shut, opens, made, lists, panel, empty, sent, straight, roads, arrived, int(len), int(WPost.path_len(far))])
+	get_tree().quit()
 ## Testing aid: one who was let go is met again, once (WSpared): not before his day, not by night, only with a camp to
 ## tell of; he waves, speaks as one comes near, the camp is marked for everyone, he walks off, and no other comes.
 func debug_sparedback() -> void:

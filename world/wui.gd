@@ -742,7 +742,7 @@ var _shade: ColorRect
 var _panel_name := ""
 
 
-const SMALL := ["boons", "rest", "planter", "coop", "portal", "travel", "cat", "shrine", "brand", "child"]
+const SMALL := ["boons", "rest", "planter", "coop", "portal", "postbox", "travel", "cat", "shrine", "brand", "child"]
 
 
 ## Keeps the open screen in the middle of the window, whatever size its words made it.
@@ -906,6 +906,8 @@ func _redraw_now() -> void:
 			_draw_coop()
 		"portal":
 			_draw_portal()
+		"postbox":
+			_draw_postbox()
 		"cat":
 			_draw_cat()
 		"child":
@@ -6313,6 +6315,51 @@ func _draw_child() -> void:
 	hb2.add_child(_chip("Name it", false, func(): give.call(field.text)))
 	_body.add_child(hb2)
 	_body.add_child(_action("Let the town name it", func(): w.births.asking = -1; close_all(), "Esc", DIM))
+
+
+# ------------------------------------------------------------------ the post box (WPost, 0.51)
+
+func open_postbox(pid: int) -> void:
+	_pid = pid
+	_open("postbox")
+
+
+## What lies in the box, and the fellowship's other camps a rider can take it to, each with its carriage.
+func _draw_postbox() -> void:
+	_clear()
+	var top := HBoxContainer.new()
+	top.add_child(_title("Post box"))
+	_body.add_child(top)
+	_close_and_rule(top)
+	if not w.pieces.has(_pid):
+		return
+	var pid := _pid
+	_body.add_child(_wrap("Leave goods in the box, then choose a camp. A Guild Post rider carries them there by day, by the old roads, to a crate by its fire.", 18, DIM))
+	var inv := Inventory.new(int(Items.PIECES[WPost.BOX].get("slots", 8)))
+	var cid := "p%d" % pid
+	if w.containers.has(cid):
+		inv.from_data(w.containers[cid])
+	var held: Array = []
+	for st in inv.slots:
+		if st != null:
+			held.append("%d %s" % [int(st.n), Items.iname(str(st.id)).to_lower()])
+	_body.add_child(_wrap(("In the box: %s." % ", ".join(held)) if not held.is_empty() else "The box is empty.", 19, PALE))
+	_body.add_child(_action("Open the box", func(): close_all(); w.shared("_rq_open", [Net.me(), cid]), "", GOLD))
+	if not w.post.mine.is_empty():
+		_body.add_child(_wrap("One of your rides is on the road. " + w.post.where(), 18, Color(0.95, 0.6, 0.45)))
+		return
+	var bp: Vector3 = w.pieces[pid].pos
+	var list: Array = w.post.camps(bp)
+	if list.is_empty():
+		_body.add_child(_wrap("No other camp to send to. A camp is a campfire with a chest or a bed by it, at least %d paces from here." % int(WPost.CAMP_APART), 18, DIM))
+		return
+	for c in list.slice(0, 6):
+		var fire: int = c.fire
+		var est := WPost.carry_price(Vector2(bp.x, bp.z).distance_to(Vector2(c.pos.x, c.pos.z)) * 1.2)
+		_body.add_child(_action("Send to %s  (about %d salt)" % [c.label, est], func():
+			var said: String = w.post.carry(pid, fire)
+			close_all()
+			w.hud.notify(said), "", PALE))
 
 
 # ------------------------------------------------------------------ the waystone

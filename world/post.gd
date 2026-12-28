@@ -25,6 +25,11 @@ const HELD_REP := 1
 const SHOW := 300.0          ## a rider is drawn within this of the pilgrim
 const MARK := 600.0          ## and marked on the compass within this
 const CRATE := "post_crate"
+const BOX := "post_box"           ## a camp's post box: goods left in it are carried to another camp (0.51)
+const CARRY_BASE := 6             ## salt for a carry between camps
+const CARRY_PER := 100.0          ## and one more for each this many paces of the way
+const CAMP_APART := 150.0         ## a camp to carry to stands at least this far from the box
+const CAMP_ONE := 60.0            ## fires nearer each other than this are one camp
 const PAINT := Color(0.28, 0.47, 1.0)    ## Guild indigo, over the sailcloth texture (about #2F4A8A)
 const BAG := Color(0.369, 0.706, 0.961)  ## dune blue, #5EB4F5: the Rust Dunes' bluest cloth, light and deep
 
@@ -289,6 +294,204 @@ func _towns_path(k: String, via: Dictionary) -> PackedVector2Array:
 	return out
 
 
+## The way between two camps for a carry: straight over open ground when they are near enough and dry between,
+## else to the nearest old road, along the roads by the fewest paces, and off again to the other fire. Empty if
+## either camp is out of reach of a road, or water lies on an open stretch.
+func route_between(a: Vector2, b: Vector2) -> PackedVector2Array:
+	if a.distance_to(b) <= ROAD_REACH and _dry(a, b):
+		return PackedVector2Array([a, b])
+	var sa := _road_near(a)
+	var sb := _road_near(b)
+	if sa.is_empty() or sb.is_empty() or not _dry(a, sa.pt) or not _dry(sb.pt, b):
+		return PackedVector2Array()
+	var out := PackedVector2Array([a, sa.pt])
+	if int(sa.ri) == int(sb.ri):
+		# One road: along it between the two points
+		var pts := PackedVector2Array(WPlaces.roads[int(sa.ri)][2])
+		if int(sa.seg) <= int(sb.seg):
+			out.append_array(pts.slice(int(sa.seg) + 1, int(sb.seg) + 1))
+		else:
+			var mid := pts.slice(int(sb.seg) + 1, int(sa.seg) + 1)
+			mid.reverse()
+			out.append_array(mid)
+		out.append(sb.pt)
+		out.append(b)
+		return out
+	var best := INF
+	var best_path := PackedVector2Array()
+	for ea in _ends(sa):
+		var tree := _dijkstra(str(ea[0]))
+		for eb in _ends(sb):
+			if not tree.dist.has(str(eb[0])):
+				continue
+			var total: float = float(ea[1]) + float(tree.dist[str(eb[0])]) + float(eb[1])
+			if total < best:
+				best = total
+				var mid := PackedVector2Array()
+				mid.append_array(ea[2])
+				mid.append_array(_towns_path(str(eb[0]), tree.via))
+				var back: PackedVector2Array = eb[2]
+				back.reverse()
+				mid.append_array(back)
+				best_path = mid
+	if best == INF:
+		return PackedVector2Array()
+	out.append_array(best_path)
+	out.append(sb.pt)
+	out.append(b)
+	return out
+
+
+## The point of the old roads nearest this one: {ri, seg, pt, d}, or {} past ROAD_REACH.
+func _road_near(p: Vector2) -> Dictionary:
+	var near := {}
+	var nd := ROAD_REACH
+	for ri in WPlaces.roads.size():
+		var pts := PackedVector2Array(WPlaces.roads[ri][2])
+		for i in pts.size() - 1:
+			var q := Geometry2D.get_closest_point_to_segment(p, pts[i], pts[i + 1])
+			var d := q.distance_to(p)
+			if d < nd:
+				nd = d
+				near = {"ri": ri, "seg": i, "pt": q, "d": d}
+	return near
+
+
+## From a point on a road to each of its two towns: [town, paces, the road's points from the point to the town].
+func _ends(rn: Dictionary) -> Array:
+	var road: Array = WPlaces.roads[int(rn.ri)]
+	var pts := PackedVector2Array(road[2])
+	var seg := int(rn.seg)
+	var to_a := pts.slice(0, seg + 1)
+	to_a.reverse()
+	var to_b := pts.slice(seg + 1)
+	return [[str(road[0]), path_len(PackedVector2Array([rn.pt]) + to_a), to_a], [str(road[1]), path_len(PackedVector2Array([rn.pt]) + to_b), to_b]]
+
+
+## The paces from one town to every other by the roads, and the road each is reached by.
+func _dijkstra(root: String) -> Dictionary:
+	var dist := {root: 0.0}
+	var via := {}
+	var todo := [root]
+	while not todo.is_empty():
+		var best := 0
+		for i in todo.size():
+			if float(dist[todo[i]]) < float(dist[todo[best]]):
+				best = i
+		var k: String = todo.pop_at(best)
+		for ri in WPlaces.roads.size():
+			var road: Array = WPlaces.roads[ri]
+			var other := ""
+			if str(road[0]) == k:
+				other = str(road[1])
+			elif str(road[1]) == k:
+				other = str(road[0])
+			else:
+				continue
+			var d := float(dist[k]) + path_len(PackedVector2Array(road[2]))
+			if not dist.has(other) or d < float(dist[other]):
+				dist[other] = d
+				via[other] = ri
+				if not other in todo:
+					todo.append(other)
+	return {"dist": dist, "via": via}
+
+
+## No water on the open stretch between two points.
+func _dry(a: Vector2, b: Vector2) -> bool:
+	var steps := ceili(a.distance_to(b) / 15.0)
+	for s in steps + 1:
+		var p := a.lerp(b, float(s) / maxf(1.0, float(steps)))
+		if w.terrain.is_water(p.x, p.y, 2.0):
+			return false
+	return true
+
+
+# ------------------------------------------------------------------ carrying between camps (0.51)
+
+## The fellowship's other camps a post box can send to: a campfire with a chest or a bed in its ground, at
+## least CAMP_APART from the box, one to a camp. [{fire, pos, label}], nearest first.
+func camps(from: Vector3) -> Array:
+	var out: Array = []
+	for pid in w.pieces:
+		var pc: Dictionary = w.pieces[pid]
+		if pc.kind != "campfire":
+			continue
+		var fp: Vector3 = pc.pos
+		if Vector2(fp.x, fp.z).distance_to(Vector2(from.x, from.z)) < CAMP_APART:
+			continue
+		if out.any(func(c): return (c.pos as Vector3).distance_to(fp) < CAMP_ONE):
+			continue
+		var kept := false
+		for q in w.pieces:
+			var k := WBuilder.acts(str(w.pieces[q].kind))
+			if k in ["chest", "bedroll"] and str(w.pieces[q].kind) != CRATE and (w.pieces[q].pos as Vector3).distance_to(fp) < w.BASE_SAFE:
+				kept = true
+				break
+		if not kept:
+			continue
+		out.append({"fire": pid, "pos": fp, "label": camp_label(from, fp)})
+	out.sort_custom(func(x, y): return (x.pos as Vector3).distance_to(from) < (y.pos as Vector3).distance_to(from))
+	return out
+
+
+## A camp as the post box names it: "the camp by Cinderwick, 1,400 paces north-east".
+func camp_label(from: Vector3, at: Vector3) -> String:
+	var a := Vector2(at.x, at.z)
+	var town := ""
+	var td := INF
+	for k in WPlaces.settle_at:
+		var d: float = (WPlaces.settle_at[k] as Vector2).distance_to(a)
+		if d < td and WPlaces.SETTLEMENTS.has(k):
+			td = d
+			town = str(WPlaces.SETTLEMENTS[k].name)
+	var mine_word := " (yours)" if w.bedroll is Vector3 and (w.bedroll as Vector3).distance_to(at) < FIRE_NEAR else ""
+	return "The camp by %s%s, %d paces %s" % [town, mine_word, int(at.distance_to(from) / 50.0) * 50, WPlaces.dir_word(Vector2(from.x, from.z), a)]
+
+
+## The carriage for a carry of this length, in salt.
+static func carry_price(len: float) -> int:
+	return CARRY_BASE + ceili(len / CARRY_PER)
+
+
+## Sending what lies in a post box to another camp: the goods go into the rider's bag at once, the carriage is
+## paid, and the ride is told to all. What is said back.
+func carry(box: int, fire: int) -> String:
+	if not mine.is_empty():
+		return "One of your rides is still on the road. " + where()
+	if not open() or not w.pieces.has(box) or not w.pieces.has(fire):
+		return "The rider cannot find that camp."
+	var cid := "p%d" % box
+	var inv := Inventory.new(int(Items.PIECES[BOX].get("slots", 8)))
+	if w.containers.has(cid):
+		inv.from_data(w.containers[cid])
+	var items: Array = []
+	for st in inv.slots:
+		if st != null:
+			items.append([str(st.id), int(st.n)])
+	if items.is_empty():
+		return "The box is empty. Leave in it what is to go."
+	var bp: Vector3 = w.pieces[box].pos
+	var fp: Vector3 = w.pieces[fire].pos
+	var route := route_between(Vector2(bp.x, bp.z), Vector2(fp.x, fp.z))
+	if route.size() < 2:
+		return "No road goes near enough, or there is water in the way. The riders keep to the land."
+	var len := path_len(route)
+	var out := depart_at(len)
+	if out < 0.0:
+		return "That is too far for one day's ride."
+	var cost := carry_price(len)
+	if w.inv.count("salt") < cost:
+		return "The carriage is %d salt, and you are short." % cost
+	w.inv.take("salt", cost)
+	w.shared("_w_cont", [cid, Inventory.new(inv.slots.size()).to_data()])
+	mine = {"id": "%s:%d:%d" % [Net.my_name(), w.day, posted], "items": items, "fire": [fp.x, fp.y, fp.z], "pts": _pts_data(route),
+		"len": len, "out": out, "what": "goods from the post box", "carry": true}
+	_tell()
+	var when := "leaves now" if out <= w.world_hours() + 0.05 else ("leaves when the gate opens" if int(out / 24.0) == w.day else "leaves at first light")
+	return "Paid %d salt. A rider takes the goods in a blue bag and %s. About %d minutes' ride." % [cost, when, ceili(len / SPEED / 60.0)]
+
+
 static func path_len(pts: PackedVector2Array) -> float:
 	var l := 0.0
 	for i in pts.size() - 1:
@@ -473,7 +676,8 @@ func _own_tick() -> void:
 		posted += 1
 		var fp := Vector3(float(mine.fire[0]), float(mine.fire[1]), float(mine.fire[2]))
 		var here: bool = w.player.global_position.distance_to(fp) < 80.0
-		var say := ("The post rider swings the bag down at your fire. " + SAY_DROP) if here else "Your %s are in, in a post-crate by your fire." % str(mine.what)
+		var at_word := "that camp's fire" if mine.get("carry", false) else "your fire"
+		var say := ("The post rider swings the bag down at the fire. " + SAY_DROP) if here else "The %s are in, in a post-crate by %s." % [str(mine.what), at_word]
 		if posted == 1:
 			say += "\n\n" + SAY_CAIRN if here else ""
 		w.hud.notify(say)
