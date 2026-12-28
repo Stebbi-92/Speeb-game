@@ -31,7 +31,7 @@ check spoken    debug_spoken   "SPOKEN vid=cinderwick.maud head=true spoken=true
 check lastword debug_lastword "LASTWORD unrecorded=true said=true placed=true sub=true off=true none=true gone=true six=6"
 check chatter  debug_chatter  "CHATTER same=true town=true child=true hawker=true head=true started=true said=true spoke=true faced=true most=[12] heard=([3-9]|[1-9][0-9]+)"
 check barks    debug_barks    "BARKS rain=true clear=true danger=true season=true feast=true kept=[1-9][0-9][0-9]+ kinds=1[0-3]"
-check bandends debug_bandends "BANDENDS none=true untrusted=true pinned=true inside=true both=true marro=true" "BANDENDS kin_wanted=true kin_heard=true foe_kept=true wardens=true kept=true off=true"
+check bandends debug_bandends "BANDENDS none=true untrusted=true pinned=true inside=true both=true marro=true" "BANDENDS kin_wanted=true kin_heard=true foe_kept=true wardens=true kept=true off=true gilt=true"
 check bands    debug_bands    "BANDS off=true written=[67] drawn=[1-9][0-9]* clear=true hours=true" "BANDS built=true held=true asked=true outcomes=paid,fed,fight,fight" "BANDS paid=true fed=true fought=true silent=true broken=true left=true kept=true fresh=true" "BANDS dressed=true owed=true thrice=true fire=true at_fire=true talk=true letter=true paper=true"
 check news     debug_news     "NEWS quiet=true lit=true/true/true lost=true held=true mourned=true caravans=true seventh=true face=true first=true between=true to_face=true talk=(true|none) kept=[1-9][0-9][0-9][0-9]+ kinds=17"
 check people   debug_people   "PEOPLE none=true met=true hours=true drawn=true old=true joiner=true"

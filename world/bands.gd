@@ -391,7 +391,8 @@ func _tend(id: String, r: Dictionary, near: float, who: Node3D, dt: float) -> vo
 		w.shared("_w_flag", ["bandmet_" + id])   # (met: a town may now be told of them)
 	r.met = true
 	hailing[id] = {"by": by, "t": ANSWER_SECS}
-	w.shared("_w_band_hail", [id, by, _leader_at(id), str(r.meet), str(r.name), str(r.leader), toll_of(r), _town_of(r)])
+	var meet := GILT_HAIL if id == GILT and gilt_turn(w) else str(r.meet)
+	w.shared("_w_band_hail", [id, by, _leader_at(id), meet, str(r.name), str(r.leader), toll_of(r), _town_of(r)])
 
 
 ## At their fire, with one listening from the dark: two or three of the raiders' lines, then (a drawn band) its own.
@@ -491,6 +492,11 @@ func answer(id: String, by: int, said: String) -> void:
 	var r: Dictionary = rows[id]
 	hailing.erase(id)
 	var out := ""
+	if said == "share" and id == GILT:
+		answered.append([id, said, "share"])
+		w.shared("_w_band_says", [id, _leader_at(id), "Ma Kade will weigh it twice. Go on, and go well."])
+		end_band(id, "share")
+		return
 	if r.mood == "owed" and said != "food" and said != "fight":
 		answered.append([id, said, "pass"])
 		return   # (they let the one who fed them by, and ask nothing)
@@ -617,6 +623,8 @@ const ENDS := [
 		"say": "Brenna Stook's boy, Davey. He's in your barracks for his father's crimes.",
 		"reply": "The Stook boy. He was twelve. He has done nothing in here but sweep. You are Kin to this wall, so I will sign it. Take him to his mother, and tell her the Gallowmere road is not hers any more.",
 		"note": "Davey Stook walked out of the barracks to his mother. The Widows have settled at Gallowmere, which needed hands.", "rep": "gallowmere"},
+	{"band": "gilt_hands", "who": "", "end": "share", "goes": "in", "needs": ["lair_basalt"],
+		"say": "", "reply": "", "note": "The Gilt-Hands took their share of the Idol's gilt and left the heights, rich, and kinder for it."},
 	{"band": "gallows_widows", "who": "varro", "end": "told", "goes": "taken", "needs": ["bandmet_gallows_widows"],
 		"say": "I know where the Widows of the Gallows Road camp.",
 		"reply": "Show me on the map. There. The Wardens ride at dawn.",
@@ -827,7 +835,11 @@ func on_hail(id: String, by: int, at: Vector3, line: String, band_name: String, 
 		_ui.queue_free()
 	_ui_toll = toll
 	_ui = WHail.new()
-	_ui.setup(self, id, line, "%s, of %s" % [leader, band_name], choices(toll, town) if toll >= 0 else owed_choices())
+	var ch: Array = choices(toll, town) if toll >= 0 else owed_choices()
+	if id == GILT and gilt_turn(w):
+		# The Idol fallen, they have come for its gilt: a share of it may be given (the ledger, the Gilt-Hands' end)
+		ch.push_front(["share", "Give them a share of the Idol's Gilt.", "" if w.inv.count("t_basalt") >= 1 else "You carry none of the Idol's Gilt."])
+	_ui.setup(self, id, line, "%s, of %s" % [leader, band_name], ch)
 	w.hud.root.add_child(_ui)
 
 
@@ -867,6 +879,14 @@ func choices(toll: int, town: String) -> Array:
 	return out
 
 
+## The Gilt-Hands' turn (the ledger, 8): after the Basalt Idol falls, they come for its gilt.
+const GILT := "gilt_hands"
+const GILT_HAIL := "The Idol's down. Its face is ours now. It was always ours."
+
+static func gilt_turn(world) -> bool:
+	return world.flags.has("lair_basalt") and not world.flags.has("bandgone_" + GILT)
+
+
 ## What the one who fed a band can say when it greets them: feed it again, or walk on.
 func owed_choices() -> Array:
 	return [["food", "\"%s\" (some food)" % SAY.food, "" if food_in_pack().size() >= 1 else "No food in your pack."], ["pass", "Walk on.", ""]]
@@ -893,6 +913,11 @@ func say(id: String, key: String) -> void:
 				key = "silent"
 			else:
 				w.inv.take("salt", _ui_toll)
+		"share":
+			if w.inv.count("t_basalt") < 1:
+				key = "silent"
+			else:
+				w.inv.take("t_basalt", 1)
 		"food":
 			var left := FOOD_GIVE
 			for f in food_in_pack():
@@ -901,7 +926,7 @@ func say(id: String, key: String) -> void:
 					break
 			if left == FOOD_GIVE:
 				key = "silent"
-	if key != "silent":
+	if key != "silent" and key != "share" and key != "pass":
 		w.hud.notify("You: \"%s\"" % (SAY.get(key, "") if key != "standing" and key != "bluff" else ("I'm known there. Ask them." if key == "standing" else "They'd hang you for this.")))
 	w.shared("_rq_band_answer", [id, Net.me(), key])
 

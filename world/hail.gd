@@ -30,7 +30,7 @@ func setup(b: WBands, band_id: String, line: String, who: String, ch: Array) -> 
 	anchor_bottom = 1.0
 	offset_left = -330
 	offset_right = 330
-	offset_top = -300
+	offset_top = -330
 	offset_bottom = -150
 	var sb := StyleBoxFlat.new()
 	sb.bg_color = Color(0.08, 0.07, 0.06, 0.88)

@@ -27949,6 +27949,32 @@ func debug_bandends() -> void:
 		if str(op[0]).contains("Ford Lot"):
 			op[1].call()
 	var wardens: bool = bands.ended.has(["ford_lot", "wardens"]) and int(rep.hesk) == WTownRoads.HONOUR_WARDEN + 1
+	# The Gilt-Hands, after the Idol falls: they hail for its gilt, and a share given ends them well
+	flags["lair_basalt"] = day
+	for id in bands.rows:
+		if id != "gilt_hands":
+			bands.rows[id].let_day = day   # (any other band near lets them by today, and says so only once)
+			bands.rows[id]["told_day"] = day
+	night = false
+	clock = 12.0
+	var gr: Dictionary = bands.rows.gilt_hands
+	inv.add("t_basalt", 1)
+	var gat: Vector3 = bands.where(gr)
+	player.global_position = gat + Vector3(90, 0, 0)
+	player.global_position.y = terrain.height_at(player.global_position.x, player.global_position.z) + 1.0
+	await get_tree().physics_frame
+	bands.host_tick(1.0)
+	var gc: Vector3 = bands._centre("gilt_hands", gat) if bands.built.has("gilt_hands") else gat
+	player.global_position = gc + Vector3(14, 0, 0)
+	player.global_position.y = terrain.height_at(player.global_position.x, player.global_position.z) + 1.0
+	await get_tree().physics_frame
+	bands.host_tick(1.0)
+	await get_tree().process_frame
+	var asked_gilt: bool = is_instance_valid(bands._ui) and str(bands._ui.choices[0][0]) == "share" and str(bands._ui.choices[0][2]) == ""
+	if is_instance_valid(bands._ui):
+		bands._ui.pick(0)
+	await get_tree().process_frame
+	var shared_gilt: bool = asked_gilt and inv.count("t_basalt") == 0 and bands.ended.has(["gilt_hands", "share"]) and bool(gr.settled)
 	var saved: Dictionary = bands.to_data()
 	bands.from_data(saved)
 	bands.lay()
@@ -27956,5 +27982,5 @@ func debug_bandends() -> void:
 	Game.road_bands = false
 	var off: bool = bands.talk_options("varro").is_empty()
 	print("BANDENDS none=%s untrusted=%s pinned=%s inside=%s both=%s marro=%s" % [none, untrusted, pinned, inside, both, marro])
-	print("BANDENDS kin_wanted=%s kin_heard=%s foe_kept=%s wardens=%s kept=%s off=%s" % [kin_wanted, kin_heard, foe_kept, wardens, kept, off])
+	print("BANDENDS kin_wanted=%s kin_heard=%s foe_kept=%s wardens=%s kept=%s off=%s gilt=%s" % [kin_wanted, kin_heard, foe_kept, wardens, kept, off, shared_gilt])
 	get_tree().quit()
