@@ -742,6 +742,7 @@ Asked for by Stefan on 28 December; the numbers are to be tuned in play. For the
 - **Five wounds:** a light bleed, a heavy bleed, a broken bone, a chest wound, a knock to the head. Light bleeds and knocks pass by themselves.
 - **One key treats the worst wound** with the right thing: a bandage, a tourniquet, *ash-moss* (packing for a wound in the body, a moss that grows in ash and stops blood), a splint, or a *wax patch* (a waxed cloth that seals a chest wound). A first aid kit holds them.
 - **A friend treats you faster** than you treat yourself.
+- **A night in a bed halves the time a lasting hurt has left:** cracked ribs, a cracked skull or shaky hands after a fall. The pilgrim’s own bed or an inn’s will do. A plain bedroll or a nap will not.
 
 ### Townsfolk
 

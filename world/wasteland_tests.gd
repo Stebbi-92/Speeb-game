@@ -14350,6 +14350,65 @@ func debug_uiscale() -> void:
 	get_tree().quit()
 
 
+## A night in a bed halves what a fall's wounds have left: not by a bedroll, not for a nap; and an inn's bed does it
+## too, once it is taken for the night.
+func debug_bednight() -> void:
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	dev.god = true
+	Engine.time_scale = 5.0   # (six nights' fades)
+	var here := gpos(WPlaces.spos("cinderwick") + Vector2(300, 260))
+	player.global_position = here + Vector3(0, 0.5, 0)
+	await get_tree().create_timer(0.5).timeout
+	var lie := func() -> Array:
+		scars.wounds = {"ribs": [30.0, 1], "skull": [20.0, 2], "hands": [3.0, 1]}
+		clock = 22.0
+		night = true
+		scars._last_clock = clock
+		var hours := clock_to_dawn()
+		await _w_sleep_through()
+		await get_tree().create_timer(0.3).timeout
+		print("(%.2f h of night, left %s, clock %.2f)" % [hours, scars.wounds, clock])
+		return [hours, float(scars.wounds.get("ribs", [-1.0])[0]), float(scars.wounds.get("skull", [-1.0])[0]), scars.wounds.has("hands")]
+	var halved := func(r: Array) -> bool:
+		return absf(r[1] - (30.0 - r[0]) * 0.5) < 0.3 and absf(r[2] - (20.0 - r[0]) * 0.5) < 0.3 and not r[3]
+	builder._rq_build(1, "bedroll", here + Vector3(1.5, 0, 0), 0.0)
+	await get_tree().create_timer(0.3).timeout
+	var r: Array = await lie.call()
+	var plain: bool = absf(r[1] - (30.0 - r[0])) < 0.3 and absf(r[2] - (20.0 - r[0])) < 0.3
+	var beds := []
+	for k in ["bed", "featherbed", "pelt_bed"]:
+		var was: Array = pieces.keys()
+		builder._rq_build(1, k, here + Vector3(-1.5, 0, 0), 0.0)
+		await get_tree().create_timer(0.3).timeout
+		r = await lie.call()
+		beds.append(halved.call(r))
+		if k == "bed":
+			scars.wounds = {"ribs": [30.0, 1]}
+			clock = 12.0
+			night = false
+			scars._last_clock = clock
+			await nap()
+			await get_tree().create_timer(0.3).timeout
+			beds.append(absf(float(scars.wounds.ribs[0]) - 28.0) < 0.3)
+			ui.ask_rest("bed")
+			night = true
+			ui._draw_rest()
+			beds.append(ui._body.find_children("*", "Label", true, false).any(func(l): return "in this bed halves" in (l as Label).text))
+			ui.close_all()
+		for pid in pieces.keys():
+			if not was.has(pid):
+				builder._w_piece_gone(pid)
+		await get_tree().create_timer(0.2).timeout
+	player.global_position = (town_build.inn_beds[0] as Vector3) + Vector3(0, 0.3, 0)
+	await get_tree().create_timer(0.3).timeout
+	var unpaid: bool = not in_a_bed(player.global_position)
+	town_people.night_in_inn = true
+	r = await lie.call()
+	print("BEDNIGHT roll_plain=%s beds=%s unpaid=%s inn=%s" % [plain, beds, unpaid, halved.call(r)])
+	get_tree().quit()
+
+
 ## Testing aid (call=debug_character): the journal's character page draws, with what a pilgrim carries partway
 ## along, fits its frame at the largest menu size, and keeps to its tab. Saved to $SHOT_OUT.png when set.
 func debug_character() -> void:
