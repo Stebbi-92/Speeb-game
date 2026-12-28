@@ -1,7 +1,7 @@
 class_name WPost
 extends RefCounted
 ## The Guild Post (0.50): Orla's riders on lamp-horses, who carry bundles of market goods from Saint Hesk's
-## Crossing to a pilgrim's camp in square dune-blue bags (docs/bible/02-gameplay.md, after the Rag-Bag).
+## Crossing to a pilgrim's camp in cube-shaped dune-blue bags (docs/bible/02-gameplay.md, after the Rag-Bag).
 ## It opens with Orla's tale The Guild Post, once the Engine Vault's spare blocks are brought to her. At her yard,
 ## by day, she offers three of the day's bundles; the rider leaves at once (or when the gate opens next morning),
 ## rides the old roads and then the open ground to the campfire by the pilgrim's bedroll, and sets a post-crate
@@ -26,7 +26,7 @@ const SHOW := 300.0          ## a rider is drawn within this of the pilgrim
 const MARK := 600.0          ## and marked on the compass within this
 const CRATE := "post_crate"
 const PAINT := Color(0.28, 0.47, 1.0)    ## Guild indigo, over the sailcloth texture (about #2F4A8A)
-const BAG := Color(0.553, 0.718, 0.89)   ## dune blue, #8DB7E3: the Rust Dunes' bluest cloth
+const BAG := Color(0.369, 0.706, 0.961)  ## dune blue, #5EB4F5: the Rust Dunes' bluest cloth, light and deep
 
 ## The bundles Orla's yard sends, three of them each day: [name, [[item, n], ...]]
 const BUNDLES := {
@@ -556,7 +556,7 @@ func mark() -> Array:
 	return best
 
 
-## A post rider: a lamp-horse in Guild indigo, a rider in a grey road-coat, and the square dune-blue bag on their
+## A post rider: a lamp-horse in Guild indigo, a rider in a grey road-coat, and the cube-shaped dune-blue bag on their
 ## back. Faces +Z, as the Lamp-Horse does.
 static func make_rider(w, seed: int) -> Node3D:
 	var n := Node3D.new()
@@ -597,11 +597,11 @@ static func make_rider(w, seed: int) -> Node3D:
 
 
 ## The post's bag, worn high on the rider's back: oiled canvas over an ash frame, dyed dune blue, a strap-down lid
-## and a brass Guild buckle. About half a metre square and a hand deep.
+## and a brass Guild buckle. A cube about half a metre on each side.
 static func make_bag(w) -> Node3D:
 	var bag := Node3D.new()
 	bag.name = "PostBag"
-	bag.position = Vector3(0, 1.32, -0.46)
+	bag.position = Vector3(0, 1.32, -0.6)
 	bag.rotation.x = -0.12
 	var cloth: StandardMaterial3D = w.mat(BAG, 0.85, 0.3)
 	var lid: StandardMaterial3D = w.mat(BAG.darkened(0.12), 0.8, 0.3)
@@ -610,17 +610,17 @@ static func make_bag(w) -> Node3D:
 	var stain: StandardMaterial3D = w.mat(Color(0.86, 0.85, 0.8), 1.0, 0.5)
 	var brass := WVessels.mat("brass")
 	var parts := [
-		[Vector3.ZERO, Vector3(0.5, 0.5, 0.24), cloth],                     # the bag
-		[Vector3(0, 0.26, 0.0), Vector3(0.52, 0.04, 0.26), lid],           # its lid
-		[Vector3(0, -0.24, 0.0), Vector3(0.505, 0.04, 0.245), stain],      # salt-stain at its foot
-		[Vector3(0, 0, -0.125), Vector3(0.06, 0.52, 0.012), strap],        # the strap down its face (outward, -z)
-		[Vector3(0, 0.1, -0.133), Vector3(0.09, 0.07, 0.012), brass],      # the Guild buckle
-		[Vector3(-0.12, 0.05, 0.13), Vector3(0.045, 0.55, 0.02), strap],   # shoulder straps, against the back
-		[Vector3(0.12, 0.05, 0.13), Vector3(0.045, 0.55, 0.02), strap],
+		[Vector3.ZERO, Vector3(0.5, 0.5, 0.5), cloth],                      # the bag
+		[Vector3(0, 0.26, 0.0), Vector3(0.52, 0.04, 0.52), lid],           # its lid
+		[Vector3(0, -0.24, 0.0), Vector3(0.505, 0.04, 0.505), stain],      # salt-stain at its foot
+		[Vector3(0, 0, -0.253), Vector3(0.06, 0.52, 0.012), strap],        # the strap down its face (outward, -z)
+		[Vector3(0, 0.1, -0.261), Vector3(0.09, 0.07, 0.012), brass],      # the Guild buckle
+		[Vector3(-0.12, 0.05, 0.255), Vector3(0.045, 0.55, 0.02), strap],   # shoulder straps, against the back
+		[Vector3(0.12, 0.05, 0.255), Vector3(0.045, 0.55, 0.02), strap],
 	]
 	for x in [-0.255, 0.255]:
 		for y in [-0.24, 0.24]:
-			parts.append([Vector3(x, y, 0), Vector3(0.025, 0.025, 0.25), ash])   # the ash frame's corners
+			parts.append([Vector3(x, y, 0), Vector3(0.025, 0.025, 0.51), ash])   # the ash frame's corners
 	for p in parts:
 		var mi := MeshInstance3D.new()
 		var bm := BoxMesh.new()

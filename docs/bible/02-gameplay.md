@@ -133,7 +133,7 @@ The raft stays free from the start, so the near isles and Lena's ferry tales sta
   - It never goes through waystones. The Grey Wyrm cannot reach it in the air.
 - **Its name.** The book calls it the Lift-Barge. The road calls it the Rag-Bag, and so does the game. A line from the book: "Dren asks how high it goes. High enough to see what is coming. He did not like that answer."
 
-**The Guild Post (canon, approved 27 December 2026).** Riders of Saint Hesk's Crossing on lamp-horses, who carry wares from the city to a pilgrim's camp. Each wears a square bag of dune-blue cloth on their back.
+**The Guild Post (canon, approved 27 December 2026).** Riders of Saint Hesk's Crossing on lamp-horses, who carry wares from the city to a pilgrim's camp. Each wears a cube-shaped bag of dune-blue cloth on their back.
 
 - **Where the engines come from.** The Lamp-Horse is the waste's last engine until the Engine Vault is opened. Tibbe the Stoker, alone in the vault for sixty years, cast spare engine blocks to keep his hands busy, for engines nobody would build. Orla buys three for the Crossing. In the game, until Tibbe's tale (*The Last Stoker*) is built, the blocks wait crated in the vault's iron chest, where Lena's key was.
 - **Who rides.** The post is Orla's. She spent her life keeping three slow wagons on the road, and the riders are what she would build if she had engines. The Guild pays, because a price is a promise. Riders wear the Road Wardens' grey road-coat without the red crest, so they read as the Crossing's but not as its soldiers. Their lamp-horses are painted Guild indigo with brass.
@@ -146,7 +146,7 @@ The raft stays free from the start, so the near isles and Lena's ferry tales sta
   - The engine is loud. Past halfway, with a pilgrim near, a rider is set upon as the caravan is, and stands until the foes are down. Those who hold the road with the rider are paid a little coin and standing at the Crossing.
   - With nobody near, a rider is sometimes driven back. The goods come next morning at no charge. Nothing paid for is lost.
 - **The drop.** The rider swings the bag down and sets a blue post-crate by the fire. It is a chest of sixteen places until it is emptied, then it folds away.
-- **The bag.** About half a metre square and a hand deep: oiled canvas over a light ash frame, dyed dune blue (`#8DB7E3`, the Rust Dunes' "bluest cloth in the waste"), with a brass Guild buckle and a strap-down lid. Worn corners and salt-stain, in the painted style. No lettering and no mark but the buckle.
+- **The bag.** A cube about half a metre on each side: oiled canvas over a light ash frame, dyed a light, deep dune blue (`#5EB4F5`, the Rust Dunes' "bluest cloth in the waste"), with a brass Guild buckle and a strap-down lid. Worn corners and salt-stain, in the painted style. No lettering and no mark but the buckle.
 - **Wendel's lamp.** The first rider to bring a pilgrim's post says she fills the lamp on Wendel's cairn when she passes the salt. Somebody should.
 - **Lines.** Orla, taking an order: "Name the goods. The rider leaves from my yard. A fifth for the carriage, and it is fair." Too late in the day: "Too late for today. It leaves at first light." At the drop: "Post from the Crossing. It is paid. Mind the crate, it folds." Set upon: "They heard the engine. Hold them, and I will wait." Driven back: "I turned back. Your goods come tomorrow. No charge."
 
