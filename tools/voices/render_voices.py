@@ -536,10 +536,20 @@ class Renderer:
     def stage_now(self) -> int:
         if self.forced_stage:
             return self.forced_stage
+        if self.focus:   # a group's lines can be in any stage: the first one with some it can do
+            return next((st for st in self.stages() if self.has_work(st)), self.stages()[-1])
         for st in self.stages():
-            if not self.state.get(f"uploaded_{st}") or self.needs_work(st):
+            if not (self.state.get(f"uploaded_{st}") or self.state.get(f"packed_{st}")) or self.has_work(st):
                 return st
         return self.stages()[-1]
+
+    def has_work(self, st) -> bool:
+        """Work a stage that was packed or uploaded is taken up again for, before any later stage: a voice to
+        design, or a line an approved voice can record. A voice waiting for a pick holds nothing up: its lines
+        are recorded when it is picked, and the run goes on to the next stage meanwhile."""
+        ok = self.approved()
+        return (any(self.voice_state(v) == "new" for v in self.stage_voices(st))
+                or any(l["voice"] in ok and not self._done(l) and not self._failed(l) for l in self.stage_lines(st)))
 
     def needs_work(self, st) -> bool:
         """Lines that could be recorded and are not: new lines, a re-approved voice, facts that arrived late.
@@ -682,7 +692,7 @@ class Renderer:
             self.state.set_voice(vid, desc=v["description"], status="designed", chosen=best, scores=json.dumps(scores))
             print(f"  [{i}/{len(todo)}] {vid}: picked candidate {best} {scores}; waiting for you", flush=True)
 
-    def wait_for_picks(self, st) -> bool:
+    def wait_for_picks(self, st, wait=True) -> bool:
         """With nothing else to do but voices waiting for approval, it waits for them (pause and stop still
         work) instead of ending, so a pick made on the control page is recorded straight away. True: there is
         work again (a voice approved, or one to design). False: nothing is waiting, or this run should not wait."""
@@ -695,8 +705,10 @@ class Renderer:
                 return True
             if self.approved() & {l["voice"] for l in self.stage_lines(st) if not self._done(l) and not self._failed(l)}:
                 return True
+            if any(self.has_work(s) for s in self.stages() if s < st):   # picked in an earlier stage
+                return True
             waiting = states.count("designed")
-            if not waiting or self.no_wait:
+            if not waiting or self.no_wait or not wait:
                 return False
             if not said:
                 print(f"\nWaiting for you: {waiting} voice(s) to approve. Their lines are recorded as soon as "
@@ -1015,7 +1027,9 @@ class Renderer:
                 print(f"\n{n} voice(s) are waiting for your approval: the Approve tab of the control page "
                       f"(gui.bat), or {page}. Approved voices are recorded meanwhile.", flush=True)
             self.render(st)
-            if not self.wait_for_picks(st):
+            # Waits for picks only where there is nothing to go on to: a "record these first" group and every
+            # stage but the last go on to the rest, and come back for a voice when it is picked
+            if not self.wait_for_picks(st, wait=not self.focus and st == self.stages()[-1]):
                 break
         lines = self.stage_lines(st)
         left = [l for l in lines if not self._done(l) and not self._failed(l)]
@@ -1027,8 +1041,24 @@ class Renderer:
             print(f"{nc} clip(s) never matched their words perfectly; they are listed in {cl}.")
         if self.focus:
             print(f"\n{FOCUS[self.focus][0]}: {len(lines) - len(left)} of {len(lines)} recorded"
-                  + (f", {len(left)} held by voices not approved yet." if left else ". Done: Start carries on with the rest."))
-            return
+                  + (f", {len(left)} held by voices not approved yet" if left else "")
+                  + (". Carrying on with the rest." if not self.no_wait else "."), flush=True)
+            if self.no_wait:
+                return
+            if any(self.has_work(s) for s in self.stages() if s != st):   # the group's lines in another stage
+                return self.go()
+            self.focus = ""
+            return self.go()
+        if st != self.stages()[-1]:
+            if left:
+                print(f"\nStage {st}: {len(left)} line(s) held by voices not approved or without voice facts yet; "
+                      f"they are recorded when they can be.")
+            if len(left) < len(lines):
+                self.pack(st)
+            else:
+                self.state.put(f"packed_{st}", time.time())
+            print(f"Carrying on with stage {self.stage_now()}.", flush=True)
+            return self.go()
         if left:
             blocked = {self.voice_state(self.voices[l['voice']]) for l in left}
             why = {"designed": "voices waiting for approval", "waiting": "voices still waiting for voice facts",

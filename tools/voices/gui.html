@@ -280,11 +280,11 @@ async function refresh() {
   for (const f of S.focus || []) {
     const pct = f.lines ? Math.floor(100 * f.done / f.lines) : 0, v = f.voices, running = j.running && j.name === "focus-" + f.key;
     fb.append(el("div", {class: "card"},
-      el("h2", {text: f.about}, el("span", {class: "tag", text: f.done >= f.lines ? "all recorded" : running ? "recording these first" : "can go first"})),
+      el("h2", {text: f.about}, el("span", {class: "tag", text: f.done >= f.lines ? "all recorded" : running && f.done < f.lines ? "recording these first" : "can go first"})),
       el("div", {class: "bar"}, el("i", {style: `width:${pct}%`})),
       el("div", {text: `${f.done.toLocaleString()} of ${f.lines.toLocaleString()} lines (${pct}%)`}),
       el("div", {class: "dim", text: `Their voices: ${v.approved || 0} approved, ${v.designed || 0} waiting for you on Approve, ${v.new || 0} to design` + (v.waiting ? `, ${v.waiting} waiting for voice facts` : "") + "."}),
-      el("p", {class: "dim", style: "margin:.4em 0", text: "Records only these, before the rest of the stage: it designs just the voices that speak them, waits for your picks, and stops when they're done. Start then carries on with everything else."}),
+      el("p", {class: "dim", style: "margin:.4em 0", text: "Records these first: it designs just the voices that speak them and records their lines, then carries straight on with everything else. A voice waiting for your pick doesn't hold it up: its lines are recorded once you pick it."}),
       el("div", {class: "row"},
         el("button", {class: "b go", text: "Record these first", disabled: busy || f.done >= f.lines ? "" : null, onclick: () => act("start", {job: "focus-" + f.key})}),
         el("button", {class: "b", text: "Pack these for the game", disabled: busy || !f.done ? "" : null, onclick: () => act("pack-focus", {focus: f.key})}))));
