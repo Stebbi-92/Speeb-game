@@ -43,6 +43,9 @@ var sit := 0.0             ## 0 standing, 1 sat on the ground (a smoke break): t
 var arms_forward := true   ## holding something before them
 var hold := false          ## both hands on a gun, at GRIP and FORE
 var aim := 0.0             ## how far the gun is raised or lowered, in radians
+var hands_at := []         ## where both hands go instead, in the figure's own frame ([left, right]): to a wound (see tend)
+var _hands_k := 0.0
+var _hands_was := []
 var bends := false         ## legs that bend at the knee and ankle, so it may crouch (set before it is built: a friend's)
 var crouch := 0.0          ## 0 standing, 1 crouched: the owner lowers and leans the body; the legs bend to keep the feet down
 var ground: Node3D         ## crouched, the node whose level (y = 0) is the ground under the feet
@@ -661,6 +664,7 @@ func _process(delta: float) -> void:
 		if not hold:
 			for i in _arms.size():
 				_arms[i].rotation = Vector3(-0.75 * k, 0, (0.18 if i == 0 else -0.18) * k)
+			_reach_hands(delta)
 		return
 	if seated:
 		s = 0.0
@@ -678,6 +682,7 @@ func _process(delta: float) -> void:
 			if _skirt:
 				_skirt.basis = Basis()
 	if hold:
+		_hands_k = 0.0
 		var pts := [fore_at, grip_at]
 		for i in 2:
 			var sh: Node3D = _arms[i]
@@ -690,6 +695,11 @@ func _process(delta: float) -> void:
 	for sh in _arms:
 		if (sh as Node3D).scale != Vector3.ONE:
 			(sh as Node3D).scale = Vector3.ONE
+	if not hands_at.is_empty() or _hands_k > 0.0:
+		for sh in _arms:
+			(sh as Node3D).rotation = Vector3.ZERO
+		_reach_hands(delta)
+		return
 	# At their work (WDayBook.ACTS): the arms play the act while they stand, and give it up to walk or talk
 	var doing := act if stride < 0.3 and talk_t <= 0.0 else ""
 	if doing != _prop_act:
@@ -717,6 +727,42 @@ func _process(delta: float) -> void:
 	_arms[1].rotation.x = fwd + s * (0.15 if arms_forward else 0.6)
 	_arms[0].rotation.z = -0.35 if arms_forward else 0.05
 	_arms[1].rotation.z = 0.15 if arms_forward else -0.05
+
+
+## Both hands to hands_at, eased there and back from wherever the arms are now.
+func _reach_hands(delta: float) -> void:
+	if not hands_at.is_empty():
+		_hands_was = hands_at
+	_hands_k = move_toward(_hands_k, 0.0 if hands_at.is_empty() else 1.0, delta * 4.0)
+	if _hands_k <= 0.0 or _hands_was.size() < 2:
+		return
+	if is_instance_valid(_held_node):
+		_held_node.visible = hands_at.is_empty()   # (what they carried is let go of, for that)
+	for i in mini(2, _arms.size()):
+		var sh: Node3D = _arms[i]
+		var to: Vector3 = _hands_was[i] - sh.position
+		var q := Quaternion(Vector3.DOWN, to.normalized())
+		var e := smoothstep(0.0, 1.0, _hands_k)
+		sh.basis = Basis(sh.basis.get_rotation_quaternion().slerp(q, e)) * Basis.from_scale(Vector3(1, lerpf(1.0, clampf(to.length() / 0.58, 0.6, 1.25), e), 1))
+
+
+## Where the hands go for a wound: to a leg, an arm, the belly, the chest, the head, or someone "other" before them. low:
+## the legs are drawn up under them (sat or crouched), so a leg's wound is nearer. t moves them, tending.
+static func hands_for(what: String, low: bool, t := 0.0) -> Array:
+	var m := Vector3(0.035 * cos(t), 0.03 * sin(t), 0.0) if t > 0.0 else Vector3.ZERO
+	match what:
+		"leg":
+			var p := Vector3(0.12, 1.02, 0.36) if low else Vector3(0.12, 0.9, 0.2)
+			return [p + Vector3(-0.07, 0.03, 0.0) - m, p + Vector3(0.04, -0.03, 0.03) + m]
+		"arm":
+			return [Vector3(0.2, 1.24, 0.16) + m, Vector3(0.27, 0.95, 0.12)]   # the one hand to the other arm, which hangs
+		"chest":
+			return [Vector3(-0.03, 1.27, 0.2) - m, Vector3(0.06, 1.23, 0.21) + m]
+		"head":
+			return [Vector3(-0.1, 1.6, 0.14) - m, Vector3(0.12, 1.66, 0.1) + m]
+		"other":
+			return [Vector3(-0.09, 1.0, 0.44) - m, Vector3(0.09, 1.0, 0.44) + m]
+	return [Vector3(-0.06, 1.04, 0.2) - m, Vector3(0.06, 1.0, 0.21) + m]   # the belly
 
 
 ## The legs crouched: each ankle is put where its foot stands (or steps, walking), and the hip and

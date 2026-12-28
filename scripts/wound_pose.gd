@@ -146,6 +146,121 @@ static func pose(f: SculptForm) -> void:
 		var was: Transform3D = glob[gi]
 		glob[gi] = Transform3D(Basis(was.basis.get_rotation_quaternion().slerp(flat.basis.get_rotation_quaternion(), back)), was.origin.lerp(flat.origin, back))
 		loc[gi] = (glob[d.parent[gi]] as Transform3D).affine_inverse() * glob[gi]
+	if f.disarmed and two and d.get("arms", []).size() >= 2 and back <= 0.0:
+		# nothing in its hands: one swings, the other is held to its side where it was hurt
+		var ct: Transform3D = glob[names.find("chest")]
+		for i in 2:
+			var ar: Dictionary = d.arms[i]
+			var s := signf((d.rest_g[ar.idx[0]] as Vector3).x)
+			if s == side:
+				SculptForm._reach(d, ar.idx, ct * (Vector3(s * 0.12, -0.26, 0.15) * hip), Vector3(s, -0.3, -0.6), Vector3.INF, loc, glob)
+			else:
+				var go := 0.0 if f.gait == "stand" else 0.22 * sin(a)
+				_ease(d, ar.idx[0], Vector3(s * 0.14, -1.0, go), 1.0, loc, glob)
+				_ease(d, ar.idx[1], Vector3(s * 0.04, -1.0, 0.18 + go), 1.0, loc, glob)
+				_ease(d, ar.idx[2], Vector3(0, -1.0, 0.12 + go), 1.0, loc, glob)
+	if f.care_k > 0.0 and two and d.get("arms", []).size() >= 2:
+		_care(f, a)
+
+
+## What people do for a wound (SculptForm.care; bible, Gameplay 16, "Under fire"): down on one knee, a strap drawn round
+## one's own leg or arm and its stick turned; a dressing pressed to one's own body; the same for a friend who lies
+## before one; and a friend hauled backward by the collar, bent low.
+const TIE_LEG := 1
+const TIE_ARM := 2
+const PRESS := 3
+const TEND := 4
+const DRAG := 5
+## and what a body does by itself, on its feet: both hands to an opened throat, or doubled over what tears at its belly
+const THROAT := 6
+const BELLY := 7
+const UP := 8        ## getting up: on one knee, a hand to where it hurts (Limp.rise)
+
+static func _care(f: SculptForm, a: float) -> void:
+	var d := f._d
+	var loc := f._loc
+	var glob := f._glob
+	var names: Array = d.names
+	var what := f.care_now
+	var k := smoothstep(0.0, 1.0, f.care_k)
+	var legs: Array = d.legs
+	var hip: float = d.rest_g[legs[0].idx[0]].y
+	var side := f.wound_side
+	var L1: float = legs[0]["len"][0]
+	var L2: float = legs[0]["len"][1]
+	var t := Time.get_ticks_msec() * 0.001 + f._off * 7.0
+	var hip_y: float = (glob[legs[0].idx[0]] as Transform3D).origin.y
+	var down := hip * 0.1 if what == DRAG else 0.12 * hip if what == BELLY else 0.05 * hip if what == THROAT else maxf(hip_y - (L1 + 0.07 * hip), 0.0)
+	var pitch: float = {TIE_LEG: 0.3, TIE_ARM: 0.12, PRESS: 0.2, TEND: 0.62, DRAG: 0.66, THROAT: 0.35, BELLY: 0.85}.get(what, 0.2)
+	var tug := 0.0
+	if what == DRAG:
+		tug = maxf(0.0, sin(a * 2.0)) * 0.12   # it heaves with each step
+	var root: Transform3D = loc[0]
+	loc[0] = Transform3D(Basis(Vector3.RIGHT, pitch * 0.35 * k) * root.basis, root.origin - Vector3(0, down * k, 0))
+	_turn(names, loc, "spine", Vector3((pitch * 0.55 - tug) * k, 0, 0))
+	_turn(names, loc, "chest", Vector3(pitch * 0.3 * k, 0, 0))
+	_turn(names, loc, "head", Vector3((0.25 if what != DRAG else -0.5) * k, 0, 0))   # (one who drags looks up, to where the shots come from)
+	for i in loc.size():
+		var p: int = d.parent[i]
+		glob[i] = (glob[p] * loc[i]) if p >= 0 else loc[i]
+	for li in legs.size():
+		var l: Dictionary = legs[li]
+		if f.toes.size() <= li:
+			break
+		var toe: Vector3 = f.toes[li][0]
+		var ankle := toe + (l.up as Vector3)
+		if what < DRAG or what == UP:
+			var h: Vector3 = glob[l.idx[0]].origin
+			var g := f._ground(Vector3(h.x, 0, h.z))
+			if signf(float(l.home.x)) == side:   # the hurt one is set before it, the other knee goes to the ground
+				ankle = ankle.lerp(Vector3(h.x + side * 0.03, float((l.up as Vector3).y) + float(l.end.y) + g, h.z + L1 * 0.8), k)
+				toe = ankle - (l.up as Vector3)
+			else:
+				ankle = ankle.lerp(Vector3(h.x, 0.08 * hip + g, h.z - L2 * 0.93), k)
+				toe = toe.lerp(ankle + Vector3(0, -0.07, -0.05) * hip, k)
+		SculptForm._reach(d, l.idx, ankle, l.pole, toe, loc, glob)
+	var chest: Transform3D = glob[names.find("chest")]
+	var gi := names.find("gun")
+	var armed := gi >= 0 and not f.stowed and not f.disarmed
+	for i in 2:
+		var ar: Dictionary = d.arms[i]
+		var s := signf((d.rest_g[ar.idx[0]] as Vector3).x)
+		var to := Vector3.INF
+		var turn := Vector3(cos(t * 5.0), 0.25, sin(t * 5.0)) * 0.045 * hip   # the stick, round and round
+		match what:
+			TIE_LEG:
+				var bad: Dictionary = legs[0] if signf(float(legs[0].home.x)) == side else legs[1]
+				var at: Vector3 = (glob[bad.idx[0]].origin as Vector3).lerp(glob[bad.idx[1]].origin, 0.5) + Vector3(0, 0.1 * hip, 0)
+				to = at + turn if s != side else at + Vector3(side * 0.09 * hip, -0.05 * hip, 0)
+			TIE_ARM:
+				var bad: Dictionary = d.arms[0] if signf((d.rest_g[d.arms[0].idx[0]] as Vector3).x) == side else d.arms[1]
+				if s != side:
+					to = (glob[bad.idx[0]].origin as Vector3).lerp(glob[bad.idx[1]].origin, 0.6) + Vector3(-side * 0.03, 0, 0.09) * hip + turn
+				else:
+					to = glob[ar.idx[0]].origin + Vector3(s * 0.12, -0.3, 0.32) * hip
+			PRESS, UP:
+				to = chest * Vector3(s * 0.035 * hip + side * 0.05 * hip, (-0.12 - 0.05 * s) * hip, (0.2 + 0.012 * sin(t * 4.0)) * hip)
+			TEND:
+				to = Vector3(s * 0.09 * hip, (0.24 + 0.03 * sin(t * 6.0 + (PI if s > 0.0 else 0.0))) * hip, 0.55 * hip)
+			DRAG:
+				to = Vector3(s * 0.09 * hip, (0.46 + tug) * hip, 0.5 * hip)
+			THROAT:
+				to = glob[names.find("neck")] * (Vector3(s * 0.05, 0.03 - 0.03 * s, 0.1 + 0.006 * sin(t * 13.0)) * hip)
+			BELLY:
+				to = chest * (Vector3(s * 0.07, -0.26 - 0.04 * s, 0.17) * hip)
+		if i == 1 and armed and what >= THROAT:   # what it carries hangs from that hand, forgotten
+			to = (glob[ar.idx[0]].origin as Vector3) + Vector3(s * 0.16, -0.62, 0.16) * hip
+		var hand: Vector3 = glob[ar.idx[2]].origin
+		SculptForm._reach(d, ar.idx, hand.lerp(to, k), Vector3(s, -0.5, -0.5), Vector3.INF, loc, glob)
+	if armed:
+		# both its hands are wanted: what it carries hangs down its back
+		var slung := chest * Transform3D(Basis.from_euler(Vector3(PI * 0.5, 0.0, 0.0)) * Basis(Vector3.UP, 0.5), Vector3(0.02, -0.12, -0.21) * hip)
+		if what >= THROAT:
+			var h: Transform3D = glob[d.arms[1].idx[2]]
+			slung = Transform3D(Basis.from_euler(Vector3(1.15, 0.15, 0.0)), h * Vector3(0, -0.07 * hip, 0))
+		var was: Transform3D = glob[gi]
+		glob[gi] = Transform3D(Basis(was.basis.get_rotation_quaternion().slerp(slung.basis.get_rotation_quaternion(), k)), was.origin.lerp(slung.origin, k))
+		loc[gi] = (glob[d.parent[gi]] as Transform3D).affine_inverse() * glob[gi]
 
 
 static func _turn(names: Array, loc: Array, n: String, r: Vector3) -> void:

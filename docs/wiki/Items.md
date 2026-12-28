@@ -109,6 +109,7 @@ Everything that can be carried in the Ashen Waste. Worth is in salt, the coin of
 |---|---|---|---|
 | **Pick** | 1 | 25 | Stone and salt come away twice as fast. |
 | **Hatchet** | 1 | 20 | Deadwood comes away twice as fast. |
+| **Mallet** | 1 | 15 | A wooden maul with an iron band. Mending what you have built costs half as much while you carry it. |
 | **Ash-Radio** | 1 | 40 | Carried, it picks up the waste's broadcasts: who is in trouble out there, and what the night will bring. |
 | **Pry Bar** | 1 | 30 | Opens what was sealed: iron chests and vault doors. |
 
