@@ -848,7 +848,7 @@ func stable(k: String) -> String:
 	if m.global_position.distance_to(w.gpos(WPlaces.spos(k))) > WPlaces.SETTLEMENTS[k].radius + 40.0:
 		return "\"Your cat is not here. Whistle it in first.\""
 	m.hp = m.HP_MAX
-	m.breath = m.BREATH_MAX
+	m.breath = m.breath_top() if m.has_method("breath_top") else m.BREATH_MAX
 	m.winded = false
 	if "fed_to" in m:
 		m.fed_to = maxf(float(m.fed_to), w.world_hours() + 24.0)

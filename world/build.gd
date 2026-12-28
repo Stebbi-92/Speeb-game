@@ -51,6 +51,11 @@ const TRIP_BURN := 20.0
 const TRIP_AGAIN := 60.0
 ## A cat within this reach of its basket is at its basket (WCat)
 const BASKET_NEAR := 3.0
+## A cat set in a wheel stands this near its middle (WCat): further off, it has stepped out
+const WHEEL_NEAR := 0.8
+## The cat wheel's drum: its radius, and the height of its axle
+const WHEEL_R := 1.5
+const WHEEL_AXLE := 1.68
 var _trip_t := {}     ## tripwire piece -> seconds until it may go off again
 ## Mending (0.50): mending a piece from nothing to whole costs this share of its makings (and of its step's, if
 ## built up), in proportion to the harm; a Mallet in the pack halves it.
@@ -1336,6 +1341,8 @@ func _w_piece(pid: int, k: String, p: Vector3, yaw: float, hp: float, sty := "ca
 			w.personal_interactable(body, "Read the ledger", func(): w.ui.open_ledger())
 		"cat_basket":
 			w.personal_interactable(body, "Send your cat to its basket", func(): w.cat_to_basket(pid))
+		"cat_wheel":
+			w.personal_interactable(body, "Set your cat running in the wheel", func(): w.cat_to_wheel(pid))
 		"long_table":
 			w.personal_interactable(body, "Sit down at the long table", func(): w.long_table(pid))
 		"oil_trench":
@@ -1770,6 +1777,41 @@ func _make_piece(k: String, is_ghost: bool, tier := 0, footing := true, sty := "
 			_cyl(n, 0.55, 0.28, Vector3(0, 0.14, 0), m.thatch, is_ghost)
 			_cyl(n, 0.48, 0.05, Vector3(0, 0.24, 0), m.cloth, is_ghost)
 			_part(n, body, Vector3(1.1, 0.3, 1.1), Vector3(0, 0.15, 0), null, false)
+		"cat_wheel":
+			# A great slatted drum on its axle between two timber A-frames, spoked on one side and open on
+			# the other for the cat to step in; the drum turns as the cat runs (WCat._wheel turns "wheel")
+			_part(n, body, Vector3(2.3, 0.12, 0.5), Vector3(0, 0.06, -1.1), m.darkwood, is_ghost)
+			_part(n, body, Vector3(2.3, 0.12, 0.5), Vector3(0, 0.06, 1.1), m.darkwood, is_ghost)
+			for x in [-0.95, 0.95]:
+				for z in [-1.0, 1.0]:
+					var leg := _part(n, body if z < 0.0 else null, Vector3(0.14, 1.98, 0.14), Vector3(x, 0.84, z * 0.5), m.wood, is_ghost)
+					if leg:
+						leg.rotation.x = -z * 0.54
+				_part(n, null, Vector3(0.2, 0.22, 0.22), Vector3(x, WHEEL_AXLE, 0), m.darkwood, is_ghost)
+			_part(n, null, Vector3(1.9, 0.09, 0.09), Vector3(0, WHEEL_AXLE, 0), m.iron, is_ghost)
+			var drum := Node3D.new()
+			drum.position = Vector3(0, WHEEL_AXLE, 0)
+			n.add_child(drum)
+			n.set_meta("wheel", drum)
+			var slats := 20
+			for i in slats:
+				var a := TAU * i / slats
+				var at := Vector3(0, -cos(a), -sin(a)) * WHEEL_R   # (round with its turn: each slat lies along the rim)
+				var arc := TAU * WHEEL_R / slats
+				# the slats the cat runs on, and the two rims that hold them
+				var sl := _part(drum, null, Vector3(1.5, 0.05, arc * 0.62), at, m.wood, is_ghost)
+				if sl:
+					sl.rotation.x = a
+				for x in [-0.74, 0.74]:
+					var rim := _part(drum, null, Vector3(0.07, 0.1, arc * 1.04), at * 1.02 + Vector3(x, 0, 0), m.darkwood, is_ghost)
+					if rim:
+						rim.rotation.x = a
+			for i in 3:
+				var a := PI * i / 3.0
+				var sp := _part(drum, null, Vector3(0.06, WHEEL_R * 2.0, 0.07), Vector3(0.74, 0, 0), m.iron, is_ghost)
+				if sp:
+					sp.rotation.x = a
+			_cyl(drum, 0.16, 0.12, Vector3(0.74, 0, 0), m.iron, is_ghost).rotation.z = PI / 2.0
 		"sentry":
 			# an iron post on a stone foot; a turning head of iron with a short barrel and a wound spring-drum
 			_part(n, body, Vector3(0.9, 0.3, 0.9), Vector3(0, 0.15, 0), m.stone, is_ghost)

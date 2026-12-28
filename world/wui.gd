@@ -6620,6 +6620,10 @@ func _draw_cat() -> void:
 	_body.add_child(top)
 	_close_and_rule(top)
 	_stat(_body, "Health", "%d / %d" % [int(c.hp), int(WCat.HP_MAX)], clampf(c.hp / WCat.HP_MAX, 0.02, 1.0))
+	if not c.young():
+		# Its breath, deepened by running in a Cat Wheel (to half again what it was born with)
+		_stat(_body, "Breath", "%d / %d" % [roundi(c.breath_top()), roundi(WCat.BREATH_MAX + WCat.FIT_MAX)],
+			clampf(c.breath_top() / (WCat.BREATH_MAX + WCat.FIT_MAX), 0.02, 1.0))
 	if c.young():
 		_body.add_child(_wrap("A kit. It follows you, and grows. In %d days it will be big enough to ride; then ride it, and your other cat waits where you leave it." % ceili((WCat.KIT_GROW_H - (w.world_hours() - c.born)) / 24.0), 16, DIM))
 		return

@@ -584,7 +584,7 @@ func _stamina_tick(delta: float, running: bool) -> void:
 		winded = false
 	if Game.main and Game.main.hud:
 		if mount:
-			Game.main.hud.set_stamina(mount.breath / mount.BREATH_MAX, true, mount.winded)   # the cat's breath while riding
+			Game.main.hud.set_stamina(mount.breath / (mount.breath_top() if mount.has_method("breath_top") else mount.BREATH_MAX), true, mount.winded)   # the cat's breath while riding
 		else:
 			Game.main.hud.set_stamina(stamina / stamina_max, true, winded)
 

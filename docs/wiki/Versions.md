@@ -4,6 +4,7 @@ Brelm is in alpha. Each version is on the [Releases page](https://github.com/Ste
 
 ## Next version
 
+- **Cat Wheel:** a new Home piece at the second fire (12 Deadwood, 2 Bar Iron, 2 Hide). Set your cat running in it: a fed cat runs until winded, rests, and runs again, and each hour of the world it runs adds 2.5 to its breath for good, up to 150 (from 100). Its breath shows on its screen, and the sprint gauge reads its whole breath. A hungry cat only sits in it; whistle or ride to take it out. Older saves load with an untrained cat.
 - **Nothing comes up in your base, by any way:** 0.50 kept the night's rises out of a base, but foes still got in other ways: those set down by name (a ruin's guards, a named one, a pack's fellows, a husk's halves, a brood, a saucer's mites), those that come up beside or behind you (phasers, burrowers, the Long Watcher), and any foe your walls kept out, which after ten seconds was drawn in to stand right by you. Now every one of them comes up past the base's edge and must walk in, and one your walls keep out stays out.
 - **No more foes at your back when you turn to fight:** a foe that lost sight of you for ten seconds (behind a rise or a rock, as pursuers often are) was put down ten paces behind whichever way you faced. Now it comes back on its own side of you, at least 25 paces off, where you see it coming.
 - **Fewer loot bags:** a kill leaves one bag at most (it could leave four), and the bags of one fight go into one bag. Bags lying about a base, where someone is always near, now blow away after a few days like any other.

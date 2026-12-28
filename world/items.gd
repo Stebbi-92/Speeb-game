@@ -485,6 +485,7 @@ const PIECES := {
 	"watchtower": {"name": "Watchtower", "group": "Defence", "cost": {"wood": 20, "stone": 6, "scrap": 2}, "hp": 700.0, "text": "A lookout on stilts. Foes within 60 paces of it show through walls to anyone near its foot."},
 	"ledger_board": {"name": "Ledger Board", "group": "Home", "cost": {"wood": 4, "cloth": 2}, "hp": 120.0, "text": "A board with the day's tally pinned to it: what your settlers brought at dawn, what they were paid, what was mended, and what they still want."},
 	"cat_basket": {"name": "Cat Basket", "group": "Home", "cost": {"wood": 4, "cloth": 3, "hide": 1}, "hp": 100.0, "text": "A low basket lined with cloth. Send your cat to it: a cat at its basket mends from its hurts, gets its breath back twice as fast, and is over a fall in half the time."},
+	"cat_wheel": {"name": "Cat Wheel", "group": "Home", "cost": {"wood": 12, "bar_iron": 2, "hide": 2}, "hp": 220.0, "text": "A great slatted wheel on a timber frame, for a cat to run in. Set your cat running in it: a fed cat runs until it is winded, rests, and runs again, and the running gives it a deeper breath for good, up to half again what it had. A hungry cat will only sit in it."},
 	"keepsake_shelf": {"name": "Keepsake Shelf", "group": "Home", "cost": {"wood": 10, "stone": 4, "cloth": 2}, "hp": 260.0, "text": "Lay your named finds here, where the fellowship can see them: the Round's, each far land's, the Bell-Wound's. Every shelf shows every find laid. A whole set laid out pays once, to all."},
 	"banner": {"name": "Fellowship Banner", "group": "Home", "cost": {"cloth": 6, "wood": 4, "red_iron": 1}, "hp": 120.0, "text": "Wanderers see it from far off: at dawn a settler is likelier to come to a fire within 40 paces. Makes a place snug."},
 	"barricade": {"name": "Iron-bound Barricade", "group": "Defence", "cost": {"wood": 8, "red_iron": 3, "scrap": 2}, "hp": 1100.0, "text": "Stakes bound in red iron, on a floor's edge. Tougher than a palisade, and it cuts what presses on it."},
@@ -515,7 +516,7 @@ const PIECES := {
 }
 const PIECE_ORDER := ["campfire", "cookpot", "torch", "bedroll", "tent", "chest", "barrel", "strongbox", "post_box", "bench", "armoury", "anvil", "furnace", "planter", "rack", "coop", "featherbed", "portal", "lamp", "brazier", "lamppost", "shrine", "trophy_hall", "well", "smokehouse", "watch_fire",
 	"floor", "wall", "window", "doorway", "door", "roof", "stairs", "stonewall", "spikes", "palisade", "barricade", "watchtower", "tripwire", "oil_trench", "sentry",
-	"bed", "table", "chair", "shelf", "stove", "rug", "floorlamp", "keepsake_shelf", "banner", "ledger_board", "cat_basket", "long_table", "lens_lamp", "dome_barricade", "far_hearth", "pelt_bed",
+	"bed", "table", "chair", "shelf", "stove", "rug", "floorlamp", "keepsake_shelf", "banner", "ledger_board", "cat_basket", "cat_wheel", "long_table", "lens_lamp", "dome_barricade", "far_hearth", "pelt_bed",
 	"slope", "gable", "half_wall", "railing", "pillar", "iron_fence", "gate",
 	"candles", "paw_stone", "lantern", "chimney", "bell", "gargoyle", "fountain", "awning"]
 const GROUPS := ["Camp", "Frame", "Home", "Fittings", "Defence"]
