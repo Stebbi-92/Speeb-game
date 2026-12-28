@@ -2057,6 +2057,185 @@ func debug_nerve() -> void:
 	get_tree().quit()
 
 
+## Testing aid: what people do for their wounded (FoeCare). One whose limb bleeds him out gets to cover and ties it off
+## himself; nobody goes out to a fallen man while the shooting lasts, and one friend does in a lull: hauls him off, binds
+## him, and he leaves the fight; a band that has lost half breaks; one of a raid does none of it.
+func debug_undercare() -> void:
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	clock = 12.0
+	player.max_health = 1000000.0
+	player.health = 1000000.0
+	Engine.time_scale = 2.0
+	var at := _care_ground()
+	var band := func(kinds: Array) -> Array:
+		var made := []
+		for i in kinds.size():
+			var q := at + Vector3(i * 2.2 - 3.0, 0, (i % 2) * 2.0)
+			made.append(spawn_at(kinds[i], Vector3(q.x, gpos(Vector2(q.x, q.z)).y + 1.0, q.z)))
+		WHearthless._bind(made, WHearthless._new_band(), "wait")
+		for e in made:
+			e.mind = "hunt"
+			e.max_hp = 4000.0
+			e.hp = 4000.0
+		return made
+	var clear := func(made: Array) -> void:
+		for e in made:
+			if is_instance_valid(e):
+				e.free()
+	# his own wound, alone
+	FoeCare.counts.clear()
+	var a: Array = band.call(["hl_rifle"])
+	await get_tree().create_timer(0.4).timeout
+	a[0].body.open("artery")
+	FoeCare.under_fire(a[0])   # (under fire or not, this one does not wait)
+	var posed := false
+	var t := 0.0
+	while t < 16.0 and a[0].body.bleeds_from("artery") and a[0].is_alive():
+		await get_tree().create_timer(0.2).timeout
+		t += 0.2
+		posed = posed or a[0]._care_pose == WoundPose.TIE_LEG
+	print("UNDERCARE self tied=%s posed=%s alive=%s left=%s" % [not a[0].body.bleeds_from("artery"), posed, a[0].is_alive(), a[0].body.blood > 0.7])
+	# struck at it, he stops
+	a[0].body.open("artery")
+	t = 0.0
+	while t < 8.0 and a[0]._care_pose == 0:
+		await get_tree().create_timer(0.1).timeout
+		t += 0.1
+	a[0].hurt(4.0, Vector3.FORWARD)
+	print("UNDERCARE struck stops=%s" % [a[0]._care.state == "" and a[0]._care_pose == 0])
+	clear.call(a)
+	# a friend, not before the shooting stops
+	a = band.call(["hl_rifle", "hl_rifle", "hl_pistol"])
+	await get_tree().create_timer(0.4).timeout
+	a[0].body.blood = 0.59
+	a[0].body.open("gut")
+	var early := false
+	for i in 20:
+		FoeCare.under_fire(a[1])
+		await get_tree().create_timer(0.2).timeout
+		early = early or a.any(func(e): return e._care != null and e._care.state in ["go", "drag", "bind"])
+	var down: bool = a[0].is_down() and a[0].wound_kind() == "belly"
+	var from: Vector3 = a[0].global_position
+	var most := 0
+	var seen := {}
+	var far := 0.0
+	var trail := 0.0
+	t = 0.0
+	while t < 50.0 and is_instance_valid(a[0]) and a[0].is_alive() and a[0].is_down():
+		await get_tree().create_timer(0.1).timeout
+		t += 0.1
+		var at_it := 0
+		for e in a:
+			if e._care and e._care.state in ["go", "drag", "bind"]:
+				at_it += 1
+				seen[e._care.state] = true
+		most = maxi(most, at_it)
+		far = a[0].global_position.distance_to(from)
+		if a[0]._limp and is_instance_valid(a[0]._limp) and far > 0.8:
+			trail = maxf(trail, Vector2(a[0]._limp.head_at().x - a[0].global_position.x, a[0]._limp.head_at().z - a[0].global_position.z).length())
+	await get_tree().create_timer(1.5).timeout
+	print("UNDERCARE friend early=%s down=%s went=%s bound=%s one=%s up=%s leaves=%s" % [early, down, seen.has("go"), int(FoeCare.counts.get("bound", 0)) == 1, most == 1, not a[0].is_down(), a[0].gives_up()])
+	print("UNDERCARE hauled %.1f m, body within %.2f m, %s in %.0f s" % [far, trail, seen.keys(), t])
+	clear.call(a)
+	# half of them gone, the rest may break; and one of a raid never
+	a = band.call(["hl_rifle", "hl_pistol", "hl_shot", "hl_knife"])
+	await get_tree().create_timer(0.3).timeout
+	var n0 := a.filter(func(e): return e.gives_up()).size()
+	a[0].die(true)
+	var n1 := [a[1], a[2], a[3]].filter(func(e): return e.gives_up()).size()
+	a[1].die(true)
+	for i in 30:
+		FoeCare.loss(a[2 + i % 2])
+	var ran: bool = a[2].gives_up() and a[3].gives_up()
+	var d0: float = a[3].global_position.distance_to(player.global_position)
+	await get_tree().create_timer(3.0).timeout
+	var off: bool = a[3].global_position.distance_to(player.global_position) > d0 + 4.0
+	a[3].global_position = player.global_position + (a[3].global_position - player.global_position).normalized() * (FoeCare.GONE + 5.0)
+	a[3].global_position.y = gpos(Vector2(a[3].global_position.x, a[3].global_position.z)).y + 1.0
+	await get_tree().create_timer(0.6).timeout
+	var gone: bool = not is_instance_valid(a[3]) or (not a[3].is_alive() and a[3].has_meta("beaten"))
+	if not gone:
+		print("(still there: %s, %.0f m off)" % [a[3]._care.state, a[3].global_position.distance_to(player.global_position)])
+	print("UNDERCARE nerve before=%d early=%d ran=%s off=%s gone=%s" % [n0, n1, ran, off, gone])
+	var r := spawn_at("hl_rifle", at + Vector3(0, 1, 0))
+	r.set_meta("raid", true)
+	await get_tree().create_timer(0.3).timeout
+	r.body.open("artery")
+	await get_tree().create_timer(2.0).timeout
+	print("UNDERCARE raid fights_on=%s" % [r._care == null or r._care.state == ""])
+	Engine.time_scale = 1.0
+	get_tree().quit()
+
+
+## Open level ground some way off, out of any town's or camp's bounds.
+func _care_ground(far := 26.0) -> Vector3:
+	for rr in [far, far + 8.0, far + 16.0]:
+		for i in 16:
+			var q: Vector3 = player.global_position + Vector3(cos(i * TAU / 16.0), 0, sin(i * TAU / 16.0)) * rr
+			if settlement_at(q, TOWN_SAFE + 4.0) == "" and base_at(q, 6.0) < 0 and absf(gpos(Vector2(q.x, q.z)).y - player.global_position.y) < 3.0:
+				return q
+	return player.global_position + Vector3(far, 0, 0)
+
+
+## Testing aid: a downed Hearthless can be bound by a pilgrim. He asks for it; the same key does it; he says his thanks,
+## leaves what he has, limps off, and counts for as much as one put down. Slain after, he is worth nothing.
+func debug_spare() -> void:
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	clock = 12.0
+	player.max_health = 1000000.0
+	player.health = 1000000.0
+	var q := _care_ground()
+	player.global_position = gpos(Vector2(q.x, q.z)) + Vector3(0, 0.5, 0)
+	await get_tree().create_timer(0.3).timeout
+	var e := spawn_at("hl_rifle", player.global_position + Vector3(1.8, 1.0, 0))
+	WHearthless._bind([e], WHearthless._new_band(), "wait")
+	await get_tree().create_timer(0.3).timeout
+	var before: String = e.wound_kind()
+	e.body.blood = 0.59
+	e.body.open("artery")
+	await get_tree().create_timer(2.0).timeout
+	var kind: String = e.wound_kind()
+	e._speak_t = 0.01
+	e._speak_wounds(0.1, e._carry, 0.01)
+	var asked: bool = not e.said_wounds.is_empty()
+	var cam: Camera3D = player.cam
+	cam.look_at(e.global_position + Vector3(0, -0.1, 0))
+	var seen: bool = wounds._wounded_ahead() == e
+	inv.add("tourniquet", 1)
+	var xp0: float = float(skills.level * 100000 + skills.xp)
+	var bags := satchels.size()
+	var t := 0.0
+	wounds._seen = e
+	wounds.begin("", true)
+	var label := str(wounds.doing.get("label", ""))
+	while t < 8.0 and not wounds.doing.is_empty():
+		await get_tree().create_timer(0.1).timeout
+		t += 0.1
+	await get_tree().create_timer(2.6).timeout
+	print("SPARE before='%s' kind=%s asked=%s seen=%s label='%s' used=%s" % [before, kind, asked, seen, label, inv.count("tourniquet") == 0])
+	print("SPARE up=%s spared=%s thanks=%s left=%d xp=%s flag=%d" % [not e.is_down() and e.is_alive(), e.has_meta("spared"), e.said_wounds[-1] in WVoices.wounded_lines(e.wound_voice(), "after"), satchels.size() - bags, float(skills.level * 100000 + skills.xp) > xp0, int(flags.get("hl_spared", 0))])
+	var d0: float = e.global_position.distance_to(player.global_position)
+	await get_tree().create_timer(5.0).timeout
+	var goes: bool = e.global_position.distance_to(player.global_position) > d0 + 1.5
+	var k0 := kills
+	e.die(true)
+	print("SPARE goes=%s worth_nothing=%s" % [goes, kills == k0])
+	# One past help is not offered
+	var c := spawn_at("hl_rifle", player.global_position + Vector3(1.8, 1.0, 0))
+	WHearthless._bind([c], WHearthless._new_band(), "wait")
+	await get_tree().create_timer(0.3).timeout
+	c.body.cut = true
+	await get_tree().create_timer(0.6).timeout
+	var u := spawn_at("unlit_gun", player.global_position + Vector3(-1.8, 1.0, 0))
+	await get_tree().create_timer(0.3).timeout
+	u.body.blood = 0.58
+	await get_tree().create_timer(0.6).timeout
+	print("SPARE past_help='%s' unlit='%s' down=%s" % [c.wound_kind(), u.wound_kind(), c.is_down() and u.is_down()])
+	get_tree().quit()
+
+
 ## Testing aid: a pilgrim learns a form's insides by striking them (FoeLore): each part once, told only the first time,
 ## kept in the save; every part of every kind has its line; and the pages draw.
 func debug_lore() -> void:

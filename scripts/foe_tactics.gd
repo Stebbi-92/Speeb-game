@@ -23,6 +23,7 @@ const TURNS := [0.55, -0.55, 1.1, -1.1, 1.65, -1.65]   ## headings tried round w
 const COVER_EVERY := 1.6     ## seconds between a gunman's looks for cover
 const COVER_NEAR := 3.0      ## cover is something solid this near the spot, between it and the prey
 const COVER_UP := 1.25       ## a spot is covered if the prey's chest cannot be seen from this high above its feet
+const COVER_LOW := 0.8       ## the same for one who kneels there to see to a wound (FoeCare)
 const COVER_RING := [4.5, 7.0]   ## how far from where it stands it looks for cover
 const PEEK_OUT := 1.4        ## how far aside it leans out of cover to shoot
 const RAYS_A_FRAME := 24     ## all foes together
@@ -278,8 +279,9 @@ func _cover_want(foe: Node3D, p: Node3D, speed: float, still_wanted: bool, delta
 
 
 ## The nearest spot a few steps off that something solid hides from the prey, that it can walk to, and from
-## which it is still within reach of a shot. INF when none is found (or the frame's rays are spent).
-func _find_cover(foe: Node3D, p: Node3D, fd: float, keep: float) -> Vector3:
+## which it is still within reach of a shot. up: how high its own head will be there (one who kneels needs less to
+## hide behind). INF when none is found (or the frame's rays are spent).
+func _find_cover(foe: Node3D, p: Node3D, fd: float, keep: float, up := COVER_UP) -> Vector3:
 	var feet := _feet(foe)
 	var chest: Vector3 = p.global_position + Vector3(0, 1.2, 0)
 	var away := feet - p.global_position
@@ -297,7 +299,7 @@ func _find_cover(foe: Node3D, p: Node3D, fd: float, keep: float) -> Vector3:
 		var to_p := Vector3(p.global_position.x - spot.x, 0, p.global_position.z - spot.z).length()
 		if to_p < 8.0 or to_p > keep + 18.0:
 			continue
-		var eye := spot + Vector3(0, COVER_UP, 0)
+		var eye := spot + Vector3(0, up, 0)
 		var seen = _ray(foe, eye, chest, skip)
 		if seen == null:
 			return Vector3.INF
@@ -364,7 +366,7 @@ func _close_want(foe: Node3D, p: Node3D, fd: float, fdir: Vector3, speed: float,
 ## One that fights close in a band with guns (a Hearthless knifeman): while the band's guns still stand it keeps
 ## back near them, out of the line; when none is left, it rushes in. Returns null to fight as any other.
 func hold_back(foe: Node3D, p: Node3D, fd: float, fdir: Vector3, speed: float, delta: float):
-	var band = foe.get_meta("band", null)
+	var band = foe.get_meta("band") if foe.has_meta("band") else null
 	if band == null:
 		return null
 	_allies_t -= delta
@@ -372,7 +374,7 @@ func hold_back(foe: Node3D, p: Node3D, fd: float, fdir: Vector3, speed: float, d
 		_allies_t = 1.0
 		_allies = 0
 		for e in foe.level.enemies:
-			if e != foe and is_instance_valid(e) and e.is_alive() and e.get_meta("band", null) == band and str(e.spec.get("role", "")) == "gun":
+			if e != foe and is_instance_valid(e) and e.is_alive() and e.has_meta("band") and e.get_meta("band") == band and str(e.spec.get("role", "")) == "gun":
 				_allies += 1
 	if _allies == 0:
 		if state != "rush":

@@ -15,6 +15,7 @@ A hard blow can leave a wound as well as take health. Small blows leave none, an
 - **What to carry.** A first aid kit holds twelve small things for wounds and fills itself. Bandages, tourniquets, splints and wax patches are made by hand. Ash-moss grows in ash. Healers sell all of it, and can set a bone at once.
 - **Friends.** Look at a hurt friend from within 3 metres and hold the same key. It takes a third less time than treating yourself. A fallen friend who is bleeding out can be stopped from bleeding before you raise them.
 - **Townsfolk.** In a raid the people of a town can be hurt, and they say where. Treat them with the same key. The town thinks better of you for it, for up to three people a night. You can never hurt them yourself.
+- **Bandits.** A Hearthless who is down and still bleeding can be treated too. He leaves what he carries and goes, and it counts as much as slaying him. You have less than a minute, and one shot through the neck or the heart is past help.
 - **After a fall** you may wake with a longer wound, such as cracked ribs, that lasts about 30 hours. A healer treats it.
 
 For what wounds do to foes, see [[Combat]].

@@ -10053,6 +10053,8 @@ func faith_for(e: LesserSpeeb) -> float:
 
 
 func on_enemy_slain(e: LesserSpeeb) -> void:
+	if e.has_meta("spared"):
+		return   # bound, and then slain: there is nothing in it for anyone
 	life_kill()
 	kills += 1
 	kill_spoken()
@@ -10950,6 +10952,47 @@ func _rq_treat(by: int, friend: int, code: String, item: String) -> void:
 		avatars[friend].hurts.erase(code)   # two who help at once: the second keeps their bandage
 	Net.call_peer(friend, "_w_treated", [by, code, item])
 	Net.call_peer(by, "_w_treat_ok", [item])
+
+
+## A pilgrim has bound a downed Hearthless (LesserSpeeb.treated): the host sees that they are there and he can be helped,
+## and says so to everyone. He says his thanks, such as they are, leaves what he carries, and goes. It counts for as much
+## as putting him down: with the town whose roads he was on, and for what it teaches.
+func _rq_foe_bind(by: int, nid: int) -> void:
+	if not Net.authority():
+		return
+	var e = foe_by_net(nid)
+	var at := _where(by)
+	if e == null or at == Vector3.INF or at.distance_to(e.global_position) > WWounds.REACH + 2.0 or not e.can_be_bound() or e.has_meta("spared"):
+		return
+	e.bound()
+	FoeCare.of(e).leave(e, "spared")
+	var rr := RandomNumberGenerator.new()
+	rr.randomize()
+	_rq_satchel(by, e.global_position + Vector3(0.7, 0, 0), Items.roll("corpse", 2, rr) + Items.roll("camp", 1, rr), false)
+	flags["hl_spared"] = int(flags.get("hl_spared", 0)) + 1
+	shared("_w_foe_bound", [nid, by, WVoices.wounded_line(e.wound_voice(), "after")])
+
+
+func _w_foe_bound(nid: int, by: int, line: String) -> void:
+	var e = foe_by_net(nid)
+	if e == null:
+		return
+	e.set_meta("spared", by)
+	get_tree().create_timer(1.6, false).timeout.connect(func():
+		if is_instance_valid(e) and e.is_alive():
+			e.say_wounded("after", line))
+	if by != Net.me():
+		return
+	award("kill", TIER_XP[clampi(tier_at(e.global_position), 1, TIER_XP.size()) - 1])
+	var near_town := town_roads.town_near(e.global_position, WTownRoads.SAFETY_REACH)
+	if near_town != "":
+		shared("_w_safety", [near_town, WTownRoads.SAFETY_KILL, Net.my_name()])
+	WPlaylog.note("Bound a %s" % str(e.spec.name))
+
+
+func foe_by_net(nid: int):
+	var e = foes.get(nid)
+	return e if is_instance_valid(e) and e.is_alive() else null
 
 
 ## Where one of the fellowship stands, as this machine knows it (INF when it does not).
@@ -13628,7 +13671,7 @@ func _track_band(at: Vector3, made: Array) -> void:
 	# Whether each one leaves the world put down (no health left) or only faded away far from everyone
 	for f in foes:
 		f.tree_exiting.connect(func():
-			if f.hp <= 0.0:
+			if f.hp <= 0.0 or f.has_meta("beaten"):
 				b.slain = int(b.slain) + 1)
 
 

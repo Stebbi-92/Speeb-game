@@ -63,6 +63,8 @@ static func _bind(foes: Array, band: int, how: String, roam := Vector3.ZERO) -> 
 			"roam":
 				f.set_meta("roam", roam)
 		out.append(f)
+	for f in out:
+		f.set_meta("band_n", out.size())   # (how many they were: FoeCare.loss)
 	return out
 
 
@@ -137,7 +139,7 @@ static func tick(w, step: float) -> void:
 			var alive: Array = (c.foes as Array).filter(func(f): return is_instance_valid(f) and f.is_alive())
 			if alive.is_empty():
 				camps.erase(id)
-				var down := (c.foes as Array).filter(func(f): return is_instance_valid(f) and f.hp <= 0.0).size()
+				var down := (c.foes as Array).filter(func(f): return is_instance_valid(f) and (f.hp <= 0.0 or f.has_meta("beaten"))).size()
 				if int(c.slain) + down > 0:
 					_cleared(w, ru)
 				continue
@@ -158,7 +160,7 @@ static func tick(w, step: float) -> void:
 				camps[id] = c
 				for f in made:
 					f.tree_exiting.connect(func():
-						if f.hp <= 0.0:
+						if f.hp <= 0.0 or f.has_meta("beaten"):
 							c.slain = int(c.slain) + 1)
 
 
@@ -167,4 +169,4 @@ static func _cleared(w, ru: Dictionary) -> void:
 	var rr := RandomNumberGenerator.new()
 	rr.randomize()
 	w.drop_for_each(ru.pos + Vector3(1.5, 0.5, 0), func(): return Items.roll("camp", 2, rr) + Items.roll("caravan", 2, rr))
-	w.shared("_w_note", ["The Hearthless at %s are dead. The camp is clear." % str(ru.get("name", "the camp"))])
+	w.shared("_w_note", ["The Hearthless at %s are gone. The camp is clear." % str(ru.get("name", "the camp"))])

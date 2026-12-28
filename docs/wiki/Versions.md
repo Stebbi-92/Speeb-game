@@ -13,6 +13,9 @@ Brelm is in alpha. Each version is on the [Releases page](https://github.com/Ste
 - **Rain by land:** rain soaks the ground and it dries after. The Ash Plains turn dark and slick as mud; the Rust Dunes drink it, barely darken and dry fast, and the rain there falls thin; the Dead Forest floor stays wet longest, and a low mist hangs between the trees while it does.
 - **People feel their wounds:** the Unlit and the Hearthless now fall back, keep to cover or run when they have lost much blood, when their breath fails or when an arm or a leg is ruined, and not only when the trunk is torn. How soon goes by "Enemy skill". Forms still keep coming.
 - **The Hearthless say where they are hurt,** each in one of four voices.
+- **Bandits see to their wounded** as people do under fire. One hit in an artery gets behind something, kneels and ties it off himself. If one goes down, his friends keep fighting. Only in a break in the shooting does one of them run out, drag him to cover by the collar and bind him, and he leaves the fight. Shoot, and the helper lets go and fights.
+- **Bandits lose heart:** when half a band is down, the rest may break and run for good. Those who run count toward clearing a camp or a road.
+- **Spare a downed bandit:** one who lies bleeding asks for help. Hold the key that treats a wound, and he gets up, leaves what he carries and goes. It counts as much as slaying him, for your skill and for the town's roads.
 - **A bestiary in the journal:** a page for each form you have slain or wounded. The first time you strike a part of its insides (a lung, an artery, the bile sac of a Bile Choir) the page writes down what that does.
 - **Wiki:** Combat explains where to aim, and a new page, Wound Care, covers your own wounds.
 

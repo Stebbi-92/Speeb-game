@@ -720,6 +720,10 @@ func _step() -> void:
 		if not _slack and (_props or form and form._d.legs.size() > 4):
 			for j in _limbs.size():
 				LN[_limbs[j]] = _limb_n[j] * 0.5   # (many legs would stand it up again like a table: theirs stay slack, and lie flat)
+	if _pull != Vector3.INF:
+		var c := _collar()
+		P[c] = P[c].move_toward(_pull, 0.06)
+		Q[c] = P[c]
 	for it in ITER:
 		for j in m:
 			var a := LA[j]
@@ -774,9 +778,9 @@ func _step() -> void:
 		for i in n:
 			stir = maxf(stir, P[i].distance_squared_to(_was[i])) if _was.size() == n else 1.0
 		_was = P.duplicate()
-		if stir < 0.000225 and t > fall_s:
+		if stir < 0.000225 and t > fall_s and _pull == Vector3.INF:
 			resting = true
-	if t > _tmax:
+	if t > _tmax and _pull == Vector3.INF:
 		resting = true
 
 
@@ -875,6 +879,40 @@ func _follow() -> void:
 ## Where its head is, in the world.
 func head_at() -> Vector3:
 	return _pos[_head] if _head >= 0 else _pos[0]
+
+
+# ---------------------------------------------------------------- hauled along
+
+var _pull := Vector3.INF
+var _grip := 1.0
+
+## The point it is held by: where its neck leaves its trunk.
+func _collar() -> int:
+	var i := _head
+	while i > 0 and not _ext.has(i):
+		i = _up[i]
+	return maxi(i, 0)
+
+
+## Drawn along by the collar: the top of its trunk is held at a place, and the rest trails after it over the ground.
+func haul(at: Vector3) -> void:
+	if _rise >= 0.0 or _head < 0:
+		return
+	if _pull == Vector3.INF:
+		_grip = _W[_collar()]
+		_W[_collar()] = 0.03   # (held fast: the body comes to the hand, not the hand to the body)
+	_pull = at
+	resting = false
+	set_process(true)
+
+
+## Let go: it lies as it comes to rest.
+func let_lie() -> void:
+	if _pull == Vector3.INF:
+		return
+	_pull = Vector3.INF
+	_W[_collar()] = _grip
+	_tmax = t + 1.5
 
 
 ## A wall it would fall through: a point on it and the way it faces.

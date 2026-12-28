@@ -43,6 +43,9 @@ var dead := false            ## fallen: it holds its last pose and is drawn as i
 var limp := false            ## its bones are Limp's for now (knocked out, or falling): not posed here, nor the crowd's
 var wound := Vector4.ZERO    ## how it carries its wounds: leg, back, arm, weak, each 0..1 (WoundPose)
 var wound_side := 1.0        ## the hurt side: -1 its left, 1 its right
+var care := 0                ## (people) what it does for a wound: 0 nothing, or one of WoundPose's TIE_LEG ... DRAG
+var care_now := 0            ## the last of them, while it straightens up again
+var care_k := 0.0            ## how far it is into it, 0..1
 var posed := 0               ## (testing aid) how many times it has been posed
 var _turn := 0
 var stride_of := 1           ## how many physics steps this call of tick stands for (its owner thinks only so often)
@@ -1609,6 +1612,9 @@ func tick(delta: float) -> void:
 				var lm := global_transform.basis.inverse() * mv
 				_way = _way.lerp(Vector2(lm.x, lm.z).normalized(), minf(1.0, delta * 10.0)).normalized()
 		_was_at = at
+	if care != 0 or care_k > 0.0:
+		care_now = care if care != 0 else care_now
+		care_k = move_toward(care_k, 1.0 if care != 0 else 0.0, delta * 2.8)
 	if held and posed > 0:   # (held: posed no further, though it is posed once, so it never stands at its rest)
 		return
 	var g := "stand"
@@ -1674,7 +1680,7 @@ func tick(delta: float) -> void:
 		for l in _d.legs:
 			_feet.append([null, null])
 	pose_into(_d, strike if gait == "strike" else fposmod(ph + _off, 1.0), gait, _loc, _glob, toes, _fix, _way if gait != "stand" else Vector2(0, 1), stowed)
-	if wound != Vector4.ZERO:
+	if wound != Vector4.ZERO or care_k > 0.0:
 		WoundPose.pose(self)
 	for i in _loc.size():
 		skel.set_bone_pose_position(i, _loc[i].origin)
@@ -1693,7 +1699,7 @@ func _own_within(dist: float) -> float:
 	_aimed = _aimed_at(dist)
 	if _aimed:
 		return INF
-	if near_now >= near_m or strike >= 0.0 or aiming or held or wound != Vector4.ZERO or climb:
+	if near_now >= near_m or strike >= 0.0 or aiming or held or wound != Vector4.ZERO or care_k > 0.0 or climb:
 		return near_m
 	return near_now * (1.0 if far else 1.12)
 
