@@ -19340,6 +19340,7 @@ func debug_uirule() -> void:
 		"build": func(): ui.open_inventory("build"),
 		"journal": func(): ui.open_journal(),
 		"character": func(): ui.open_journal(); ui._jtab = "character"; ui._redraw(),
+		"ahead": func(): ui.open_journal(); ui._jtab = "ahead"; ui._redraw(),
 		"map": func(): ui.open_map(),
 		"skills": func(): ui.open_skills(),
 		"trade": func(): ui.open_trade(),
@@ -27064,3 +27065,89 @@ func debug_sparedclient() -> void:
 			break
 	print("SPAREDCLIENT refused=%s saw=%s marks=%d leaving=%s" % [refused, saw, map_marks.size(), not is_instance_valid(WSpared.now) or WSpared.now.leaving])
 	get_tree().quit()
+
+
+## Test (call=debug_ahead): the journal's Ahead page (0.51). A new world shows the nine fires with none
+## burning and the first one next; the first fire's page lists what it opens, all greyed; the ninth's gifts are
+## not told. After three fires the first three burn, the fourth is next, and the first fire's things are open.
+## Every fire before the ninth opens a new way and at least one thing; the side pages draw. With shot=1 (and a
+## screen) it saves user://ahead_<i>.png of each page.
+func debug_ahead() -> void:
+	var shots := OS.get_cmdline_user_args().has("shot=1")
+	if shots:
+		get_viewport().disable_3d = true   # the page is all that is pictured: drawing the world too is slow with no GPU
+		RenderingServer.render_loop_enabled = false   # drawn only for each picture (_ahead_snap); this run has no GPU particles to keep going
+	while not ready_world:
+		await get_tree().create_timer(0.5).timeout
+	var every := true
+	for n in range(1, 9):
+		every = every and FIRE_VERBS.has(n) and not ui.ahead_unlocks(n).is_empty()
+	ui.open_journal()
+	ui._jtab = "ahead"
+	ui._ahead = 0
+	ui._redraw()
+	await get_tree().process_frame
+	await get_tree().process_frame
+	var fresh_next: bool = int(ui._ahead) == 1
+	var greyed := _ahead_tiles(false)
+	var opened := _ahead_tiles(true)
+	var none_lit := opened == 0 and greyed > 0
+	ui._ahead = 9
+	ui._redraw()
+	await get_tree().process_frame
+	var hidden := _ahead_text_has("not told until eight burn") and not _ahead_text_has("Tenth Hall")
+	if shots:
+		ui._ahead = 1
+		ui._redraw()
+		await _ahead_snap(0)
+	flags["most_lit"] = 3
+	ui._ahead = 0
+	ui._redraw()
+	await get_tree().process_frame
+	var third_next: bool = int(ui._ahead) == 4
+	ui._ahead = 1
+	ui._redraw()
+	await get_tree().process_frame
+	var first_open := _ahead_tiles(true) > 0 and _ahead_tiles(false) == 0
+	if shots:
+		ui._ahead = 4
+		ui._redraw()
+		await _ahead_snap(1)
+	var sides := true
+	var i := 2
+	for pg in ["great", "renown", "towns"]:
+		ui._ahead = pg
+		ui._redraw()
+		await get_tree().process_frame
+		sides = sides and _ahead_tiles(true) + _ahead_tiles(false) > 0
+		if shots:
+			await _ahead_snap(i)
+		i += 1
+	print("AHEAD every=%s fresh_next=%s none_lit=%s greyed=%d hidden=%s third_next=%s first_open=%s sides=%s" % [every, fresh_next, none_lit, greyed, hidden, third_next, first_open, sides])
+	ui.close_all()
+	get_tree().quit()
+
+
+## How many of the Ahead page's tiles are had (or greyed).
+func _ahead_tiles(had: bool) -> int:
+	var n := 0
+	for c in ui._frame.find_children("*", "PanelContainer", true, false):
+		if c.is_visible_in_tree() and c.has_meta("ahead_had") and bool(c.get_meta("ahead_had")) == had:
+			n += 1
+	return n
+
+
+func _ahead_text_has(t: String) -> bool:
+	for c in ui._frame.find_children("*", "Label", true, false):
+		if c.is_visible_in_tree() and t in str((c as Label).text):
+			return true
+	return false
+
+
+func _ahead_snap(i: int) -> void:
+	RenderingServer.render_loop_enabled = true
+	for f in 5:
+		await RenderingServer.frame_post_draw
+	get_viewport().get_texture().get_image().save_png("user://ahead_%d.png" % i)
+	RenderingServer.render_loop_enabled = false
+	print("AHEAD snap %d" % i)

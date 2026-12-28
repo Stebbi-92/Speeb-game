@@ -34,6 +34,7 @@ check townsculpt debug_townsculpt "TOWNSCULPT men=[1-9][0-9]* formed=[1-9][0-9]*
 check barks    debug_barks    "BARKS rain=true clear=true danger=true season=true feast=true kept=[1-9][0-9][0-9]+ kinds=1[0-3]"
 check news     debug_news     "NEWS quiet=true lit=true/true/true lost=true held=true mourned=true caravans=true seventh=true face=true first=true between=true to_face=true talk=(true|none) kept=[1-9][0-9][0-9][0-9]+ kinds=17"
 check uirule    debug_uirule   "UIRULE all=true off_sizes=0"
+check ahead     debug_ahead    "AHEAD every=true fresh_next=true none_lit=true greyed=[1-9][0-9]* hidden=true third_next=true first_open=true sides=true"
 check skillfit  debug_skillfit "SKILLFIT all=true"
 check armsbench debug_armsbench "ARMSBENCH slots=[6-8] fit_named=true tried_only=true zoom_shown=true fitted=true off_named=true off=true most=[2-9] pictures=([0-9]+)/\\1" "ARMSBENCH clipped=0 \\[\\] armoury none=false near=true buildable=true open=\\[true, true, true, true, false, false, false\\]"
 check townclip debug_townclip "TOWNCLIP cinderwick solid=0 loose=0" "TOWNCLIP all solid=([0-9]|[1-5][0-9]) loose=0"
