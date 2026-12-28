@@ -149,6 +149,7 @@ Look at a wall, window, doorway or floor and press **E** to build it up a step.
 | **Long-Hearth** | 16 Stone, 3 Ice Iron, 1 Steppe Horn, 6 Deadwood | 900 | A Frostmark long-fire that never goes out. Cook at it; no forms rise within 30 paces; a base with one is snugger by two. Eighth fire. |
 | **Ledger Board** | 4 Deadwood, 2 Cloth | 120 | The last dawn's tally at your fires: what settlers brought, what they were paid, what was mended, and what they still want. |
 | **Cat Basket** | 4 Deadwood, 3 Cloth, 1 Hide | 100 | Send your cat to it: at its basket a cat mends from its hurts, gets its breath back twice as fast, and is over a fall in half the time. First fire. |
+| **Long Table** | 12 Deadwood, 2 Cloth, 1 Bar Iron (three times over unless you are a cook) | 220 | Lay one cooked meal on it: everyone who sits down to it gets that meal, once each, and only you pay for it. Cleared four hours after it is laid. Second fire. |
 | **Pelt Bed** | 6 Deadwood, 2 White Pelt, 1 Steppe Wolf Pelt, 1 Steppe Horn | 220 | Sleep here; you wake here if you fall, and rested twenty minutes longer. Eighth fire. |
 
 ## Fittings
@@ -173,6 +174,8 @@ Look at a wall, window, doorway or floor and press **E** to build it up a step.
 | **Iron-bound Barricade** | 8 Deadwood, 3 Red Iron, 2 Scrap Iron | 1100 | Stakes bound in red iron, on a floor's edge. Tougher than a palisade, and it cuts what presses on it. |
 | **Watchtower** | 20 Deadwood, 6 Stone, 2 Scrap Iron | 700 | A lookout on stilts. Foes within 60 paces of it show through walls to anyone near its foot. |
 | **Tripwire Flare** | 2 Scrap Iron, 1 Lamp Oil, 2 Deadwood | 60 | A wire between two stakes. At night a foe that crosses it sends up a flare that lights the ground and shows every foe within 40 paces for 20 seconds. Set again a minute later. First fire. |
+| **Oil Trench** | 4 Stone, 2 Lamp Oil | 150 | A stone-lined ditch of oil. Light it with a shot, a torch in your pack or a fire bottle: it burns for 30 seconds and burns whatever stands in it. Fill it again with 2 Lamp Oil. Third fire. |
+| **Clockwork Sentry** | 2 Clockwork, 4 Bar Iron, 6 Scrap Iron (three times over unless you are a tinker) | 260 | At night it fires at foes within 30 paces, a pistol round a shot from the chests within 12 paces; without rounds it stops. Weak on its own. Two to a base. Fourth fire. |
 | **Yard Gate** | 5 Deadwood, 1 Scrap Iron | 260 | A braced timber gate on a floor's or the ground's edge, for a way through a yard's palisade or fence. It opens and shuts like a door. |
 | **Iron Fence** | 4 Scrap Iron, 2 Stone | 500 | Iron railings on a stone kerb, on a floor's edge. You can see and shoot through it. |
 | **Dome-steel Barricade** | 3 Dome Steel, 6 Scrap Iron, 4 Stone | 2000 | Curved dome plate on a floor's edge. Nearly twice an iron-bound barricade, and it cuts what presses on it. Seventh fire. |

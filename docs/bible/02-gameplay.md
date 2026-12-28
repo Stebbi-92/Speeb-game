@@ -390,6 +390,14 @@ A base grows into a place of the fellowship's own, as the wider world's 0.10 pla
 - **A town's own trades:** a hamlet draws farmers, a village also guards and traders. A farmer takes in ripe planters about the fire at dawn and sows them again. A guard shoots at foes within 40 paces of the fire at night; worn down by foes at the fire, a guard is knocked down until dawn, never killed. A trader's caravan comes every seventh dawn and leaves its goods in the chest.
 - **Needs, never upkeep:** a hamlet wants food in its chests (one for each settler), wood for its fires (twelve hours, or ten deadwood) and a snug fire. Nothing is eaten. Each thing short halves what every settler brings at dawn, and the Ledger Board names it. Only a cold fire sends settlers away.
 
+### The tinker's sentry, the cook's table, the trench (0.50)
+
+The last pieces from the base plan. The sentry and the Long Table open now, before trade mastery: a tinker and a cook build them at the normal cost, anyone else at three times, as the trade rule has it for trade goods (Stefan, 28 December).
+
+- **Clockwork Sentry** (Defence, fourth fire; 2 clockwork, 4 bar iron, 6 scrap): a wound-spring gun on an iron post. At night it fires at foes within 30 paces, a pistol round a shot from the chests within 12 paces, and stops when they run out. Weak on its own: it will not hold a raid alone. Two to a base.
+- **Long Table** (Home, second fire; 12 deadwood, 2 cloth, 1 bar iron): lay one cooked meal on it and everyone who sits down gets that meal, once each, for four hours. The one who laid it pays; the base is where an evening starts.
+- **Oil Trench** (Defence, third fire; 4 stone, 2 oil): a stone-lined ditch of lamp oil. A shot, a torch or a fire bottle lights it; it burns 30 seconds, burning what stands in it. Filling it again takes 2 oil.
+
 ### Five base pieces (0.50)
 
 The first pieces from the base plan, each a small verb at home (Stefan, 28 December).

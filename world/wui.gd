@@ -1126,7 +1126,7 @@ func set_build_bar(k: String, sel: int) -> void:
 	if WBuildStyles.takes(k):
 		look = "    [%s] the look: %s" % [Game.key_text("swap_gun"), WBuildStyles.name_of(w.builder.style_for(k))]
 	_build_title.text = "%s" % pc.name if not WBuildStyles.takes(k) or w.builder.style_for(k) == "camp" else "%s, %s" % [pc.name, WBuildStyles.name_of(w.builder.style_for(k))]
-	_build_hint.text = "[center]%s\n[color=#8d877b]‹ %s      %s      %s ›[/color]\n[color=#8d877b][%s] choose a piece    %s on a hurt piece: mend it; on a wall or floor: build it up    [%s] move a piece%s[/color][/center]" % [cost_bb(w.skills.cost(pc.cost)), prev, pc.text, next, Game.key_text("pack"), Game.key_text("interact"), Game.key_text("grenade"), look]
+	_build_hint.text = "[center]%s\n[color=#8d877b]‹ %s      %s      %s ›[/color]\n[color=#8d877b][%s] choose a piece    %s on a hurt piece: mend it; on a wall or floor: build it up    [%s] move a piece%s[/color][/center]" % [cost_bb(w.builder.piece_cost(k)), prev, pc.text, next, Game.key_text("pack"), Game.key_text("interact"), Game.key_text("grenade"), look]
 
 
 # ------------------------------------------------------------------ the pack, and making things
@@ -6478,7 +6478,7 @@ func _draw_build_guide() -> void:
 	var chosen := ""
 	for k in build_list(q):
 		var pc: Dictionary = Items.PIECES[k]
-		var cost: Dictionary = w.skills.cost(pc.cost)
+		var cost: Dictionary = w.builder.piece_cost(k)
 		if chosen == "" or Items.PIECE_ORDER[w.builder.sel] == k:
 			chosen = k
 		var pick := func():
@@ -6511,7 +6511,7 @@ func _draw_build_guide() -> void:
 	if WBuildTiers.why(w, chosen) != "":
 		side.add_child(_wrap("Not yet: %s." % WBuildTiers.why(w, chosen), 16, LOCKED_C, 220))
 	_stat(side, "Strength", str(int(pcs.hp)), clampf(float(pcs.hp) / 900.0, 0.05, 1.0))
-	side.add_child(_cost_line(w.skills.cost(pcs.cost)))
+	side.add_child(_cost_line(w.builder.piece_cost(chosen)))
 	if WBuildStyles.takes(chosen):
 		side.add_child(_style_box(chosen))
 	if chosen in WBuilder.UPGRADES:
@@ -6594,7 +6594,7 @@ func build_list(q: String) -> Array:
 ## A build card's tip: what the piece is and does, and for a wall or floor, how it is built up.
 func piece_tip_bb(k: String) -> String:
 	var pc: Dictionary = Items.PIECES[k]
-	var bb := "[color=#dccca8]%s[/color]\n%s\nStrength %d    Costs  %s" % [pc.name, pc.text, int(pc.hp), cost_bb(w.skills.cost(pc.cost))]
+	var bb := "[color=#dccca8]%s[/color]\n%s\nStrength %d    Costs  %s" % [pc.name, pc.text, int(pc.hp), cost_bb(w.builder.piece_cost(k))]
 	if k in WBuilder.UPGRADES:
 		for t in WBuildTiers.MATERIALS.size() - 1:
 			bb += "\n\n" + upgrade_bb(k, t, false)

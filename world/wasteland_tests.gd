@@ -10099,6 +10099,107 @@ func debug_towns() -> void:
 	get_tree().quit()
 
 
+## The last base pack (0.50): the tinker's Clockwork Sentry and the cook's Long Table cost three times over in other
+## hands; a sentry shoots at night on rounds from the chests by it and stops without them, two to a base; a meal laid
+## on the Long Table feeds each who sits down once, and only the one who laid it pays; an Oil Trench takes light from
+## a shot, burns what stands in it, and is filled again with oil.
+func debug_lastpack() -> void:
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	clock = 12.0
+	var c: Vector3 = player.global_position + Vector3(10, 0, 0)
+	var at := func(off: Vector3) -> Vector3: return gpos(Vector2(c.x + off.x, c.z + off.z))
+	trades.trade = ""
+	var dear0: Dictionary = builder.piece_cost("sentry")
+	trades.trade = "tinker"
+	var cheap0: Dictionary = builder.piece_cost("sentry")
+	var tdear: Dictionary = builder.piece_cost("long_table")
+	trades.trade = "cook"
+	var tcheap: Dictionary = builder.piece_cost("long_table")
+	var costs: bool = int(dear0.clockwork) == 3 * int(cheap0.clockwork) and int(tdear.wood) == 3 * int(tcheap.wood) and int(builder.piece_cost("oil_trench").get("oil", 0)) <= 2
+	var rungs: bool = WBuildTiers.rung_of("sentry") >= 0 and WBuildTiers.rung_of("long_table") >= 0 and WBuildTiers.rung_of("oil_trench") >= 0
+	builder._rq_build(1, "chest", at.call(Vector3(2, 0, 2)), 0.0)
+	builder._rq_build(1, "sentry", at.call(Vector3(0, 0, 0)), 0.0)
+	builder._rq_build(1, "sentry", at.call(Vector3(-4, 0, 0)), 0.0)
+	builder._rq_build(1, "long_table", at.call(Vector3(0, 0, 8)), 0.0)
+	builder._rq_build(1, "oil_trench", at.call(Vector3(9, 0, -6)), 0.0)
+	await get_tree().create_timer(0.5).timeout
+	var two: bool = builder.sentries_near(at.call(Vector3.ZERO)) == 2
+	var sp := builder.near_pid(at.call(Vector3.ZERO), "sentry", 1.5)
+	var chest := builder.near_pid(at.call(Vector3(2, 0, 2)), "chest", 1.5)
+	var tb := builder.near_pid(at.call(Vector3(0, 0, 8)), "long_table", 1.5)
+	var tr := builder.near_pid(at.call(Vector3(9, 0, -6)), "oil_trench", 1.5)
+	settlers._put(["p%d" % chest], "rounds", 5)
+	# The sentry at night, on a foe 15 paces off
+	clock = 23.0
+	night = true
+	var e = _spawn_near("rusher", player.global_position + Vector3(-90, 0, 0), 5.0, 15.0, true)
+	var shot := false
+	var spent := false
+	var dry := false
+	if is_instance_valid(e):
+		e.hp = 99999.0
+		e.global_position = pieces[sp].pos + Vector3(0, 0.3, 15)
+		var hp0: float = e.hp
+		builder._sentry_t.clear()
+		builder.sentry_work(sp, pieces[sp], 2.0)
+		shot = float(e.hp) < hp0
+		spent = _cont_count("p%d" % chest, "rounds") < 5
+		settlers._put(["p%d" % chest], "rounds", 0)
+		w_empty_rounds("p%d" % chest)
+		var hp1: float = e.hp
+		builder._sentry_t.clear()
+		builder.sentry_work(sp, pieces[sp], 2.0)
+		dry = is_equal_approx(float(e.hp), hp1) and builder._sentry_dry.has(sp)
+	# The Oil Trench: built full, a shot lights it, a foe in it burns, then filled again
+	var full: bool = builder.trench_state(tr) == "full"
+	shot_piece(tr, pieces[tr].pos)
+	await get_tree().create_timer(0.2).timeout
+	var lit: bool = builder.trench_state(tr) == "burning"
+	var burnt := false
+	if is_instance_valid(e) and e.is_alive():
+		e.global_position = pieces[tr].pos + Vector3(0, 0.3, 0)
+		var hp2: float = e.hp
+		for k in 6:
+			await get_tree().create_timer(0.3).timeout
+			if is_instance_valid(e):
+				e.global_position = pieces[tr].pos + Vector3(0, 0.3, 0)
+		burnt = not is_instance_valid(e) or float(e.hp) < hp2
+	builder._trench_till[tr] = 0.0
+	var emptied: bool = builder.trench_state(tr) == "empty"
+	inv.add("oil", 4)
+	builder.trench_tend(tr)
+	await get_tree().create_timer(0.2).timeout
+	var refilled: bool = builder.trench_state(tr) == "full"
+	clock = 12.0
+	night = false
+	# The Long Table: lay a meal, eat once, and a second pilgrim eats from the same laying
+	for i in inv.slots.size():
+		if inv.slots[i] != null and not (Items.info(str(inv.slots[i].id)).get("meal", {}) as Dictionary).is_empty():
+			inv.slots[i] = null
+	inv.add("smoked_meat", 1)
+	meals.clear()
+	long_table(tb)
+	await get_tree().create_timer(0.2).timeout
+	var laid: bool = table_laid(tb) and inv.count("smoked_meat") == 0 and meals.has("smoked_meat")
+	meals.clear()
+	long_table(tb)
+	var once: bool = not meals.has("smoked_meat")
+	_table_ate.erase(tb)   # as a second pilgrim would come to it
+	long_table(tb)
+	var shared_meal: bool = meals.has("smoked_meat") and inv.count("smoked_meat") == 0
+	print("LASTPACK costs=%s rungs=%s two=%s shot=%s spent=%s dry=%s full=%s lit=%s burnt=%s emptied=%s refilled=%s laid=%s once=%s shared=%s" % [
+		costs, rungs, two, shot, spent, dry, full, lit, burnt, emptied, refilled, laid, once, shared_meal])
+	get_tree().quit()
+
+
+func w_empty_rounds(cid: String) -> void:
+	var data: Array = containers[cid]
+	for i in data.size():
+		if data[i] != null and data[i][0] == "rounds":
+			data[i] = null
+
+
 ## The village (0.50): a hamlet of six with a Watch-fire, a gate and a wall ring is a village of ten; the Watch-fire's
 ## ground is sheltered; a guard shoots a raider and, pressed, is knocked down until dawn, never killed; a farmer takes in
 ## a ripe planter and sows it again; a trader's caravan leaves goods on its dawn.

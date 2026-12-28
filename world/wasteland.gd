@@ -3503,6 +3503,63 @@ func sheltered_at(p: Vector3) -> bool:
 	return snug_base_at(p) >= 0
 
 
+# ------------------------------------------------------------------ the Long Table (0.50)
+
+const TABLE_HOURS := 4.0   ## a meal laid stays on the table this long
+var _table_ate := {}       ## pid -> the laying (its hour) this pilgrim has eaten from
+
+
+## Whether a meal is laid on this table now.
+func table_laid(pid: int) -> bool:
+	var pc: Dictionary = pieces.get(pid, {})
+	return not pc.is_empty() and str(pc.get("crop", "")) != "" and world_hours() - float(pc.get("sown", 0.0)) < TABLE_HOURS
+
+
+## E at a long table: with a meal laid, sit down to it (once a laying, and none of the pack is taken); with none, lay
+## the best cooked meal from the pack, and everyone who comes to the table gets it.
+func long_table(pid: int) -> void:
+	if not pieces.has(pid):
+		return
+	if not table_laid(pid):
+		var best := ""
+		for slot in inv.slots:
+			if slot == null:
+				continue
+			var info: Dictionary = Items.info(str(slot.id))
+			if not (info.get("meal", {}) as Dictionary).is_empty() and (best == "" or float(info.get("food", 0.0)) > float(Items.info(best).get("food", 0.0))):
+				best = str(slot.id)
+		if best == "" or inv.take(best, 1) < 1:
+			hud.notify("Lay a cooked meal from your pack on the table, and everyone who sits down to it gets that meal.")
+			return
+		shared("_w_plant", [pid, best, world_hours()])
+		shared("_w_note", ["%s laid %s on the long table." % [Net.my_name(), Items.iname(best).to_lower()]])
+		_table_ate.erase(pid)
+		_table_eat.call_deferred(pid)
+		return
+	_table_eat(pid)
+
+
+func _table_eat(pid: int) -> void:
+	if not table_laid(pid):
+		return
+	var pc: Dictionary = pieces[pid]
+	if is_equal_approx(float(_table_ate.get(pid, -1.0)), float(pc.sown)):
+		hud.notify("You have eaten from this meal. The table is cleared four hours after it was laid.")
+		return
+	var id := str(pc.crop)
+	var info: Dictionary = Items.info(id)
+	var meal: Dictionary = info.get("meal", {})
+	if meal_room(id) < 0:
+		hud.notify("No room for another meal yet. Wait until one wears thin.")
+		return
+	_table_ate[pid] = float(pc.sown)
+	_take_meal(id, meal)
+	food = minf(100.0, food + float(info.get("food", 0.0)))
+	player.health = clampf(player.health + maxf(0.0, float(info.get("heal", 0.0))), 1.0, player.max_health)
+	hud.set_health(player.health / player.max_health, true)
+	sfx("drink", -6)
+
+
 ## Within a village's Watch-fire ground (0.50): the night does not come in, as in a town's watch.
 func watch_fire_at(p: Vector3) -> bool:
 	for pid in pieces:
@@ -3510,6 +3567,15 @@ func watch_fire_at(p: Vector3) -> bool:
 		if pc.kind == "watch_fire" and Vector2(p.x, p.z).distance_to(Vector2(pc.pos.x, pc.pos.z)) < float(Items.PIECES.watch_fire.ward):
 			return true
 	return false
+
+
+## (host) A shot struck a piece (0.50): an oil trench takes light.
+func shot_piece(pid: int, at: Vector3) -> void:
+	if pieces.has(pid) and pieces[pid].kind == "oil_trench":
+		if Net.authority():
+			builder.fire_reached(at, 0.5)
+		else:
+			shared("_rq_trench", [pid, "light"])
 
 
 ## A guard's shot (0.50): a flash and a crack where they stand, everyone's own.
@@ -5968,6 +6034,9 @@ const SMOKE_HOURS := 24.0   ## a day in the smokehouse
 
 func _crop_look(pid: int) -> void:
 	var pc: Dictionary = pieces[pid]
+	if pc.kind in ["long_table", "oil_trench"] and pc.node.has_meta("crop"):
+		(pc.node.get_meta("crop") as Node3D).visible = str(pc.crop) != "" and (pc.kind == "oil_trench" or table_laid(pid))
+		return
 	if pc.kind == "rack" and pc.node.has_meta("crop"):
 		_rack_look(pid)
 		return
@@ -12436,6 +12505,18 @@ func _rq_style(by: int, pid: int, s: String, paid = null) -> void:
 
 func _rq_mend(by: int, pid: int, paid = null) -> void:
 	builder._rq_mend(by, pid, paid)
+
+
+func _rq_trench(pid: int, what: String) -> void:
+	builder._rq_trench(pid, what)
+
+
+func _w_trench_lit(pid: int, till: float) -> void:
+	builder._w_trench_lit(pid, till)
+
+
+func _w_sentry_shot(pid: int, to: Vector3) -> void:
+	builder._w_sentry_shot(pid, to)
 
 
 func _rq_move(by: int, pid: int, p: Vector3, yaw: float) -> void:
