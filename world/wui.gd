@@ -192,7 +192,6 @@ func _ready() -> void:
 var _saved: Label
 var _needs := {}
 var _boons: Label
-var _ears_text := ""   ## the hearing protection worn, first on the boons' line ("" while the ears are bare)
 var _boon_bits: Array = []
 
 
@@ -234,22 +233,10 @@ func set_boons(meals: Dictionary, rested: float, wounds: Array = []) -> void:
 
 
 func _show_boons() -> void:
-	var t := "   ".join(([_ears_text] if _ears_text != "" else []) + _boon_bits)
+	var t := "   ".join(_boon_bits)
 	if t != _boons.text:
 		_boons.text = t
 		stack_left()
-
-
-## The hearing protection now worn, first on the line over the bars: "" while the ears are bare.
-func set_ears(id: String) -> void:
-	if _boons == null:
-		return
-	var t := ""
-	if WArms.WEAR.has(id):
-		var it: Dictionary = WArms.WEAR[id]
-		t = "%s on" % it.name   # kept short: the line is narrow, and the key is in Settings
-	_ears_text = t
-	_show_boons()
 
 
 func set_needs(f: float, r: float) -> void:

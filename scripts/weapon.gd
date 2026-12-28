@@ -1870,27 +1870,23 @@ func _ui() -> void:
 	if not enabled:
 		return
 	var hud = Game.main.hud
-	var line := "%s" % spec().name
+	# The line under the rounds says only what the hotbar does not (0.51): the gun, its parts, the grenades and
+	# the kit are all on the hotbar already. Left here: the fire mode, a jam, and a streak ready to call
+	var bits: Array = []
 	if blade_out:
 		hud.set_ammo(-1, 0)
-		line = "%s   hold to swing hard, aim to guard" % ArmsDB.MELEE[melee].name
 	else:
 		hud.set_ammo(shells, capacity(), reserve if not Net.unlimited_ammo() else -2)
 		if not Game.ammo_counter and _peek <= 0.0:
 			hud.ammo_label.text = ""   # set to show only when the rounds are felt for (hold reload)
 		if fire_mode() != "":
-			line += "  [%s]" % FIRE_MODE_NAMES[fire_mode()]
+			bits.append(FIRE_MODE_NAMES[fire_mode()])
 		if jammed():
-			line += "  JAMMED"
-		elif Game.wasteland and Arms.cond_of(gun()) < JAM_FROM:
-			line += "  (worn)"
-		for m in Game.mounts_of(gun()):
-			line += " · " + ArmsDB.ATTACHMENTS[m].name
-	line += "     %s %d     %s %d" % [ArmsDB.GRENADES[grenade].name.split(" ")[0], grenades, ArmsDB.GADGETS[gadget].name, charges]
+			bits.append("JAMMED")
 	var ready = player.get_parent().get("streaks_ready")
 	if ready is Array and not ready.is_empty():
-		line += "     [H] " + Streaks.KINDS[ready[0]].name + (" +%d" % (ready.size() - 1) if ready.size() > 1 else "")
-	hud.set_kit(line)
+		bits.append("[H] " + Streaks.KINDS[ready[0]].name + (" +%d" % (ready.size() - 1) if ready.size() > 1 else ""))
+	hud.set_kit("     ".join(bits))
 	hud.hotbar.arms = self
 	hud.hotbar.queue_redraw()
 
@@ -2739,7 +2735,6 @@ func _gun_stop(hits: Dictionary) -> void:
 
 
 ## Applies harm to each struck thing and shows the hit marker once.
-static var _told_deflect := -100000
 
 
 const HEAD_MULT := 1.6
@@ -2849,9 +2844,6 @@ static func deal(hits: Dictionary, dir: Vector3, harm := "", crits := {}) -> voi
 				marked = maxi(marked, 1)
 			elif marked == 0:
 				marked = -1
-			if not full and not killed and t.get("kind") == "idol" and Time.get_ticks_msec() - _told_deflect > 20000:
-				_told_deflect = Time.get_ticks_msec()
-				Game.main.hud.notify("The gilded face turns the shot aside. Strike it from the side or behind.")
 	LesserSpeeb.harm_kind = ""
 	if marked > 0:
 		Game.main.hud.hitmarker(marked == 2, false, crit)

@@ -2011,7 +2011,8 @@ func debug_bestiary() -> void:
 	_bestiary(f)
 	var once := slain_kinds.size() == 1
 	var kept: bool = char_data().get("slain", {}).has("draugr")
-	print("BESTIARY page=%s fire=%s once=%s kept=%s" % [page.contains("Draugr"), told.contains("Weak to fire"), once, kept])
+	# The card names it but gives nothing away; the page itself still says what it fears
+	print("BESTIARY page=%s fire=%s hint=%s once=%s kept=%s" % [page.contains("Draugr"), bestiary_text(e.spec).contains("Weak to fire"), told.contains("Weak to"), once, kept])
 	get_tree().quit()
 
 

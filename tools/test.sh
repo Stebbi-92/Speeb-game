@@ -324,7 +324,7 @@ check sparedback debug_sparedback "SPAREDBACK none=true early=true dark=true met
 check tending   debug_tending  "TENDING own=\\{ \"light:leg\": \\[\"leg\", \"bandage\", true, true, true\\], \"break:arm\": \\[\"arm\", \"splint\", true, true, true\\] \\}" "TENDING friend at=leg hands=true gun=false kneels=true" "TENDING friend at= hands=false gun=true kneels=false" "TENDING townsfolk on=true off=true" "TENDING falls eye=32 scope=2[0-9][0-9]"
 check undercare debug_undercare "UNDERCARE self tied=true posed=true alive=true left=true" "UNDERCARE struck stops=true" "UNDERCARE friend early=false down=true went=true bound=true one=true up=true leaves=true" "UNDERCARE hauled [2-9][0-9.]* m, body within [01]\\.[0-9]+ m" "UNDERCARE nerve before=0 early=0 ran=true off=true gone=true" "UNDERCARE town sheltered=true gone=true" "UNDERCARE raid fights_on=true"
 check spare     debug_spare    "SPARE before='' kind=bleed asked=true seen=true label='Tying off Hearthless Rifleman's wound' used=true" "SPARE up=true spared=true thanks=true left=1 xp=true flag=1" "SPARE goes=true worth_nothing=true" "SPARE past_help='' unlit='' down=true"
-check bestiary  debug_bestiary "BESTIARY page=true fire=true once=true kept=true"
+check bestiary  debug_bestiary "BESTIARY page=true fire=true hint=false once=true kept=true"
 check hostleave debug_hostleave "HOSTLEAVE took=[0-9]+ quick=true offline=true"
 check rocketdrop debug_rocketdrop "ROCKETDROP fell=(6\.[5-9]|7\.[0-4])[0-9]* nose_down=true fast=true far=true" "ROCKETDROP zeroed=true ends=true"
 check blasts debug_blasts "BLASTS missing=\\[\\] covered=true reaches=true near=true jet=true" "BLASTS spared=true ring=true foam=false kept=true falls=true" "BLASTS late=true heard=true ends=true"

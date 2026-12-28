@@ -776,7 +776,7 @@ func show_loadout() -> LoadoutUI:
 	return ui
 
 
-## The line beneath the ammunition: the gun, its sight, grenades and the gadget.
+## The line beneath the ammunition: what the hotbar does not show (the fire mode, a jam, a streak ready).
 func set_kit(text: String) -> void:
 	kit_label.text = text
 
