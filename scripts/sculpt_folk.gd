@@ -51,6 +51,9 @@ const LOOK := {
 	"xbow": [Color(.6, .6, .58), "bow", .95, {"hem": .86, "emblem": false, "head": "bare", "vest": true, "badge": true, "quiver": true, "looks": true}],
 	"xknife": [Color(.62, .6, .58), "knife", .94, {"hem": .86, "emblem": false, "head": "bare", "badge": true, "looks": true}],
 	"xspear": [Color(.6, .6, .56), "spear", 1.0, {"hem": .84, "emblem": false, "head": "bare", "badge": true, "looks": true}],
+	# the townsfolk (the pilot of their sculpted bodies, behind Game.sculpt_town): a townsman about his day, his
+	# coat undyed linen and worn, his face up and bare to the world, no weapon; his cap or hat and satchel his own
+	"tman": [Color(.74, .66, .54), "", 1.0, {"hem": .78, "emblem": false, "head": "bare", "looks": true, "town": true, "head_up": true}],
 	"uknight": [Color(.55, .2, .16), "great", 1.22, {"hem": .5, "emblem": false, "head": "helm", "plate": true, "size": 1.2, "warn": Color("e2402a"), "heat": .6}],
 }
 
@@ -393,7 +396,7 @@ static func unlit(k: String) -> Dictionary:
 	var muzzle := _arm(wb, cap, slab)
 	var tall := 1.78
 	return {"key": k, "folk": true, "weapon": wb, "warn": O.get("warn", Color("e0762e") if wb != "long" else Color("fff0b0")), "cloth": look[0],
-		"size": O.get("size", 1.0), "ghost": O.get("ghost", false), "float": O.get("float", false), "stow_far": O.get("stow_far", false), "head_up": hd == "coat",
+		"size": O.get("size", 1.0), "ghost": O.get("ghost", false), "float": O.get("float", false), "stow_far": O.get("stow_far", false), "head_up": hd == "coat" or O.get("head_up", false),
 		"cell": .016, "k": .03, "sigma": .025, "bones": B, "caps": C, "slabs": S, "legs": legs, "arms": arms,
 		"vary": 1.0 if O.get("looks", false) else (.55 if O.get("extras", false) else 0.0), "pieces": _pieces(O, hd, wb),
 		"muzzle": muzzle, "dye_from": hem - .06 if O.get("emblem", true) or O.get("looks", false) else 0.0, "tall": tall * (1.2 if wb == "maul" else 1.0), "heat": O.get("heat", 0.0),
@@ -427,8 +430,19 @@ static func _pieces(O: Dictionary, hd: String, wb: String) -> Dictionary:
 	extras[P_SCARF] = .35
 	extras[P_GOGGLES] = .2
 	var heads := {P_HELMET: .55, P_CAP: .15, P_HAT: .15, 0: .15} if hd == "helmet" else {0: .4, P_CAP: .22, P_HAT: .22, P_HELMET: .16}
+	if O.get("town", false):
+		heads = {0: .45, P_CAP: .28, P_HAT: .27}   # (a townsman wears no helmet taken from the dead)
+		extras[P_SCARF] = .12
+		extras[P_GOGGLES] = .05
 	return {"heads": heads, "extras": extras, "default": (1 << P_HELMET) if hd == "helmet" else 0,
 		"never": {P_GOGGLES: [P_HELMET]}}
+
+
+## A dye of a person's own for the paint (form_paint's own_cloth, in own.w): the colour as a multiplier of the
+## linen's grey, 0 to 2 a channel in 5 bits each, plus 1 (0 is the kind's own cloth).
+static func pack_dye(c: Color) -> float:
+	var q := func(x: float) -> int: return clampi(int(round(clampf(x, 0.0, 2.0) / 2.0 * 31.0)), 0, 31)
+	return 1.0 + float(int(q.call(c.r)) | (int(q.call(c.g)) << 5) | (int(q.call(c.b)) << 10))
 
 
 ## One look of these pieces, rolled with r: [the head piece worn (0 bare), the mask of every piece shown].

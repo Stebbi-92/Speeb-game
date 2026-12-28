@@ -40,6 +40,14 @@ var _far_mi: MeshInstance3D
 var _far_t := 0.0
 var _far_pose := Vector4(-1, -1, -1, -1)
 static var far_off := false   ## testing aid: always the full figure
+## The townsfolk's sculpted bodies, a pilot (overhaul Phase 2; Stefan, 28 December: "pilot one kind first"): with
+## Game.sculpt_town on, a grown townsman near enough to be drawn whole, walking or standing about, is drawn as a
+## sculpted form (SculptFolk "tman": a skin melted over code-made bones, his feet set down on the ground) in his own
+## coat of his town's dyes and his own cap, hat, satchel or scarf. At anything his day has him at (sat, at work
+## with a tool, carrying a child) he is his figure as before, and far off his baked body, as ever.
+var _form: SculptForm
+var _form_ok := -1      ## whether he is one the pilot draws (-1 not asked yet)
+var formed := false     ## (for the checks) drawn as his form just now
 var bundle := false     ## carries a newborn in a bundle
 var route: Array = []   ## a street to walk (a loop of points), never cutting through what stands beside it (0.41)
 var route_i := 0
@@ -426,6 +434,12 @@ func _process(delta: float) -> void:
 		return
 	WWalkGrid.pump(w)   # (once a frame, whoever asks first: the town's grid about a pilgrim)
 	_far_look(delta)
+	if not _far and Game.sculpt_town:
+		_form_look(delta)
+	elif formed:
+		formed = false   # (the setting turned off, or far: the figure or the baked body again)
+		_form.visible = false
+		fig.visible = not _far
 	# Only those near enough to be seen go about their day
 	var off := global_position.distance_to(w.player.global_position) if w.player != null else INF
 	if off > 90.0:
@@ -457,6 +471,45 @@ func _wake() -> void:
 	resting -= 1
 	fig.set_process(true)
 	set_process(true)
+
+
+## Whether he is one the pilot draws: a grown man of the town, his look his own (not a written resident with a
+## voice of their own, not carrying a newborn).
+func _form_fits() -> bool:
+	if _form_ok < 0:
+		var man: bool = str(crowd.get("sex", "")) == "m" if crowd.has("sex") else int(Figure.townsman(who.hash(), town).get("face", 0)) in [1, 2, 3]
+		_form_ok = 1 if size >= 1.0 and not bundle and voice_id == "" and look_fix.is_empty() and man else 0
+	return _form_ok == 1
+
+
+## Near, walking or standing about: his sculpted form, posed by how he goes; at anything else, his figure.
+func _form_look(delta: float) -> void:
+	var want := _form_fits() and fig.act == "" and fig.sit < 0.01 and not fig.arms_forward and not _hidden
+	if want and _form == null:
+		_form = SculptForm.new()
+		add_child(_form)
+		_form.setup("tman", size)
+		_form.keep_near = true
+		var r := RandomNumberGenerator.new()
+		r.seed = who.hash()
+		SculptFolk.own_look(_form, SculptForm.data("tman"), r)
+		var look: Dictionary = Figure.townsman(who.hash(), town)
+		var dye: Color = Figure.DYES[clampi(int(look.get("dye", 0)), 0, Figure.DYES.size() - 1)]
+		var own := _form.own
+		own.w = SculptFolk.pack_dye(Color(dye.r / 0.42, dye.g / 0.42, dye.b / 0.42))
+		_form.own = own
+		var t = w.get("terrain")
+		if t != null:
+			_form.ground_at = func(x: float, z: float) -> float: return t.height_at(x, z)
+	if _form == null:
+		return
+	if want != formed:
+		formed = want
+		_form.visible = want
+		fig.visible = not want
+	if want:
+		_form.pace = fig.stride * _speed
+		_form.tick(delta)
 
 
 ## Drawn near or far, by how far the eye is (see FAR_IN), looked at a few times a second; while far, the baked
@@ -498,6 +551,9 @@ func _set_far(on: bool) -> void:
 	fig.visible = not on
 	if _far_mi != null:
 		_far_mi.visible = on
+	if on and _form != null:
+		_form.visible = false
+		formed = false
 
 
 func _live(delta: float) -> void:
