@@ -13686,6 +13686,7 @@ func debug_falls() -> void:
 		"tunnel_unlit", "draugr", "harrow", "ash_weaver", "nykur", "rusher", "vigil", "spitter", "saucer", "wisp"]
 	var out := []
 	var bones := 0
+	var limp := 0
 	var own := 0
 	var foes := []
 	for i in kinds.size():
@@ -13710,8 +13711,11 @@ func debug_falls() -> void:
 		if not is_instance_valid(e):
 			out.append("gone")
 			continue
-		var how := "plain"
-		if not e.find_children("*", "Slump", true, false).is_empty():
+		var how := "plain"   # (over it goes in one piece: on all fours, or a disc, or a wisp)
+		if e._limp and is_instance_valid(e._limp):
+			how = "limp"
+			limp += 1
+		elif not e.find_children("*", "Slump", true, false).is_empty():
 			how = "bones"
 			bones += 1
 		elif (e._fb and e._fb._now != "" and e._fb.anim and e._fb.anim.current_animation == e._fb.clips.get("die", "-")) or (e._scan_anim and e._scan_anim.current_animation.to_lower().contains("die") or e._scan_anim and e._scan_anim.current_animation.contains("Death")):
@@ -13720,7 +13724,7 @@ func debug_falls() -> void:
 		out.append("%s=%s" % [e.variant if e.variant != "" else e.kind, how])
 	await get_tree().create_timer(6.0).timeout
 	var left := foes.filter(func(x): return is_instance_valid(x)).size()
-	print("FALLS bones=%d own=%d left=%d %s" % [bones, own, left, " ".join(out)])
+	print("FALLS limp=%d bones=%d own=%d left=%d %s" % [limp, bones, own, left, " ".join(out)])
 	if not Array(OS.get_cmdline_user_args()).any(func(a): return str(a).begins_with("shots=")):
 		get_tree().quit()
 
@@ -23264,7 +23268,7 @@ func debug_limpmore() -> void:
 			if (hs[0] as Node3D).global_position.y - terrain.height_at((hs[0] as Node3D).global_position.x, (hs[0] as Node3D).global_position.z) > 0.7 * float(e.spec.size):
 				hits_low = false
 		e.faint_pose(false)
-		await get_tree().create_timer(1.4).timeout
+		await get_tree().create_timer(2.1).timeout   # (one on two legs takes 1.7 s, by way of one knee)
 		var off := 0.0
 		for b in f._loc.size():
 			off = maxf(off, f.skel.get_bone_pose_position(b).distance_to((f._loc[b] as Transform3D).origin) + f.skel.get_bone_pose_rotation(b).angle_to((f._loc[b] as Transform3D).basis.get_rotation_quaternion()))

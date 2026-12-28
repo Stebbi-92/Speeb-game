@@ -299,7 +299,7 @@ check uicost   debug_uicost   "UICOST caravan_us=[0-9.]+ kept_us=[0-9]{1,2}\\.[0
 check spawncost debug_spawncost "SPAWNCOST cold_worst=[0-9]+ cold_median=[0-9]+ warmed_worst=([0-9]{1,4}|1[0-4][0-9]{3}) warmed_median=[0-9]+ n=[1-9][0-9]*/[1-9][0-9]* at_load=[1-9]"
 check folk      debug_folk     "FOLK hrafn=true kala=true named=4 drinks=true"
 check scanfoes  debug_scanfoes "SCANFOES ok=0/0"
-check falls     debug_falls    "FALLS bones=(9|1[0-9]) own=[0-9] left=0"
+check falls     debug_falls    "FALLS limp=6 bones=([5-9]|1[0-9]) own=[0-9] left=0"
 check feel      debug_feel     "FEEL rocked=true back=true heard=flesh,bone,glass told=burrow,choir,phase,ravens,stealth,vent"
 check carry    debug_carry    "CARRY road=true town=true three=true keys=shotgun,sniper,pistol traded=true kept=true down=2" "CARRY wheel=1,2,3,4,5,6,0,1,2 back=1"
 check fog       debug_fog      "FOG isle_dark=true little=true beacon=true carried=true"
