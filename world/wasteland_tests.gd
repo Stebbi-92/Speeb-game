@@ -26846,6 +26846,13 @@ func debug_sparedback() -> void:
 	WSpared.let_go(self, "road.bandit_2", "hl_rifle")
 	print("SPAREDBACK none=%s early=%s dark=%s met=%s waves=%s high=%s speaks=%s marked=%s walks=%s gone=%s once=%s" % [none, early, dark, met, waves, hand > head_y, speaks, marked, walks, off, not WSpared.meet(self, at)])
 	print("SPAREDSAID %s" % " / ".join(said))
+	# Each is on the voice renderer's list in the words he says, for every voice he can have
+	var listed := FileAccess.get_file_as_string("res://tools/voices/manifest.json")
+	var on_it := 0
+	for v in range(1, 5):
+		for line in [WSpared.WORDS.hail] + said:
+			on_it += int(listed.contains('"id": "%s"' % WVoices.clip_id("road.bandit_%d" % v, line)))
+	print("SPAREDVOICE listed=%d/16" % on_it)
 	get_tree().quit()
 
 

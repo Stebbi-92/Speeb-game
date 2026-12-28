@@ -20,6 +20,8 @@ their own designed from their voice facts in the bible. Two programs do it:
   people of one town, get the same one, and a townsperson gets at most one for each kind of wound.
 - `docs/bible/13c-wound-lines.md`: what each person says when hurt that nobody else says, two lines for each kind of
   wound, under the name of the voice. The exporter stops if a line is there twice or a name fits no voice. Every one has a style note for pain and fear (`STYLE`, "wounded …" and "unlit …").
+- `world/spared.gd`: the four lines of a Hearthless who was spared and is met again, for each of the four men of the
+  road who can be the one. They are recorded with the wounded ("Wound and fear lines").
 - `world/quests.gd`: the quest dialogue, in stage 1. That is the beacon road's and the stories' answers
   (`say`, `last`) by the person in `who`, and each story's `pitch` by its giver. Long answers are recorded one
   paragraph per clip, the way the talk window shows them. The pilgrim's own `ask` lines are not voiced, and a
