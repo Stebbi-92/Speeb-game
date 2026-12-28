@@ -2117,7 +2117,7 @@ func debug_undercare() -> void:
 		early = early or a.any(func(e): return e._care != null and e._care.state in ["go", "drag", "bind"])
 	var down: bool = a[0].is_down() and a[0].wound_kind() == "belly"
 	var from: Vector3 = a[0].global_position
-	var most := 0
+	var most := 0   # (a friend already beside him goes nowhere before he takes hold)
 	var seen := {}
 	var far := 0.0
 	var trail := 0.0
@@ -2135,7 +2135,7 @@ func debug_undercare() -> void:
 		if a[0]._limp and is_instance_valid(a[0]._limp) and far > 0.8:
 			trail = maxf(trail, Vector2(a[0]._limp.head_at().x - a[0].global_position.x, a[0]._limp.head_at().z - a[0].global_position.z).length())
 	await get_tree().create_timer(1.5).timeout
-	print("UNDERCARE friend early=%s down=%s went=%s bound=%s one=%s up=%s leaves=%s" % [early, down, seen.has("go"), int(FoeCare.counts.get("bound", 0)) == 1, most == 1, not a[0].is_down(), a[0].gives_up()])
+	print("UNDERCARE friend early=%s down=%s went=%s bound=%s one=%s up=%s leaves=%s" % [early, down, seen.has("go") or seen.has("drag"), int(FoeCare.counts.get("bound", 0)) == 1, most == 1, not a[0].is_down(), a[0].gives_up()])
 	print("UNDERCARE hauled %.1f m, body within %.2f m, %s in %.0f s" % [far, trail, seen.keys(), t])
 	clear.call(a)
 	# half of them gone, the rest may break; and one of a raid never
