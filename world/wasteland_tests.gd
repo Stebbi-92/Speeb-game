@@ -25506,3 +25506,34 @@ func debug_landweather() -> void:
 	print("LANDWEATHER soaked=%s dried=%s slow=%s mist=%s no_mist_in_rain=%s mist_gone=%s" % [soaked, dried, slow,
 		mist > 0.5, mist_in_rain == 0.0, weather.mist_k() == 0.0])
 	get_tree().quit()
+
+
+## The barks of the moment: the townsfolk's chatter now takes the crowd lines kept for the weather, the season, the
+## land's danger and a festival (Voices and barks, sections 4, 9, 10 and 11), and says them first.
+func debug_barks() -> void:
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	var v := {"lines": [["any time", ""], ["wet", "rain"], ["fair", "clear"], ["gentle land", "danger1"], ["hard land", "danger23"], ["feast", "festival"]]}
+	weather.kind = "rain"
+	var m1: Array = WResidents.moods(self, "", false) + WChatter.conds(self)
+	var rain_ok: bool = WChatter.lines_of(v, m1).has("wet") and not WChatter.lines_of(v, m1).has("fair")
+	weather.kind = "clear"
+	var m2: Array = WResidents.moods(self, "", false) + WChatter.conds(self)
+	var clear_ok: bool = WChatter.lines_of(v, m2).has("fair") and not WChatter.lines_of(v, m2).has("wet")
+	var t := tier_at(player.global_position)
+	var danger_ok: bool = WChatter.lines_of(v, m2).has("gentle land" if t <= 1 else "hard land") or t >= 4
+	var season_ok := false
+	for s in ["thaw", "ember", "ashfall", "frostseason"]:
+		season_ok = season_ok or m2.has(s)
+	var feast_ok: bool = WChatter.lines_of(v, m2).has("feast") == festivals.active()
+	# The real lines: how many of the moment's the crowd voices now carry
+	var kept := 0
+	var kinds := {}
+	for town in ["cinderwick", "kiln", "lanternwell", "hesk"]:
+		for cv in WChatter.town_voices(town):
+			for l in cv.lines:
+				if l[1] in ["rain", "storm", "ash", "snow", "clear", "danger1", "danger23", "danger45", "thaw", "ember", "ashfall", "frostseason", "festival"]:
+					kept += 1
+					kinds[l[1]] = true
+	print("BARKS rain=%s clear=%s danger=%s season=%s feast=%s kept=%d kinds=%d" % [rain_ok, clear_ok, danger_ok, season_ok, feast_ok, kept, kinds.size()])
+	get_tree().quit()

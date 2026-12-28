@@ -600,6 +600,15 @@ CHAT_WHEN = {"Dawn": "morning", "dawn": "morning", "morning": "morning", "Day": 
              "afternoon": "day", "Dusk": "dusk", "dusk": "dusk", "Night": "night", "night": "night"}
 
 
+# A crowd line under one of these Voices and barks headings waits for what the game can tell (WChatter.conds): the
+# weather, the season, the land's danger where the town stands, a festival. Other headings (a beacon lit, a raid, the
+# pilgrim's standing) wait for the bark system that knows them.
+CROWD_COND = {"Rain": "rain", "Storm": "storm", "Ash storm": "ash", "Snow and Salt Frost": "snow", "Clear": "clear",
+              "Gentle (danger 1)": "danger1", "Hard (danger 2 to 3)": "danger23", "Worst (danger 4 to 5)": "danger45",
+              "The Thaw": "thaw", "High Ember": "ember", "Ashfall": "ashfall", "Salt Frost": "frostseason",
+              "A festival": "festival"}
+
+
 def read_calls() -> list[str]:
     s = (ROOT / "world/city.gd").read_text(encoding="utf-8")
     m = re.search(r"const CALLS := \[(.*?)\]", s, re.S)
@@ -627,6 +636,8 @@ def write_crowd(voices, out_lines):
                 when = ""
             elif len(tags) == 1 and tags[0] in CHAT_WHEN:
                 when = CHAT_WHEN[tags[0]]
+            elif len(tags) == 1 and tags[0] in CROWD_COND:
+                when = CROWD_COND[tags[0]]
             else:
                 continue
             by_voice.setdefault(l["voice"], []).append([l["text"], when])
