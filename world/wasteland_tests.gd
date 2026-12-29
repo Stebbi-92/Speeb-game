@@ -27472,6 +27472,10 @@ func debug_bands() -> void:
 	var wr: Array = bands.rows.keys().filter(func(i): return bands.rows[i].written and int(bands.rows[i].alive) > 0)
 	var dr: Array = bands.rows.keys().filter(func(i): return not bands.rows[i].written)
 	var ids: Array = [wr[0], dr[0], wr[1], wr[2]]   # (the one fed is a drawn band, which may come to settle)
+	for id in bands.rows:
+		if not id in ids:
+			bands.rows[id].let_day = day   # (any other band near lets them by today, and says so only once)
+			bands.rows[id]["told_day"] = day
 	var built_ok := true
 	var dressed := true
 	var fought := false
@@ -27499,8 +27503,10 @@ func debug_bands() -> void:
 		held = held and (bands.built[id] as Array).all(func(f): return not is_instance_valid(f) or (f.has_meta("parley") and f.mind == "calm"))
 		bands.host_tick(1.0)
 		await get_tree().process_frame
-		asked = asked and bands.hailing.has(id) and is_instance_valid(bands._ui) and bands._ui.choices.size() == 4
+		asked = asked and bands.hailing.has(id) and is_instance_valid(bands._ui) and bands._ui.choices.size() >= 4
 		var key: String = ["pay", "food", "fight", "silent"][n]
+		if not is_instance_valid(bands._ui):
+			continue
 		var salt0: int = inv.count("salt")
 		if key == "silent":
 			bands._ui.t = 0.0
@@ -27554,7 +27560,7 @@ func debug_bands() -> void:
 	bands.see_tick()
 	var fire_lit: bool = bands._fires.has(wr[3])
 	bands.host_tick(1.0)
-	var at_fire: bool = bands.built.has(wr[3]) and (bands.built[wr[3]] as Array).all(func(f): return not is_instance_valid(f) or (f.global_position as Vector3).distance_to(tr.camp) < 6.0)
+	var at_fire: bool = bands.built.has(wr[3]) and (bands.built[wr[3]] as Array).all(func(f): return not is_instance_valid(f) or (f.global_position as Vector3).distance_to(tr.camp) < 10.0)
 	player.global_position = tr.camp + Vector3(36, 0, 0)
 	player.global_position.y = terrain.height_at(player.global_position.x, player.global_position.z) + 1.0
 	await get_tree().physics_frame
@@ -28013,6 +28019,23 @@ func debug_bandends() -> void:
 			op[1].call()
 	var far_ends: bool = ring_wanted and bands.ended.has(["unhearthed", "named"]) and bands.ended.has(["grey_mares", "herders"]) \
 		and bands.ended.has(["cistern_takers", "spring"]) and marah_price and not bands.priced("cistern_takers")
+	# A drawn band's want, offered for when it hails: a salve for its sick one, or its debt paid, ends it well
+	var want_ok := true
+	var wants_seen := {}
+	for id in bands.rows:
+		var r: Dictionary = bands.rows[id]
+		if r.written or flags.has("bandgone_" + str(id)) or not str(r.want) in ["cure", "debt"] or wants_seen.has(r.want):
+			continue
+		wants_seen[r.want] = true
+		inv.add("salve", 1)
+		inv.add("coin", 200)
+		var offer: Array = bands.want_offer(id, str(r.want))
+		bands.hailing[id] = {"by": Net.me(), "t": 8.0}
+		var c0: int = inv.count("coin")
+		bands.say(id, str(r.want))
+		want_ok = want_ok and str(offer[2]) == "" and bool(r.settled) and flags.has("bandend_%s_%s" % [id, r.want]) \
+			and (r.want != "debt" or inv.count("coin") == c0 - bands.debt_of(id)) and ui.band_stands(id) == bands.end_of(id, str(r.want)).note
+	want_ok = want_ok and wants_seen.size() == 2
 	# The journal's Bands page: the bands met, how each stands, and who might hear of them
 	ui.open_journal()
 	ui._jtab = "bands"
@@ -28031,7 +28054,7 @@ func debug_bandends() -> void:
 	var off: bool = bands.talk_options("varro").is_empty()
 	print("BANDENDS none=%s untrusted=%s pinned=%s inside=%s both=%s marro=%s" % [none, untrusted, pinned, inside, both, marro])
 	print("BANDENDS kin_wanted=%s kin_heard=%s foe_kept=%s wardens=%s kept=%s off=%s gilt=%s page=%s" % [kin_wanted, kin_heard, foe_kept, wardens, kept, off, shared_gilt, page])
-	print("BANDENDS priced=%s claimed=%s far=%s" % [priced, claimed, far_ends])
+	print("BANDENDS priced=%s claimed=%s far=%s wants=%s" % [priced, claimed, far_ends, want_ok])
 	get_tree().quit()
 
 

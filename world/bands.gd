@@ -80,6 +80,20 @@ const OWN_TALK := {
 	"grey_mares": "No cats, no herd, the Riders said. Then we'll find our own herd.",
 	"shell_pickers": "Two fingers last spring. Which shell's a dud? Nobody knows.",
 }
+## A drawn band's want, each with a way to end it without a fight (the ledger, 5): what the table calls it, what
+## they say of it at their fire, what the pilgrim may offer when hailed, and how it is heard when it is done. (Of the
+## table's wants, those that need a town's word, an escort or a proof are not drawn yet.)
+const WANTS := {
+	"food": {"text": "Food for the winter", "fire": "Winter's coming and there's nothing in the sacks.", "offer": "", "note": ""},
+	"cure": {"text": "A cure for a sick one", "fire": "The fever's worse tonight. Nothing we have helps.", "offer": "Give them a salve for their sick one.",
+		"note": "%s took the salve to their sick one, and left the road."},
+	"debt": {"text": "Coin for a debt", "fire": "We owe, and they'll come for what we owe.", "offer": "Pay what they owe (%d coin).",
+		"note": "%s paid what they owed, and left the road."},
+	"settle": {"text": "A place to settle", "fire": "Somewhere to stop. That's all I want. Somewhere to stop.", "offer": "There's room at my fire.",
+		"note": ""},
+}
+const DEBT_EACH := 4         ## coin a head, for a band's debt
+
 const TALK_R := 50.0       ## a pilgrim this near the fire (and farther than a hail) hears them talk
 const TALK_EVERY := 6.0
 ## Notes on bodies (Road lines, 5): the written bands' own, each found once in a world; and those any may carry.
@@ -178,7 +192,7 @@ func lay() -> void:
 				"leader": "%s %s" % [LEADERS[rr.randi() % LEADERS.size()], BYNAMES[rr.randi() % BYNAMES.size()]],
 				"land": land, "size": rr.randi_range(3, 5), "route": "day" if rr.randf() < 0.6 else "dawn",
 				"toll": "salt" if rr.randf() < 0.5 else "coin", "meet": HAILS[rr.randi() % HAILS.size()],
-				"colour": FILL_COLOURS[rr.randi() % FILL_COLOURS.size()], "wear": FILL_WEAR[rr.randi() % FILL_WEAR.size()], "past": rr.randi() % PAST_SAID.size()}
+				"colour": FILL_COLOURS[rr.randi() % FILL_COLOURS.size()], "wear": FILL_WEAR[rr.randi() % FILL_WEAR.size()], "past": rr.randi() % PAST_SAID.size(), "want": WANTS.keys()[rr.randi() % WANTS.size()]}
 			rows[id] = _row(id, b, camp, false)
 	for id in kept:
 		if rows.has(id):
@@ -193,7 +207,7 @@ const KEPT := ["alive", "mood", "let_day", "met", "broken", "fed", "fed_day", "s
 
 func _row(id: String, b: Dictionary, camp: Vector3, written: bool) -> Dictionary:
 	return {"id": id, "written": written, "name": b.name, "leader": b.leader, "land": b.land, "camp": camp, "road": _road_near(camp),
-		"route": b.route, "size": int(b.size), "meet": b.meet, "toll": b.toll, "colour": b.colour, "wear": b.wear, "past": int(b.get("past", -1)),
+		"route": b.route, "size": int(b.size), "meet": b.meet, "toll": b.toll, "colour": b.colour, "wear": b.wear, "past": int(b.get("past", -1)), "want": str(b.get("want", "")),
 		"alive": int(b.size), "mood": "wary", "let_day": -1, "met": false, "broken": false, "fed": 0, "fed_day": -1, "settle": false,
 		"settled": false, "letter": false}
 
@@ -372,7 +386,7 @@ func _build(id: String, r: Dictionary, at: Vector3) -> void:
 
 
 func _centre(id: String, fallback: Vector3) -> Vector3:
-	for f in built[id]:
+	for f in built.get(id, []):
 		if is_instance_valid(f) and f.is_alive():
 			return f.global_position
 	return fallback
@@ -444,6 +458,8 @@ func _talk(id: String, r: Dictionary, dt: float) -> void:
 			lines.append(PAST_SAID[int(r.past)])
 		elif OWN_TALK.has(id):
 			lines.append(OWN_TALK[id])
+		if WANTS.has(str(r.get("want", ""))):
+			lines.insert(lines.size() - 1 if int(r.past) >= 0 else lines.size(), str(WANTS[str(r.want)].fire))
 		r["talk"] = lines
 		r["talk_t"] = 1.0
 	var lines: Array = r.get("talk", [])
@@ -458,6 +474,8 @@ func _talk(id: String, r: Dictionary, dt: float) -> void:
 		return
 	var f: Node3D = alive[randi() % alive.size()]
 	talked.append(lines[0])
+	if WANTS.has(str(r.get("want", ""))) and lines[0] == str(WANTS[str(r.want)].fire) and not w.flags.has("bandheard_" + id):
+		w.shared("_w_flag", ["bandheard_" + id])   # (what they want is known: the journal says it)
 	w.shared("_w_band_says", [id, f.global_position + Vector3(0, 2.1, 0), str(lines.pop_front())])
 
 
@@ -528,6 +546,20 @@ func answer(id: String, by: int, said: String) -> void:
 	var r: Dictionary = rows[id]
 	hailing.erase(id)
 	var out := ""
+	if said in ["cure", "debt", "settle"] and not r.written and str(r.get("want", "")) == said:
+		answered.append([id, said, said])
+		w.shared("_w_band_says", [id, _leader_at(id), AFTER.fed[2]])   # "We owe you now. We pay what we owe."
+		if said == "settle":
+			for f in built.get(id, []):
+				if is_instance_valid(f) and f.is_alive():
+					f.die(false)
+			built.erase(id)
+			r.settle = true
+			r["settle_t"] = 0.0
+			_settle_tick(id, r, 0.0)
+		else:
+			end_band(id, said)
+		return
 	if said == "share" and id == GILT:
 		answered.append([id, said, "share"])
 		w.shared("_w_band_says", [id, _leader_at(id), "Ma Kade will weigh it twice. Go on, and go well."])
@@ -594,14 +626,7 @@ func _settle_tick(id: String, r: Dictionary, dt: float) -> void:
 	if float(r.settle_t) > 0.0:
 		return
 	r["settle_t"] = 30.0
-	var fire := -1
-	var bd := INF
-	for pid in w.pieces.keys():
-		if w.settlers.room_at(pid):
-			var d: float = (w.pieces[pid].pos as Vector3).distance_to(r.camp)
-			if d < bd:
-				bd = d
-				fire = pid
+	var fire := fire_with_room(r.camp)
 	if fire < 0:
 		if not r.get("told_room", false):
 			r["told_room"] = true
@@ -622,6 +647,7 @@ func _settle_tick(id: String, r: Dictionary, dt: float) -> void:
 		came.append(nm)
 	r.settled = true
 	r.settle = false
+	w.shared("_w_flag", ["bandsettled_" + id])
 	w.shared("_w_flag", ["bandgone_" + id])
 	w.shared("_w_note", ["%s of %s came to your fire to stay. The rest have gone their way." % [" and ".join(came), str(r.name)]])
 
@@ -782,12 +808,19 @@ func tell(e: Dictionary) -> String:
 	return str(e.reply)
 
 
-## (host) A band's end: it leaves the road, alive or broken, and everyone hears how.
-func end_band(id: String, end: String) -> void:
-	var e := {}
+## A band's end by its key: one of the written ENDS, or a drawn band's want met.
+func end_of(id: String, end: String) -> Dictionary:
 	for x in ENDS:
 		if str(x.band) == id and str(x.end) == end:
-			e = x
+			return x
+	if rows.has(id) and not rows[id].written and str(rows[id].get("want", "")) == end and str(WANTS.get(end, {}).get("note", "")) != "":
+		return {"band": id, "end": end, "goes": "in", "note": str(WANTS[end].note) % str(rows[id].name)}
+	return {}
+
+
+## (host) A band's end: it leaves the road, alive or broken, and everyone hears how.
+func end_band(id: String, end: String) -> void:
+	var e := end_of(id, end)
 	if e.is_empty() or not rows.has(id) or w.flags.has("bandgone_" + id):
 		return
 	var r: Dictionary = rows[id]
@@ -809,8 +842,8 @@ func end_band(id: String, end: String) -> void:
 
 ## (all) How a band's end is heard: the note, and a town that thinks better of the fellowship for it.
 func on_end(id: String, end: String) -> void:
-	for e in ENDS:
-		if str(e.band) == id and str(e.end) == end:
+	for e in [end_of(id, end)]:
+		if not e.is_empty():
 			if e.has("rep"):
 				w.rep[str(e.rep)] = int(w.rep.get(str(e.rep), 0)) + 1
 			if not Net.dedicated:
@@ -946,6 +979,9 @@ func on_hail(id: String, by: int, at: Vector3, line: String, band_name: String, 
 	_ui_toll = toll
 	_ui = WHail.new()
 	var ch: Array = choices(toll, town) if toll >= 0 else owed_choices()
+	var want := str(rows.get(id, {}).get("want", "")) if rows.has(id) and not rows[id].written else ""
+	if toll >= 0 and want in ["cure", "debt", "settle"]:
+		ch.insert(ch.size() - 1, want_offer(id, want))
 	if id == GILT and gilt_turn(w):
 		# The Idol fallen, they have come for its gilt: a share of it may be given (the ledger, the Gilt-Hands' end)
 		ch.push_front(["share", "Give them a share of the Idol's Gilt.", "" if w.inv.count("t_basalt") >= 1 else "You carry none of the Idol's Gilt."])
@@ -989,6 +1025,36 @@ func choices(toll: int, town: String) -> Array:
 	return out
 
 
+## What may be offered for a drawn band's want: [key, words, why not].
+func want_offer(id: String, want: String) -> Array:
+	match want:
+		"cure":
+			return ["cure", str(WANTS.cure.offer), "" if w.inv.count("salve") >= 1 else "You carry no salve."]
+		"debt":
+			var n := debt_of(id)
+			return ["debt", str(WANTS.debt.offer) % n, "" if w.inv.count("coin") >= n else "Not enough coin."]
+		"settle":
+			return ["settle", str(WANTS.settle.offer), "" if fire_with_room(rows[id].camp) >= 0 else "No fire of yours has room."]
+	return []
+
+
+func debt_of(id: String) -> int:
+	return DEBT_EACH * int(rows[id].size)
+
+
+## The fellowship's fire nearest a place that has room for settlers (WSettlers.room_at), or -1.
+func fire_with_room(near: Vector3) -> int:
+	var fire := -1
+	var bd := INF
+	for pid in w.pieces.keys():
+		if w.settlers.room_at(pid):
+			var d: float = (w.pieces[pid].pos as Vector3).distance_to(near)
+			if d < bd:
+				bd = d
+				fire = pid
+	return fire
+
+
 ## The Gilt-Hands' turn (the ledger, 8): after the Basalt Idol falls, they come for its gilt.
 const GILT := "gilt_hands"
 const GILT_HAIL := "The Idol's down. Its face is ours now. It was always ours."
@@ -1023,6 +1089,17 @@ func say(id: String, key: String) -> void:
 				key = "silent"
 			else:
 				w.inv.take("salt", _ui_toll)
+		"cure":
+			if w.inv.count("salve") < 1:
+				key = "silent"
+			else:
+				w.inv.take("salve", 1)
+		"debt":
+			var n := debt_of(id)
+			if w.inv.count("coin") < n:
+				key = "silent"
+			else:
+				w.inv.take("coin", n)
 		"share":
 			if w.inv.count("t_basalt") < 1:
 				key = "silent"
@@ -1036,7 +1113,7 @@ func say(id: String, key: String) -> void:
 					break
 			if left == FOOD_GIVE:
 				key = "silent"
-	if key != "silent" and key != "share" and key != "pass":
+	if key != "silent" and not key in ["share", "pass", "cure", "debt", "settle"]:
 		w.hud.notify("You: \"%s\"" % (SAY.get(key, "") if key != "standing" and key != "bluff" else ("I'm known there. Ask them." if key == "standing" else "They'd hang you for this.")))
 	w.shared("_rq_band_answer", [id, Net.me(), key])
 

@@ -4415,6 +4415,11 @@ func band_stands(id: String) -> String:
 	for e in WBands.ENDS:
 		if w.flags.has("bandend_%s_%s" % [id, str(e.end)]) and str(e.band) == id:
 			return str(e.note)
+	var want := str(w.bands.rows[id].get("want", ""))
+	if want != "" and w.flags.has("bandend_%s_%s" % [id, want]):
+		return str(w.bands.end_of(id, want).get("note", "They have left the road."))
+	if w.flags.has("bandsettled_" + id):
+		return "Two of them live at your fire now. The rest have gone their way."
 	if w.flags.has("bandslain_" + id) and w.bands.priced(id):
 		var payer: Dictionary = WPlaces.PEOPLE.get(w.bands.payer_of(id), {})
 		return "Broken. The price on %s waits with %s at %s." % [str(w.bands.rows[id].leader), str(payer.get("name", "the town")), WPlaces.place_name(str(payer.get("at", "")))]
@@ -4464,6 +4469,9 @@ func _draw_bands() -> void:
 		side.add_child(_gap(6))
 		side.add_child(_wrap("Their camp: %s, %d m %s. %s" % [WTerrain.BIOME_NAMES.get(str(w.land_at(c)), "the waste"), int(Vector2(c.x - me.x, c.z - me.z).length()),
 			WPlaces.dir_word(Vector2(me.x, me.z), Vector2(c.x, c.z)), {"dawn": "They are on the road at dawn.", "day": "They are on the road by day.", "never": "They never leave it."}.get(str(b.route), "")], 16, DIM, 520))
+		if WBands.WANTS.has(str(b.get("want", ""))) and w.flags.has("bandheard_" + _band_sel):
+			side.add_child(_gap(6))
+			side.add_child(_wrap("What they want: %s." % str(WBands.WANTS[str(b.want)].text).to_lower(), 16, PALE, 520))
 		if w.bands.priced(_band_sel):
 			var payer: Dictionary = WPlaces.PEOPLE.get(w.bands.payer_of(_band_sel), {})
 			side.add_child(_gap(6))
