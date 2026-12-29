@@ -130,6 +130,7 @@ static func tick(w) -> void:
 	var hk: String = w.settlement_at(w.player.global_position, 10.0)
 	if hk != "":
 		holy_tick(w, hk)
+		elsewhere_tick(w, hk)
 	if not blink(w):
 		return
 	var k: String = w.settlement_at(w.player.global_position, 10.0)
@@ -199,6 +200,9 @@ static func change(w, k: String, trade: String, place: String, child: bool) -> A
 	var hc := holy_change(w, k, trade, place, child) if k != "" and not trade in KEEP_POST else []
 	if not hc.is_empty():
 		return hc
+	var ec := elsewhere_change(w, k, place, child) if k != "" and k != "hesk" and not trade in KEEP_POST else []
+	if not ec.is_empty():
+		return ec
 	if k == "" or k == "hesk" or trade in KEEP_POST:
 		if trade == "stallkeeper" and k != "hesk" and seventh(w) and place == "work" and float(w.clock) >= SEVENTH_SHUT:
 			return ["inn", "drink"]   # the stalls shut by noon on the Seventh
@@ -370,6 +374,83 @@ static func holy_tick(w, k: String) -> void:
 			if w.night:
 				line = "The Hesk, the day the toll began. No toll at the night gate."
 	var key := "%d:%s:holy" % [int(w.day), k]
+	if line == "" or _said.has(key):
+		return
+	_said[key] = true
+	w.hud.notify(line)
+
+
+## The season's festival in the towns not keeping it (bible: the Calendar, section 4, "In every other town"): the
+## new children carried to the fire and named quietly; children racing round the well on the Long Day; a lamp in
+## every window through Lantern Night; doors left open at supper on the Hearth Feast. WFestivals keeps today's.
+const NAMING_HOURS := Vector2(11.0, 12.0)
+const GAMES_HOURS := Vector2(13.0, 16.0)
+const SUPPER_HOURS := 2.0   ## from dusk
+const SUPPER_FOOD := 30.0
+
+## Today's festival kind (WFestivals.FESTS: 0 Naming Day, 1 the games, 2 Lantern Night, 3 the Hearth Feast), and
+## the town keeping it, or [-1, ""].
+static func festival(w) -> Array:
+	var f = w.get("festivals")
+	if f == null or (f.cur as Dictionary).is_empty() or int(f.cur.day) != int(w.day):
+		return [-1, ""]
+	return [int(f.cur.kind), str(f.cur.town)]
+
+
+## Whether town k's windows are all lit tonight for the year's dead: from dusk on Lantern Night until dawn.
+static func lantern_windows(w, k: String) -> bool:
+	var f = w.get("festivals")
+	if f == null or (f.cur as Dictionary).is_empty() or int(f.cur.kind) != 2 or str(f.cur.town) == k or w.get("weather") == null:
+		return false
+	var h := float(w.clock)
+	return (int(f.cur.day) == int(w.day) and h >= float(w.weather.dusk())) or (int(f.cur.day) == int(w.day) - 1 and h < float(w.weather.dawn()))
+
+
+static func elsewhere_change(w, k: String, place: String, child: bool) -> Array:
+	var fe := festival(w)
+	if int(fe[0]) < 0 or str(fe[1]) == k or seventh(w):
+		return []
+	var h := float(w.clock)
+	var dk: float = w.weather.dusk() if w.get("weather") else 18.0
+	var free := place in ["about", "fire", "well", "yard"]
+	match int(fe[0]):
+		0:
+			if not child and free and h >= NAMING_HOURS.x and h < NAMING_HOURS.y:
+				return ["fire", "talk"]
+		1:
+			if child and place in ["about", "fire", "home", "yard"] and h >= GAMES_HOURS.x and h < GAMES_HOURS.y:
+				return ["well", ""]
+		3:
+			if place in ["about", "fire", "well", "yard", "inn"] and h >= dk and h < dk + SUPPER_HOURS:
+				return ["home", ""]   # at supper, doors open
+	return []
+
+
+## Said once to a pilgrim in a town not keeping the festival; on the Hearth Feast, they feed you.
+static func elsewhere_tick(w, k: String) -> void:
+	var fe := festival(w)
+	if (int(fe[0]) < 0 or str(fe[1]) == k or seventh(w)) and not lantern_windows(w, k):
+		return
+	var h := float(w.clock)
+	var dk: float = w.weather.dusk()
+	var line := ""
+	var host_name: String = WPlaces.SETTLEMENTS[str(fe[1])].name if WPlaces.SETTLEMENTS.has(str(fe[1])) else ""
+	if lantern_windows(w, k):
+		line = "Lantern Night. There's a lamp in every window tonight, one for each of the year's dead."
+	else:
+		match int(fe[0]):
+			0:
+				if h >= NAMING_HOURS.x and h < NAMING_HOURS.y:
+					line = "Naming Day. %s has the big one; here the new children are carried to the fire and named quietly." % host_name
+			1:
+				if h >= GAMES_HOURS.x and h < GAMES_HOURS.y:
+					line = "The Long Day. The real games are at %s. Here the children race round the well." % host_name
+			3:
+				if h >= dk and h < dk + SUPPER_HOURS:
+					line = "The Hearth Feast. Doors are left open at supper for anyone passing. Someone feeds you."
+					if not _said.has("%d:%s:fest" % [int(w.day), k]):
+						w.food = minf(100.0, float(w.food) + SUPPER_FOOD)
+	var key := "%d:%s:fest" % [int(w.day), k]
 	if line == "" or _said.has(key):
 		return
 	_said[key] = true

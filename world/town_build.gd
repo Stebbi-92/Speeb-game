@@ -960,7 +960,8 @@ func lights_tick() -> void:
 		if not is_instance_valid(l):
 			_lamps.remove_at(i)
 			continue
-		var st := 0 if dark.has(l) or _blink_out(e) else lamp_state(h, e[2], e[3], e[4])
+		var st := 0 if _blink_out(e) else (2 if e.size() > 7 and str(e[7]) != "" and WCalendar.lantern_windows(w, str(e[7])) \
+			else (0 if dark.has(l) else lamp_state(h, e[2], e[3], e[4])))   # Lantern Night: every window lit, the dark ones too
 		if st != int(e[5]):
 			e[5] = st
 			l.visible = st > 0
