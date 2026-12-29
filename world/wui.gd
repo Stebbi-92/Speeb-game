@@ -2093,7 +2093,7 @@ func _gun_view(side: VBoxContainer, a: Dictionary, g: String, bench: bool) -> vo
 
 
 var _pslot := ""     ## the place on the gun whose parts are shown in the gun view
-const SLOT_ORDER := ["sight", "muzzle", "barrel", "grip", "stock", "receiver", "mag", "ammo"]
+const SLOT_ORDER := ["sight", "muzzle", "barrel", "grip", "light", "stock", "receiver", "mag", "ammo"]
 const BARE := "-"    ## in the gun view: the place left with nothing on it
 
 

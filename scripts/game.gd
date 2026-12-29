@@ -203,6 +203,7 @@ const CONTROLS := [
 	["reload", "Reload, or turn a piece", [KEY_R]], ["swap_gun", "Change gun", [KEY_X]],
 	["holster", "Holster: put away what is in hand, or take it up again", [KEY_QUOTELEFT]],
 	["fire_mode", "Fire mode: full auto, burst or single shot", [-3]], ["lean", "Lean: hold, and step left or right round a corner", [KEY_ALT]],
+	["gun_light", "Gun light: on or off", [KEY_SEMICOLON]],
 	["melee", "Melee", [KEY_Z]], ["grenade", "Grenade, or move a built piece", [KEY_G]], ["gadget", "Gadget", [KEY_T]], ["streak", "Call a kill streak", [KEY_H]],
 	["dash", "Dodge (the waste), Swift Cast", [KEY_Q]], ["riftwalk", "Riftwalk", [KEY_V]], ["whistle", "Whistle for your cat (the waste)", [KEY_N]],
 	["revive", "Use smelling salts on a fallen friend", [KEY_Y]], ["quick_heal", "Use your best healing (the waste)", [KEY_F]],

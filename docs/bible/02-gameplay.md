@@ -339,7 +339,7 @@ The armoury is the camp piece where guns, blades and gun parts are made. It can 
 | Opens | Guns and blades | Parts |
 | --- | --- | --- |
 | From the start | Pump Shotgun, Pistol, Revolver, Knife, Hatchet, Machete | Red Dot, Foregrip, Long Magazine, Slim Grip, Sawn Barrel, Light Stock, Padded Stock |
-| First beacon lit | Auto Pistol, SMG, Sword, Sledge | Suppressor, Flash Hider, Angled Grip, Compensator, Long Barrel, Scope, Reflex Sight, Hollow Rounds, Grip-pod |
+| First beacon lit | Auto Pistol, SMG, Sword, Sledge | Suppressor, Flash Hider, Angled Grip, Compensator, Long Barrel, Scope, Reflex Sight, Hollow Rounds, Grip-pod, Gun Light |
 | Second beacon lit | Autoshotgun, Machine Gun, Sniper Rifle | Holo Sight, Short Scope, Muzzle Brake, Heavy Suppressor, Heavy Barrel, Heavy Stock, Rapid Receiver, Smooth Action, Piercing Rounds |
 | Third beacon lit | Belt Gun, Flamethrower, Rocket Launcher, Obsidian Glaive, Battle Axe | Heavy Receiver |
 | Fourth beacon lit | Minigun | |
