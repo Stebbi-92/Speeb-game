@@ -352,10 +352,13 @@ func _patient(id: int) -> void:
 
 
 ## Once the land is raised on both ends, a link that goes quiet is a crash: drop it in seconds, not minutes.
+## Not too few seconds, though: a relayed link across the internet can go quiet for a while, and so can a
+## machine that stalls for a moment (a save, a big fight). 8 s was too tight for that, so a link now has
+## 15 s, and 45 s at most.
 var brisk_links := {}   ## the links made brisk (for the tests)
 func _brisk(id: int) -> void:
 	if peer and peer.get_peer(id):
-		peer.get_peer(id).set_timeout(32, 8000, 20000)
+		peer.get_peer(id).set_timeout(32, 15000, 45000)
 		brisk_links[id] = true
 
 
@@ -400,7 +403,7 @@ func _on_failed() -> void:
 
 
 func _on_server_gone() -> void:
-	_log("The connection to the host closed%s." % ("" if not via_link else " (%s)" % tunnel.describe()))
+	_log("The connection to the host closed%s. Last heard: %s." % ["" if not via_link else " (%s)" % tunnel.describe(), _stats_seen.get(1, "nothing")])
 	leave("The host has left. The fellowship is broken.")
 
 
@@ -447,7 +450,7 @@ func _on_peer_disconnected(id: int) -> void:
 	if not is_host():
 		return
 	if players.has(id):
-		_log("%s has left the fellowship.%s" % [players[id].name, "" if tunnel.role != "host" else " (" + tunnel.describe() + ")"])
+		_log("%s has left the fellowship.%s Last heard: %s." % [players[id].name, "" if tunnel.role != "host" else " (" + tunnel.describe() + ")", _stats_seen.get(id, "nothing")])
 		players.erase(id)
 		if leader == id:
 			leader = 1 if not dedicated else (players.keys()[0] if not players.is_empty() else 0)
@@ -1774,8 +1777,42 @@ func _notification(what: int) -> void:
 
 # ------------------------------------------------------------------ upkeep
 
+## For the log, so a dropped pilgrim can be understood afterwards: each link's ping and loss now and then, and any
+## frame long enough to make a link go quiet (ENet lets a brisk link go after 15 s without an answer).
+var _stats_seen := {}         ## peer id -> its last ping and loss, in words
+var _stats_t := 0.0
+var _last_frame_ms := 0
+const STATS_EVERY := 30.0
+const LONG_FRAME_MS := 2000
+
+func _watch_links() -> void:
+	var now := Time.get_ticks_msec()
+	var gap := now - _last_frame_ms
+	_last_frame_ms = now
+	if not online or peer == null or not _live():
+		_stats_t = 0.0
+		return
+	if gap >= LONG_FRAME_MS and gap < 3600000:
+		print("[%s] A long frame: %.1f s with no word to or from the fellowship." % [Time.get_time_string_from_system(), gap / 1000.0])
+	_stats_t -= gap / 1000.0
+	if _stats_t > 0.0:
+		return
+	_stats_t = STATS_EVERY
+	var lines := []
+	for id in multiplayer.get_peers():
+		var pp := peer.get_peer(id)
+		if pp == null:
+			continue
+		var w := "%s at %s: ping %d ms, loss %.1f%%" % [name_of(id) if id != 1 else "the host", Time.get_time_string_from_system(),
+			int(pp.get_statistic(ENetPacketPeer.PEER_ROUND_TRIP_TIME)), 100.0 * pp.get_statistic(ENetPacketPeer.PEER_PACKET_LOSS) / ENetPacketPeer.PACKET_LOSS_SCALE]
+		_stats_seen[id] = w
+		lines.append(w)
+	if not lines.is_empty():
+		print("[%s] Links: %s" % [Time.get_time_string_from_system(), "; ".join(lines)])
+
 func _process(delta: float) -> void:
 	_world_watch()
+	_watch_links()
 	if _joining:
 		_join_t -= delta
 		if _join_t <= 0.0:
