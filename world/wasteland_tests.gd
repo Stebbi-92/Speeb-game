@@ -30210,3 +30210,51 @@ func debug_holy() -> void:
 	print("JOURNAL7 " + j7)
 	print("HOLY ok=%s" % [hesk_ok and hesk_eve and forge_ok and pits_ok and paid_again and gorm_back and thing_ok and pay_ok and sun_ok and rift_ok and aud_back and journal_ok])
 	get_tree().quit()
+
+
+## Test: the season's festival in the towns not keeping it (WCalendar.elsewhere_change; bible: the Calendar,
+## section 4): Naming Day's quiet naming at the fire, the children at the well on the Long Day, every window lit
+## through Lantern Night (the dark houses too, until dawn), and the Hearth Feast's open doors and supper. The town
+## keeping the festival keeps its own.
+func debug_fests() -> void:
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	combat_frozen = true
+	dev.god = true
+	weather.kind = "clear"
+	nights = 0
+	var k := "cinderwick"
+	player.place(gpos(WPlaces.spos(k)) + Vector3(0, 0.5, 4), 0.0)
+	for t in 60:
+		await get_tree().create_timer(0.5).timeout
+		if day_book.settled(k):
+			break
+	var dk: float = weather.dusk()
+	var keep := festivals.cur.duplicate(true)
+	festivals.cur = {"day": day, "town": "lanternwell", "kind": 0, "done": [], "runs": {}, "paid": false, "over": false, "lanterns": 0}
+	clock = 11.5
+	var naming: bool = WCalendar.change(self, k, "digger", "about", false) == ["fire", "talk"] and WCalendar.change(self, "lanternwell", "digger", "about", false) != ["fire", "talk"]
+	festivals.cur.kind = 1
+	clock = 14.0
+	var games: bool = WCalendar.change(self, k, "child", "about", true) == ["well", ""] and WCalendar.change(self, k, "digger", "about", false).is_empty()
+	festivals.cur.kind = 3
+	clock = dk + 0.5
+	var supper: bool = WCalendar.change(self, k, "digger", "fire", false) == ["home", ""]
+	food = 40.0
+	WCalendar.tick(self)
+	var fed: bool = food >= 69.0 and WCalendar._said.has("%d:%s:fest" % [day, k])
+	# Lantern Night: the night after it, every house lamp of the town lit, until dawn
+	festivals.cur.kind = 2
+	festivals.cur.day = day - 1
+	clock = 2.0
+	town_build.lights_tick()
+	var mine: Array = town_build._lamps.filter(func(e): return e.size() > 7 and str(e[7]) == k and is_instance_valid(e[0]))
+	var lit_n := mine.filter(func(e): return int(e[5]) == 2).size()
+	var windows: bool = not mine.is_empty() and lit_n == mine.size() and WCalendar.lantern_windows(self, k) and not WCalendar.lantern_windows(self, "lanternwell")
+	clock = weather.dawn() + 1.0
+	town_build.lights_tick()
+	var after: bool = not WCalendar.lantern_windows(self, k) and mine.filter(func(e): return int(e[5]) == 2).size() < mine.size()
+	festivals.cur = keep
+	print("FESTS naming=%s games=%s supper=%s fed=%s windows=%s (%d/%d) after=%s" % [naming, games, supper, fed, windows, lit_n, mine.size(), after])
+	print("FESTS ok=%s" % [naming and games and supper and fed and windows and after])
+	get_tree().quit()
