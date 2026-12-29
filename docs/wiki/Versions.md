@@ -29,6 +29,7 @@ Brelm is in alpha. Each version is on the [Releases page](https://github.com/Ste
 - **Road bands (early, off unless you turn it on):** with *Road bands who hail you* on, each band wears its colours, sits at a fire at night where you can overhear it, leaves notes and dying words, comes to your fire once fed three times, and can be ended for good by a word to the right person in town. A Bands page in the journal follows them.
 - **A child is named once you are safe:** the town asks you to name a newborn only when you are within its wall, not in the middle of a fight outside it.
 - **Town coffers work:** asking for a coffer now opens it to store things, and it says what it is.
+- **Foes by land and danger:** six common forms walk everywhere, and every other form has its own home land. The fires lit set how dangerous the forms that rise can be, and no plated form rises before the second fire, when piercing rounds open. From the third fire the isles' foes are armoured and hit harder. Six new armoured forms: the Wagon-Back, the Salt-Crusted Hauler, the Scalded Penitent, the Stone-Carrier, the Muster Sergeant and the Unlit Stoker.
 
 ## 0.50.0 (settler towns)
 
