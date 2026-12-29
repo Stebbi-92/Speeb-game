@@ -32,6 +32,7 @@ check fortune     debug_fortune "FORTUNE houses=[1-9][0-9]* dark=1 shut=true lit
 check shotintown  debug_shotintown "SHOTINTOWN ok=true"
 check wallfolk    debug_wallfolk "WALLFOLK snow=true unsafe=true" "WALLFOLK ok=true"
 check calendar    debug_calendar "CALENDAR ok=true"
+check blink    debug_blink "BLINK ok=true"
 check namedday    debug_namedday "NAMEDDAY marks hal=true ione=true" "NAMEDDAY maud_fire=true tobin_pans=true wren_post=true body=true journal=true tobin_stall=true wren_gate=true stays=true"
 check spoken    debug_spoken   "SPOKEN vid=cinderwick.maud head=true spoken=true flat=false facing=[4-6]\\.[0-9] dull=[0-9]+ murmur3d=true off=true pieces=\\[\"One.\", \"Two lines.\"\\]"
 check lastword debug_lastword "LASTWORD unrecorded=true said=true placed=true sub=true off=true none=true gone=true six=6"

@@ -730,7 +730,7 @@ func _keep_lamp(lamp: OmniLight3D, inn: bool, rr: RandomNumberGenerator, panes: 
 	var dusk := rr.randf_range(17.8, 18.8)
 	var bed := 25.5 if inn else rr.randf_range(21.0, 23.6)   # (past 24: after midnight)
 	var wake := rr.randf_range(4.8, 6.2) if rr.randf() < 0.6 else 99.0   # some rise before the light
-	_lamps.append([lamp, lamp.light_energy, dusk, bed, wake, -1, panes, k if not inn else ""])
+	_lamps.append([lamp, lamp.light_energy, dusk, bed, wake, -1, panes, k if not inn else "", k])   # (8: the town, inns too: the Blink)
 
 
 const GLASS_CLEAR := 2.5   ## nearer than this a window's glass is clear (m)...
@@ -818,6 +818,19 @@ static func lamp_state(h: float, dusk: float, bed: float, wake: float) -> int:
 	return 2 if h >= wake else 0
 
 
+var _hearths_out := {}   ## the towns whose hearth is out for the Blink, now
+
+## The Blink (WCalendar.blink_out): a lamp is out from dusk until the light, lit again at the hearth, reaches it.
+func _blink_out(e: Array) -> bool:
+	var k := str(e[8]) if e.size() > 8 else ""
+	if k == "" or not WCalendar.blink(w) or not WPlaces.SETTLEMENTS.has(k):
+		return false
+	var l: Node3D = e[0]
+	var c: Vector3 = w.gpos(WPlaces.spos(k))
+	var out := Vector2(l.global_position.x - c.x, l.global_position.z - c.z).length() / maxf(1.0, float(w.ward_r(k)))
+	return WCalendar.blink_out(w, k, out)
+
+
 ## Once a second: the town's lamps, and the chimneys that smoke at meal times
 func lights_tick() -> void:
 	var h := float(w.clock)
@@ -829,7 +842,7 @@ func lights_tick() -> void:
 		if not is_instance_valid(l):
 			_lamps.remove_at(i)
 			continue
-		var st := 0 if dark.has(l) else lamp_state(h, e[2], e[3], e[4])
+		var st := 0 if dark.has(l) or _blink_out(e) else lamp_state(h, e[2], e[3], e[4])
 		if st != int(e[5]):
 			e[5] = st
 			l.visible = st > 0
@@ -838,6 +851,20 @@ func lights_tick() -> void:
 			if pn != null and is_instance_valid(pn):
 				(pn as MeshInstance3D).material_override = _glass_lit if st == 2 else _glass_dark
 		i += 1
+	# The Blink: the hearth out for a breath at dusk, then lit again from the coal (and the lamps from it, above)
+	if WCalendar.blink(w) or not _hearths_out.is_empty():
+		for k in w.settle_nodes:
+			var sn: Dictionary = w.settle_nodes[k]
+			var out := WCalendar.blink_out(w, str(k), 0.0)
+			if out == _hearths_out.has(k):
+				continue
+			if out:
+				_hearths_out[k] = true
+			else:
+				_hearths_out.erase(k)
+			for nk in ["fire", "light"]:
+				if sn.get(nk) != null and is_instance_valid(sn[nk]):
+					(sn[nk] as Node3D).visible = not out
 	i = 0
 	while i < _smokes.size():
 		var sm: Array = _smokes[i]
