@@ -149,6 +149,7 @@ var _laid := false
 var answered := []     ## (testing aid) the answers settled: [id, answer, outcome]
 var talked := []       ## (testing aid) what was said at the fires
 var ended := []        ## (testing aid) the ends seen done: [id, end]
+var road_met := []     ## (testing aid) the bands the road's meetings drew
 var notes_left := []   ## (testing aid) the notes left on the fallen
 var _dead_seen := {}   ## (host) id -> the fallen already looked at
 var _noted := {}       ## (host) id -> whether this meeting has left a note
@@ -301,8 +302,42 @@ func fire_hours() -> bool:
 	return h >= float(w.weather.dusk()) - 1.0 or h < float(w.weather.dawn())
 
 
-## Where a band is at this hour: on its road in its route's hours, else at its camp.
+## (host) The road's meetings (Wasteland._road_event) draw from the ledger: of the Hearthless the road would have
+## put ahead, ROAD_SHARE are a band of the ledger instead, the nearest of the land that is about and not built, met
+## where the road put them for the rest of the day. Whether one was met.
+const ROAD_SHARE := 0.5
+const ROAD_REACH := 2500.0
+
+func road_meet(at: Vector3) -> bool:
+	if not on() or not Net.authority():
+		return false
+	if not _laid:
+		lay()
+	var land := str(w.land_at(at))
+	var best := ""
+	var bd := ROAD_REACH
+	for id in rows:
+		var r: Dictionary = rows[id]
+		if r.broken or r.settled or int(r.alive) <= 0 or built.has(id) or w.flags.has("bandgone_" + str(id)) or str(r.land) != land:
+			continue
+		var d: float = (r.camp as Vector3).distance_to(at)
+		if d < bd:
+			bd = d
+			best = id
+	if best == "":
+		return false
+	var r: Dictionary = rows[best]
+	r["roam"] = at
+	r["roam_day"] = int(w.day)
+	_build(best, r, at)
+	road_met.append(best)
+	return true
+
+
+## Where a band is at this hour: where the road met it today; else on its road in its route's hours, else at its camp.
 func where(r: Dictionary) -> Vector3:
+	if int(r.get("roam_day", -1)) == int(w.day):
+		return r.roam
 	var h := float(w.clock)
 	var dawn: float = w.weather.dawn()
 	var dusk: float = w.weather.dusk()

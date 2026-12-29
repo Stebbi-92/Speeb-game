@@ -13503,6 +13503,10 @@ func _road_event(at: Vector3, seen_from: Vector3) -> void:
 		kind = "unlit"
 	# Some of the forms crossing and the caravans set upon are the Hearthless instead (WHearthless)
 	if kind in ["pack", "attack"] and rr.randf() < WHearthless.ROAD_SHARE:
+		# ...and of those, some are a band of the road ledger, which hails before it fires (WBands.road_meet)
+		if bands and rr.randf() < WBands.ROAD_SHARE and bands.road_meet(at):
+			shared("_w_road_sign", [at, "hl_band", Vector2(seen_from.x, seen_from.z)])
+			return
 		kind = WHearthless.meet(self, at, seen_from, rr)
 		shared("_w_road_sign", [at, kind, Vector2(seen_from.x, seen_from.z)])
 		return

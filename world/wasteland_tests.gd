@@ -27591,6 +27591,21 @@ func debug_bands() -> void:
 	var paper: bool = get_children().any(func(n): return n is Area3D and str(n.get_meta("prompt", "")) == "Read the note")
 	night = false
 	clock = 12.0
+	# The road's meetings draw from the ledger: the nearest band of the land about, met where the road puts it
+	var road_ok := false
+	for id in bands.rows:
+		var r: Dictionary = bands.rows[id]
+		if r.written or r.broken or r.settled or bands.built.has(id) or int(r.alive) <= 0:
+			continue
+		var spot: Vector3 = r.camp + Vector3(120, 0, 0)
+		spot.y = terrain.height_at(spot.x, spot.z)
+		if str(land_at(spot)) != str(r.land):
+			continue
+		player.global_position = spot + Vector3(60, 1, 0)
+		var met: bool = bands.road_meet(spot)
+		road_ok = met and bands.built.has(bands.road_met.back()) and bands.where(bands.rows[bands.road_met.back()]) == spot
+		break
+	print("BANDS road=%s" % road_ok)
 	# Gone again when all have left, its numbers kept
 	player.global_position = bands.rows[ids[0]].camp + Vector3(900, 0, 0)
 	bands.host_tick(1.0)
