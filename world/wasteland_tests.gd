@@ -29789,3 +29789,43 @@ func debug_visitorshot() -> void:
 		await RenderingServer.frame_post_draw
 	get_viewport().get_texture().get_image().save_png(OS.get_environment("SHOT_OUT"))
 	get_tree().quit()
+
+
+## Test: the far towns' named people keep their days too (WDayBook.NAMED_DAYS, from the day books of the far
+## reaches and shores). At Ember Hollow in the morning Gorm is at the pit-head and Pell down the shafts beside him,
+## not in one another; after noon Gorm is back at the forge. Brannoch's, Aud's and Doran's hours read as written.
+func debug_farday() -> void:
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	combat_frozen = true
+	dev.god = true
+	weather.kind = "clear"
+	var k := "emberhollow"
+	var c := gpos(WPlaces.spos(k))
+	player.place(c + Vector3(0, 0.5, 4), 0.0)
+	for t in 60:
+		await get_tree().create_timer(0.5).timeout
+		if day_book.settled(k) and people.has("gorm") and people.has("pell") and not (day_book.spots[k].marks as Array).is_empty():
+			break
+	var mk: Array = day_book.spots[k].marks if day_book.spots.has(k) else []
+	clock = 7.0
+	night = false
+	player.place(c + Vector3(260, 0.5, 0), 0.0)
+	await get_tree().create_timer(2.0).timeout
+	var near_mark := func(pid: String) -> bool:
+		var e: Dictionary = people.get(pid, {})
+		return not e.is_empty() and str(e.get("place", "")) == "mark" and not mk.is_empty() and (e.pos as Vector3).distance_to(mk[0].stand) < float(mk[0].fr) + 3.0
+	var gorm_pit: bool = near_mark.call("gorm")
+	var pell_pit: bool = near_mark.call("pell")
+	var apart: bool = people.has("gorm") and people.has("pell") and (people.gorm.pos as Vector3).distance_to(people.pell.pos) > 1.0
+	var line: String = ui.person_now("gorm") if ui.has_method("person_now") else ""
+	clock = 13.0
+	await get_tree().create_timer(2.0).timeout
+	var gorm_forge: bool = str(people.get("gorm", {}).get("place", "")) == "post"
+	var hours_ok: bool = day_book.named_block("brannoch", 7.0)[0] == "edge" and day_book.named_block("brannoch", 15.0)[0] == "post" \
+		and day_book.named_block("aud", 2.0)[0] == "mark" and day_book.named_block("aud", 12.0)[0] == "post" \
+		and day_book.named_block("doran", 7.0)[0] == "mark" and day_book.named_block("doran", 10.0)[0] == "post" \
+		and day_book.named_block("sigrun", 14.0)[0] == "fire"
+	print("FARDAY gorm_pit=%s pell_pit=%s apart=%s gorm_forge=%s hours=%s journal=%s" % [gorm_pit, pell_pit, apart, gorm_forge, hours_ok, line.replace("\n", " | ")])
+	print("FARDAY ok=%s" % [gorm_pit and pell_pit and apart and gorm_forge and hours_ok and line.contains("pit-head")])
+	get_tree().quit()
