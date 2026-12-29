@@ -27,6 +27,7 @@ import numpy as np
 
 sys.path.insert(0, os.path.dirname(__file__))
 import gunsynth as G  # noqa: E402
+import shot_body as SB  # noqa: E402
 
 AUDIO = "assets/audio"
 OUT_GD = "scripts/gun_sim.gd"
@@ -44,6 +45,10 @@ def heard(L):
 
 
 def write(x, name):
+	# a shot's body is brought up to where the ear hears it (tools/shot_body.py); its peak, and so REF, stays
+	if SB.is_shot(name):
+		x = SB.body(x, G.SR)
+		SB.mark([name + ".ogg"])
 	G.save(x, os.path.join(AUDIO, name + ".ogg"), fmt="ogg")
 
 
