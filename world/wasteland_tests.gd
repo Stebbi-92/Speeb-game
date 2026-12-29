@@ -29035,6 +29035,45 @@ func debug_roadshow() -> void:
 	clock = rs.play_start() + (float(s0.length) - 0.3) / DAY_SECONDS * 24.0
 	await get_tree().create_timer(0.3).timeout
 	var lifted: bool = dread.level < 5.0 and player.calm_k() > 0.0
+	# The song done: townsfolk by the fire clap, and are heard to
+	var folk: WTownsfolk = null
+	for f in get_tree().get_nodes_in_group("townsfolk"):
+		if f is WTownsfolk and not f.away and not f._hidden and f.fig != null and f.fig.hands_at.is_empty() \
+				and f.global_position.distance_to(fire) < 150.0:
+			folk = f
+			break
+	if folk:
+		var fp := fire + Vector3(3.6, 0, 0)
+		fp.y = terrain.height_at(fp.x, fp.z)
+		folk.global_position = fp
+	rs._clapped = ""
+	clock = rs.play_start() + (float(s0.length) + 0.4) / DAY_SECONDS * 24.0
+	await get_tree().create_timer(1.2).timeout
+	var hands: bool = folk != null and folk.clapping() and not folk.fig.hands_at.is_empty()
+	var clap_heard: bool = rs._clap_audio != null and is_instance_valid(rs._clap_audio) and rs._clap_audio.playing
+	var clapped: int = rs.clappers
+	# Waiting for the evening: sat about the fire; then up in their places, tuning for the first song, and heard
+	clock = rs.play_start() - WRoadshow.TUNE_H - 0.25
+	await get_tree().create_timer(5.0).timeout
+	var camped: bool = rs.phase(rs.now()).mode == "camp"
+	var sat := 0
+	for f in rs._figs:
+		if (f.fig as Figure).sit > 0.9:
+			sat += 1
+	clock = rs.play_start() - WRoadshow.TUNE_H + 0.01
+	var tuned := false
+	for i in 20:
+		await get_tree().create_timer(0.5).timeout
+		if rs.heard() and rs._playing.begins_with("t"):
+			tuned = true
+			break
+	await get_tree().create_timer(4.0).timeout
+	var up := 0
+	for i in rs._figs.size():
+		var fi: Dictionary = rs._figs[i]
+		if (fi.fig as Figure).sit < 0.05 and (fi.at as Vector3).distance_to(rs.stand_at(k, i)) < 0.2:
+			up += 1
+	print("ROADSHOW camp=%s sat=%d tuned=%s up=%d clapped=%d hands=%s clap_heard=%s" % [camped, sat, tuned, up, clapped, hands, clap_heard])
 	print("ROADSHOW linked=%s towns=%d walking=%s walked=%s feet=%.3f marked=%s" % [linked, seen.size(), walking, walked, feet, marked])
 	print("ROADSHOW playing=%s sound=%s len=%.1f song=%.1f title=%s kind=%s same=%s differ=%s held=%s standing=%.2f quiet=%s lifted=%s" % [
 		playing, sound, length, float(s0.length), s0.title != "", s0.kind, same, differ, held, standing, quiet, lifted])
@@ -29042,7 +29081,7 @@ func debug_roadshow() -> void:
 
 
 ## Testing aid: the Sweetwater Mariachi at a town's fire, playing, seen from among the listeners, saved to SHOT_OUT;
-## with SHOT_ROAD set, on the road instead.
+## with SHOT_ROAD set, on the road instead; with SHOT_CAMP, waiting for the evening.
 func debug_roadshowshot() -> void:
 	while not ready_world:
 		await get_tree().create_timer(0.5).timeout
@@ -29063,6 +29102,8 @@ func debug_roadshowshot() -> void:
 		player.place(eye + Vector3(0, 0.3, 0), atan2(side.x, side.z))
 	else:
 		clock = rs.play_start() + 0.1
+		if OS.get_environment("SHOT_CAMP") != "":
+			clock = rs.play_start() - WRoadshow.TUNE_H - 0.3   # (waiting for the evening, sat about the fire)
 		var fire := rs.fire_at(k)
 		var mid := rs.stand_at(k, 2).lerp(rs.stand_at(k, 3), 0.5)
 		var dir := (fire - mid)
