@@ -30132,3 +30132,81 @@ func debug_inntalk() -> void:
 	print("INNTALK framed=%s two=%s keys=%s keeper=%s needs=%s meal=%s day=%s" % [framed, two, keys_ok, keeper_ok, needs_named, meal, one_by_day])
 	print("INNTALK ok=%s" % [framed and two and keys_ok and keeper_ok and needs_named and meal and one_by_day])
 	get_tree().quit()
+
+
+## Test: the towns' own holy days (WCalendar.HOLY; bible: the Calendar, section 5). The Hesk: no night toll, and
+## said on the town panel; Ember Hollow's day: Gorm forges free, the pits shut, Pell in his hut; the Thing at
+## Hearthholm; pay-day's loud inn at Hatch Post; the Sun Clock's free water at noon; Aud up the tower on the Rift;
+## the journal's line for the towns been to; and none of it on a day that is not theirs.
+func debug_holy() -> void:
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	combat_frozen = true
+	dev.god = true
+	weather.kind = "clear"
+	nights = 0   # not the Seventh
+	var dk: float = weather.dusk()
+	# The Hesk (day 6)
+	day = 6
+	var hesk_ok: bool = WCalendar.holy_today(self, "hesk") and not WCalendar.holy_today(self, "emberhollow") \
+		and str(WCalendar.panel_lines(self, "hesk")[0][0]).begins_with("Today is the Hesk")
+	day = 5
+	var hesk_eve: bool = str(WCalendar.panel_lines(self, "hesk")[0][0]).begins_with("Tomorrow is the Hesk") and WCalendar.panel_lines(self, "cinderwick").is_empty()
+	# Ember Hollow (day 8): Gorm free, the pits shut
+	day = 8
+	var a: Dictionary = Game.arms_now()
+	if not a.get("cond") is Dictionary:
+		a["cond"] = {}
+	var g := ""
+	for gg in towns._guns():
+		g = gg
+		a.cond[gg] = 40.0
+	var opts: Array = towns.talk_options("gorm")
+	var free_opt: Array = opts.filter(func(o): return str(o[0]) == "See to my guns. (free today)")
+	inv.add("salt", 5)
+	var s0 := inv.count("salt")
+	var said: String = (free_opt[0][1] as Callable).call() if not free_opt.is_empty() else ""
+	var forge_ok: bool = g != "" and not free_opt.is_empty() and inv.count("salt") == s0 and Arms.cond_of(g) >= 99.0 and said.contains("take nothing")
+	var gorm_b: Array = day_book.named_block("gorm", 9.0)
+	var pell_b: Array = day_book.named_block("pell", 9.0)
+	var pits_ok: bool = str(gorm_b[0]) == "post" and str(pell_b[1]) == "tend" and WCalendar.change(self, "emberhollow", "digger", "edge", false) == ["fire", "talk"]
+	day = 9
+	a.cond[g] = 40.0 if g != "" else 0.0
+	var paid_again: bool = g == "" or towns.talk_options("gorm").any(func(o): return str(o[0]).begins_with("See to my guns. (") and not str(o[0]).contains("free"))
+	var gorm_back: bool = str(day_book.named_block("gorm", 9.0)[0]) != "post" or str(day_book.named_block("gorm", 9.0)[2]) != "at the forge all day, free to anyone"
+	# The Thing (day 11 is a season's first) at Hearthholm, mid-morning
+	day = 11
+	clock = 11.0
+	var thing_ok: bool = WCalendar.change(self, "hearthholm", "digger", "about", false) == ["fire", "talk"] \
+		and WCalendar.change(self, "hearthholm", "digger", "about", true).is_empty() and str(day_book.named_block("sigrun", 11.0)[2]) == "speaking the law at the fire"
+	# Pay-day at Hatch Post (day 10, a season's last), the evening
+	day = 10
+	clock = dk + 1.0
+	var pay_ok: bool = WCalendar.change(self, "hatchpost", "salvager", "about", false) == ["inn", "drink"] and WCalendar.change(self, "hornring", "salvager", "about", false).is_empty()
+	# The Sun Clock's noon at the Hanging Town (day 13): water, free
+	day = 13
+	clock = 12.0
+	player.place(gpos(WPlaces.spos("hanging")) + Vector3(0, 0.5, 0), 0.0)
+	player.stamina = 1.0
+	WCalendar.tick(self)
+	var sun_ok: bool = player.stamina >= player.stamina_max - 0.01 and WCalendar._said.has("13:hanging:holy")
+	# The Rift (day 12) at Last Light: Aud up the tower all day
+	day = 12
+	var rift_ok: bool = str(day_book.named_block("aud", 9.0)[0]) == "mark" and str(day_book.named_block("aud", 9.0)[2]).contains("trimming the lamp")
+	day = 13
+	var aud_back: bool = str(day_book.named_block("aud", 9.0)[2]) == "asleep, then cleaning the lens"
+	# The journal: the towns been to only
+	day = 6
+	visited["hesk"] = true
+	visited.erase("emberhollow")
+	var j6 := WCalendar.journal(self)
+	day = 7
+	var j7 := WCalendar.journal(self)
+	var journal_ok: bool = j6.contains("Today at Saint Hesk's Crossing, the Hesk") and j7.begins_with("Today is the feast of Bounty.") and not j7.contains("crater")
+	visited["emberhollow"] = true
+	journal_ok = journal_ok and WCalendar.journal(self).contains("Tomorrow at Ember Hollow, the day the crater first burned")
+	print("HOLY hesk=%s eve=%s forge=%s pits=%s paid=%s gorm_back=%s thing=%s pay=%s sun=%s rift=%s aud_back=%s journal=%s" % [hesk_ok, hesk_eve, forge_ok, pits_ok, paid_again, gorm_back, thing_ok, pay_ok, sun_ok, rift_ok, aud_back, journal_ok])
+	print("JOURNAL6 " + j6)
+	print("JOURNAL7 " + j7)
+	print("HOLY ok=%s" % [hesk_ok and hesk_eve and forge_ok and pits_ok and paid_again and gorm_back and thing_ok and pay_ok and sun_ok and rift_ok and aud_back and journal_ok])
+	get_tree().quit()

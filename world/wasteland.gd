@@ -14314,6 +14314,9 @@ func _knock_city(k: String, i: int) -> void:
 	elif int(rep.get(k, 0)) >= WTownBuild.CITY_KNOWN:
 		town_roads._gate_open_t[key] = 8.0
 		hud.notify("A face at the grille. \"%s. In, quickly.\" The wicket opens." % (town_roads.honour_title(k) if town_roads.honour_title(k) != "" else "It's you"))
+	elif town_build.city_earned() and WCalendar.holy_today(self, "hesk"):
+		town_roads._gate_open_t[key] = 8.0   # the Hesk, the day the toll began: no toll (bible: the Calendar, section 5)
+		hud.notify("\"It's the Hesk. No toll tonight, not from anyone.\" The wicket opens.")
 	elif town_build.city_earned() and inv.count("salt") >= WTownBuild.CITY_TOLL:
 		inv.take("salt", WTownBuild.CITY_TOLL)
 		town_roads._gate_open_t[key] = 8.0
