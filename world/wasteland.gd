@@ -12971,6 +12971,19 @@ func _rq_band_end(id: String, by: int, end: String) -> void:
 		bands.end_band(id, end)
 
 
+## A pilgrim claims the price on a road band put down (WBands.claim); the host marks it paid.
+func _rq_band_claim(id: String, by: int) -> void:
+	if Net.authority() and bands:
+		bands.on_claim(id)
+
+
+## The price on a road band paid: the town thinks better of the fellowship.
+func _w_band_paid(id: String, town: String) -> void:
+	rep[town] = int(rep.get(town, 0)) + WBands.PRICE_REP
+	if not Net.dedicated:
+		hud.notify("%s writes %s's name off its notice." % [WPlaces.place_name(town), str(bands.rows[id].leader) if bands.rows.has(id) else "the band"])
+
+
 ## A road band's end, heard by all (WBands.on_end).
 func _w_band_end(id: String, end: String) -> void:
 	bands.on_end(id, end)

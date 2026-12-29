@@ -478,6 +478,7 @@ func _gone(id: String, r: Dictionary, left: int) -> void:
 	if left <= 0:
 		r.broken = true
 		w.shared("_w_flag", ["bandgone_" + id])
+		w.shared("_w_flag", ["bandslain_" + id])   # (put down: a price on them may be claimed)
 		var town := _town_of(r)
 		w.shared("_w_news", ["band", town])
 		w.shared("_w_note", ["%s are broken. The road near %s is quieter." % [str(r.name), WPlaces.place_name(town)]])
@@ -634,11 +635,67 @@ const ENDS := [
 ]
 
 
+# ---------------------------------------------------------------- a price on a band (the ledger, 1: "a town's wanted
+# notice can name a written band's leader")
+
+const PRICE_BASE := 8        ## coin, and PRICE_EACH more for each of the band
+const PRICE_EACH := 2
+const PRICE_REP := 2
+
+## Whether a town has put a price on a band: one that has turned on the fellowship, and the Seventh Gate's deserters
+## once met (Varro's notice names Brask: the ledger, 7).
+func priced(id: String) -> bool:
+	if not rows.has(id) or w.flags.has("bandpaid_" + id):
+		return false
+	if w.flags.has("bandgone_" + id) and not w.flags.has("bandslain_" + id):
+		return false   # (ended in town: no one is hunting them now)
+	return w.flags.has("bandfoe_" + id) or (id == "seventh_gate" and w.flags.has("bandmet_" + id))
+
+
+func price_of(id: String) -> int:
+	return PRICE_BASE + PRICE_EACH * int(rows[id].size)
+
+
+## Who pays the price: the one who keeps the law in the town nearest the band's camp (its captain, warden or elder),
+## else the first of its people.
+func payer_of(id: String) -> String:
+	var town := _town_of(rows[id])
+	var first := ""
+	for pid in WPlaces.PEOPLE:
+		var pd: Dictionary = WPlaces.PEOPLE[pid]
+		if str(pd.get("at", "")) != town:
+			continue
+		if first == "":
+			first = pid
+		if str(pd.get("role", "")) in ["captain", "warden", "elder"]:
+			return pid
+	return first
+
+
+## (the one who claims) The price paid: coin to them, and standing in the town for all.
+func claim(id: String) -> String:
+	w.inv.add("coin", price_of(id))
+	w.shared("_rq_band_claim", [id, Net.me()])
+	return "%s and %s are put down, then. The road owes you for that. Here: %d coin, as the notice said." % [str(rows[id].leader), str(rows[id].name), price_of(id)]
+
+
+## (host) A price claimed: marked paid, once.
+func on_claim(id: String) -> void:
+	if not rows.has(id) or w.flags.has("bandpaid_" + id) or not w.flags.has("bandslain_" + id):
+		return
+	w.shared("_w_flag", ["bandpaid_" + id])
+	w.shared("_w_band_paid", [id, _town_of(rows[id])])
+
+
 ## What may be said to this one of the bands they know of: each [line, what it does (returns the reply)].
 func talk_options(pid: String) -> Array:
 	var out: Array = []
 	if not on():
 		return out
+	for id in rows:
+		if priced(id) and w.flags.has("bandslain_" + id) and payer_of(id) == pid:
+			var key: String = id
+			out.append(["%s are broken. I've come for the price on %s." % [str(rows[id].name), str(rows[id].leader)], func(): return claim(key)])
 	for e in ENDS:
 		if str(e.who) != pid or not open_end(e):
 			continue

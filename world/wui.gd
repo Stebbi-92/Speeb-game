@@ -4415,6 +4415,9 @@ func band_stands(id: String) -> String:
 	for e in WBands.ENDS:
 		if w.flags.has("bandend_%s_%s" % [id, str(e.end)]) and str(e.band) == id:
 			return str(e.note)
+	if w.flags.has("bandslain_" + id) and w.bands.priced(id):
+		var payer: Dictionary = WPlaces.PEOPLE.get(w.bands.payer_of(id), {})
+		return "Broken. The price on %s waits with %s at %s." % [str(w.bands.rows[id].leader), str(payer.get("name", "the town")), WPlaces.place_name(str(payer.get("at", "")))]
 	if w.flags.has("bandgone_" + id):
 		return "Broken. They are not on the road any more."
 	if w.flags.has("bandfoe_" + id):
@@ -4461,6 +4464,10 @@ func _draw_bands() -> void:
 		side.add_child(_gap(6))
 		side.add_child(_wrap("Their camp: %s, %d m %s. %s" % [WTerrain.BIOME_NAMES.get(str(w.land_at(c)), "the waste"), int(Vector2(c.x - me.x, c.z - me.z).length()),
 			WPlaces.dir_word(Vector2(me.x, me.z), Vector2(c.x, c.z)), {"dawn": "They are on the road at dawn.", "day": "They are on the road by day.", "never": "They never leave it."}.get(str(b.route), "")], 16, DIM, 520))
+		if w.bands.priced(_band_sel):
+			var payer: Dictionary = WPlaces.PEOPLE.get(w.bands.payer_of(_band_sel), {})
+			side.add_child(_gap(6))
+			side.add_child(_wrap("A price of %d coin on %s, paid by %s at %s." % [w.bands.price_of(_band_sel), str(b.leader), str(payer.get("name", "the town")), WPlaces.place_name(str(payer.get("at", "")))], 16, GOLD, 520))
 		if w.flags.has("bandnote_" + _band_sel):
 			side.add_child(_gap(6))
 			side.add_child(_label("What you found on one of them", 16, GOLD))

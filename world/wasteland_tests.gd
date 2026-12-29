@@ -27975,6 +27975,25 @@ func debug_bandends() -> void:
 		bands._ui.pick(0)
 	await get_tree().process_frame
 	var shared_gilt: bool = asked_gilt and inv.count("t_basalt") == 0 and bands.ended.has(["gilt_hands", "share"]) and bool(gr.settled)
+	# A price on a band that turned on the fellowship: claimed, once, from the one who keeps the law nearest its camp
+	var pid_r := ""
+	for id in bands.rows:
+		if not bands.rows[id].written and not flags.has("bandgone_" + str(id)):
+			pid_r = id
+			break
+	flags["bandfoe_" + pid_r] = true
+	var priced: bool = bands.priced(pid_r) and bands.priced("seventh_gate") and not bands.priced("cold_pans")
+	var payer: String = bands.payer_of(pid_r)
+	var before_slain: bool = bands.talk_options(payer).all(func(o): return not str(o[0]).contains("price"))
+	bands._gone(pid_r, bands.rows[pid_r], 0)
+	var coin0 := inv.count("coin")
+	var rep0 := int(rep.get(bands._town_of(bands.rows[pid_r]), 0))
+	var claim_o: Array = bands.talk_options(payer).filter(func(o): return str(o[0]).contains("price"))
+	if claim_o.size() == 1:
+		claim_o[0][1].call()
+	var claimed: bool = before_slain and claim_o.size() == 1 and inv.count("coin") == coin0 + bands.price_of(pid_r) \
+		and int(rep.get(bands._town_of(bands.rows[pid_r]), 0)) == rep0 + WBands.PRICE_REP and not bands.priced(pid_r) \
+		and bands.talk_options(payer).all(func(o): return not str(o[0]).contains("price"))
 	# The journal's Bands page: the bands met, how each stands, and who might hear of them
 	ui.open_journal()
 	ui._jtab = "bands"
@@ -27993,6 +28012,7 @@ func debug_bandends() -> void:
 	var off: bool = bands.talk_options("varro").is_empty()
 	print("BANDENDS none=%s untrusted=%s pinned=%s inside=%s both=%s marro=%s" % [none, untrusted, pinned, inside, both, marro])
 	print("BANDENDS kin_wanted=%s kin_heard=%s foe_kept=%s wardens=%s kept=%s off=%s gilt=%s page=%s" % [kin_wanted, kin_heard, foe_kept, wardens, kept, off, shared_gilt, page])
+	print("BANDENDS priced=%s claimed=%s" % [priced, claimed])
 	get_tree().quit()
 
 
