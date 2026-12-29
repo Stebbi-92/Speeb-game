@@ -952,6 +952,10 @@ func _replan() -> void:
 	elif frightened(town):
 		nplace = "home"   # a shot inside the walls: everyone indoors (WTownsfolk.shot_in)
 		_act = ""
+	elif not WCalendar.change(w, town, book, nplace, _is_child()).is_empty():
+		var cb := WCalendar.change(w, town, book, nplace, _is_child())   # the week's market, the Seventh, a funeral
+		nplace = cb[0]
+		_act = cb[1]
 	elif nplace == "work" and book == "stallkeeper" and float(w.clock) >= UNSAFE_SHUT and unsafe(w, town):
 		nplace = "inn"   # (the stalls shut at three where the roads are Dangerous: the day books' Fortune)
 		_act = "drink"

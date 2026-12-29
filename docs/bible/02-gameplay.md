@@ -410,6 +410,16 @@ The last pieces from the base plan. The sentry and the Long Table open now, befo
 - **Long Table** (Home, second fire; 12 deadwood, 2 cloth, 1 bar iron): lay one cooked meal on it and everyone who sits down gets that meal, once each, for four hours. The one who laid it pays; the base is where an evening starts.
 - **Oil Trench** (Defence, third fire; 4 stone, 2 oil): a stone-lined ditch of lamp oil. A shot, a torch or a fire bottle lights it; it burns 30 seconds, burning what stands in it. Filling it again takes 2 oil.
 
+### Cooking by hand (0.51, proposed: needs Stefan's approval before other work builds on it)
+
+Food is power, never upkeep, and now a cook's hand shows in it. At a base kitchen a dish is cooked, not made: the pilgrim keeps the fire in its band, puts the food on, stirs the pot or turns the meat, judges when it is done through, and seasons it. Nothing else in play changes: food bought, found, smoked, given or saved before is Plain.
+
+- **Grades:** Burnt, Rough, Plain, Good, Fine. A Fine dish heals 40% more, fills 20% more, and its meal gives 40% more for 30% longer; Good is half that; Rough a quarter less; Burnt less than half. A better cooking of a meal eaten takes its place. Left to cook itself, a lot comes out Rough.
+- **Four ways:** in the pot (keep a simmer and stir before it catches), over the coals and in the pan (two sides; turn each when it is done; too hot burns the outside before the inside is done, too cool leaves it pale), and in the oven (one crust; the oven heats slowly and holds its heat).
+- **Kitchens:** the Cooking Station stews to Fine, roasts and fries to Good, bakes in the coals to Plain; the Iron Stove stews and fries to Fine and bakes to Good; the **Grill** (Camp, second fire; 6 stone, 2 bar iron, 2 scrap) roasts to Fine and fries to Good; the **Bake Oven** (Camp, third fire; 14 stone, 4 deadwood, 1 bar iron) bakes to Fine and roasts to Good; the Long-Hearth does all but fry and bake to Fine. A town's fire is a cooking station.
+- **New dishes:** Ash Skewers (grill only), Hearth Bread and Oven Roast (oven only; the roast also at a Long-Hearth), Tuber Hash (any pan).
+- **Trades:** a cook has more room for error (a wider band, a wider seasoning mark) and makes one more of each, as before: better, never possible.
+
 ### Five base pieces (0.50)
 
 The first pieces from the base plan, each a small verb at home (Stefan, 28 December).
