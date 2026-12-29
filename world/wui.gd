@@ -3855,7 +3855,7 @@ func _speaker_head(pd: Dictionary) -> void:
 			bl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 			cv.add_child(bl)
 	# The town's wanted notice, and the named ones hunted for it (WWanted); its festival, and those kept (WFestivals)
-	for wl in w.wanted.panel_lines(str(pd.get("at", ""))) + w.festivals.panel_lines(str(pd.get("at", ""))):
+	for wl in w.wanted.panel_lines(str(pd.get("at", ""))) + (w.bands.notice_lines(str(pd.get("at", ""))) if w.get("bands") else []) + w.festivals.panel_lines(str(pd.get("at", ""))):
 		var wlab := _label(wl[0], 15, Color(0.95, 0.5, 0.4) if wl[1] == "notice" else PALE)
 		wlab.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 		wlab.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -7401,7 +7401,7 @@ class Compass extends Control:
 		if w.open_sea and not w.open_sea.ev.is_empty():
 			# A sea event under way (WOpenSea), and where the castaways are to be brought
 			marks.append([w.open_sea.ev.pos, Color(0.7, 0.9, 1.0), 6.5, WOpenSea.KINDS[w.open_sea.ev.kind].name])
-		for wm in w.wanted.marks():
+		for wm in w.wanted.marks() + (w.bands.marks() if w.get("bands") else []):
 			marks.append([wm[0], Color(0.95, 0.45, 0.35), 6.5, wm[1]])
 		for fm in w.festivals.marks():
 			marks.append([fm[0], Color(1.0, 0.78, 0.4), 6.5, fm[1]])
@@ -7587,7 +7587,7 @@ class MapDraw extends Control:
 			var fc := Color(1.0, 0.78, 0.4)
 			draw_circle(fp, 7.0, fc)
 			draw_string(font, fp + Vector2(10, -6), fm[1], HORIZONTAL_ALIGNMENT_LEFT, -1, 12, fc.lightened(0.3))
-		for wm in w.wanted.marks():
+		for wm in w.wanted.marks() + (w.bands.marks() if w.get("bands") else []):
 			# A notice taken up (where the named one was seen), or the town owed a mark carried
 			var wp := _to(wm[0])
 			var wc := Color(0.95, 0.45, 0.35)

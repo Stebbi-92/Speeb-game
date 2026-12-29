@@ -28012,7 +28012,12 @@ func debug_bandends() -> void:
 	var priced: bool = bands.priced(pid_r) and bands.priced("seventh_gate") and not bands.priced("cold_pans")
 	var payer: String = bands.payer_of(pid_r)
 	var before_slain: bool = bands.talk_options(payer).all(func(o): return not str(o[0]).contains("price"))
+	# On the payer's town's notices, and the map (wanted draws from the ledger)
+	var ptown := str(WPlaces.PEOPLE[payer].at)
+	var noticed: bool = bands.notice_lines(ptown).any(func(l): return str(l[0]).begins_with("Wanted: " + str(bands.rows[pid_r].leader)) and str(l[0]).contains("turned on")) \
+		and bands.marks().any(func(m): return str(m[1]) == "Wanted: " + str(bands.rows[pid_r].leader))
 	bands._gone(pid_r, bands.rows[pid_r], 0)
+	noticed = noticed and bands.notice_lines(ptown).any(func(l): return str(l[0]).contains("are broken")) and bands.marks().any(func(m): return str(m[1]) == "Price: " + str(bands.rows[pid_r].leader))
 	var coin0 := inv.count("coin")
 	var rep0 := int(rep.get(bands._town_of(bands.rows[pid_r]), 0))
 	var claim_o: Array = bands.talk_options(payer).filter(func(o): return str(o[0]).contains("price"))
@@ -28020,7 +28025,8 @@ func debug_bandends() -> void:
 		claim_o[0][1].call()
 	var claimed: bool = before_slain and claim_o.size() == 1 and inv.count("coin") == coin0 + bands.price_of(pid_r) \
 		and int(rep.get(bands._town_of(bands.rows[pid_r]), 0)) == rep0 + WBands.PRICE_REP and not bands.priced(pid_r) \
-		and bands.talk_options(payer).all(func(o): return not str(o[0]).contains("price"))
+		and bands.talk_options(payer).all(func(o): return not str(o[0]).contains("price")) \
+		and noticed and bands.notice_lines(ptown).all(func(l): return not str(l[0]).contains(str(bands.rows[pid_r].name)))
 	# The Far Shores: Bjarni named again once the Oath-Ring is home; the Grey Mares vouched for; Zara's spring; Marah's price
 	flags["bandmet_unhearthed"] = true
 	var ring_wanted: bool = says.call("sigrun").is_empty()

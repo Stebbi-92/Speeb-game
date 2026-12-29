@@ -821,6 +821,48 @@ func payer_of(id: String) -> String:
 	return first
 
 
+## Why a town wants a band, for its notice: turned on the fellowship, else the ledger's own reason.
+const PRICE_WHY := {"seventh_gate": "who left the Wall the night the gates shut", "cistern_takers": "who raid Shadewell's water road"}
+
+## (Wanted draws from the ledger) The notices town k has up for bands: [words, "notice"], as WWanted.panel_lines.
+func notice_lines(k: String) -> Array:
+	var out: Array = []
+	if not on() or w.player == null:
+		return out
+	var me: Vector3 = w.player.global_position
+	for id in rows:
+		if not priced(id) or str(WPlaces.PEOPLE.get(payer_of(id), {}).get("at", "")) != k:
+			continue
+		var r: Dictionary = rows[id]
+		var payer := str(WPlaces.PEOPLE[payer_of(id)].name)
+		if w.flags.has("bandslain_" + id):
+			out.append(["Wanted: %s are broken. %s pays the price (%d coin)" % [str(r.name), payer, price_of(id)], "notice"])
+			continue
+		var why := "who turned on the fellowship" if w.flags.has("bandfoe_" + id) else str(PRICE_WHY.get(id, "who turned on the fellowship"))
+		var at := where(r)
+		out.append(["Wanted: %s and %s, %s, last seen %d m %s (%d coin, from %s)" % [str(r.leader), str(r.name).replace("The ", "the "), why,
+			int(me.distance_to(at)), WPlaces.dir_word(Vector2(me.x, me.z), Vector2(at.x, at.z)), price_of(id), payer], "notice"])
+	return out
+
+
+## For the map: where each band with a price on it was last seen, [pos, words]; and the payer's town once broken.
+func marks() -> Array:
+	var out: Array = []
+	if not on():
+		return out
+	for id in rows:
+		if not priced(id):
+			continue
+		var r: Dictionary = rows[id]
+		if w.flags.has("bandslain_" + id):
+			var pd: Dictionary = WPlaces.PEOPLE.get(payer_of(id), {})
+			if not pd.is_empty():
+				out.append([w.gpos(WPlaces.spos(str(pd.at))), "Price: %s" % str(r.leader)])
+		else:
+			out.append([where(r), "Wanted: %s" % str(r.leader)])
+	return out
+
+
 ## (the one who claims) The price paid: coin to them, and standing in the town for all.
 func claim(id: String) -> String:
 	w.inv.add("coin", price_of(id))
