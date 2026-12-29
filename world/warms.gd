@@ -257,6 +257,7 @@ const PARTS := {
 	"smooth_receiver": {"scrap": 24, "oil": 6, "salt_crystal": 2},
 	"piercing_rounds": {"scrap": 24, "stone": 6, "salt_crystal": 3},
 	"hollow_rounds": {"scrap": 14, "bone": 6, "tar": 2},
+	"gun_light": {"scrap": 12, "oil": 2, "cloth": 1, "fittings_fine": 1},   # (its lamp is old-world work, as the electronic earmuffs' piece is)
 	# The far parts: each land's own, made of its stuff once its gun-book is read (FAR_PARTS)
 	"whalebone_stock": {"walrus_ivory": 2, "ice_iron": 2, "hide": 2},
 	"ice_iron_barrel": {"ice_iron": 4, "scrap": 10, "tempered": 1},
@@ -366,7 +367,7 @@ const NAMED := {
 ## arms and parts also want their land's book (MAKE_NEEDS, part_needs).
 const OPENS := {
 	"pistol9": 1, "smg": 1, "sword": 1, "sledge": 1,
-	"suppressor": 1, "flash_hider": 1, "angled_grip": 1, "compensator": 1, "long_barrel": 1, "scope": 1, "reflex": 1, "hollow_rounds": 1, "bipod": 1,
+	"suppressor": 1, "flash_hider": 1, "angled_grip": 1, "compensator": 1, "long_barrel": 1, "scope": 1, "reflex": 1, "hollow_rounds": 1, "bipod": 1, "gun_light": 1,
 	"autoshotgun": 2, "machine_gun": 2, "sniper": 2,
 	"holo": 2, "combat_scope": 2, "muzzle_brake": 2, "heavy_suppressor": 2, "heavy_barrel": 2, "heavy_stock": 2, "rapid_receiver": 2, "smooth_receiver": 2, "piercing_rounds": 2,
 	"lmg": 3, "flamer": 3, "rocket": 3, "glaive": 3, "battle_axe": 3, "heavy_receiver": 3,

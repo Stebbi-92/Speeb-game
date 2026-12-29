@@ -4074,13 +4074,14 @@ func debug_fitshot() -> void:
 	sun.global_rotation = cam.global_rotation + Vector3(-0.7, 0.6, 0)
 	var maker := Arms.new()
 	var only := OS.get_environment("GUNS").split(",", false)
-	var seen := ["sight", "muzzle", "grip", "mag", "barrel", "stock"]
+	var seen := ["sight", "muzzle", "grip", "mag", "barrel", "stock", "light"]
 	for g in ArmsDB.GUNS.keys():
 		if not only.is_empty() and not g in only:
 			continue
 		var sets: Array = [[]]
+		var ponly := OS.get_environment("PARTS").split(",", false)   # PARTS= only these parts (and the bare gun)
 		for m in WArms.mounts_for(g):
-			if ArmsDB.ATTACHMENTS.has(m) and ArmsDB.ATTACHMENTS[m].slot in seen:
+			if ArmsDB.ATTACHMENTS.has(m) and ArmsDB.ATTACHMENTS[m].slot in seen and (ponly.is_empty() or m in ponly):
 				sets.append([m])
 		for i in sets.size():
 			var slot: String = "sight" if sets[i].is_empty() else ArmsDB.ATTACHMENTS[sets[i][0]].slot
@@ -4089,6 +4090,8 @@ func debug_fitshot() -> void:
 				views = ["side", "zoom", "back", "top"]
 			elif slot == "muzzle" or slot == "grip":
 				views = ["side", "zoom"]
+			elif slot == "light":
+				views = ["side", "zoom", "top"]
 			var vonly := OS.get_environment("VIEWS").split(",", false)
 			for view in views:
 				if not vonly.is_empty() and not view in vonly:
@@ -4120,13 +4123,16 @@ func debug_fitshot() -> void:
 				cam.add_child(gun)
 				match view:
 					"side", "zoom":
-						gun.rotation = Vector3(0, -PI / 2, 0)
+						gun.rotation = Vector3(0, PI / 2 if slot == "light" else -PI / 2, 0)   # the light is on the left
 					"back":
 						gun.rotation = Vector3.ZERO
 						cam.size = 0.16
 						at = Vector3(0, bb.end.y - 0.05, 0)
 					"top":
 						gun.rotation = Vector3(PI / 2, 0, 0)
+						if slot == "light" and part != Vector3.ZERO:
+							at = Vector3(part.x, 0, part.z)
+							cam.size = 0.3
 						if slot == "sight" and aim != Vector3.ZERO:
 							at = Vector3(0, 0, aim.z)
 							cam.size = 0.2
@@ -4191,6 +4197,15 @@ func debug_gunlook() -> void:
 	sun.global_rotation = player.cam.global_rotation + Vector3(-0.6, 0.6, 0)
 	if OS.get_environment("CLOSE") == "1":
 		player.cam.fov = 45.0
+	if OS.get_environment("DARK") == "1":
+		# Night: no sun, the sky and ambient all but out, and the gun light on (if one is fitted)
+		sun.light_energy = 0.0
+		for c in find_children("*", "DirectionalLight3D", true, false):
+			(c as DirectionalLight3D).light_energy = 0.0
+		if env:
+			env.ambient_light_energy = 0.05
+			env.background_energy_multiplier = 0.05
+		w.light_on = true
 	for g in gs:
 		Game.plevel = ArmsDB.MAX_LEVEL
 		Game.loadout.primary = g if ArmsDB.GUNS[g].slot == "primary" else "shotgun"

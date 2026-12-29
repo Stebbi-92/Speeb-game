@@ -760,6 +760,17 @@ func _part(m: String, tint := Color(0, 0, 0, 0)) -> void:
 			_poly([[0.46, 0.35], [0.56, 0.35], [0.55, 0.88], [0.47, 0.88]], dark)
 			for i in 4:
 				_box(0.47, 0.44 + i * 0.1, 0.08, 0.02, deep)
+		"gun_light":
+			# A lamp on its clamp: the body, a broad head with its lens to the right, the clamp's foot under it
+			var tan := Color(0.62, 0.55, 0.4).lerp(Color(tint, 1.0), tint.a)
+			_box(0.14, 0.38, 0.12, 0.2, deep)
+			_box(0.26, 0.4, 0.34, 0.16, tan)
+			_box(0.6, 0.32, 0.2, 0.32, tan)
+			for i in 3:
+				_box(0.63 + i * 0.05, 0.32, 0.02, 0.32, tan.darkened(0.25))
+			_box(0.8, 0.34, 0.05, 0.28, Color(1.0, 0.92, 0.7))
+			_box(0.34, 0.56, 0.24, 0.12, deep)
+			_dot(0.88, 0.48, 0.05, Color(1.0, 0.92, 0.7, 0.5))
 		"bipod":
 			# A grip whose legs fold out
 			_box(0.2, 0.22, 0.6, 0.1, dark)

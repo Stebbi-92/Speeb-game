@@ -29829,3 +29829,58 @@ func debug_farday() -> void:
 	print("FARDAY gorm_pit=%s pell_pit=%s apart=%s gorm_forge=%s hours=%s journal=%s" % [gorm_pit, pell_pit, apart, gorm_forge, hours_ok, line.replace("\n", " | ")])
 	print("FARDAY ok=%s" % [gorm_pit and pell_pit and apart and gorm_forge and hours_ok and line.contains("pit-head")])
 	get_tree().quit()
+
+
+## Test: the Gun Light. It fits every long gun and no side arm, it has its own place and is made at the armoury from
+## the first fire; fitted, the gun in hand carries its lens and the key turns the light on and off; lit at night a foe
+## makes the pilgrim out from further off; and the light goes with a change of gun to one without it.
+func debug_gunlight() -> void:
+	while not ready_world:
+		await get_tree().create_timer(0.5).timeout
+	_save_t = 9999.0
+	var longs: Array = ArmsDB.GUNS.keys().filter(func(g): return "gun_light" in ArmsDB.GUNS[g].mounts)
+	var fits: bool = longs.all(func(g): return ArmsDB.GUNS[g].slot == "primary") \
+		and ["shotgun", "autoshotgun", "smg", "machine_gun", "lmg", "sniper", "carbine"].all(func(g): return g in longs)
+	var placed: bool = ArmsDB.ATTACHMENTS.gun_light.slot == "light" and ArmsDB.SLOT_NAMES.has("light") and "light" in ui.SLOT_ORDER \
+		and WArms.PARTS.has("gun_light") and WArms.opens_at("gun_light") == 1 and InputMap.has_action("gun_light")
+	var mg := "machine_gun"
+	if not mg in arms.owned:
+		arms.owned.append(mg)
+	arms.parts[mg] = ["gun_light"]
+	arms.mounts[mg] = ["gun_light"]
+	arms.primary = mg
+	rearm()
+	await get_tree().create_timer(0.3).timeout
+	var wp = player.weapon
+	if wp.gun() != mg:
+		wp.draw_named(mg)
+		await get_tree().create_timer(0.6).timeout
+	var lens: bool = wp._torch_lens != null and wp._torch_fitted and wp._model.find_child("gun_light", true, false) != null
+	var dark_off: bool = not wp.light_on
+	await get_tree().create_timer(0.3).timeout
+	dark_off = dark_off and not wp.lit()
+	wp.toggle_light()
+	await get_tree().create_timer(0.5).timeout
+	var on: bool = wp.light_on and wp.lit()
+	# A foe at night sees a lit light from further off
+	var f: Vector3 = -player.global_transform.basis.z
+	var foe := spawn_at("rusher", player.global_position + f * 30.0 + Vector3(0, 1.0, 0))
+	await get_tree().process_frame
+	night = true
+	var lit_reach: float = foe.sight_reach(player)
+	night = false
+	wp.toggle_light()
+	await get_tree().create_timer(0.5).timeout
+	night = true
+	var dark_reach: float = foe.sight_reach(player)
+	night = false
+	var off: bool = not wp.light_on and not wp.lit()
+	var seen_further: bool = lit_reach > dark_reach * 1.5
+	# On, then to the side arm: the pistol has no fitted light, so nothing of it shines from the gun light
+	wp.toggle_light()
+	wp.draw_gun(1)
+	await get_tree().create_timer(0.8).timeout
+	var side_none: bool = wp.gun() != mg and not wp._torch_fitted
+	wp.light_on = false
+	print("GUNLIGHT fits=%s longs=%d placed=%s lens=%s dark_off=%s on=%s off=%s seen_further=%s (%.0f/%.0f) side_none=%s" % [fits, longs.size(), placed, lens, dark_off, on, off, seen_further, lit_reach, dark_reach, side_none])
+	get_tree().quit()
