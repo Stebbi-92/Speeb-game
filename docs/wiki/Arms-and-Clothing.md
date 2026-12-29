@@ -126,7 +126,7 @@ Press the blade key to take it in hand. Tap fire to swing, hold and let go for a
 
 ## Gun parts
 
-One part to each place on a gun: sight, muzzle, grip, magazine, barrel, stock, receiver and load. Not every gun takes every part; the Arms screen shows what fits.
+One part to each place on a gun: sight, muzzle, grip, light, magazine, barrel, stock, receiver and load. Not every gun takes every part; the Arms screen shows what fits.
 
 A part made at the bench is **Plain**. Fittings found in the waste rework it to **Fine**, **Rare** or **Storied**, each with more traits drawn at random (harm, fire rate, less kick, tighter spread, range, faster loading, faster aim, head shots, rounds held).
 
@@ -147,6 +147,7 @@ A part made at the bench is **Plain**. Fittings found in the waste rework it to 
 | **Angled Grip** | Grip | 10 Scrap Iron, 4 Deadwood, 1 Hide | A slanted grip under the barrel. Quicker to raise. |
 | **Slim Grip** | Grip | 8 Scrap Iron, 6 Deadwood | A thin upright grip. Holds the gun down. |
 | **Grip-pod** | Grip | 12 Scrap Iron, 4 Deadwood, 1 Red Iron | Legs fold out of it: rested on a ledge, the gun hardly moves. |
+| **Gun Light** | Light | 12 Scrap Iron, 2 Lamp Oil, 1 Cloth, 1 Fine Fittings | A lamp from before the fall, clamped beside the barrel of a long gun (shotguns, the SMG, the rifles and the Belt Gun). Semicolon turns it on and off. By night, foes see it from further off. |
 | **Long Barrel** | Barrel | 24 Scrap Iron, 2 Lamp Oil, 2 Red Iron | Reaches further and hits a little harder. Slower to raise. |
 | **Sawn Barrel** | Barrel | 12 Scrap Iron | Quick to raise, and wild. For close work. |
 | **Heavy Barrel** | Barrel | 30 Scrap Iron, 10 Stone, 4 Red Iron | Thick walled. It barely climbs. |

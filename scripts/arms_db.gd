@@ -12,22 +12,22 @@ extends RefCounted
 const GUNS := {
 	"shotgun": {"name": "Pump Shotgun", "slot": "primary", "mode": "pump", "dmg": 12.0, "pellets": 8, "spread": 0.075, "range": 45.0,
 		"mag": 6, "rate": 0.7, "reload": "shell", "reload_t": 0.45, "sound": "shotgun", "kick": 1.0, "falloff": 25.0, "unlock": 1,
-		"mounts": ["red_dot", "suppressor", "foregrip", "ext_mag"], "text": "Eight pellets and a pump between each. It forgives a poor aim, close in."},
+		"mounts": ["red_dot", "suppressor", "foregrip", "ext_mag", "gun_light"], "text": "Eight pellets and a pump between each. It forgives a poor aim, close in."},
 	"autoshotgun": {"name": "Autoshotgun", "slot": "primary", "mode": "semi", "dmg": 9.0, "pellets": 8, "spread": 0.085, "range": 40.0,
 		"mag": 7, "rate": 0.32, "reload": "shell", "reload_t": 0.42, "sound": "autoshotgun", "kick": 1.1, "falloff": 22.0, "unlock": 9,
-		"mounts": ["red_dot", "suppressor", "foregrip", "ext_mag"], "text": "A shotgun that works itself. Eight pellets as fast as you pull, and slow to fill."},
+		"mounts": ["red_dot", "suppressor", "foregrip", "ext_mag", "gun_light"], "text": "A shotgun that works itself. Eight pellets as fast as you pull, and slow to fill."},
 	"smg": {"name": "SMG", "slot": "primary", "mode": "auto", "dmg": 14.0, "pellets": 1, "spread": 0.016, "range": 85.0,
 		"mag": 30, "rate": 0.075, "reload": "mag", "reload_t": 2.6, "sound": "smg", "kick": 0.2, "falloff": 40.0, "unlock": 7,
-		"mounts": ["suppressor", "ext_mag"], "text": "Pistol rounds, thirty at a run. Light, quick and steady, and short of reach."},
+		"mounts": ["suppressor", "ext_mag", "gun_light"], "text": "Pistol rounds, thirty at a run. Light, quick and steady, and short of reach."},
 	"machine_gun": {"name": "Machine Gun", "slot": "primary", "mode": "auto", "dmg": 17.0, "pellets": 1, "spread": 0.02, "range": 140.0,
 		"mag": 30, "rate": 0.095, "reload": "mag", "reload_t": 2.1, "sound": "rifle", "kick": 0.22, "falloff": 70.0, "unlock": 3, "heft": 1.5,
-		"mounts": ["red_dot", "scope", "suppressor", "foregrip", "ext_mag"], "text": "A steady stream that climbs as you hold it. Short bursts keep it true."},
+		"mounts": ["red_dot", "scope", "suppressor", "foregrip", "ext_mag", "gun_light"], "text": "A steady stream that climbs as you hold it. Short bursts keep it true."},
 	"lmg": {"name": "Belt Gun", "slot": "primary", "mode": "auto", "dmg": 21.0, "pellets": 1, "spread": 0.03, "range": 160.0,
 		"mag": 100, "rate": 0.11, "reload": "mag", "reload_t": 5.0, "sound": "mg", "kick": 0.3, "falloff": 80.0, "unlock": 8, "slow": 0.85, "heft": 2.4,
-		"mounts": ["red_dot", "scope", "suppressor", "foregrip"], "text": "A belt of a hundred heavy rounds. Slow to load, heavy to carry, and a fight to hold from the shoulder: brace it low, and fit it to tame it."},
+		"mounts": ["red_dot", "scope", "suppressor", "foregrip", "gun_light"], "text": "A belt of a hundred heavy rounds. Slow to load, heavy to carry, and a fight to hold from the shoulder: brace it low, and fit it to tame it."},
 	"sniper": {"name": "Sniper Rifle", "slot": "primary", "mode": "bolt", "dmg": 135.0, "pellets": 1, "spread": 0.0, "range": 400.0,
 		"mag": 5, "rate": 1.25, "reload": "mag", "reload_t": 2.6, "sound": "sniper", "kick": 1.6, "falloff": 0.0, "unlock": 6, "zoom": 8.0, "iron_zoom": 2.0,
-		"mounts": ["scope", "suppressor", "ext_mag"], "text": "One heavy round, then the bolt. Aim to look down the glass."},
+		"mounts": ["scope", "suppressor", "ext_mag", "gun_light"], "text": "One heavy round, then the bolt. Aim to look down the glass."},
 	"rocket": {"name": "RPG-7", "slot": "primary", "mode": "rocket", "dmg": 170.0, "radius": 5.5, "speed": 117.0, "pellets": 1,
 		"spread": 0.0, "range": 900.0, "mag": 1, "rate": 0.9, "reload": "mag", "reload_t": 2.4, "sound": "rocket", "kick": 1.4, "falloff": 0.0,
 		"unlock": 10, "mounts": ["scope"], "text": "Bursts where it strikes and takes everything near with it. Keep it far from your own feet."},
@@ -50,7 +50,7 @@ const GUNS := {
 	# (the carbine and the hand cannon have bodies of their own).
 	"carbine": {"name": "Sunglass Carbine", "slot": "primary", "mode": "semi", "dmg": 50.0, "pellets": 1, "spread": 0.005, "range": 240.0,
 		"mag": 15, "rate": 0.2, "reload": "mag", "reload_t": 2.0, "sound": "rifle", "kick": 0.45, "falloff": 120.0, "unlock": 99, "far": true,
-		"mounts": ["red_dot", "scope", "suppressor", "foregrip", "ext_mag"],
+		"mounts": ["red_dot", "scope", "suppressor", "foregrip", "ext_mag", "gun_light"],
 		"text": "Sunglass sights and a long, true barrel. One heavy rifle round per pull, as fast as you can aim."},
 	"hand_cannon": {"name": "Dome-steel Hand Cannon", "slot": "secondary", "mode": "semi", "dmg": 17.0, "pellets": 7, "spread": 0.055, "range": 40.0,
 		"mag": 2, "rate": 0.3, "reload": "mag", "reload_t": 1.7, "sound": "shotgun", "kick": 1.3, "falloff": 22.0, "unlock": 99, "far": true,
@@ -103,12 +103,16 @@ const GADGETS := {
 }
 
 ## What may be fitted to a gun. One thing to each slot: a sight above, something on the muzzle,
-## a grip under the fore-end, a longer magazine.
+## a grip under the fore-end, a longer magazine, a light on the side (the long guns only).
 const ATTACHMENTS := {
 	"red_dot": {"name": "Red Dot", "slot": "sight", "unlock": 2, "text": "Tighter spread, and a steadier aim down the sight."},
 	"foregrip": {"name": "Foregrip", "slot": "grip", "unlock": 3, "text": "Less kick and less climb. The shots keep closer together."},
 	"suppressor": {"name": "Suppressor", "slot": "muzzle", "unlock": 5, "text": "Quiets the shot and hides the flash. The round leaves a touch faster."},
 	"ext_mag": {"name": "Long Magazine", "slot": "mag", "unlock": 6, "text": "Holds half as many rounds again."},
+	# A lamp clamped to the fore-end, turned on and off with its own key (the "gun_light" action). Lit at night,
+	# foes make you out from further off (Enemy.sight_reach).
+	"gun_light": {"name": "Gun Light", "slot": "light", "unlock": 4,
+		"text": "A lamp from before the fall, clamped beside the barrel. Its key lights the way you aim; by night, foes see it too."},
 	"scope": {"name": "Scope", "slot": "sight", "unlock": 7, "text": "Looks further when you aim."},
 	"reflex": {"name": "Reflex Sight", "slot": "sight", "unlock": 99, "mods": {"aim": 1.12}, "text": "An open glass on a low rail. Quickest to the eye."},
 	"holo": {"name": "Holo Sight", "slot": "sight", "unlock": 99, "mods": {"spread": 0.94}, "text": "A boxed window with a ring to aim by. Steady at middle reach."},
@@ -159,7 +163,7 @@ const ATTACHMENTS := {
 	"dome_rounds": {"name": "Dome-steel Rounds", "slot": "ammo", "unlock": 99, "far": "domes",
 		"mods": {"pierce": 1.7, "dmg": 1.04, "kick": 1.12}, "text": "Steel-cored. Through plate, and still hard on flesh. They kick."},
 }
-const SLOT_NAMES := {"sight": "Sight", "muzzle": "Muzzle", "grip": "Grip", "mag": "Magazine", "barrel": "Barrel", "stock": "Stock", "receiver": "Receiver", "ammo": "Load"}
+const SLOT_NAMES := {"sight": "Sight", "muzzle": "Muzzle", "grip": "Grip", "mag": "Magazine", "barrel": "Barrel", "stock": "Stock", "receiver": "Receiver", "ammo": "Load", "light": "Light"}
 
 ## What the right mouse does to the view and the spread, per sight.
 const SIGHTS := {"": {"zoom": 1.25, "spread": 0.6}, "red_dot": {"zoom": 1.4, "spread": 0.35}, "scope": {"zoom": 8.0, "spread": 0.15},

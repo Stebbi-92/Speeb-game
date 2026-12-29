@@ -203,6 +203,7 @@ const CONTROLS := [
 	["reload", "Reload, or turn a piece", [KEY_R]], ["swap_gun", "Change gun", [KEY_X]],
 	["holster", "Holster: put away what is in hand, or take it up again", [KEY_QUOTELEFT]],
 	["fire_mode", "Fire mode: full auto, burst or single shot", [-3]], ["lean", "Lean: hold, and step left or right round a corner", [KEY_ALT]],
+	["gun_light", "Gun light: on or off", [KEY_SEMICOLON]],
 	["melee", "Melee", [KEY_Z]], ["grenade", "Grenade, or move a built piece", [KEY_G]], ["gadget", "Gadget", [KEY_T]], ["streak", "Call a kill streak", [KEY_H]],
 	["dash", "Dodge (the waste), Swift Cast", [KEY_Q]], ["riftwalk", "Riftwalk", [KEY_V]], ["whistle", "Whistle for your cat (the waste)", [KEY_N]],
 	["revive", "Use smelling salts on a fallen friend", [KEY_Y]], ["quick_heal", "Use your best healing (the waste)", [KEY_F]],
@@ -946,6 +947,9 @@ const GUN_LIFT_DB := 3.0
 ## shooter's ear is some 160 dB, a town's bustle 60-70. The shots are played at their own level (GunSim) and
 ## everything else sits this far under them, and is ducked a moment more after a loud shot (duck_world).
 const SIM_WORLD_DB := 15.0
+## (0.51.1) and the world's own sounds and its creatures this much further still (not the voices, which must be
+## followed): a beast's growl 10 m off came within some 8 dB of one's own rifle shot, where a real ear hears 60 more.
+const SIM_BED_DB := 7.0
 
 
 func apply_volume() -> void:
@@ -996,6 +1000,7 @@ func apply_volume() -> void:
 				AudioServer.add_bus_effect(i, rv, 0)
 				AudioServer.set_bus_effect_enabled(i, 0, false)
 		AudioServer.set_bus_volume_db(i, linear_to_db(maxf(float(bus_vol[k]), 0.001)) - (0.0 if k == "Guns" else drop)
+			- (SIM_BED_DB if sim_shots and k in ["World", "Creatures"] else 0.0)
 			- (0.0 if k in ["Guns", "Interface"] else _duck_db * float(prof.get("duck", 1.0)))
 			+ (float(prof.get("guns" if k == "Guns" else "world", 0.0)) if k in FIELD else 0.0))
 

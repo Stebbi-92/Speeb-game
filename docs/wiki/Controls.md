@@ -18,6 +18,7 @@ Every control can be changed in **Settings**. These are the defaults.
 | Feel how many rounds are left | R (hold) |
 | Unload the gun into the pack | R (hold 1.5 seconds) |
 | Fire mode: full auto, burst or single | Middle mouse |
+| Gun light: on or off (a long gun with a Gun Light fitted) | Semicolon |
 | Lean round a corner | Hold Alt, then A or D |
 | Holster: put away what is in hand, or take it up again | ` |
 | Change gun | X |
@@ -67,7 +68,7 @@ A controller works too: the left stick walks, the right stick looks.
 | Melee | Right stick press |
 | Grenade | LB |
 | Dodge (the waste), Swift Cast | B |
-| Quick wheel: hold, point a stick, let go. Best healing, whistle, smelling salts, relics 1 to 9, the fellowship list, smoke, fire mode, holster and ear protection | Back |
+| Quick wheel: hold, point a stick, let go. Best healing, whistle, smelling salts, relics 1 to 9, the fellowship list, smoke, fire mode, gun light, holster and ear protection | Back |
 | Pack (the waste) | D-pad down |
 | Map (the waste) | D-pad up |
 | Journal (the waste) | D-pad left |
