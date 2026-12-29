@@ -86,6 +86,7 @@ Who is where, and whether they are in the game today. New names from this expans
 | Wendel's Shed (the salt flats) | — | — | Wendel Brand, dead; Ottilie's brother, maker of the Lamp-Horse (approved 25 December) |
 | The near isles | Solveig, Ketil, Gaffer Brine, Nell Brine, Brother Osk | — | — |
 | The road and sea | Hob, Ronja Greywake, Mother Ruth (her ruin in the Dead Forest) | Fenwick, Ivar, the Hollow Man, Edda Mor, Sander | The 24 written bands’ leaders and members (the road ledger) |
+| The road, town to town (the Sweetwater Mariachi) | Ramiro Sol, Jacinto Mora, Paloma Aranda, Chayo Rubio, Luz Sol, Benito Cruz (29 December) | — | Written at Stefan's request, 29 December |
 
 ## 5. Approved by Stefan (22 December)
 
@@ -123,6 +124,8 @@ The overhaul plan says Stefan approves canon before a phase builds on it. These 
 **The spared Hearthless (28 December).** Stefan chose that a Hearthless the pilgrim bound comes back once: he waits by a road with empty hands, marks a Hearthless band on the map, and walks on. He approved the four lines he says (Road lines, section 3). The rule is in the Gameplay bible, under *Under fire: people and their wounded*.
 
 **The leavings of the waste.** Stefan approved on 28 December 2026 the plan to fill the open waste with what its people left (Cover and ruins for the open waste), with two new pieces of canon. First, crofts stood along the oil roads, and their people left them in the first winter of the Long Night (41 bK). Their walls still stand, with a clay face on what is left of the sill. Second, each way station of the Round had a bead post, where pilgrims tied a bead before they walked on, and a lost bead can still be found there. Everything else in the leavings puts things already canon where a player can see them: oil carts stopped when Master Imre stopped them (59 bK), the salt road's rests, the Salt Riflemen's pits, caravans the dunes took, woodcutters' camps, the drowned walkways of the Tar Marsh and the Order's gilded markers.
+
+**The Sweetwater Mariachi (29 December).** Stefan asked for a travelling band that plays songs at town campfires in the evening and travels between towns, a mariachi band whose songs are made by code. Written that day: band 25 of the road ledger, its entry in the Gameplay bible after the Guild Post, and its lines (Road lines, section 13). New canon in it: *mariachi* is the Reach-folk word for the bands who play after water is shared, said to mean “after the water”; Sweetwater Spring, a cliff spring under the Hanging Town’s canyon, dry for twenty years; the six players (Ramiro Sol, Jacinto Mora, Paloma Aranda, Chayo Rubio, Luz Sol, Benito Cruz); their rule of no song twice; their coming north with Orla’s Long Line the autumn before the Kindling; and that they played Asha Redwater’s twelve-bell caravan on its last night. The game built it as written. The details wait for Stefan’s look, and the band’s turn and end (Luz’s kept song, Ramiro’s forgetting) are open.
 
 ## 6. Rules for anyone writing next
 

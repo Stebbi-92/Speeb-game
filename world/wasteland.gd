@@ -50,6 +50,7 @@ var wanted: WWanted      ## the towns' wanted notices: named champions with a pr
 var festivals: WFestivals  ## a town's festival on the first day of each season
 var towns: WTowns          ## what a town is for: its smith, healer, coffer, needs, caravans and wall (0.41)
 var post: WPost           ## the Guild Post: Orla's riders, who bring bundles of goods to a camp (0.50)
+var roadshow: WRoadshow   ## the Sweetwater Mariachi, who walk from town to town and play at its fire each evening
 var chart: WChart         ## the fellowship's chart, kept at every cartography table
 var town_build := WTownBuild.new(self)     ## how a settlement is built: its wall, gates, houses and inn
 var doors: WTownDoors                      ## the towns' and the city's doors, which open (WTownDoors)
@@ -179,6 +180,7 @@ func build() -> void:
 	festivals = WFestivals.new(self)
 	towns = WTowns.new(self)
 	post = WPost.new(self)
+	roadshow = WRoadshow.new(self)
 	chart = WChart.new(self)
 	kraken = WKraken.new(self)
 	events = WEvents.new().setup(self)
@@ -822,6 +824,9 @@ func _process_ticks(delta: float) -> void:
 			if city:
 				city.tick(delta)
 		_part("w.post_city")
+		if roadshow:
+			roadshow.local_tick(delta)
+		_part("w.roadshow")
 		day_book.tick(delta)
 		fortune.tick(delta)
 		_part("w.day_book")
