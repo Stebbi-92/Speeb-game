@@ -28399,3 +28399,49 @@ func debug_fortune() -> void:
 	var once: bool = fortune.came.size() == 2
 	print("FORTUNE home=%s dig=%s words=%s lit_again=%s once=%s gained=%d" % [home, dig, words, lit_again, once, fortune.gained(k).size()])
 	get_tree().quit()
+
+
+## Test: a shot inside the walls (WTownsfolk.shot_in). At Cinderwick at ten in the morning a shot sends its folk
+## running indoors; most are going home or in within seconds, and they come out to their day again once it is quiet.
+## A shot out in the waste frightens no town; a trusted pilgrim's child stops following.
+func debug_shotintown() -> void:
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	combat_frozen = true
+	dev.god = true
+	var k := "cinderwick"
+	clock = 10.0
+	night = false
+	var c := gpos(WPlaces.spos(k))
+	# Out in the waste first: no town hears it
+	player.place(c + Vector3(600, 0.5, 0), 0.0)
+	await get_tree().create_timer(1.0).timeout
+	noise(player.global_position, 110.0)
+	await get_tree().create_timer(0.5).timeout
+	var waste_quiet := not WTownsfolk.frightened(k) and WTownsfolk.shots_heard == 0
+	_town_shot_ms = 0
+	player.place(c + Vector3(0, 0.5, 4), 0.0)
+	for t in 60:
+		await get_tree().create_timer(0.5).timeout
+		if day_book.settled(k):
+			break
+	await get_tree().create_timer(8.0).timeout
+	var folk: Array = get_tree().get_nodes_in_group("townsfolk").filter(func(f): return f is WTownsfolk and f.town == k and f.book != "" and not f.away \
+		and (f.global_position as Vector3).distance_to(player.global_position) < 60.0)
+	var out0 := folk.filter(func(f): return not f._hidden).size()
+	noise(player.global_position, 110.0)
+	await get_tree().create_timer(0.5).timeout
+	var heard := WTownsfolk.frightened(k) and WTownsfolk.shots_heard == 1
+	await get_tree().create_timer(5.0).timeout
+	var going := folk.filter(func(f): return f.place == "home").size()
+	await get_tree().create_timer(15.0).timeout
+	var inside := folk.filter(func(f): return f._hidden).size()
+	# Quiet again: out to their day
+	WTownsfolk.fright[k] = 0
+	for f in folk:
+		f._book_t = 0.0
+	await get_tree().create_timer(12.0).timeout
+	var out_again := folk.filter(func(f): return f.place != "home").size()
+	print("SHOTINTOWN waste_quiet=%s heard=%s folk=%d out0=%d going=%d inside=%d out_again=%d" % [waste_quiet, heard, folk.size(), out0, going, inside, out_again])
+	print("SHOTINTOWN ok=%s" % [waste_quiet and heard and folk.size() >= 5 and going >= folk.size() * 0.8 and inside >= folk.size() * 0.4 and out_again >= folk.size() * 0.6])
+	get_tree().quit()

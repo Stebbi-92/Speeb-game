@@ -564,8 +564,10 @@ const FOLLOW_SECS := Vector2(25.0, 45.0)
 const FOLLOW_BEHIND := 2.4        ## how far behind they keep
 const FOLLOW_LOSE := 16.0         ## a pilgrim who runs on further than this has lost them
 const FOLLOW_MAX := 2             ## children following at once
-const FOLLOW_LINES := ["Can I carry something?", "Where are you going? Can I come?", "I'll keep watch. I'm good at it."]
-const FOLLOW_BYE := ["I have to go in now.", "Mum's calling. Bye!"]
+const FOLLOW_LINES := ["Can I carry something?", "Where are we going? I'm coming too."]   # (bible: Voices, 13)
+const FOLLOW_BYE := ["Bye! I have to go in! Bye!"]
+const ASIDE_LINES := ["Make room. Let them by.", "After you. Always after you."]   # (stepping aside, trusted; keeper)
+var _aside_day := -1
 const GIVE_WAY_R := 3.2           ## a trusted pilgrim coming at them this near, from ahead: they step aside
 static var following := 0         ## children following a pilgrim now (this machine's)
 static var followed := 0          ## (for the checks) times a child fell in behind
@@ -590,7 +592,7 @@ func _follow(delta: float) -> bool:
 	if _follow_look > 0.0:
 		return false
 	_follow_look = _rng.randf_range(1.5, 2.5)
-	if _followed_day == int(w.get("day")) or not _out_by_day() or not WKnown.trusted_in(w, town):
+	if _followed_day == int(w.get("day")) or not _out_by_day() or not WKnown.trusted_in(w, town) or frightened(town):
 		return false
 	var p: Vector3 = w.player.global_position
 	if global_position.distance_to(p) > FOLLOW_NEAR or w.settlement_at(p) != town or _rng.randf() > 0.5:
@@ -616,7 +618,7 @@ func _follow_on(delta: float) -> bool:
 	var p: Vector3 = w.player.global_position if w.player != null else global_position
 	_follow_t -= delta
 	var d := Vector2(p.x - global_position.x, p.z - global_position.z)
-	if _follow_t <= 0.0 or d.length() > FOLLOW_LOSE or w.settlement_at(p) != town or not _out_by_day():
+	if _follow_t <= 0.0 or d.length() > FOLLOW_LOSE or w.settlement_at(p) != town or not _out_by_day() or frightened(town) or not WKnown.trusted_in(w, town):
 		_stop_following(d.length() <= FOLLOW_LOSE)
 		return false
 	if fig.sit > 0.0:
@@ -666,7 +668,76 @@ func _give_way(dir: Vector3) -> Vector3:
 	var side := dir.cross(Vector3.UP)
 	if side.dot(off) > 0.0:
 		side = -side   # (to the side they are not on)
+	if _aside_day != int(w.get("day")) and _rng.randf() < 0.02:
+		_aside_day = int(w.get("day"))
+		speak(ASIDE_LINES[1 if (keeps() != "" or book in ["stallkeeper", "smith", "innkeeper"]) else 0])
 	return side * (1.0 - d / GIVE_WAY_R) * 1.4
+
+
+## A shot inside the walls (bible: Day books, "What changes their day"; Voices, 13, "Reactions in town"): the town's
+## folk run indoors and keep in a while; one or two near cry out as they go, the watch to the one who fired. After,
+## one near the pilgrim who fired says so, by how the town stands with them.
+const FRIGHT_SECS := 45.0
+const SHOT_NEAR := 70.0          ## the folk this near the shot run in
+const RUN := 2.3                 ## how much faster they go, running in
+const SHOT_CRIES := ["Inside! Get inside!", "Who's shooting? Who's shooting?", "Not in the town! Never in the town!",
+	"The children. Where are the children?"]
+const SHOT_WATCH := ["Drop it. Now.", "That came from here. Stay where you are."]
+const SHOT_CHILD := ["Mum! Mum!"]
+const SHOT_AFTER := {"stranger": "You fire in here again, you're out.", "trusted": "What was that? Was it one of them?"}
+static var fright := {}          ## town -> the msec until which its folk keep indoors
+static var shots_heard := 0      ## (for the checks)
+
+
+static func frightened(k: String) -> bool:
+	return k != "" and fright.has(k) and Time.get_ticks_msec() < int(fright[k])
+
+
+## (Every machine, WWasteland._w_town_shot) A shot was fired in town k at `at`; mine: by this machine's pilgrim.
+static func shot_in(w, k: String, at: Vector3, mine: bool) -> void:
+	var was := frightened(k)
+	fright[k] = Time.get_ticks_msec() + int(FRIGHT_SECS * 1000.0)
+	shots_heard += 1
+	if was:
+		return
+	var cried := 0
+	for f in w.get_tree().get_nodes_in_group("townsfolk"):
+		if not f is WTownsfolk or f.town != k or f.away:
+			continue
+		var dd: float = (f.global_position as Vector3).distance_to(at)
+		if dd > SHOT_NEAR:
+			continue
+		f._book_t = 0.0
+		if f._follow_t > 0.0:
+			f._follow_t = 0.01
+		if cried < 2 and not f._hidden and dd < 30.0 and f._rng.randf() < 0.6:
+			var pool: Array = SHOT_CHILD if f._is_child() else (SHOT_WATCH if f.book in ["watch", "nightwatch"] and mine else SHOT_CRIES)
+			var line: String = pool[f._rng.randi() % pool.size()]
+			f.speak(line)
+			if cried == 0 and w.get("hud") != null:
+				w.hud.notify(line)
+			cried += 1
+	if mine and w.is_inside_tree():
+		w.get_tree().create_timer(FRIGHT_SECS + 2.0, false).timeout.connect(_after_shot.bind(w, k))
+
+
+## The shot's after: the one nearest the pilgrim who fired, out again, says a word, by the town's standing with them.
+static func _after_shot(w, k: String) -> void:
+	if frightened(k) or w.player == null or not is_instance_valid(w.player):
+		return
+	var best: WTownsfolk = null
+	var bd := 15.0
+	for f in w.get_tree().get_nodes_in_group("townsfolk"):
+		if f is WTownsfolk and f.town == k and not f._hidden and not f._is_child():
+			var dd: float = (f.global_position as Vector3).distance_to(w.player.global_position)
+			if dd < bd:
+				bd = dd
+				best = f
+	if best == null:
+		return
+	var line: String = SHOT_AFTER.trusted if WKnown.trusted_in(w, k) else (SHOT_AFTER.stranger if int(w.rep.get(k, 0)) <= 0 else "")
+	if line != "":
+		best._say(line)
 
 
 ## Where the feet come down: on a built floor (its slab can stand a metre proud of the land on a slope), or
@@ -817,6 +888,9 @@ func _replan() -> void:
 	var b: Array = w.day_book.block(book, float(w.clock), kind) if hours.x < 0.0 else WCityCrowd.block_of(w, book, float(w.clock), kind, hours)
 	var nplace: String = b[0]
 	_act = b[1]
+	if frightened(town):
+		nplace = "home"   # a shot inside the walls: everyone indoors (WTownsfolk.shot_in)
+		_act = ""
 	if nplace == place and (not _way.is_empty() or not _goal.is_empty() or nplace == "about" or _hidden):
 		return
 	place = nplace
@@ -1058,14 +1132,15 @@ func _walk_way(delta: float) -> void:
 	var push := _push + _give_way(dir)
 	if push.dot(dir) < 0.0:
 		push -= dir * push.dot(dir)   # a step aside from someone, never one back the way they came
-	var step := (dir + push * 1.2).limit_length(1.0) * minf(_speed * delta, to.length())   # (never past the point, at a slow frame)
+	var spd := _speed * (RUN if frightened(town) else 1.0)
+	var step := (dir + push * 1.2).limit_length(1.0) * minf(spd * delta, to.length())   # (never past the point, at a slow frame)
 	if bool(_probe_way[0]) or _leg_routed:
 		step = _keep_open(step, dir * minf(_speed * delta, to.length()))
 	global_position += step
 	global_position.y = _ground_y(global_position)
 	rotation.y = lerp_angle(rotation.y, atan2(step.x, step.z), minf(1.0, delta * 6.0))
 	fig.stride = move_toward(fig.stride, 1.0, delta * 4.0)
-	fig.walk += delta * _speed * 5.5
+	fig.walk += delta * spd * 5.5
 
 
 ## The leg to tgt walked round what stands in the town (WWalkGrid): its turns put before it on the way, each an
