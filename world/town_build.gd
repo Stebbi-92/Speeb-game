@@ -948,6 +948,7 @@ func _town_extra(k: String, c: Vector3, b: Dictionary) -> void:
 			hi = maxf(hi, w.terrain.height_at(q.x, q.z))
 		n.position.y = hi + 0.05
 		WTownMarks.build(self, k, n, fb, rr)
+		w.day_book.note(k, "marks", n.global_position if n.is_inside_tree() else n.position, float(b.yaw), [], {"fr": float(b.fr)})   # (named people's days go to it)
 		var din := WTownMarks.door_in(k)
 		if din != Vector3.INF:
 			town_doors.append([n.position + (din + Vector3(0, 0, 2.6)).rotated(Vector3.UP, b.yaw), n.position + (din - Vector3(0, -0.2, 1.6)).rotated(Vector3.UP, b.yaw)])
