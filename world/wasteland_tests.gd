@@ -27561,7 +27561,7 @@ func debug_bands() -> void:
 	bands.talked.clear()
 	for i in 6:
 		bands.host_tick(6.0)
-	var talk: bool = bands.talked.size() >= 2 and bands.talked.all(func(l): return l in WBands.FIRE_TALK or l in WBands.PAST_SAID) and not bands.hailing.has(wr[3])
+	var talk: bool = bands.talked.size() >= 2 and bands.talked.all(func(l): return l in WBands.FIRE_TALK or l in WBands.PAST_SAID or l == WBands.OWN_TALK.get(wr[3], "")) and not bands.hailing.has(wr[3])
 	# The fallen: a written band's letter on the first of them, found once
 	var lr: Dictionary = bands.rows[wr[3]]
 	var letter_ok := true

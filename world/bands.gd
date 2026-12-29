@@ -65,6 +65,21 @@ const PAST_SAID := ["We lost our pans in the collapse.", "Turned us out of the C
 const FIRE_TALK := ["Three nights on boiled boot. I'm done with boot.", "Saw a light on the hill. Someone lit a fire. Up there.",
 	"If the fires come back, what's left for us?", "My mother's in Cinderwick. She thinks I'm dead.", "Don't sleep with your back to the dark.",
 	"The Wardens hanged Col. Hanged him at the ford.", "We should go in. Ask for work. They'd hang us.", "Who took the first watch? Not me. Not again."]
+## Each written band's own line at its fire (Road lines, 4: "then one of its own from the road ledger"): its want, or
+## its past, in its own mouths
+const OWN_TALK := {
+	"cold_pans": "Prynne can't see the pans any more. He wants to die inside the wall.",
+	"ford_lot": "Four hundred times I paid Corrigan's toll. Four hundred.",
+	"sand_captains": "It wasn't my wagon that went into the lurker's run. It was his order.",
+	"seventh_gate": "Ree still counts that night. Every night.",
+	"gilt_hands": "Grandfather gilded that face every year. The gold is owed.",
+	"causeway_folk": "Agathe went back into the tar. I watched her go. I didn't follow.",
+	"gallows_widows": "Davey's fifteen now. Fifteen, behind their door.",
+	"unhearthed": "I never swore it. Not on any ring that was true.",
+	"cistern_takers": "Thirty mouths, and Marah wants coin for water.",
+	"grey_mares": "No cats, no herd, the Riders said. Then we'll find our own herd.",
+	"shell_pickers": "Two fingers last spring. Which shell's a dud? Nobody knows.",
+}
 const TALK_R := 50.0       ## a pilgrim this near the fire (and farther than a hail) hears them talk
 const TALK_EVERY := 6.0
 ## Notes on bodies (Road lines, 5): the written bands' own, each found once in a world; and those any may carry.
@@ -427,6 +442,8 @@ func _talk(id: String, r: Dictionary, dt: float) -> void:
 			lines.append(pool.pop_at(rr.randi() % pool.size()))
 		if int(r.past) >= 0:
 			lines.append(PAST_SAID[int(r.past)])
+		elif OWN_TALK.has(id):
+			lines.append(OWN_TALK[id])
 		r["talk"] = lines
 		r["talk_t"] = 1.0
 	var lines: Array = r.get("talk", [])
