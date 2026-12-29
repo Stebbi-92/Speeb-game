@@ -21429,6 +21429,17 @@ func debug_sculptshot() -> void:
 func debug_daybook() -> void:
 	while not ready_world:
 		await get_tree().create_timer(1.0).timeout
+	# The posts and tables as built: the named people put back at their posts and kept there (their own days are
+	# debug_namedday's)
+	day_book.named_still = true
+	for pid in WDayBook.NAMED_DAYS:
+		var e: Dictionary = people.get(pid, {})
+		if e.has("post_pos") and is_instance_valid(e.get("node")):
+			(e.node as Node3D).global_position = e.post_pos
+			(e.node as Node3D).rotation.y = float(e.post_yaw)
+			e.pos = e.post_pos
+			e.yaw = float(e.post_yaw)
+			e["place"] = "post"
 	clock = 10.0
 	night = false
 	var db: WDayBook = day_book
@@ -21516,12 +21527,16 @@ func debug_daybook() -> void:
 	clock = 2.0
 	for f in here:
 		f._book_t = 0.0
-	await get_tree().create_timer(45.0).timeout
 	# (all but the night's own trades: the night watch is on the gate, as its day book says)
 	var sleepers := here.filter(func(f): return str(db.block(f.book, 2.0)[0]) == "home")
 	# (a digger called home straight from the pans outside the wall at two may still be on the last of the way,
 	# not stuck: that counts; in play they come in an hour before dusk)
-	var asleep := sleepers.filter(func(f): return f._hidden or (f.place == "home" and not f._way.is_empty() and f._stuck < 1.0)).size()
+	var asleep := 0
+	for t in 45:   # (up to 45 s: done as soon as all are in)
+		await get_tree().create_timer(1.0).timeout
+		asleep = sleepers.filter(func(f): return f._hidden or (f.place == "home" and not f._way.is_empty() and f._stuck < 1.0)).size()
+		if t >= 10 and asleep == sleepers.size():
+			break
 	for f in sleepers:
 		if not f._hidden:
 			print("DAYBOOK awake %s book=%s place=%s way=%d stuck=%.1f d=%.1f" % [f.who, f.book, f.place, f._way.size(), f._stuck, f.global_position.distance_to(c)])
@@ -28731,4 +28746,84 @@ func debug_namedday() -> void:
 		at_mark[pk[0]] = not e.is_empty() and str(e.get("place", "")) == "mark" and not mk.is_empty() and (e.pos as Vector3).distance_to(mk[0].stand) < float(mk[0].fr) + 3.0
 	print("NAMEDDAY marks hal=%s ione=%s" % [at_mark.get("hal", false), at_mark.get("ione", false)])
 	print("NAMEDDAY maud_fire=%s tobin_pans=%s wren_post=%s body=%s journal=%s tobin_stall=%s wren_gate=%s stays=%s" % [maud_fire, tobin_pans, wren_post, body_moved, journal_ok, tobin_stall, wren_gate, stays])
+	get_tree().quit()
+
+
+## Test: the week (WCalendar). The days are named from the night count, the Seventh being the great raid's; the
+## HUD's clock line names the day. On Cinderwick's market day (Salt-day) folk spend the midday at the stalls; on
+## the Seventh the stalls shut at noon and folk are in by late afternoon; the day after a death in town, the town
+## is at the graves at dusk. Their keepers and the watch keep their posts.
+func debug_calendar() -> void:
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	combat_frozen = true
+	dev.god = true
+	var k := "cinderwick"
+	weather.kind = "clear"
+	var c := gpos(WPlaces.spos(k))
+	player.place(c + Vector3(0, 0.5, 4), 0.0)
+	for t in 60:
+		await get_tree().create_timer(0.5).timeout
+		if day_book.settled(k):
+			break
+	var names_ok := true
+	for n in 14:
+		nights = n
+		names_ok = names_ok and (WCalendar.seventh(self) == great_night(nights + 1)) and WCalendar.weekday(self) == n % 7 + 1
+	nights = 8   # Salt-day
+	names_ok = names_ok and WCalendar.day_name(self) == "Salt-day" and WCalendar.market_day(self, k) and not WCalendar.market_day(self, "kiln")
+	await get_tree().create_timer(0.5).timeout
+	var hud_ok: bool = str(ui._clock.text).contains("Salt-day")
+	var folk: Array = get_tree().get_nodes_in_group("townsfolk").filter(func(f): return f is WTownsfolk and f.town == k and f.book != "" and not f.away \
+		and (f.global_position as Vector3).distance_to(player.global_position) < 70.0)
+	var goers: Array = folk.filter(func(f): return not f.book in WCalendar.KEEP_POST and not f._is_child() \
+		and day_book.block(f.book, 12.0)[0] in ["about", "fire", "well", "yard"])
+	var keepers: Array = folk.filter(func(f): return f.book in ["stallkeeper", "watch"])
+	var replan := func():
+		for f in folk:
+			f._book_t = 0.0
+		await get_tree().create_timer(1.0).timeout
+	# Market day, at noon
+	clock = 12.0
+	await replan.call()
+	var at_stall := goers.filter(func(f): return f.place == "stall").size()
+	var kept := keepers.filter(func(f): return f.place != "stall" or f.book == "stallkeeper").size()
+	# Not a market day: none sent to the stalls by the calendar
+	nights = 9
+	await replan.call()
+	var off_market := goers.filter(func(f): return f.place == "stall" and day_book.block(f.book, float(clock))[0] != "stall").size()
+	# The Seventh: the stalls shut at noon, and folk in by four
+	nights = 6
+	clock = 12.5
+	await replan.call()
+	var shut := folk.filter(func(f): return f.book == "stallkeeper" and f.place == "work").size()
+	clock = 16.5
+	await replan.call()
+	var outdoors := folk.filter(func(f): return f.place in ["about", "fire", "well", "stall", "yard", "edge", "craft"] and not f.book in WCalendar.KEEP_POST).size()
+	var in_seventh := folk.filter(func(f): return f.place == "home").size()
+	# A funeral: one of the town's died yesterday; at dusk the town is at the graves
+	nights = 9
+	day = 20
+	flags[WNews.key("dead", k)] = day - 1
+	clock = weather.dusk() + 0.3
+	await replan.call()
+	var mourners := folk.filter(func(f): return f.place == "graves").size()
+	var watch_kept := folk.filter(func(f): return f.book in WCalendar.KEEP_POST and f.place == "graves").size()
+	var gv := c + Vector3(9.0, 0, ward_r(k) + 7.0)
+	var there := 0
+	for t in 25:
+		await get_tree().create_timer(2.0).timeout
+		there = folk.filter(func(f): return f.place == "graves" and (f.global_position as Vector3).distance_to(gv) < 12.0).size()
+		if there >= mourners * 0.7:
+			break
+	flags.erase(WNews.key("dead", k))
+	clock = weather.dusk() + 0.3
+	await replan.call()
+	var after := folk.filter(func(f): return f.place == "graves").size()
+	print("CALENDAR names=%s hud=%s folk=%d goers=%d at_stall=%d keepers=%d kept=%d off_market=%d shut=%d outdoors=%d home=%d mourners=%d watch_kept=%d there=%d after=%d" % [
+		names_ok, hud_ok, folk.size(), goers.size(), at_stall, keepers.size(), kept, off_market, shut, outdoors, in_seventh, mourners, watch_kept, there, after])
+	var ok: bool = names_ok and hud_ok and goers.size() >= 2 and at_stall >= goers.size() * 0.9 and kept == keepers.size() and off_market == 0 \
+		and shut == 0 and outdoors == 0 and in_seventh >= 3 and mourners >= (folk.size() - keepers.size()) * 0.6 and watch_kept == 0 \
+		and there >= mourners * 0.6 and after == 0
+	print("CALENDAR ok=%s" % ok)
 	get_tree().quit()
