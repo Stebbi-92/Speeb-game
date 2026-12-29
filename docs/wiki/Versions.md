@@ -2,6 +2,11 @@
 
 Brelm is in alpha. Each version is on the [Releases page](https://github.com/Stebbi-92/Speeb-game/releases).
 
+## Next version
+
+- **Saint Hesk's passers-by come back quicker:** someone who walks out of reach and back keeps their figure, instead of being made anew each time, so walking the city stutters less.
+- **No foe warm-up in towns:** the game's quiet making of each kind of foe (so its first meeting does not stall) now waits until you are out of town, where a frame has more room.
+
 ## 0.51.0 (the turning year)
 
 - **Cooking by hand:** food at a base is cooked, not made. A cooking screen opens: keep the fire in its band (W and S), put it on, stir the pot or turn the meat (E), take it off (Space) and season it. The dish comes out Burnt, Rough, Plain, Good or Fine, and the grade scales its healing, its meal and how long the meal lasts (Fine: 40% more for 30% longer). Left to cook itself, a lot comes out Rough. Two new kitchens: the **Grill** (second fire; 6 stone, 2 bar iron, 2 scrap), the only place a roast reaches Fine, with **Ash Skewers**; and the **Bake Oven** (third fire; 14 stone, 4 deadwood, 1 bar iron), slow to heat, with **Hearth Bread** and **Oven Roast**. **Tuber Hash** fries in any pan. The cooking station stews to Fine but roasts only to Good and bakes only to Plain; the stove stews and fries to Fine. A better cooking of a meal you have eaten takes its place, and a Fine meal laid on the Long Table is Fine for all. Food from older saves, shops and towns is Plain.
