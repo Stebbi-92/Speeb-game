@@ -44,6 +44,8 @@ var _join_t := 0.0
 var _opened := false
 var bytes_up := 0                 ## pilgrim: bytes sent to the host over the link
 var bytes_down := 0               ## and received from it
+var dropped := 0                  ## pilgrim: packets not sent because the link was full
+const MAX_UNSENT := 32768         ## bytes a link may hold unsent before more are dropped (about a second or two of play)
 var _queued: Array = []           ## messages to the meeting place written before its socket opened
 var _pc_state := -1               ## pilgrim: the link's last state, to say when it changes
 
@@ -102,6 +104,7 @@ func join_start(lobby: String, code: String) -> void:
 	_code = code
 	_join_t = JOIN_WAIT
 	_opened = false
+	dropped = 0
 	await _fetch_ice()
 	if role != "join":
 		return
@@ -137,11 +140,11 @@ const STATES := ["new", "connecting", "connected", "disconnected", "failed", "cl
 ## The link's state in a few words, for the log when a fellowship breaks.
 func describe() -> String:
 	if role == "join":
-		return "link %s, %d kB sent, %d kB received" % [STATES[_pc.get_connection_state()] if _pc else "gone", bytes_up / 1024, bytes_down / 1024]
+		return "link %s, %d kB sent, %d kB received, %d dropped as the link was full" % [STATES[_pc.get_connection_state()] if _pc else "gone", bytes_up / 1024, bytes_down / 1024, dropped]
 	if role == "host":
 		var parts := []
 		for id in _links:
-			parts.append("%d %s" % [id, STATES[_links[id].pc.get_connection_state()]])
+			parts.append("%d %s, %d dropped as it was full" % [id, STATES[_links[id].pc.get_connection_state()], int(_links[id].get("dropped", 0))])
 		return "links: " + (", ".join(parts) if not parts.is_empty() else "none")
 	return "no link"
 
@@ -315,8 +318,9 @@ func _process(delta: float) -> void:
 				l.st = st
 				_say("Link %d: %s." % [id, STATES[st] if st < STATES.size() else str(st)])
 			if st == WebRTCPeerConnection.STATE_FAILED or st == WebRTCPeerConnection.STATE_CLOSED or (not l.open and l.t > 40.0):
-				_say("Link %d closed (%s, %s, %.0f s old, %d kB in, %d kB out)." % [id, STATES[st] if st < STATES.size() else str(st),
-					"was open" if l.open else "never opened", l.t, int(l.get("down", 0)) / 1024, int(l.get("up", 0)) / 1024])
+				var extra := " %d packets dropped as it was full." % int(l.get("dropped", 0)) if int(l.get("dropped", 0)) > 0 else ""
+				_say("Link %d closed (%s, %s, %.0f s old, %d kB in, %d kB out).%s" % [id, STATES[st] if st < STATES.size() else str(st),
+					"was open" if l.open else "never opened", l.t, int(l.get("down", 0)) / 1024, int(l.get("up", 0)) / 1024, extra])
 				_close_link(l)
 				_links.erase(id)
 	elif role == "join":
@@ -357,7 +361,8 @@ func _pump() -> void:
 			while l.udp.get_available_packet_count() > 0:
 				var p: PackedByteArray = l.udp.get_packet()
 				l.up = int(l.get("up", 0)) + p.size()
-				l.ch.put_packet(p)
+				if not _carry(l.ch, p):
+					l.dropped = int(l.get("dropped", 0)) + 1
 	elif role == "join" and _pc:
 		_pc.poll()
 		if _ch == null or _ch.get_ready_state() != WebRTCDataChannel.STATE_OPEN:
@@ -380,12 +385,25 @@ func _pump() -> void:
 			if _dest_port == 0:
 				_dest_port = _udp.get_packet_port()
 				_udp.set_dest_address("127.0.0.1", _dest_port)
-			_ch.put_packet(p)
+			if not _carry(_ch, p):
+				dropped += 1
 		while _ch and _ch.get_available_packet_count() > 0:
 			var p := _ch.get_packet()
 			bytes_down += p.size()
 			if _dest_port != 0:
 				_udp.put_packet(p)
+
+
+## Puts one of ENet's packets on the link, unless the link is already holding too much unsent. The channel
+## keeps every packet it cannot send yet, however many: on a slow or lossy road across the internet the
+## queue grows, each packet waits longer than the last, ENet takes the delay for silence and resends more,
+## and within a few minutes nothing gets through in time and the pilgrim is dropped though the link stands.
+## Dropped here instead, as a full router would: ENet resends what matters and slows down by itself.
+func _carry(ch: WebRTCDataChannel, p: PackedByteArray) -> bool:
+	if ch.get_buffered_amount() > MAX_UNSENT:
+		return false
+	ch.put_packet(p)
+	return true
 
 
 ## Host: the address the meeting place saw for the pilgrim whose link speaks to the host's ENet from this
