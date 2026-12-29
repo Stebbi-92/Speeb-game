@@ -28171,3 +28171,88 @@ func debug_bandsoak() -> void:
 	Game.road_bands = false
 	print("BANDSOAK same=%s counts=%s visits=%d spoken=%d orphans=%d doubled=%d hung=%d misplaced=%d left_far=%d" % [same, counts_ok, visits, spoken, orphans, doubled, hung, misplaced, still_built])
 	get_tree().quit()
+
+
+## Co-op (tools/bands_coop.sh): the host's road bands, met by a joiner. The joiner is told the host's switch, lays
+## the same rows, sees the band in its colour, is hailed by name, pays the toll from their own pack, and the host
+## settles it in the joiner's name.
+func debug_bandshost() -> void:
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	Game.road_bands = true
+	combat_frozen = true
+	dev.god = true
+	clock = 12.0
+	night = false
+	bands.lay()
+	print("BANDSHOST ready")
+	for t in 1200:
+		await get_tree().create_timer(0.1).timeout
+		if avatars.values().any(func(a): return is_instance_valid(a) and a.placed()):
+			break
+	for t in 2400:
+		await get_tree().create_timer(0.1).timeout
+		if bands.answered.size() > 0:
+			break
+	await get_tree().create_timer(2.0).timeout
+	if bands.answered.is_empty():
+		var cf: Dictionary = bands.rows.get("causeway_folk", {})
+		print("BANDSHOST why built=%s targets=%s camp=%s where=%s" % [bands.built.keys(), targets().map(func(t): return [t.name, t.global_position]), cf.get("camp"), bands.where(cf) if not cf.is_empty() else null])
+	var a: Array = bands.answered[0] if bands.answered.size() > 0 else []
+	var by_joiner: bool = a.size() == 3 and str(a[2]) == "paid" and int(bands.rows[a[0]].let_day) == day
+	print("BANDSHOST done=%s paid=%s" % [a.size() == 3, by_joiner])
+	await get_tree().create_timer(20.0).timeout
+	Game.road_bands = false
+	get_tree().quit()
+
+
+func debug_bandsclient() -> void:
+	while not ready_world:
+		await get_tree().create_timer(0.5).timeout
+	combat_frozen = true
+	for t in 300:
+		await get_tree().create_timer(0.1).timeout
+		if WBands.on():
+			break
+	var told: bool = WBands.on() and not Game.road_bands
+	for t in 50:
+		await get_tree().create_timer(0.1).timeout
+		if not bands.rows.is_empty():
+			break
+	var r: Dictionary = bands.rows.get("causeway_folk", {})   # (it never leaves its causeway: the same place on both machines at any hour)
+	var laid: bool = not r.is_empty()
+	inv.add("salt", 100)
+	var salt0 := inv.count("salt")
+	var at: Vector3 = r.camp if laid else player.global_position
+	player.global_position = at + Vector3(90, 0, 0)
+	player.global_position.y = terrain.height_at(player.global_position.x, player.global_position.z) + 1.0
+	# The host builds it; then come close, and wait to be hailed
+	var dressed := false
+	for t in 60:
+		await get_tree().create_timer(0.5).timeout
+		var near: Array = enemies.filter(func(e): return is_instance_valid(e) and (e.global_position as Vector3).distance_to(at) < 20.0)
+		if near.is_empty():
+			continue
+		player.global_position = (near[0].global_position as Vector3) + Vector3(14, 0, 0)
+		player.global_position.y = terrain.height_at(player.global_position.x, player.global_position.z) + 1.0
+		await get_tree().create_timer(2.5).timeout
+		near = enemies.filter(func(e): return is_instance_valid(e) and (e.global_position as Vector3).distance_to(at) < 20.0)
+		if near.is_empty():
+			continue
+		dressed = near.all(func(e): return e.has_meta("band_dressed"))
+		if not dressed:
+			print("BANDSCLIENT why wait=%s got=%s near=%s" % [bands._dress_wait.keys(), bands.dress_got, near.map(func(e): return [e.net_id, e.get("kind"), e.is_alive(), snappedf((e.global_position as Vector3).distance_to(bands.where(r)), 0.1)])])
+			print("BANDSCLIENT auth=%s on=%s laid=%s" % [Net.authority(), WBands.on(), bands._laid])
+		break
+	var hailed := false
+	for t in 300:
+		await get_tree().create_timer(0.1).timeout
+		if is_instance_valid(bands._ui):
+			hailed = bands._ui.id == "causeway_folk"
+			break
+	if hailed:
+		bands._ui.pick(0)   # pay
+	await get_tree().create_timer(3.0).timeout
+	var paid: bool = inv.count("salt") == salt0 - int(bands._ui_toll) and int(bands._ui_toll) > 0
+	print("BANDSCLIENT told=%s laid=%s dressed=%s hailed=%s paid=%s" % [told, laid, dressed, hailed, paid])
+	get_tree().quit()

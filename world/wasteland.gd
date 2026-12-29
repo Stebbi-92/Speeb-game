@@ -12971,6 +12971,11 @@ func _rq_band_end(id: String, by: int, end: String) -> void:
 		bands.end_band(id, end)
 
 
+## The host's road bands switch, told to the fellowship (WBands.on).
+func _w_band_rule(on: bool) -> void:
+	WBands.host_on = on
+
+
 ## A pilgrim claims the price on a road band put down (WBands.claim); the host marks it paid.
 func _rq_band_claim(id: String, by: int) -> void:
 	if Net.authority() and bands:

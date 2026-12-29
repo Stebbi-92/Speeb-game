@@ -150,6 +150,7 @@ var answered := []     ## (testing aid) the answers settled: [id, answer, outcom
 var talked := []       ## (testing aid) what was said at the fires
 var ended := []        ## (testing aid) the ends seen done: [id, end]
 var road_met := []     ## (testing aid) the bands the road's meetings drew
+var dress_got := []    ## (testing aid) the dressings heard
 var notes_left := []   ## (testing aid) the notes left on the fallen
 var _dead_seen := {}   ## (host) id -> the fallen already looked at
 var _noted := {}       ## (host) id -> whether this meeting has left a note
@@ -160,7 +161,12 @@ func setup(world) -> WBands:
 	return self
 
 
+## Whether the bands are on: the host's switch (Game.road_bands), which a joiner is told (host_on).
+static var host_on := false
+
 static func on() -> bool:
+	if Net.online and not Net.authority():
+		return host_on
 	return Game.road_bands
 
 
@@ -352,8 +358,18 @@ func where(r: Dictionary) -> Vector3:
 
 # ---------------------------------------------------------------- the host, every second
 
+var _rule_t := 0.0
+
 func _process(delta: float) -> void:
-	if not on() or w == null or not w.get("ready_world"):
+	if w == null or not w.get("ready_world"):
+		return
+	if Net.online and Net.authority():
+		# The host's switch, told to the fellowship now and then (and so to one who has just come)
+		_rule_t -= delta
+		if _rule_t <= 0.0:
+			_rule_t = 5.0
+			w.shared("_w_band_rule", [Game.road_bands])
+	if not on():
 		return
 	_t -= delta
 	if _t > 0.0:
@@ -954,6 +970,20 @@ func see_tick() -> void:
 			if is_instance_valid(_fires[id]):
 				_fires[id].queue_free()
 			_fires.erase(id)
+	# A joiner may not have heard a band's colours (its world still arriving when they were told): any of the
+	# Hearthless standing where a band of the ledger is now wears that band's
+	if not Net.authority():
+		for e in w.enemies:
+			if not is_instance_valid(e) or e.has_meta("band_dressed") or not str(e.get("kind")).begins_with("hl_") or not e.is_alive():
+				continue
+			var ep: Vector3 = e.global_position
+			if ep.distance_to(me) > 200.0:
+				continue
+			for id in rows:
+				var r: Dictionary = rows[id]
+				if not w.flags.has("bandgone_" + id) and ep.distance_to(where(r)) < 12.0:
+					dress(e, r.colour, str(r.wear))
+					break
 	for nid in _dress_wait.keys():
 		var f = w.foes.get(int(nid))
 		if f != null and is_instance_valid(f):
@@ -993,6 +1023,7 @@ func _make_fire(at: Vector3) -> Node3D:
 
 ## (all) The band's people, in its colour: dressed now if they are here, or when they come.
 func on_dress(ids: Array, colour: Color, wear: String) -> void:
+	dress_got.append(ids)
 	for nid in ids:
 		_dress_wait[int(nid)] = [colour, wear]
 	if not Net.dedicated:
