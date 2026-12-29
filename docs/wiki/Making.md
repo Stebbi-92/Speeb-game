@@ -25,8 +25,26 @@ Open your pack (**I**) and choose **Make**. Inside a base, the chests of that ba
 
 ## At a cooking station
 
+Food is cooked by hand. Choose **Cook by hand** and a cooking screen opens: hold **W** to feed the fire and **S** to ease it, and keep the heat in its band. Press **E** to put the food on, then to stir the pot or turn the meat, and **Space** to take it off; then stop the hand in the mark to season it. How well it went sets the dish's grade, **Burnt**, **Rough**, **Plain**, **Good** or **Fine**, and the grade scales what it heals and what its meal gives and for how long (a Fine dish heals 40% more and its meal gives 40% more for 30% longer; a Burnt one does less than half). A better cooking of a meal you have eaten takes its place. **Leave it (Rough)** cooks the lot without you, Rough.
+
+Each kitchen cooks some ways and lets them go so far:
+
+| Kitchen | In the pot | Over the coals | In the pan | In the oven |
+|---|---|---|---|---|
+| Cooking Station (or a town's fire) | Fine | Good | Good | Plain |
+| Iron Stove | Fine | | Fine | Good |
+| Grill | | Fine | Good | |
+| Bake Oven | | Good | | Fine |
+| Long-Hearth | Fine | Fine | Good | Good |
+
+Too hot, and the outside burns before the inside is done; too cool, and it comes out pale and slow. An oven heats slowly and holds its heat, so set it early. A cook has more room for error, and makes one more of each.
+
 | Makes | From | Note |
 |---|---|---|
+| 2 Ash Skewers | 1 Raw Meat, 2 Ash Tuber, 1 Ash-bloom | Grill only |
+| 2 Hearth Bread | 4 Grain, 1 Salt | Bake Oven only |
+| 1 Oven Roast | 2 Raw Meat, 2 Ash Tuber, 1 Ash-bloom, 1 Salt | Bake Oven or Long-Hearth only |
+| 1 Tuber Hash | 2 Ash Tuber, 1 Egg, 1 Salt | In the pan |
 | 1 Wayfarer's Feast | 2 Raw Meat, 2 Ash Tuber, 2 Ash-bloom, 3 Salt |  |
 | 1 Restoring Elixir | 2 Ash-bloom, 1 Salt Crystal, 1 Heartwood |  |
 | 1 Roast Meat | 1 Raw Meat |  |

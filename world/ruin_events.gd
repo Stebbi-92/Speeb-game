@@ -288,11 +288,7 @@ func use(id: String) -> void:
 	match str(e.kind):
 		"squatter":
 			var line := squatter_line(id)
-			var food := ""
-			for f in ["stew", "meat", "raw_meat"]:
-				if w.inv.count(f) > 0:
-					food = f
-					break
+			var food := WKitchen.first_held(w.inv, ["stew", "meat", "raw_meat"])
 			if food == "":
 				w.hud.say(line + " They look at your pack. 'Nothing to eat? Then nothing to trade.'", 5.0)
 				return

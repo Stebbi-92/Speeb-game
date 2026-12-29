@@ -1285,6 +1285,188 @@ func debug_split() -> void:
 	get_tree().quit()
 
 
+## Testing aid: one dish cooked by a careful hand (or a careless one) to the end, at 30 steps a second:
+## the fire held to the band's middle, stirred when it catches, turned when a side is done, taken off when
+## done through, and seasoned in the mark. Returns the run, judged.
+func _cook_by(run: WKitchen.Run, careful: bool) -> WKitchen.Run:
+	var dt := 1.0 / 30.0
+	var want := run.mid() if careful else 0.95
+	var n := 0
+	while run.phase != "done" and n < 30 * 120:
+		n += 1
+		var up := run.aim < want - 0.01
+		var down := run.aim > want + 0.01
+		var act := false
+		match run.phase:
+			"warm":
+				var b := run.band()
+				act = run.heat >= float(b[0]) + 0.02 and run.heat <= float(b[1]) - 0.02
+			"cook":
+				if careful:
+					match run.way:
+						"simmer":
+							act = run.stick > 0.5
+							if run.core >= 1.05:
+								run.take_off()
+						"roast", "fry":
+							act = float(run.sides[0]) >= 1.0 and float(run.sides[1]) < 1.0
+							if run.core >= 1.0 and float(run.sides[0]) >= 0.8 and float(run.sides[1]) >= 0.8:
+								run.take_off()
+						"bake":
+							if run.core >= 1.0 and float(run.sides[0]) >= 0.85:
+								run.take_off()
+				elif run.t >= 30.0:
+					run.take_off()
+			"season":
+				var mid_w := (float(run.window[0]) + float(run.window[1])) * 0.5
+				if not careful or absf(run.needle - mid_w) < 0.02:
+					run.take_off()
+		if run.phase != "done":
+			run.step(dt, up, down, act)
+	return run
+
+
+## Testing aid: cooking by hand (0.51). A careful hand grills to Fine and bakes bread to Fine, a cooking
+## station holds a roast to Good and a pie to Plain, a neglected pot or a roast never turned comes out
+## poorly; grades scale a dish's healing and meal, and a better cooking of a meal takes its place; at a
+## grill the craft list cooks skewers by hand into the pack, graded, paid for once.
+func debug_kitchen() -> void:
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	clock = 12.0
+	# Grades in item ids
+	var plain: Dictionary = Items.info("roast")
+	var fine: Dictionary = Items.info("fine:roast")
+	var burnt: Dictionary = Items.info("burnt:roast")
+	var graded: bool = str(fine.name) == "Fine Roast Meat" and float(fine.heal) > float(plain.heal) and int(fine.meal.hp) > int(plain.meal.hp) \
+		and int(fine.meal.mins) > int(plain.meal.mins) and float(burnt.heal) < float(plain.heal) and int(fine.value) > int(plain.value) \
+		and WKitchen.base_of("good:stew") == "stew" and WKitchen.grade_of("stew") == WKitchen.PLAIN and WKitchen.qid("pie", WKitchen.PLAIN) == "pie" \
+		and int(Items.info("roast").meal.hp) == 20   # (the plain one untouched)
+	# The sim, by a careful hand and a careless one
+	var seed := 7
+	var grill_roast := _cook_by(WKitchen.Run.new("roast", "roast", "grill", 1, false, seed), true)
+	var pot_roast := _cook_by(WKitchen.Run.new("roast", "roast", "cookpot", 1, false, seed), true)
+	var stew := _cook_by(WKitchen.Run.new("stew", "simmer", "cookpot", 1, false, seed), true)
+	var stew_left := _cook_by(WKitchen.Run.new("stew", "simmer", "cookpot", 1, false, seed), false)
+	var roast_left := _cook_by(WKitchen.Run.new("roast", "roast", "grill", 1, false, seed), false)
+	var bread := _cook_by(WKitchen.Run.new("bread", "bake", "oven", 2, false, seed), true)
+	var pie_pot := _cook_by(WKitchen.Run.new("pie", "bake", "cookpot", 1, false, seed), true)
+	var fry := _cook_by(WKitchen.Run.new("fried_egg", "fry", "stove", 1, false, seed), true)
+	print("KITCHEN grades=%s grill_roast=%s pot_roast=%s stew=%s stew_left=%s roast_left=%s bread=%s pie_pot=%s fry=%s" % [graded,
+		WKitchen.GRADE_NAMES[grill_roast.grade], WKitchen.GRADE_NAMES[pot_roast.grade], WKitchen.GRADE_NAMES[stew.grade], WKitchen.GRADE_NAMES[stew_left.grade],
+		WKitchen.GRADE_NAMES[roast_left.grade], WKitchen.GRADE_NAMES[bread.grade], WKitchen.GRADE_NAMES[pie_pot.grade], WKitchen.GRADE_NAMES[fry.grade]])
+	print("KITCHEN scores grill=%.2f pot=%.2f stew=%.2f bread=%.2f fry=%.2f secs=%d/%d/%d" % [grill_roast.score, pot_roast.score, stew.score, bread.score, fry.score, int(grill_roast.t), int(stew.t), int(bread.t)])
+	# Where each dish may be cooked
+	var where: bool = WKitchen.can_cook("grill", {"id": "skewers", "fire": true, "at": ["grill"]}) and not WKitchen.can_cook("cookpot", {"id": "skewers", "fire": true, "at": ["grill"]}) \
+		and not WKitchen.can_cook("grill", {"id": "stew", "fire": true}) and WKitchen.can_cook("stove", {"id": "stew", "fire": true}) \
+		and WKitchen.way_of({"id": "elixir", "fire": true}) == "" and WBuilder.acts("grill") == "cookpot" and WBuilder.acts("oven") == "cookpot" \
+		and "grill" in Items.PIECE_ORDER and "oven" in Items.PIECE_ORDER and "grill" in FIRE_KINDS
+	# Meals: a better cooking takes the place of the same meal, and it lasts and gives more
+	inv.from_data([])
+	meals.clear()
+	_meal_stats()
+	food = 20.0
+	inv.add("roast", 1)
+	inv.add("fine:roast", 1)
+	eat("roast")
+	var hp_plain := player.max_health
+	eat("fine:roast")
+	var one_meal: bool = meals.size() == 1 and meals.has("fine:roast") and player.max_health > hp_plain
+	var d: Dictionary = char_data().duplicate(true)
+	meals.clear()
+	apply_char(d)
+	var kept: bool = meals.has("fine:roast")
+	print("KITCHEN where=%s one_meal=%s kept=%s" % [where, one_meal, kept])
+	# At a grill, by the craft list: skewers cooked by hand, paid once, into the pack graded
+	var c := player.global_position + Vector3(2, 0, 2)
+	builder._rq_build(1, "grill", Vector3(c.x, terrain.height_at(c.x, c.z), c.z), 0.0)
+	await get_tree().create_timer(0.5).timeout
+	var gp := builder.near_pid(c, "cookpot", 3.0)
+	var lit: bool = gp >= 0 and pieces[gp].kind == "grill" and burning(gp)
+	player.global_position = Vector3(c.x + 1.2, terrain.height_at(c.x + 1.2, c.z) + 0.1, c.z)
+	inv.from_data([])
+	trades.trade = ""
+	inv.add("raw_meat", 3)
+	inv.add("tuber", 6)
+	inv.add("herb", 3)
+	var at_k: String = ui.kitchen_here()
+	var r: Dictionary = {}
+	for rr in Items.RECIPES:
+		if str(rr.id) == "skewers":
+			r = rr
+	ui.open_cook(r, 2)
+	await get_tree().process_frame
+	await get_tree().process_frame
+	var v: WCookView = ui._cook_view
+	var opened: bool = ui._panel_name == "cook" and is_instance_valid(v)
+	var before := inv.count("raw_meat")
+	# The fire built up to its band, then put on by the screen's own key (which pays), then cooked by hand
+	var wb := v.run.band()
+	for i in 30 * 20:
+		if v.run.heat >= float(wb[0]) + 0.02:
+			break
+		v.run.step(1.0 / 30.0, v.run.aim < v.run.mid(), false, false)
+	var unpaid := inv.count("raw_meat") == 3
+	v._act_now = true
+	v._process(0.016)
+	var put_on: bool = v.run.phase == "cook" and unpaid and inv.count("raw_meat") == 1
+	_cook_by(v.run, true)
+	v._process(0.016)
+	var got := ""
+	for g in [WKitchen.FINE, WKitchen.GOOD, WKitchen.PLAIN, WKitchen.ROUGH, WKitchen.BURNT]:
+		if inv.count(WKitchen.qid("skewers", g)) > 0:
+			got = WKitchen.qid("skewers", g)
+	var paid: bool = put_on and before == 3 and inv.count("raw_meat") == 1 and inv.count("tuber") == 2 and inv.count("herb") == 1
+	var n_got := inv.count(got) if got != "" else 0
+	# Leaving it to cook itself: Rough
+	ui.open_inventory("craft")
+	ui._make(r, 1)
+	var rough := inv.count("rough:skewers") == 2
+	ui.close_all()
+	print("KITCHEN grill lit=%s at=%s opened=%s cooked=%d got=%s n=%d paid=%s rough=%s" % [lit, at_k, opened, ui.cooked, got, n_got, paid, rough])
+	get_tree().quit()
+
+
+## Testing aid: a picture of the cooking screen (SHOT_OUT=path, under a display): at a grill, a roast
+## part done, one side turned; COOK_AT and COOK_DISH choose another kitchen and dish, COOK_PHASE "done" the end.
+func debug_cookshot() -> void:
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	clock = 12.0
+	var at := OS.get_environment("COOK_AT") if OS.get_environment("COOK_AT") != "" else "grill"
+	var dish := OS.get_environment("COOK_DISH") if OS.get_environment("COOK_DISH") != "" else "roast"
+	var c := player.global_position + Vector3(2, 0, 2)
+	builder._rq_build(1, at, Vector3(c.x, terrain.height_at(c.x, c.z), c.z), 0.0)
+	await get_tree().create_timer(0.5).timeout
+	player.global_position = Vector3(c.x + 1.2, terrain.height_at(c.x + 1.2, c.z) + 0.1, c.z)
+	for k in ["raw_meat", "tuber", "herb", "salt", "grain", "egg", "bone"]:
+		inv.add(k, 10)
+	for rr in Items.RECIPES:
+		if str(rr.id) == dish and rr.get("fire", false):
+			ui.open_cook(rr, 1)
+			break
+	await get_tree().process_frame
+	var v: WCookView = ui._cook_view
+	var run := v.run
+	var b := run.band()
+	for i in 30 * 20:
+		if run.heat >= float(b[0]) + 0.03:
+			break
+		run.step(1.0 / 30.0, run.aim < run.mid() + 0.02, false, false)
+	v._act_now = true
+	v._process(0.016)
+	if OS.get_environment("COOK_PHASE") == "done":
+		_cook_by(run, true)
+	else:
+		for i in int(30 * run.secs() * 0.7):
+			run.step(1.0 / 30.0, run.aim < run.mid(), run.aim > run.mid() + 0.02, run.two_sided() and float(run.sides[0]) >= 1.0 and float(run.sides[1]) < 0.9)
+	for k in 20:
+		await get_tree().process_frame
+	get_viewport().get_texture().get_image().save_png(OS.get_environment("SHOT_OUT"))
+	print("COOKSHOT ", run.phase, " ", WKitchen.GRADE_NAMES[run.grade])
+	get_tree().quit()
+
+
 ## Testing aid: at a cooking station only what is cooked is listed; at a workbench, everything.
 func debug_cooklist() -> void:
 	while not ready_world:
