@@ -27506,6 +27506,7 @@ func debug_bands() -> void:
 		asked = asked and bands.hailing.has(id) and is_instance_valid(bands._ui) and bands._ui.choices.size() >= 4
 		var key: String = ["pay", "food", "fight", "silent"][n]
 		if not is_instance_valid(bands._ui):
+			print("BANDS why id=%s hailing=%s mood=%s built=%d near=%.1f answered=%s" % [id, bands.hailing.keys(), r.mood, (bands.built.get(id, []) as Array).size(), (bands._centre(id, at) as Vector3).distance_to(player.global_position), bands.answered])
 			continue
 		var salt0: int = inv.count("salt")
 		if key == "silent":
@@ -28024,8 +28025,9 @@ func debug_bandends() -> void:
 	var wants_seen := {}
 	for id in bands.rows:
 		var r: Dictionary = bands.rows[id]
-		if r.written or flags.has("bandgone_" + str(id)) or not str(r.want) in ["cure", "debt"] or wants_seen.has(r.want):
+		if r.written or flags.has("bandgone_" + str(id)) or wants_seen.size() >= 2:
 			continue
+		r.want = "cure" if wants_seen.is_empty() else "debt"   # (the world's own draw may hold neither)
 		wants_seen[r.want] = true
 		inv.add("salve", 1)
 		inv.add("coin", 200)
@@ -28036,6 +28038,23 @@ func debug_bandends() -> void:
 		want_ok = want_ok and str(offer[2]) == "" and bool(r.settled) and flags.has("bandend_%s_%s" % [id, r.want]) \
 			and (r.want != "debt" or inv.count("coin") == c0 - bands.debt_of(id)) and ui.band_stands(id) == bands.end_of(id, str(r.want)).note
 	want_ok = want_ok and wants_seen.size() == 2
+	# The Causeway Folk's turn: Tamsin wants eel-grease for her fen moss; the Folk give the grease; the moss ends them owed
+	flags["bandmet_causeway_folk"] = true
+	var cw := "causeway_folk"
+	var t1: Array = bands.talk_options("tamsin")
+	if t1.size() == 1:
+		t1[0][1].call()
+	var no_trade_yet: bool = flags.has("bandturn_causeway_folk") and bands.talk_options("tamsin").is_empty()
+	bands.hailing[cw] = {"by": Net.me(), "t": 8.0}
+	bands.say(cw, "grease")
+	var t2: Array = bands.talk_options("tamsin")
+	if t2.size() == 1:
+		t2[0][1].call()
+	var got_moss: bool = inv.count("fen_moss") == 1 and inv.count("eel_grease") == 0 and bands.talk_options("tamsin").is_empty()
+	bands.hailing[cw] = {"by": Net.me(), "t": 8.0}
+	bands.say(cw, "moss")
+	var causeway: bool = no_trade_yet and got_moss and inv.count("fen_moss") == 0 and bands.rows[cw].mood == "owed" \
+		and flags.has("bandend_causeway_folk_moss") and not flags.has("bandgone_" + cw) and ui.band_stands(cw).begins_with("Mab's leg")
 	# The journal's Bands page: the bands met, how each stands, and who might hear of them
 	ui.open_journal()
 	ui._jtab = "bands"
@@ -28054,7 +28073,7 @@ func debug_bandends() -> void:
 	var off: bool = bands.talk_options("varro").is_empty()
 	print("BANDENDS none=%s untrusted=%s pinned=%s inside=%s both=%s marro=%s" % [none, untrusted, pinned, inside, both, marro])
 	print("BANDENDS kin_wanted=%s kin_heard=%s foe_kept=%s wardens=%s kept=%s off=%s gilt=%s page=%s" % [kin_wanted, kin_heard, foe_kept, wardens, kept, off, shared_gilt, page])
-	print("BANDENDS priced=%s claimed=%s far=%s wants=%s" % [priced, claimed, far_ends, want_ok])
+	print("BANDENDS priced=%s claimed=%s far=%s wants=%s causeway=%s" % [priced, claimed, far_ends, want_ok, causeway])
 	get_tree().quit()
 
 

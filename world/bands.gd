@@ -560,6 +560,16 @@ func answer(id: String, by: int, said: String) -> void:
 		else:
 			end_band(id, said)
 		return
+	if id == CAUSEWAY and said in ["grease", "moss"]:
+		answered.append([id, said, said])
+		if said == "grease":
+			r["told_day"] = int(w.day)
+			r.let_day = int(w.day)
+			w.shared("_w_band_says", [id, _leader_at(id), "Grease? For moss? Take it, take it. We've more grease than legs."])
+		else:
+			w.shared("_w_band_says", [id, _leader_at(id), AFTER.fed[2]])
+			end_band(id, "moss")
+		return
 	if said == "share" and id == GILT:
 		answered.append([id, said, "share"])
 		w.shared("_w_band_says", [id, _leader_at(id), "Ma Kade will weigh it twice. Go on, and go well."])
@@ -701,6 +711,17 @@ const ENDS := [
 		"say": "Zara Nadir's village has no water. Can you hear any under their rock?",
 		"reply": "Under the cliff village? Yes. I have heard it for a year, a long way down. Tell Zara to bring picks. I will show them where.",
 		"note": "Tobiah found a spring under Zara's village. The Cistern-Takers went home to dig it."},
+	# The Causeway Folk's turn (the ledger, 9): Tamsin has fen moss for Mab's leg, and wants the marsh's eel-grease
+	{"band": "causeway_folk", "who": "tamsin", "end": "ask_moss", "goes": "", "needs": ["bandmet_causeway_folk"], "friendly": true, "unless": ["bandturn_causeway_folk"],
+		"say": "The Causeway Folk need fen moss. Mab's leg won't close.",
+		"reply": "Then it wants fen moss, and I have some. I want eel-grease for it, from the marsh. No one here will go near the tar to get it. Bring me a pot, and the moss is yours.",
+		"note": "Tamsin will trade fen moss for a pot of the marsh's eel-grease.", "flag": "bandturn_causeway_folk"},
+	{"band": "causeway_folk", "who": "tamsin", "end": "trade_moss", "goes": "", "needs": ["bandturn_causeway_folk"], "item": "eel_grease", "gives": "fen_moss", "unless": ["bandmoss_causeway_folk"],
+		"say": "Here's the marsh's eel-grease.",
+		"reply": "Faugh. That's it, right enough. Here: the moss. Pack it into the wound and bind it, and tell her not to pick at it.",
+		"note": "", "flag": "bandmoss_causeway_folk"},
+	{"band": "causeway_folk", "who": "", "end": "moss", "goes": "owed", "needs": ["bandturn_causeway_folk"],
+		"say": "", "reply": "", "note": "Mab's leg is closing. Teague says he will tell Wren what he saw her grandmother do."},
 	{"band": "gallows_widows", "who": "varro", "end": "told", "goes": "taken", "needs": ["bandmet_gallows_widows"],
 		"say": "I know where the Widows of the Gallows Road camp.",
 		"reply": "Show me on the map. There. The Wardens ride at dawn.",
@@ -790,6 +811,11 @@ func open_end(e: Dictionary) -> bool:
 			return false
 	if e.get("friendly", false) and w.flags.has("bandfoe_" + id):
 		return false
+	for f in e.get("unless", []):
+		if w.flags.has(f):
+			return false
+	if e.has("item") and w.inv.count(str(e.item)) < 1:
+		return false
 	var town := str(WPlaces.PEOPLE.get(str(e.who), {}).get("at", ""))
 	var st := int(w.rep.get(town, 0))
 	match str(e.get("standing", "")):
@@ -804,6 +830,16 @@ func open_end(e: Dictionary) -> bool:
 func tell(e: Dictionary) -> String:
 	if int(e.get("salt", 0)) > 0:
 		w.inv.add("salt", int(e.salt))
+	if e.has("item"):
+		w.inv.take(str(e.item), 1)
+	if e.has("gives"):
+		w.inv.add(str(e.gives), 1)
+	if str(e.goes) == "":
+		# A step of a band's turn, not its end: marked, for what it opens
+		w.shared("_w_flag", [str(e.flag)])
+		if str(e.note) != "":
+			w.hud.notify(str(e.note))
+		return str(e.reply)
 	w.shared("_rq_band_end", [str(e.band), Net.me(), str(e.end)])
 	return str(e.reply)
 
@@ -824,6 +860,18 @@ func end_band(id: String, end: String) -> void:
 	if e.is_empty() or not rows.has(id) or w.flags.has("bandgone_" + id):
 		return
 	var r: Dictionary = rows[id]
+	if str(e.goes) == "owed":
+		# Ended well, and still on the road: owed from now on
+		r.mood = "owed"
+		hailing.erase(id)
+		ended.append([id, end])
+		w.shared("_w_flag", ["bandend_%s_%s" % [id, end]])
+		if not w.flags.has("bandowed_" + id):
+			w.shared("_w_flag", ["bandowed_" + id])
+		w.shared("_w_band_end", [id, end])
+		return
+	if w.flags.has("bandend_%s_%s" % [id, end]):
+		return
 	for f in built.get(id, []):
 		if is_instance_valid(f) and f.is_alive():
 			f.die(false)
@@ -982,6 +1030,11 @@ func on_hail(id: String, by: int, at: Vector3, line: String, band_name: String, 
 	var want := str(rows.get(id, {}).get("want", "")) if rows.has(id) and not rows[id].written else ""
 	if toll >= 0 and want in ["cure", "debt", "settle"]:
 		ch.insert(ch.size() - 1, want_offer(id, want))
+	if id == CAUSEWAY and w.flags.has("bandturn_causeway_folk") and not w.flags.has("bandend_causeway_folk_moss"):
+		if w.inv.count("fen_moss") >= 1:
+			ch.push_front(["moss", "Give them the fen moss, for Mab's leg.", ""])
+		elif not w.flags.has("bandmoss_causeway_folk") and w.inv.count("eel_grease") < 1:
+			ch.push_front(["grease", "Ask them for a pot of eel-grease, for Tamsin.", ""])
 	if id == GILT and gilt_turn(w):
 		# The Idol fallen, they have come for its gilt: a share of it may be given (the ledger, the Gilt-Hands' end)
 		ch.push_front(["share", "Give them a share of the Idol's Gilt.", "" if w.inv.count("t_basalt") >= 1 else "You carry none of the Idol's Gilt."])
@@ -1055,6 +1108,8 @@ func fire_with_room(near: Vector3) -> int:
 	return fire
 
 
+const CAUSEWAY := "causeway_folk"
+
 ## The Gilt-Hands' turn (the ledger, 8): after the Basalt Idol falls, they come for its gilt.
 const GILT := "gilt_hands"
 const GILT_HAIL := "The Idol's down. Its face is ours now. It was always ours."
@@ -1100,6 +1155,13 @@ func say(id: String, key: String) -> void:
 				key = "silent"
 			else:
 				w.inv.take("coin", n)
+		"grease":
+			w.inv.add("eel_grease", 1)
+		"moss":
+			if w.inv.count("fen_moss") < 1:
+				key = "silent"
+			else:
+				w.inv.take("fen_moss", 1)
 		"share":
 			if w.inv.count("t_basalt") < 1:
 				key = "silent"
@@ -1113,7 +1175,7 @@ func say(id: String, key: String) -> void:
 					break
 			if left == FOOD_GIVE:
 				key = "silent"
-	if key != "silent" and not key in ["share", "pass", "cure", "debt", "settle"]:
+	if key != "silent" and not key in ["share", "pass", "cure", "debt", "settle", "grease", "moss"]:
 		w.hud.notify("You: \"%s\"" % (SAY.get(key, "") if key != "standing" and key != "bluff" else ("I'm known there. Ask them." if key == "standing" else "They'd hang you for this.")))
 	w.shared("_rq_band_answer", [id, Net.me(), key])
 
