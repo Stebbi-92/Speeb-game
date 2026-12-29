@@ -2,7 +2,7 @@
 
 Brelm is in alpha. Each version is on the [Releases page](https://github.com/Stebbi-92/Speeb-game/releases).
 
-## Next version
+## 0.51.0 (the turning year)
 
 - **Cooking by hand:** food at a base is cooked, not made. A cooking screen opens: keep the fire in its band (W and S), put it on, stir the pot or turn the meat (E), take it off (Space) and season it. The dish comes out Burnt, Rough, Plain, Good or Fine, and the grade scales its healing, its meal and how long the meal lasts (Fine: 40% more for 30% longer). Left to cook itself, a lot comes out Rough. Two new kitchens: the **Grill** (second fire; 6 stone, 2 bar iron, 2 scrap), the only place a roast reaches Fine, with **Ash Skewers**; and the **Bake Oven** (third fire; 14 stone, 4 deadwood, 1 bar iron), slow to heat, with **Hearth Bread** and **Oven Roast**. **Tuber Hash** fries in any pan. The cooking station stews to Fine but roasts only to Good and bakes only to Plain; the stove stews and fries to Fine. A better cooking of a meal you have eaten takes its place, and a Fine meal laid on the Long Table is Fine for all. Food from older saves, shops and towns is Plain.
 
@@ -15,6 +15,20 @@ Brelm is in alpha. Each version is on the [Releases page](https://github.com/Ste
 - **Fewer loot bags:** a kill leaves one bag at most (it could leave four), and the bags of one fight go into one bag. Bags lying about a base, where someone is always near, now blow away after a few days like any other.
 - **Foes share themselves out in a fellowship:** each foe goes for the pilgrim nearest it, or for the one who has hurt it most of late, and a pilgrim already beset by several is left to the others, so a band that comes at two of you splits between you instead of all falling on one. A foe struck unawares turns on whoever struck it.
 - **Nothing rises inside you:** a foe set down right where a pilgrim stands (a pack's fellows, a husk's halves, a brood) is set out a couple of paces, and the mire grabber comes up beside you, not under you.
+- **The journal's People page:** everyone you have spoken with, by town: where they are and what they are doing at this hour, what they do for a pilgrim, what they told you, how their town stands with you, and how far off they are.
+- **The journal's Ahead page:** the nine fires as a road, and for each what it opens (its new way, pieces, arms, recipes and books), greyed until you have it, with what opens it. Beside it, the great ones, levels and renown, and your standing in each town. The ninth fire's page stays a "?" until eight burn.
+- **Every base on the map and the compass:** a little house with its fire in the door, ember orange for an unnamed camp and gold under its name, faint when its fire is out.
+- **Quieter fights, a slimmer HUD:** no more bestiary pop-ups in a fight, a shorter quest card, and only the fire mode, a jam and a streak under the ammo.
+- **Foes' rounds are real rounds:** they fly at their calibre's speed, drop and slow, can't pass through what they meet, and crack where they really pass. A friend's shot close by is nearly as loud as your own, and the town watch, guards and Clockwork Sentries use the gunshot model too.
+- **Fights at range:** by day foes rise further out (a wave at 120 to 170 m, a stray at 160 to 260 m), and gunmen open fire from further off: the Unlit Marksman from 220 m.
+- **Met unawares:** a beast met by day no longer charges on sight. Strays and ruin guards start calm, take a moment to notice you (a "?" then a "!"), and a stray rises only where no one can see it, mostly ahead of you. Fight music waits until something has noticed you.
+- **The week in town:** the days have names on the clock. On market days the grown folk are at the stalls from 11:00 to 14:00 and visitors' carts stand inside the south gate. The day after a death the town walks out at dusk to the graves. On the Seventh the stalls shut at noon and folk go home.
+- **The Blink and the feast days:** on the year's last night every lamp in town goes out at dusk for ten seconds and is lit again from the hearth. On a vision's feast day the town spends the evening at the fire, and on the Oath it holds weddings there. Gallowmere's lamps stay dark on the Night of the Swallowing, and Mourner's Rest visits its dead on Bone-day.
+- **Named people keep their days:** Benedek, Old Hal, Ione, Corvin and Lena go about their own hours, as Maud, Tobin and Wren do, and the journal says where they are.
+- **The Sweetwater Mariachi:** a band of six walks the old road from town to town, and after dusk plays two to four songs at the town's fire. Every song is made in code from the world and the day, so all hear the same one and none comes twice. Hearing one through lifts the dread.
+- **Road bands (early, off unless you turn it on):** with *Road bands who hail you* on, each band wears its colours, sits at a fire at night where you can overhear it, leaves notes and dying words, comes to your fire once fed three times, and can be ended for good by a word to the right person in town. A Bands page in the journal follows them.
+- **A child is named once you are safe:** the town asks you to name a newborn only when you are within its wall, not in the middle of a fight outside it.
+- **Town coffers work:** asking for a coffer now opens it to store things, and it says what it is.
 
 ## 0.50.0 (settler towns)
 

@@ -1,3 +1,13 @@
+Brelm alpha 0.51.0: the turning year
+
+- The towns keep a calendar: named days, market days with visitors, funerals, feasts, weddings and the Blink.
+- Cook by hand at your fire, from Burnt to Fine, on a new Grill and Bake Oven.
+- The journal shows the road ahead, everyone you have met, and every base on the map.
+- Foes' rounds fly as real rounds, fights open at range, and beasts by day must notice you first.
+- A travelling band plays songs made in code at the town fires, and named folk keep their own hours.
+- A Cartography Table, a Cat Wheel, beds that mend, and no more foes in your base or at your back.
+- Your saves carry over.
+
 Brelm alpha 0.50.0: settler towns
 
 - Name your base at three settlers and grow it into a hamlet, then a village with a Watch-fire, farmers, guards and traders.
