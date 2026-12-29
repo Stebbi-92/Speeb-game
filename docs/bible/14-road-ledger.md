@@ -290,3 +290,44 @@ Between the written bands, smaller bands are drawn from these tables by the worl
 - No drawn band uses a written band’s colour.
 - At most three drawn bands per land at once, and none within 300 m of a lit town.
 - A drawn band that is spared and fed three times may come to the pilgrim’s fire as settlers.
+
+## 6. The travelling players (29 December)
+
+One written band walks every road and fights nobody. It was written at Stefan's request on 29 December 2026; its details wait for his look.
+
+### 25. The Sweetwater Mariachi (every road between the home towns)
+
+- **Faction:** travelling players, Reach-folk. **Colour:** black long coats with bone-white cuffs, a row of silver buttons down each leg, broad black hats with a silver band, a turquoise bow at the throat. **Size:** 6.
+- **Leader:** Ramiro Sol, 61, first violin, who makes every song.
+- **Members:** Jacinto Mora (second violin); Paloma Aranda and Chayo Rubio (trumpets); Luz Sol, Ramiro’s granddaughter (vihuela); Benito Cruz (guitarrón).
+- **Camp:** none. They sleep at the inn, or the hall, of the town they played. **Route:** from one town to its neighbour by the old road, every day, never back the way they came unless the road ends.
+- **Want:** to play once at every fire the Long Night did not put out.
+- **Past:** for three lives of the band they played the night camps of the Long Road in the Reach, until the springs dried and the caravans grew few.
+- **Meet:** “Walking our way? Walk. We play tonight.” **Turn (open):** Luz has been humming the songs to keep them, against her grandfather’s rule, and Ramiro is forgetting more than songs. **End (open):** not yet written.
+
+### The Sweetwater in full
+
+**The custom.** In the Sunward Reach, a caravan that shares water at a spring does not bargain until a song is done. Share water, then a song, then talk. The bands who play those songs are called mariachi. The Reach-folk say the old word means “after the water”; nobody can show it does.
+
+**The band.** Ramiro’s grandmother started it at Sweetwater Spring, a cliff spring under the Hanging Town’s canyon that ran sweet when the others ran hard. The spring went dry twenty years ago. The band kept its name and lost its home, and played for whatever caravans still ran the Long Road. They played Asha Redwater’s caravan of twelve bells on its last night camp. Ramiro will not play a song with a bell in it.
+
+**No song twice.** Ramiro makes every song at the fire, from what the day gave him: the town, a name he heard, the road behind and the road ahead. He says a song is water, and you drink it once. He forgets each one by morning, or says he does. Luz writes down every name in a book she calls *the Book of Songs Not Kept*: more than four hundred names and not one tune.
+
+**Why they came north.** Orla’s Long Line still goes to the far reaches twice a year. Its drivers told the Reach of the home towns that kept their fires lit through forty years of dark: Cinderwick’s salt wall, the Kiln, the lamp at Last Light. In the Reach a fire kept that long is honoured like a spring that never dried. Ramiro said someone should play for it. The band came north with the Long Line on its last far run, the autumn before the survivor was cast out, and Orla’s wagons left them at the Crossing.
+
+**Why nobody shoots.** They play at any fire that shares with them, a raider’s too. The road has a saying for it: shoot the band and nobody plays at your burying. Benito carries a rifle across the guitarrón’s back anyway.
+
+**Belief.** The Church’s clerics keep their temples silent and say Speeb does not care for noise. Ramiro says Speeb hates whining, and a song is not whining. Chayo says Speeb is a cat, and cats leave when the trumpets start.
+
+**The six.**
+
+| Name | Age | Plays | Life | Wants |
+| --- | --- | --- | --- | --- |
+| Ramiro Sol | 61 | First violin; leads | Born in the band’s wagon. Cannot read. Makes every song and keeps none. Thin, grey, stooped over the fiddle. | To play every kept fire once, then go home to the dry spring |
+| Jacinto Mora | 29 | Second violin, the high voice | A dust wall took his water caravan when he was six; Ramiro found him in the wagon. Plays the third under every line, a beat behind Ramiro’s thoughts. Quiet. | That nobody notices Ramiro is forgetting |
+| Paloma Aranda | 38 | First trumpet | A water-runner on the Long Road until her friends among the runners went into the heat and did not come back as themselves. Lungs from running. Lean, sun-dark, a long braid. | Never to go back into the canyons at night |
+| Chayo Rubio | 52 | Second trumpet | Paloma’s teacher. Half deaf from thirty years of trumpet. Laughs loudest, eats most, owes Benito money. Broad, grey-bearded. | His debts forgotten, like the songs |
+| Luz Sol | 17 | Vihuela | Ramiro’s granddaughter; her mother died on the road. Keeps the Book of Songs Not Kept, and hums the songs at night to keep them. | One song she is allowed to keep |
+| Benito Cruz | 47 | Guitarrón | Once a caravan guard. When his caravan stopped running he carried the band’s guitarrón for a season and never gave it back. The biggest man in the band; cooks for all six. | A town that would keep them for a winter |
+
+**Their look.** Reach-folk in a band’s best: black long coats with bone-white cuffs and collar, silver buttons down each trouser leg, broad black felt hats with a silver band and a turned-up rim, a turquoise bow at the throat (the Reach’s turquoise, Peoples and factions). Two dark-wood violins, two brass trumpets, the small round-backed vihuela and the guitarrón, a guitar with a belly like a cask. On the road the instruments are slung; at the fire they are in the hands.

@@ -484,3 +484,33 @@ The Unlit never shout, even now. The fear is in the breath, under soft words.
 - (unlit fading) “Enough now. Enough.”
 - (unlit witness) “Go gently. We’ll be along.”
 - (unlit witness) “Another one resting. Don’t look, love.”
+
+## 13. The Sweetwater Mariachi
+
+The travelling band of the road ledger (band 25). These lines are in the game, word for word. They follow the writing rule: short, plain, at most three short sentences.
+
+**Ramiro, before a song** (one, then the song’s name and kind: “The Sweetwater Mariachi play ‘Salt and Sweetwater’, a son.”)
+
+- “This one was made today. You will not hear it again.”
+- “A song is water. You drink it once.”
+- “We shared your fire. Here is ours.”
+- “Quiet, please. The dark is listening too.”
+- “Luz, write the name down. Only the name.”
+- “For whoever kept this fire lit. Every night of it.”
+- “The Church says Speeb hates noise. Speeb hates whining. This is not whining.”
+- “One more. Then Benito wants his supper.”
+
+**On the road** (one of them, once a day, to a pilgrim walking by)
+
+- Ramiro: “Walking our way? Walk. We play tonight.”
+- Benito: “Nobody shoots a band. Not twice.”
+- Luz: “Four hundred songs in my book. No tunes. Only names.”
+- Paloma: “I ran water on the Long Road. This is easier.”
+- Chayo: “Speak up. Thirty years of trumpet.”
+- Jacinto: “He makes them up as we walk. Then he forgets.”
+- Ramiro: “Where a fire is lit again, someone should play.”
+- Luz: “Grandfather says no song twice. I hum them anyway.”
+
+**A song heard through, by the fire:** “The last note goes up with the smoke. The night feels further off.”
+
+**Song names.** Drawn by the seed. Some are the band’s own: Salt and Sweetwater, The Kept Fire, Cold Water, Warm Fire, The Long Road at Night, Little Dove of the Canyon, The Last Spring, A Lamp in the Window, The Red Mesa, Dust on the Strings, The Water-Runner, Nine Fires, The Sun Clock Turns, Shade at Noon, The Mule Who Would Not Drink, A Bell Without a Caravan, The White Cat Watches, Shared Water, Bread Before Talk, The Road Gives Back, Two Guitars and a Grave, The Moon Over the Cistern, Blue Scarf, One More Before the Dark, The Fire That Waited. Some take the town (“[Town] Under the Lamps”, “The Water at [Town]”, “Night Falls on [Town]”, “For the Hearth of [Town]”, “[Town] Kept Its Fire”) or the next town (“The Road to [Town]”). Some take one of the town’s named people (“The Ballad of [Name]”, “[Name] at the Fire”, “A Song for [Name]”, “[Name] Does Not Dance”, and for a waltz “[Name]’s Waltz”).

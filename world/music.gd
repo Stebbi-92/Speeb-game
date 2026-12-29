@@ -127,6 +127,12 @@ func _process(delta: float) -> void:
 	if _swell > 0.0:
 		return
 	var k := want()
+	# The Sweetwater Mariachi playing at a town's fire: the gentle pieces keep quiet under them
+	if w.get("roadshow") and w.roadshow.heard() and not (k in LOOPS) and not (now in LOOPS) and now != "swell":
+		if now != "":
+			_play("")
+		_rest = maxf(_rest, 30.0)
+		return
 	if k in LOOPS or now in LOOPS or now == "swell":
 		if k != now:
 			_play(k if stream_of(k) != null else "")

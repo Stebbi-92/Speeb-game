@@ -7568,6 +7568,9 @@ class Compass extends Control:
 		if w.post and not w.post.mark().is_empty():
 			var pm: Array = w.post.mark()
 			marks.append([pm[0], Color(0.55, 0.72, 0.89), 6.0, pm[1]])   # a Guild Post rider, near (0.50)
+		if w.get("roadshow") and not w.roadshow.mark().is_empty():
+			var rm: Array = w.roadshow.mark()
+			marks.append([rm[0], Color(0.4, 0.85, 0.82), 6.0, rm[1]])   # the Sweetwater Mariachi, near
 		if w.towns and not w.towns.caravan_mark().is_empty():
 			var cm: Array = w.towns.caravan_mark()
 			marks.append([cm[0], Color(0.85, 0.9, 0.55), 6.0, cm[1]])   # the day's caravan, near (0.41)

@@ -28931,6 +28931,153 @@ func debug_namedday() -> void:
 	get_tree().quit()
 
 
+## The Sweetwater Mariachi (WRoadshow): each day's town is joined by a road to the day before's; they walk the road
+## by day, on the ground; from dusk they stand at the town's fire and play a song made that evening, the same on
+## every machine and never the same twice; the music keeps quiet under them; a song heard through lifts the dread.
+func debug_roadshow() -> void:
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	var rs: WRoadshow = roadshow
+	var linked := true
+	var seen := {}
+	for d in range(1, 40):
+		var a := rs.town_on(d)
+		var b := rs.town_on(d + 1)
+		seen[b] = true
+		if a != b and rs.road_on(d + 1).is_empty():
+			linked = false
+	# On the road
+	var dd := 2
+	while rs.road_on(dd).is_empty() and dd < 40:
+		dd += 1
+	day = dd
+	var rd := rs.road_on(dd)
+	clock = float(rd.out) + float(rd.len) * 0.4 / float(rd.speed) / DAY_SECONDS * 24.0
+	var n := rs.now()
+	var at := rs.on_road(rd.pts, float(n.get("along", 0.0)))
+	player.place(at + Vector3(4, 1.0, 0), 0.0)
+	await get_tree().create_timer(2.0).timeout
+	var w0: float = (rs._figs[0].fig as Figure).walk if rs._figs.size() > 0 else 0.0
+	await get_tree().create_timer(1.5).timeout
+	var walking: bool = rs.now().doing == "walking" and rs._figs.size() == 6
+	var walked: bool = rs._figs.size() > 0 and (rs._figs[0].fig as Figure).walk > w0 and (rs._figs[0].fig as Figure).stride > 0.5
+	var feet := 0.0
+	for f in rs._figs:
+		var gp: Vector3 = (f.fig as Node3D).global_position
+		feet = maxf(feet, absf(gp.y - terrain.height_at(gp.x, gp.z)))
+	var marked := not rs.mark().is_empty()
+	# At the fire, from dusk
+	clock = rs.play_start() + 0.02
+	var k := rs.town_on(dd)
+	var fire := rs.fire_at(k)
+	player.place(fire + Vector3(0, 1.0, 0) + (rs.stand_at(k, 0) - fire).normalized() * -9.0, 0.0)
+	for i in 30:
+		await get_tree().create_timer(0.5).timeout
+		if rs.heard():
+			break
+	var playing: bool = rs.now().doing == "playing"
+	var sound: bool = rs.heard() and rs._audio.stream != null
+	var length: float = (rs._audio.stream as AudioStreamWAV).get_length() if sound else 0.0
+	var s0 := rs.song(dd, 0)
+	var s1 := rs.song(dd, 1)
+	var again := WBandSong.compose(hash("song:%d:%d:%d" % [world_seed, dd, 0]), WPlaces.SETTLEMENTS[k].name, [], "")
+	var same: bool = again.notes.size() == s0.notes.size() and str(again.notes) == str(s0.notes)
+	var differ: bool = str(s0.notes) != str(s1.notes)
+	var held: bool = not rs._figs.is_empty() and not (rs._figs[2].fig as Figure).hands_at.is_empty()
+	var standing := 0.0
+	for i in rs._figs.size():
+		standing = maxf(standing, (rs._figs[i].fig as Node3D).global_position.distance_to(rs.stand_at(k, i)))
+	var quiet: bool = music.now == ""
+	# They play what the song plays (WBandLook): a violin's bow hand moves through a note, a trumpet is up for its
+	# part and the violins down while the trumpets have the tune, and the vihuela's hand crosses the strings
+	var tl := WBandLook.timeline(s0)
+	var beat: float = float(s0.step) * 2.0
+	var vst: PackedFloat32Array = tl["vln1"][0]
+	var vdu: PackedFloat32Array = tl["vln1"][1]
+	var vi := 0
+	while vi < vst.size() - 1 and vdu[vi] < 0.3:
+		vi += 1
+	var fv: Dictionary = rs._figs[2]
+	fv.up = 1.0
+	WBandLook.pose(fv, "play", vst[vi] + 0.02, tl, beat, 0.016, 0.0)
+	var h0: Vector3 = (fv.fig as Figure).hands_at[1]
+	WBandLook.pose(fv, "play", vst[vi] + vdu[vi] * 0.9, tl, beat, 0.016, 0.0)
+	var bowed: bool = ((fv.fig as Figure).hands_at[1] as Vector3).distance_to(h0) > 0.08
+	var tst: PackedFloat32Array = tl["tpt1"][0]
+	var t_alone := -1.0
+	for ti in tst.size():
+		var clear := true
+		for vj in vst.size():
+			if vst[vj] < tst[ti] + 1.6 and vst[vj] + vdu[vj] > tst[ti] - 1.6:
+				clear = false
+				break
+		if clear:
+			t_alone = tst[ti] + 0.05
+			break
+	var ft: Dictionary = rs._figs[1]
+	ft.up = 0.0
+	fv.up = 1.0
+	for kk in 60:
+		WBandLook.pose(ft, "play", t_alone + kk * 0.016, tl, beat, 0.016, 0.0)
+		WBandLook.pose(fv, "play", t_alone + kk * 0.016, tl, beat, 0.016, 0.0)
+	var trumpet_up: bool = t_alone > 0.0 and float(ft.up) > 0.9 and float(fv.up) < 0.1
+	var sv: PackedFloat32Array = tl["vih"][0]
+	var fg: Dictionary = rs._figs[4]
+	WBandLook.pose(fg, "play", sv[4] + 0.005, tl, beat, 0.016, 0.0)
+	var g0: Vector3 = (fg.fig as Figure).hands_at[1]
+	WBandLook.pose(fg, "play", sv[4] + 0.07, tl, beat, 0.016, 0.0)
+	var strummed: bool = ((fg.fig as Figure).hands_at[1] as Vector3).distance_to(g0) > 0.08
+	print("ROADSHOW bowed=%s trumpet_up=%s strummed=%s" % [bowed, trumpet_up, strummed])
+	# Heard through: the dread lifted, the nerves steadied
+	dread.level = 60.0
+	rs._near_s = 9999.0
+	clock = rs.play_start() + (float(s0.length) - 0.3) / DAY_SECONDS * 24.0
+	await get_tree().create_timer(0.3).timeout
+	var lifted: bool = dread.level < 5.0 and player.calm_k() > 0.0
+	print("ROADSHOW linked=%s towns=%d walking=%s walked=%s feet=%.3f marked=%s" % [linked, seen.size(), walking, walked, feet, marked])
+	print("ROADSHOW playing=%s sound=%s len=%.1f song=%.1f title=%s kind=%s same=%s differ=%s held=%s standing=%.2f quiet=%s lifted=%s" % [
+		playing, sound, length, float(s0.length), s0.title != "", s0.kind, same, differ, held, standing, quiet, lifted])
+	get_tree().quit()
+
+
+## Testing aid: the Sweetwater Mariachi at a town's fire, playing, seen from among the listeners, saved to SHOT_OUT;
+## with SHOT_ROAD set, on the road instead.
+func debug_roadshowshot() -> void:
+	while not ready_world:
+		await get_tree().create_timer(0.5).timeout
+	var rs: WRoadshow = roadshow
+	var dd := 2
+	while rs.road_on(dd).is_empty() and dd < 40:
+		dd += 1
+	day = dd
+	var k := rs.town_on(dd)
+	if OS.get_environment("SHOT_ROAD") != "":
+		var rd := rs.road_on(dd)
+		clock = float(rd.out) + float(rd.len) * 0.5 / float(rd.speed) / DAY_SECONDS * 24.0
+		await get_tree().create_timer(0.5).timeout
+		var a := rs.on_road(rd.pts, float(rs.now().along) - 6.0)
+		var b := rs.on_road(rd.pts, float(rs.now().along) + 6.0)
+		var side := (b - a).cross(Vector3.UP).normalized()
+		var eye := (a + b) * 0.5 + side * 7.0
+		player.place(eye + Vector3(0, 0.3, 0), atan2(side.x, side.z))
+	else:
+		clock = rs.play_start() + 0.1
+		var fire := rs.fire_at(k)
+		var mid := rs.stand_at(k, 2).lerp(rs.stand_at(k, 3), 0.5)
+		var dir := (fire - mid)
+		dir.y = 0
+		dir = dir.normalized()
+		var eye := mid + dir * 9.0
+		eye.y = terrain.height_at(eye.x, eye.z)
+		player.place(eye + Vector3(0, 0.3, 0), atan2(dir.x, dir.z))
+	player.pitch = -0.05
+	await get_tree().create_timer(5.0).timeout
+	await RenderingServer.frame_post_draw
+	print("RSSHOT town=%s doing=%s figs=%d" % [k, rs.now().doing, rs._figs.size()])
+	get_viewport().get_texture().get_image().save_png(OS.get_environment("SHOT_OUT"))
+	get_tree().quit()
+
+
 ## Testing aid (0.51, stealth): how much of the waste is out of a pilgrim's sight at each distance (over every
 ## land, from spots about its ruins and the open), and whether a form met unawares keeps to its business until it
 ## notices you: it stays calm out of sight, comes to look ("search") when it half sees you, hunts once it is sure,
