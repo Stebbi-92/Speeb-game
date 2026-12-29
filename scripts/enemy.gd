@@ -1019,6 +1019,17 @@ func _physics_tick(delta: float) -> void:
 	if global_position.y < level.kill_y or (not idle and not level.get("foes_kept") and global_position.distance_to(p.global_position) > lost_at()):
 		die(false)
 		return
+	_amble = 1.0
+	_ambling = false
+	if not idle and not _prowl and _fb == null and mind != "hunt" and has_meta("unaware") and not level.combat_frozen:
+		# (0.51, stealth) Met unawares, a lesser form keeps to its own business until it notices a pilgrim: it goes
+		# where that takes it as a prowler goes (striking at nothing), only at its own pace
+		var at = _unaware_tick(delta, p)
+		if at != null:
+			_ambling = true
+			_prowl = true
+			_amble_mark().global_position = at
+			p = _amble_mark()
 	var target := p.global_position + Vector3(0, 1.3, 0)
 	_rescue(delta, idle or _prowl, p)
 	if WPerf.on: _lap_mark("rescue")
@@ -1062,7 +1073,7 @@ func _physics_tick(delta: float) -> void:
 	if walks():
 		_spider_move(delta, p, dist, frozen)
 		return
-	var speed: float = spec.speed * Game.difficulty_scale("speed") * (0.55 if _shot_slow > 0.0 else 1.0) * _rush(dist) * _pace_k
+	var speed: float = spec.speed * Game.difficulty_scale("speed") * (0.55 if _shot_slow > 0.0 else 1.0) * _rush(dist) * _pace_k * _amble
 	if not frozen:
 		match "" if _prowl else kind:
 			"spitter":
@@ -1099,7 +1110,8 @@ func _physics_tick(delta: float) -> void:
 				# They come at you from the sides as well as the front, closing straight only near
 				var d2 := dir.rotated(Vector3.UP, _flank * 0.7) if dist > 7.0 and (not Game.wasteland or WRules.flanks()) else dir
 				want = d2 * speed
-				want += dir.cross(Vector3.UP) * sin(_t * 2.0 + _strafe) * (2.5 if kind == "swarm" else 1.2)
+				if not _ambling:
+					want += dir.cross(Vector3.UP) * sin(_t * 2.0 + _strafe) * (2.5 if kind == "swarm" else 1.2)
 	# One held to a place (the Voice Below, to the lip it rose from) turns back once it strays from it
 	if has_meta("tether") and not frozen:
 		var off: Vector3 = global_position - (get_meta("tether") as Vector3)
@@ -1343,7 +1355,7 @@ func _spider_move(delta: float, p: Node3D, dist: float, frozen: bool) -> void:
 	flat.y = 0
 	var fd := flat.length()
 	var dir := flat / maxf(fd, 0.01)
-	var speed: float = spec.speed * Game.difficulty_scale("speed") * (0.65 if smoke_t > 0.0 else 1.0) * (0.55 if _shot_slow > 0.0 else 1.0) * _rush(fd) * _pace_k
+	var speed: float = spec.speed * Game.difficulty_scale("speed") * (0.65 if smoke_t > 0.0 else 1.0) * (0.55 if _shot_slow > 0.0 else 1.0) * _rush(fd) * _pace_k * _amble
 	_shot_slow = maxf(0.0, _shot_slow - delta)
 	var on_floor := is_on_floor()
 	var cat := kind != "spider"
@@ -1356,6 +1368,8 @@ func _spider_move(delta: float, p: Node3D, dist: float, frozen: bool) -> void:
 	if not frozen:
 		var d2 := dir.rotated(Vector3.UP, _flank * 0.7) if fd > 7.0 and kind in ["rusher", "spider", "idol"] and (not Game.wasteland or WRules.flanks()) else dir
 		var want := d2 * speed + dir.cross(Vector3.UP) * sin(_t * 3.0 + _strafe) * (2.5 if not cat else 1.0)
+		if _ambling:
+			want = dir * speed   # about its own business: straight to where it is going, at its own pace
 		match "" if _prowl else kind:   # (prowling a town's edge, each goes as any does)
 			"rusher":
 				# It stalks: it circles at the edge of a spring, and comes in when its prey is open (reloading, or
@@ -5461,6 +5475,93 @@ class BilePool extends Node3D:
 
 # ------------------------------------------------------------------ foes with bodies of their own
 
+## (0.51, stealth) A lesser form met unawares (a stray by day, a ruin's guard) keeps to its own business until it
+## notices a pilgrim, as the Unlit and the dead always have: it ambles about the place it rose, stands, noses at
+## the ground. It takes notice as they do (_take_notice); a noise, a struck one of its band or a wound wakes it.
+## Those sent against you (a night's round, a raid, a vigil's wave) never are.
+const AMBLE_R := 16.0            ## how far from where it rose it wanders
+const NEVER_UNAWARE := ["unseen", "saucer", "mite", "elite", "serpent", "lampeater"]
+var _amble := 1.0                ## its pace this tick, as a share of its hunting pace
+var _ambling := false            ## this tick it goes about its own business
+var _ambient := ""               ## what it is about: "walk", "stand" or "nose" (its head down at the ground)
+var _ambient_t := 0.0
+var _amble_at: Node3D
+
+func unaware() -> void:
+	if boss != "" or kind in NEVER_UNAWARE or puppet:
+		return
+	set_meta("unaware", true)
+	mind = "calm"
+	aware = 0.0
+	_home = global_position
+	_wander = global_position
+	_ambient = ""
+	_ambient_t = randf_range(0.5, 3.0)   # (a pair does not set off at once)
+
+
+func _amble_mark() -> Node3D:
+	if _amble_at == null:
+		_amble_at = Node3D.new()
+		_amble_at.top_level = true
+		add_child(_amble_at)
+	return _amble_at
+
+
+## What it does this tick, unaware: where it goes (or looks, standing), or null once it hunts.
+func _unaware_tick(delta: float, p: Node3D):
+	_look_t -= delta
+	if _look_t <= 0.0:
+		_look_t = 0.3
+		if sees(p):
+			_last_known = p.global_position
+			_take_notice(p, 0.3)
+		else:
+			aware = maxf(0.0, aware - 0.3 * AWARE_FADE)
+	if mind == "hunt" or mind == "flee":
+		return null
+	var fwd := Vector3(sin(rotation.y), 0, cos(rotation.y))
+	if mind == "search":
+		_search_t -= delta
+		if _search_t <= 0.0 and aware < AWARE_LOOK:
+			mind = "calm"
+			_home = global_position
+			_ambient = ""
+		else:
+			# Something caught its eye, or its ear: it comes to look, and stands there looking about
+			var to := _last_known - global_position
+			to.y = 0.0
+			if to.length() > 2.5:
+				_amble = 0.55
+				return _last_known
+			_amble = 0.0
+			return global_position + fwd.rotated(Vector3.UP, 0.1) * 3.0   # (turning slowly about)
+	_ambient_t -= delta
+	if _ambient_t <= 0.0 or (_ambient == "walk" and Vector2(_wander.x - global_position.x, _wander.z - global_position.z).length() < 1.5):
+		var r := randf()
+		if r < 0.45:
+			_ambient = "walk"
+			_ambient_t = 25.0   # (it gives up on a place it cannot reach)
+			var a := randf() * TAU
+			_wander = _home + Vector3(cos(a), 0, sin(a)) * randf_range(4.0, AMBLE_R)
+			if level.get("terrain") and level.terrain.is_water(_wander.x, _wander.z, 0.3):
+				_wander = _home
+		elif r < 0.75:
+			_ambient = "stand"
+			_ambient_t = randf_range(4.0, 10.0)
+		else:
+			_ambient = "nose"
+			_ambient_t = randf_range(3.0, 7.0)
+	match _ambient:
+		"walk":
+			_amble = 0.28
+			return Vector3(_wander.x, global_position.y, _wander.z)
+		"nose":
+			_amble = 0.0
+			return global_position + fwd * 2.0 + Vector3(0, -3.0, 0)   # (the head bows to the ground)
+	_amble = 0.0
+	return global_position + fwd * 3.0
+
+
 ## How the Unlit and the dead move and fight. Melee foes close in and spread around their prey
 ## instead of queueing; a gunman keeps its distance, draws a bead and fires in bursts, reloads, and
 ## backs off when badly hurt; the Lost Vigil drifts through the air.
@@ -5469,15 +5570,7 @@ class BilePool extends Node3D:
 func sees(p: Node3D) -> bool:
 	var to := p.global_position - global_position
 	var d := to.length()
-	var reach := maxf(120.0, float(spec.get("sight", SIGHT)) * 1.15) if spec.get("role", "") == "gun" else 60.0
-	if level.get("night"):
-		reach *= 0.6
-	if (p == level.player and Game.held("soft")) or p.get("crouched") == true:
-		reach *= 0.55   # a friend crouching far off counts too
-	if p == level.player and level.has_method("power_k"):
-		reach *= 1.0 - 0.45 * level.power_k("hush")
-	if p == level.player and p.get("weapon") != null and p.weapon.has_method("glints") and p.weapon.glints():
-		reach *= 1.4   # a sunglass scope raised by day throws the sun: they see it from far off
+	var reach := sight_reach(p)
 	if d > reach:
 		return false
 	var fwd := Vector3(sin(rotation.y), 0, cos(rotation.y))
@@ -5489,6 +5582,43 @@ func sees(p: Node3D) -> bool:
 	q.exclude = [get_rid(), p.get_rid()] if p is CollisionObject3D else [get_rid()]
 	q.collision_mask = 1
 	return get_world_3d().direct_space_state.intersect_ray(q).is_empty()
+
+
+## How far off it can make out this pilgrim: near enough (less at night, or crouched, or hushed), further for a gun.
+func sight_reach(p: Node3D) -> float:
+	var reach := maxf(120.0, float(spec.get("sight", SIGHT)) * 1.15) if spec.get("role", "") == "gun" else 60.0
+	if level.get("night"):
+		reach *= 0.6
+	if (p == level.player and Game.held("soft")) or p.get("crouched") == true:
+		reach *= 0.55   # a friend crouching far off counts too
+	if p == level.player and level.has_method("power_k"):
+		reach *= 1.0 - 0.45 * level.power_k("hush")
+	if p == level.player and p.get("weapon") != null and p.weapon.has_method("glints") and p.weapon.glints():
+		reach *= 1.4   # a sunglass scope raised by day throws the sun: they see it from far off
+	return reach
+
+
+## (0.51, stealth) A calm foe does not know a pilgrim the moment one is in its sight: it takes notice, quicker
+## the nearer they are. Close (AWARE_NEAR) it knows at once; at the edge of its sight it takes some seconds,
+## and halfway there it stops what it was about and comes to look ("?"). Out of its sight, it settles again.
+const AWARE_NEAR := 12.0
+const AWARE_FAST := 2.5    ## how much of its notice fills each second, close
+const AWARE_SLOW := 0.3    ## and at the edge of its sight (slower the further, most of all far off)
+const AWARE_LOOK := 0.4    ## this much, and it comes to look
+const AWARE_FADE := 0.12   ## how much it lets go each second it sees nothing
+var aware := 0.0          ## 0 (knows nothing) to 1 (knows where you are, and hunts)
+
+func _take_notice(p: Node3D, dt: float) -> void:
+	var d := global_position.distance_to(p.global_position)
+	var reach := sight_reach(p)
+	var k := clampf((d - AWARE_NEAR) / maxf(reach - AWARE_NEAR, 1.0), 0.0, 1.0)
+	aware += dt * lerpf(AWARE_FAST, AWARE_SLOW, sqrt(k))
+	if aware >= 1.0:
+		_alarm(p.global_position)
+	elif mind == "calm" and aware >= AWARE_LOOK:
+		mind = "search"
+		_search_t = 8.0
+		_show_mark("?")
 
 
 ## How much lower one is for crouching (0 standing): where foes aim and look.
@@ -5506,7 +5636,7 @@ func _rush(d: float) -> float:
 func hear(at: Vector3, radius: float) -> void:
 	if radius >= FoeCare.LOUD and not puppet and human() and global_position.distance_squared_to(at) < FoeCare.HEARD * FoeCare.HEARD:
 		FoeCare.under_fire(self)
-	if not _alive or puppet or mind == "hunt" or mind == "flee" or _fb == null:
+	if not _alive or puppet or mind == "hunt" or mind == "flee" or (_fb == null and not has_meta("unaware")):
 		return
 	var d := global_position.distance_to(at)
 	if d > radius:
@@ -5522,7 +5652,7 @@ func hear(at: Vector3, radius: float) -> void:
 
 ## Sent to look somewhere (the night's walkers, drawn to the living).
 func seek(at: Vector3, for_t: float) -> void:
-	if _fb == null or mind == "hunt":
+	if (_fb == null and not has_meta("unaware")) or mind == "hunt":
 		return
 	mind = "search"
 	_search_t = for_t
@@ -5534,12 +5664,13 @@ func _alarm(at: Vector3, call := true) -> void:
 	if mind == "hunt" or mind == "flee":
 		return
 	mind = "hunt"
+	aware = 1.0
 	_last_known = at
 	_lost_t = 0.0
 	_show_mark("!")
 	if call:
 		for e in level.enemies:
-			if is_instance_valid(e) and e != self and e.get("_fb") != null and e.global_position.distance_to(global_position) < 22.0:
+			if is_instance_valid(e) and e != self and (e.get("_fb") != null or e.has_meta("unaware")) and e.global_position.distance_to(global_position) < 22.0:
 				e._alarm(at, false)
 
 
@@ -5679,9 +5810,11 @@ func _think(delta: float, p: Node3D, fd: float, speed: float):
 			_last_known = p.global_position
 			_lost_t = 0.0
 			if mind in ["calm", "search"]:
-				_alarm(p.global_position)
+				_take_notice(p, 0.3)
 		elif mind == "hunt":
 			_lost_t += 0.3
+		else:
+			aware = maxf(0.0, aware - 0.3 * AWARE_FADE)
 	if mind == "hunt" and fd < 5.0:
 		_lost_t = 0.0   # close enough to hear its breathing
 	# Badly hurt, a person breaks off and runs, once, then comes back at you (one who can only crawl does not try)

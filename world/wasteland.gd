@@ -10384,13 +10384,13 @@ func _day_watch() -> void:
 					# An Order keep is held by the land's own forms, as many as its danger brings, and one more
 					var kr: Array = forms_at(r.pos)
 					for k in n + 1:
-						_spawn_near(kr[randi() % kr.size()], r.pos, 5.0, 13.0, true)
+						_rise_unaware(kr[randi() % kr.size()], r.pos, 5.0, 13.0)
 					continue
 				if r.has("isle") or r.has("far"):
 					# An isle's heart is kept more fiercely, by its own kind (and the far ruins by theirs)
 					var roster: Array = forms_at(r.pos)
 					for k in n + (2 if r.has("isle") else 0):
-						_spawn_near(roster[randi() % roster.size()], r.pos, 8.0, 18.0, true)
+						_rise_unaware(roster[randi() % roster.size()], r.pos, 8.0, 18.0)
 					# The far ruins have their happenings too (WRuinEvents), of their own land
 					if ruin_events and not WPlaces.NAMED_RUINS.has(str(r.id)):
 						ruin_events.roll(r, tier_at(r.pos), false)
@@ -10402,10 +10402,21 @@ func _day_watch() -> void:
 				if gentle_at(r.pos):
 					guards = GENTLE_FORMS   # the ground about the start is gentle, its ruins too
 				for k in n:
-					_spawn_near(guards[randi() % guards.size()], r.pos, 6.0, 14.0, true)
+					_rise_unaware(guards[randi() % guards.size()], r.pos, 6.0, 14.0)
 				# And now and then someone or something is there already (WRuinEvents)
 				if ruin_events and not WPlaces.NAMED_RUINS.has(str(r.id)):
 					ruin_events.roll(r, tr, gentle_at(r.pos))
+
+
+## (0.51, stealth) A ruin's guard rises out of sight where it can (behind its walls, over a rise), and keeps about
+## the ruin at its own business until it notices someone (LesserSpeeb.unaware): a ruin can be watched from afar,
+## and crept into.
+func _rise_unaware(kind: String, at: Vector3, rmin: float, rmax: float) -> LesserSpeeb:
+	var e := _spawn_near(kind, at, rmin, rmax, true, false, RISE_CLEAR, HIDE_PREFER)
+	if e:
+		e.unaware()
+		e._home = Vector3(at.x, e.global_position.y, at.z).lerp(e.global_position, 0.5)   # (it keeps about the ruin)
+	return e
 
 
 ## A ruin's guard rise once a day, when a pilgrim first comes this near: far enough out that they are up and
@@ -10417,7 +10428,7 @@ const RUIN_WAKE := 85.0
 ## stay frightening. No more rise than before: only further off.
 ## (0.50.1) Further out again by day, so a rifle and a scope have work before a fight closes: a wave 120-170 m
 ## off, a stray 160-260, a vigil's 160-230, a raid's 140-190. The night's stay as they were.
-const RISE := {"wave": [Vector2(120, 170), Vector2(80, 120)], "roam": [Vector2(160, 260), Vector2(60, 90)],
+const RISE := {"wave": [Vector2(120, 170), Vector2(80, 120)], "roam": [Vector2(90, 230), Vector2(60, 90)],
 	"vigil": [Vector2(160, 230), Vector2(90, 130)], "raid": [Vector2(140, 190), Vector2(80, 110)]}
 
 func rise_at(what: String) -> Vector2:
@@ -10425,6 +10436,9 @@ func rise_at(what: String) -> Vector2:
 
 
 ## A stray by day, or a pair: what that land breeds, come upon one of the fellowship in the open.
+## (0.51, stealth) It rises out of every pilgrim's sight (behind a hill, a ruin's wall, a rock), mostly on the
+## way they are going, and keeps to its own business (LesserSpeeb.unaware) until it notices one of them: so it
+## can be watched, gone round, crept past or shot first. A pair keeps together.
 func _roam() -> void:
 	if alive_count() >= 2:
 		return
@@ -10435,15 +10449,27 @@ func _roam() -> void:
 		if safe_at(p) or settlement_at(p, 40.0) != "":
 			continue
 		var roster: Array = forms_at(p)
-		for i in (2 if randf() < 0.4 else 1):
-			_spawn_near(roster[randi() % roster.size()], p, rise_at("roam").x, rise_at("roam").y)
+		var v: Vector3 = t.get("velocity") if t.get("velocity") != null else Vector3.ZERO
+		_rise_way = Vector3(v.x, 0, v.z).normalized() if Vector2(v.x, v.z).length() > 1.0 else -t.global_transform.basis.z
+		var first := _spawn_near(roster[randi() % roster.size()], p, rise_at("roam").x, rise_at("roam").y, false, false, RISE_CLEAR, HIDE_MUST)
+		_rise_way = Vector3.ZERO
+		if first == null:
+			return   # nowhere out of sight this time: the waste looks again soon
+		first.unaware()
+		if randf() < 0.4:
+			var second := _spawn_near(roster[randi() % roster.size()], first.global_position, 2.0, 6.0, false, false, RISE_CLEAR, HIDE_MUST)
+			if second:
+				second.unaware()
+				second._home = first._home
 		return
 
 
 ## anywhere: it may rise within a ward's or a lit beacon's ground, but never in a pilgrim's base (in_base): a raid
 ## on a camp rises past its edge. no_town: never within a town's watch, even so (the night's raids: a town is always safe).
 ## clear: never closer than this to any pilgrim (RISE_CLEAR; the dev menu asks for 0).
-func _spawn_near(kind: String, c: Vector3, rmin: float, rmax: float, anywhere := false, no_town := false, clear := RISE_CLEAR) -> LesserSpeeb:
+## hide: HIDE_PREFER looks first for a place out of every pilgrim's sight (seen_by_pilgrim), and takes any if it
+## finds none; HIDE_MUST rises nowhere else (it does not rise at all, this time).
+func _spawn_near(kind: String, c: Vector3, rmin: float, rmax: float, anywhere := false, no_town := false, clear := RISE_CLEAR, hide := 0) -> LesserSpeeb:
 	# However many walk, the waste never wakes more than the machine can carry
 	if alive_count() >= WCrowd.ALIVE_CAP and not kind in ["elite", "saucer"]:
 		return null
@@ -10452,8 +10478,39 @@ func _spawn_near(kind: String, c: Vector3, rmin: float, rmax: float, anywhere :=
 	if randf() >= m:
 		return null
 	if m > 1.0 and randf() < m - 1.0 and kind != "saucer" and kind != "elite":
-		_spawn_one(kind, c, rmin, rmax, anywhere, no_town, clear)
-	return _spawn_one(kind, c, rmin, rmax, anywhere, no_town, clear)
+		var more := _spawn_one(kind, c, rmin, rmax, anywhere, no_town, clear, hide)
+		if more and hide > 0:
+			more.unaware()   # (the rule's second keeps to its business with the first)
+	return _spawn_one(kind, c, rmin, rmax, anywhere, no_town, clear, hide)
+
+
+const HIDE_PREFER := 1
+const HIDE_MUST := 2
+const HIDE_TRIES := 9          ## of a rise's twelve tries, how many look only for a hidden place
+const HIDE_SEEN_MOST := 420.0  ## past this a form is too far to make out in the haze: hidden by distance alone
+var _rise_way := Vector3.ZERO  ## a stray's rise leans this way (the way its pilgrim is going), when set
+
+## Whether any pilgrim could see a form standing here, tall metres high: a clear line from their eyes to its feet
+## or its top, past the ground (a hill, a dune), a ruin's walls, rocks and wrecks. It does not ask which way they
+## face: they may turn.
+func seen_by_pilgrim(p: Vector3, tall := 1.6) -> bool:
+	for t in targets():
+		if seen_from(t.global_position + Vector3(0, 1.6, 0), p, tall, [t.get_rid()] if t is CollisionObject3D else []):
+			return true
+	return false
+
+
+func seen_from(eye: Vector3, p: Vector3, tall := 1.6, exclude := []) -> bool:
+	if eye.distance_to(p) > HIDE_SEEN_MOST:
+		return false
+	var space := get_world_3d().direct_space_state
+	for h in [0.5, tall]:
+		var q := PhysicsRayQueryParameters3D.create(eye, p + Vector3(0, h, 0))
+		q.collision_mask = 1
+		q.exclude = exclude
+		if space.intersect_ray(q).is_empty():
+			return true
+	return false
 
 
 const VIGIL_CLEAR := 35.0   ## while a beacon burns, nothing rises this close to its keepers: it comes at them from the dark
@@ -10489,10 +10546,12 @@ func _near_pilgrim(p: Vector3, r: float) -> bool:
 	return false
 
 
-func _spawn_one(kind: String, c: Vector3, rmin: float, rmax: float, anywhere := false, no_town := false, clear := RISE_CLEAR) -> LesserSpeeb:
+func _spawn_one(kind: String, c: Vector3, rmin: float, rmax: float, anywhere := false, no_town := false, clear := RISE_CLEAR, hide := 0) -> LesserSpeeb:
 	var space := get_world_3d().direct_space_state
 	for attempt in 12:
 		var a := randf() * TAU
+		if _rise_way != Vector3.ZERO and attempt < 8:
+			a = atan2(_rise_way.z, _rise_way.x) + randf_range(-1.2, 1.2)   # ahead of them, mostly: they come upon it
 		var d := randf_range(rmin, rmax)
 		var x := c.x + cos(a) * d
 		var z := c.z + sin(a) * d
@@ -10521,6 +10580,8 @@ func _spawn_one(kind: String, c: Vector3, rmin: float, rmax: float, anywhere := 
 			continue
 		if _too_near_keeper(p):
 			continue
+		if hide > 0 and (attempt < HIDE_TRIES or hide == HIDE_MUST) and seen_by_pilgrim(Vector3(p.x, gy, p.z), 1.0 + float(LesserSpeeb.KINDS.get(kind, {}).get("size", 1.0)) * 1.2):
+			continue   # in plain sight: it looks again for somewhere out of it
 		var q := PhysicsShapeQueryParameters3D.new()
 		var s := SphereShape3D.new()
 		s.radius = 0.7
