@@ -10,7 +10,7 @@ permissions:
 jobs:
   release:
     runs-on: ubuntu-latest
-    timeout-minutes: 50   # the first release with split parts sends every part once
+    timeout-minutes: 120  # a fresh checkout imports every voice clip before it builds (0.51: over 40 min), and new parts are sent
     steps:
       - uses: actions/checkout@v4
       - name: Fetch Godot 4.6.3 and its export templates
