@@ -20897,16 +20897,17 @@ func debug_tradesigns() -> void:
 		await get_tree().create_timer(1.0).timeout
 	var tob: Dictionary = people.get("tobin", {})
 	var c := gpos(WPlaces.spos("cinderwick"))
+	var tob_at: Vector3 = tob.get("post_pos", tob.get("pos", Vector3.ZERO))   # (his stall: out at the pans in the morning, WDayBook.NAMED_DAYS)
 	var near_tobin := false
 	var behind := false
 	for sg in town_people.signs:
 		var n := sg as Node3D
 		if not is_instance_valid(n) or tob.is_empty():
 			continue
-		if n.global_position.distance_to(tob.pos) < 2.5:
+		if n.global_position.distance_to(tob_at) < 2.5:
 			near_tobin = true
 			var a := Vector2(n.global_position.x - c.x, n.global_position.z - c.z).length()
-			var b := Vector2(tob.pos.x - c.x, tob.pos.z - c.z).length()
+			var b := Vector2(tob_at.x - c.x, tob_at.z - c.z).length()
 			behind = a > b
 	var clear := true
 	for b in town_build._town_plan("cinderwick"):
@@ -28661,4 +28662,55 @@ func debug_wallfolk() -> void:
 	unsafe_ok = unsafe_ok and not WTownsfolk.unsafe(self, k)
 	print("WALLFOLK snow=%s unsafe=%s" % [snow_ok, unsafe_ok])
 	print("WALLFOLK ok=%s" % [folk.size() >= 5 and able > 0 and to_gate >= able * 0.9 and to_hall >= hall_n * 0.9 and at_gate >= able * 0.6 and in_lane == 0 and home_again >= folk.size() * 0.8])
+	get_tree().quit()
+
+
+## Test: the named people's own days (WDayBook.NAMED_DAYS). With no pilgrim near, Maud holds court at the fire in the
+## morning, Tobin is out at the pans and Wren is by the watch-house; at noon Tobin is back at his stall; after dusk
+## Wren is on the wall by the gate. Their talk goes with them, and the journal says where they are and where next.
+## A pilgrim standing by them keeps them where they are.
+func debug_namedday() -> void:
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	combat_frozen = true
+	dev.god = true
+	var k := "cinderwick"
+	var c := gpos(WPlaces.spos(k))
+	player.place(c + Vector3(0, 0.5, 4), 0.0)
+	for t in 60:
+		await get_tree().create_timer(0.5).timeout
+		if day_book.settled(k) and people.has("maud"):
+			break
+	var post_m: Vector3 = people["maud"].pos
+	# Away from town, the morning
+	clock = 9.0
+	night = false
+	player.place(c + Vector3(220, 0.5, 0), 0.0)
+	await get_tree().create_timer(2.0).timeout
+	var maud_fire: bool = str(people["maud"].get("place", "")) == "fire" and (people["maud"].pos as Vector3).distance_to(c) < 8.0
+	var tobin_pans: bool = str(people["tobin"].get("place", "")) == "edge"
+	var wren_post: bool = str(people["wren"].get("place", "post")) == "post"
+	var body_moved: bool = (people["maud"].node as Node3D).global_position.distance_to(people["maud"].pos) < 0.5
+	var says: String = ui.person_now("maud")
+	var journal_ok := says.contains("holding court") and says.contains("Next, from 12:00")
+	# Noon: Tobin at his stall; Maud at her door
+	clock = 12.5
+	await get_tree().create_timer(2.0).timeout
+	post_m = people["maud"].get("post_pos", post_m)
+	var tobin_stall: bool = str(people["tobin"].get("place", "")) == "post" and (people["maud"].pos as Vector3).distance_to(post_m) < 0.5
+	if not tobin_stall:
+		print("NAMEDDAY why tobin=%s maud=%s d=%s" % [people["tobin"].get("place", ""), people["maud"].get("place", ""), (people["maud"].pos as Vector3).distance_to(post_m)])
+	# After dusk: Wren on the wall
+	clock = weather.dusk() + 0.5
+	night = true
+	await get_tree().create_timer(2.0).timeout
+	var wren_gate: bool = str(people["wren"].get("place", "")) == "gate"
+	# A pilgrim by Maud (at the fire, after dusk): at noon she stays where she is until they go
+	clock = 12.5
+	night = false
+	player.place((people["maud"].pos as Vector3) + Vector3(3, 0.5, 0), 0.0)
+	var moves0: int = day_book.named_moves
+	await get_tree().create_timer(2.0).timeout
+	var stays: bool = str(people["maud"].get("place", "")) == "fire" and day_book.named_moves == moves0
+	print("NAMEDDAY maud_fire=%s tobin_pans=%s wren_post=%s body=%s journal=%s tobin_stall=%s wren_gate=%s stays=%s" % [maud_fire, tobin_pans, wren_post, body_moved, journal_ok, tobin_stall, wren_gate, stays])
 	get_tree().quit()

@@ -4344,6 +4344,12 @@ func person_now(pid: String) -> String:
 		acts = ["serve", "serve"]
 	var h := float(w.clock)
 	var evening: bool = h >= w.weather.dusk() or h < w.weather.dawn()
+	# One with a day of their own (WDayBook.NAMED_DAYS): where it has them now, and where next
+	var nb: Array = w.day_book.named_block(pid, h)
+	if not nb.is_empty():
+		var nx: Array = w.day_book.named_next(pid, h)
+		var then := ("  Next, from %d:%02d: %s." % [int(nx[0]), int(fmod(float(nx[0]), 1.0) * 60.0), str(nx[1])]) if not nx.is_empty() else ""
+		return "In %s, %s.%s" % [WPlaces.place_name(str(pd.at)), str(nb[2]), then]
 	return "In %s, %s." % [WPlaces.place_name(str(pd.at)), ACT_WORDS.get(str(acts[1] if evening else acts[0]), "about the town")]
 
 

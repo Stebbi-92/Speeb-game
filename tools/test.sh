@@ -31,6 +31,7 @@ check known       debug_known "KNOWN done=true chose=true dropped=true talk=true
 check fortune     debug_fortune "FORTUNE houses=[1-9][0-9]* dark=1 shut=true lit=[1-9][0-9]* none_yet=true well=true kiln=true hesk=false" "FORTUNE home=true dig=true words=true lit_again=true once=true gained=2 widows=7 tar=2"
 check shotintown  debug_shotintown "SHOTINTOWN ok=true"
 check wallfolk    debug_wallfolk "WALLFOLK snow=true unsafe=true" "WALLFOLK ok=true"
+check namedday    debug_namedday "NAMEDDAY maud_fire=true tobin_pans=true wren_post=true body=true journal=true tobin_stall=true wren_gate=true stays=true"
 check spoken    debug_spoken   "SPOKEN vid=cinderwick.maud head=true spoken=true flat=false facing=[4-6]\\.[0-9] dull=[0-9]+ murmur3d=true off=true pieces=\\[\"One.\", \"Two lines.\"\\]"
 check lastword debug_lastword "LASTWORD unrecorded=true said=true placed=true sub=true off=true none=true gone=true six=6"
 check chatter  debug_chatter  "CHATTER same=true town=true child=true hawker=true head=true started=true said=true spoke=true faced=true most=[12] heard=([3-9]|[1-9][0-9]+)"
