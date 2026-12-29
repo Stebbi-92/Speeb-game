@@ -20640,12 +20640,13 @@ func debug_townlights() -> void:
 	var panes_lit := 0
 	clock = 19.2
 	town_build.lights_tick()
+	var shut: Dictionary = town_build.dark_lamps()   # (the towns' dark houses: dark at every hour, WFortune)
 	for e in town_build._lamps:
-		if e[6] != null and is_instance_valid(e[6]):
+		if e[6] != null and is_instance_valid(e[6]) and not shut.has(e[0]):
 			panes += 1
 			panes_lit += 1 if (e[6] as MeshInstance3D).material_override == WTownBuild._glass_lit else 0
 	var n: int = town_build._lamps.size()
-	var day_dim: bool = states[12.0][1] == n
+	var day_dim: bool = states[12.0][1] == n - shut.size()
 	var dusk_lit: bool = states[19.2][0] > n * 0.6
 	var late_dark: bool = states[23.8][2] > n * 0.5 and states[23.8][0] > 0   # the inns still lit
 	var faded: bool = n > 0 and (town_build._lamps[0][0] as OmniLight3D).distance_fade_enabled
@@ -28352,4 +28353,49 @@ func debug_known() -> void:
 		var push: Vector3 = g._give_way(dir)
 		aside_trusted = push.length() > 0.01 and push.x < 0.0   # (away from the pilgrim's side)
 	print("KNOWN kids=%d follows=%s kept_up=%s count=%s stranger_follow=%s aside=%s stranger_aside=%s" % [kids.size(), follows, kept_up, count_ok, strange_follow, aside_trusted, aside_stranger])
+	get_tree().quit()
+
+
+## Test: the town's fortune in the street (WFortune). Cinderwick's dark house (the Pike house) stays dark at night
+## while the other houses are lit; when the Cold Pans are brought inside, Garrow and Lem Pike come to live in the
+## town, about a digger's day with their own words, and the Pike house is lit again. The Well's and the Kiln's
+## dark houses stay dark.
+func debug_fortune() -> void:
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	combat_frozen = true
+	dev.god = true
+	var k := "cinderwick"
+	clock = 20.0
+	night = true
+	var c := gpos(WPlaces.spos(k))
+	player.place(c + Vector3(0, 0.5, 4), 0.0)
+	for t in 60:
+		await get_tree().create_timer(0.5).timeout
+		if day_book.settled(k):
+			break
+	await get_tree().create_timer(2.0).timeout
+	town_build.lights_tick()
+	var dark: Dictionary = town_build.dark_lamps()
+	var mine: Array = town_build._lamps.filter(func(e): return e.size() > 7 and str(e[7]) == k and is_instance_valid(e[0]))
+	var dark_n := mine.filter(func(e): return dark.has(e[0])).size()
+	var dark_shut := mine.filter(func(e): return dark.has(e[0]) and not (e[0] as OmniLight3D).visible).size() == dark_n
+	var others_lit := mine.filter(func(e): return not dark.has(e[0]) and (e[0] as OmniLight3D).visible).size()
+	var before: bool = not fortune.came.has("cinderwick.garrow_pike")
+	print("FORTUNE houses=%d dark=%d shut=%s lit=%d none_yet=%s well=%s kiln=%s hesk=%s" % [mine.size(), dark_n, dark_shut, others_lit, before,
+		fortune.house_dark("lanternwell"), fortune.house_dark("kiln"), fortune.house_dark("hesk")])
+	# The Cold Pans come inside
+	flags["bandend_cold_pans_inside"] = true
+	await get_tree().create_timer(3.0).timeout
+	var g = fortune.came.get("cinderwick.garrow_pike")
+	var l = fortune.came.get("cinderwick.lem_pike")
+	var home: bool = g != null and l != null and is_instance_valid(g) and is_instance_valid(l) and g in day_book.residents and str(g.get_meta("town_key", "")) == k
+	var dig: bool = home and g.book == "digger" and l.book == "digger"
+	var words: bool = home and (g.crowd.lines as Array).any(func(x): return str(x[0]).contains("Nine years"))
+	town_build.lights_tick()
+	var lit_again: bool = town_build.dark_lamps().is_empty() or not town_build.dark_lamps().keys().any(func(lp): return mine.any(func(e): return e[0] == lp))
+	# Settled again (the town raised anew): no one twice
+	fortune.settle(k)
+	var once: bool = fortune.came.size() == 2
+	print("FORTUNE home=%s dig=%s words=%s lit_again=%s once=%s gained=%d" % [home, dig, words, lit_again, once, fortune.gained(k).size()])
 	get_tree().quit()

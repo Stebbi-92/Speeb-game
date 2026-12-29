@@ -222,6 +222,17 @@ func settle(k: String, c: Vector3) -> void:
 	for rl in loose:
 		_resident(k, rl[0], rl[1], n)
 		n += 1
+	# Those who have come home to it since (WFortune: a band ended well into this town)
+	_settled[k] = true
+	if w.get("fortune") != null:
+		w.fortune.settle(k)
+
+
+var _settled := {}
+
+## Whether town k's folk have been put in it.
+func settled(k: String) -> bool:
+	return _settled.has(k)
 
 
 ## The written residents put in town k so far (for WTownPeople, which brings fewer nameless folk where there are some).

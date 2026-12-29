@@ -55,6 +55,7 @@ var town_build := WTownBuild.new(self)     ## how a settlement is built: its wal
 var doors: WTownDoors                      ## the towns' and the city's doors, which open (WTownDoors)
 var town_people := WTownPeople.new(self)   ## its named people, the folk who walk it, and the inn's meal, talk and bed
 var day_book := WDayBook.new(self)         ## where each townsperson is and what they do at this hour (Phase 2)
+var fortune := WFortune.new(self)          ## the town's fortune seen in the street: homecomings, dark houses
 var city: WCity               ## the city's terraces, streets and life (see WCity)
 var town_roads := WTownRoads.new(self)     ## the roads about each town: their safety, the standing they earn, pleas, gates, militia
 var kraken: WKraken      ## the whirlpool out past the Sunk Fen
@@ -822,6 +823,7 @@ func _process_ticks(delta: float) -> void:
 				city.tick(delta)
 		_part("w.post_city")
 		day_book.tick(delta)
+		fortune.tick(delta)
 		_part("w.day_book")
 		_gate_t -= delta
 		if _gate_t <= 0.0:
