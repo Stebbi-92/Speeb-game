@@ -29301,12 +29301,8 @@ func debug_calendar() -> void:
 	var mourners := folk.filter(func(f): return f.place == "graves").size()
 	var watch_kept := folk.filter(func(f): return f.book in WCalendar.KEEP_POST and f.place == "graves").size()
 	var gv := c + Vector3(9.0, 0, ward_r(k) + 7.0)
-	var there := 0
-	for t in 25:
-		await get_tree().create_timer(2.0).timeout
-		there = folk.filter(func(f): return f.place == "graves" and (f.global_position as Vector3).distance_to(gv) < 12.0).size()
-		if there >= mourners * 0.7:
-			break
+	# (bound for the graves, out of the south gate: where each is walking to, not a wait for them to get there)
+	var there := folk.filter(func(f): return f.place == "graves" and not f._goal.is_empty() and (f._goal.stand as Vector3).distance_to(gv) < 6.0).size()
 	flags.erase(WNews.key("dead", k))
 	clock = weather.dusk() + 0.3
 	await replan.call()
@@ -29315,7 +29311,7 @@ func debug_calendar() -> void:
 		names_ok, hud_ok, folk.size(), goers.size(), at_stall, keepers.size(), kept, off_market, shut, outdoors, in_seventh, mourners, watch_kept, there, after])
 	var ok: bool = names_ok and hud_ok and goers.size() >= 2 and at_stall >= goers.size() * 0.9 and kept == keepers.size() and off_market == 0 \
 		and shut == 0 and outdoors == 0 and in_seventh >= 3 and mourners >= (folk.size() - keepers.size()) * 0.6 and watch_kept == 0 \
-		and there >= mourners * 0.6 and after == 0
+		and there >= mourners * 0.9 and after == 0
 	print("CALENDAR ok=%s" % ok)
 	get_tree().quit()
 
@@ -29400,10 +29396,58 @@ func debug_blink() -> void:
 	nights = 6
 	clock = weather.dusk() + 0.5
 	feast_ok = feast_ok and WCalendar.feast(self) == "Bounty" and WCalendar.seventh(self) and WCalendar.change(self, k, "water", "home", false).is_empty()
+	# Market day's visitors at Cinderwick (Salt-day): the cart and the trestle in from morning till mid-afternoon,
+	# clear of the gate road; gone on other days
+	var vis: Array = town_build.visitors.get(k, [])
+	var vis_ok := vis.size() == 2
+	if vis_ok:
+		var vn: Node3D = vis[0]
+		var shown := func(d: int, nt: int, h: float) -> bool:
+			day = d
+			nights = nt
+			clock = h
+			town_build.lights_tick()
+			return vn.visible and (vis[1] as StaticBody3D).collision_layer != 0
+		var lane_clear := true
+		for cs in (vis[1] as StaticBody3D).get_children():
+			var sx: Vector3 = (cs as CollisionShape3D).shape.size
+			var cx: float = (cs as Node3D).global_position.x - c.x
+			lane_clear = lane_clear and absf(cx) - maxf(sx.x, sx.z) * 0.5 > 2.0
+		vis_ok = shown.call(9, 8, 10.0) and not shown.call(9, 8, 16.0) and not shown.call(10, 9, 10.0) and shown.call(2, 1, 8.0) and lane_clear \
+			and vn.get_children().any(func(ch): return ch is Figure)
+	print("BLINK visitors=%s" % vis_ok)
+	# The Oath's weddings, Gallowmere's Night of the Swallowing, Bone-day at the Rest
+	day = 19
+	nights = 19   # (Iron-day: not a Seventh)
+	clock = 13.0
+	var wed_ok: bool = WCalendar.wedding(self) and WCalendar.change(self, k, "stallkeeper", "work", false) == ["fire", "talk"] \
+		and WCalendar.change(self, k, "watch", "gate", false).is_empty()
+	clock = weather.dusk() + 2.0
+	wed_ok = wed_ok and WCalendar.change(self, k, "water", "home", false) == ["fire", "talk"] and WCalendar.change(self, k, "child", "home", true) == ["fire", "talk"]
+	clock = weather.dusk() + 3.5
+	wed_ok = wed_ok and WCalendar.change(self, k, "water", "home", false).is_empty()
+	nights = 20   # a Seventh: the Oath's evening gives way
+	clock = weather.dusk() + 1.0
+	wed_ok = wed_ok and WCalendar.change(self, k, "water", "home", false).is_empty()
+	day = 13
+	clock = weather.dusk() + 0.5
+	var sw_ok: bool = WCalendar.lamp_out(self, "gallowmere", 0.9) and not WCalendar.lamp_out(self, "mourners", 0.9)
+	day = 14
+	clock = 2.0
+	sw_ok = sw_ok and WCalendar.lamp_out(self, "gallowmere", 0.3)
+	clock = 9.0
+	sw_ok = sw_ok and not WCalendar.lamp_out(self, "gallowmere", 0.3)
+	day = 12
+	clock = weather.dusk() + 0.5
+	sw_ok = sw_ok and not WCalendar.lamp_out(self, "gallowmere", 0.3)
+	nights = 4   # Bone-day
+	clock = 12.0
+	var bone_ok: bool = WCalendar.change(self, "mourners", "water", "fire", false) == ["graves", "pray"] and WCalendar.change(self, k, "water", "fire", false).is_empty()
+	print("BLINK wedding=%s swallowing=%s boneday=%s" % [wed_ok, sw_ok, bone_ok])
 	print("BLINK year=%s goers=%d at_fire=%d told=%s lamps=%d lit_dark=%d hearth_dark=%s near=%d/%d far=%d/%d hearth_back=%s all_back=%d told_after=%s gallow=%s feast=%s" % [
 		year_ok, goers.size(), at_fire, told, mine.size(), lit_dark, hearth_dark, near_lit, near_n, far_lit, far_n, hearth_back, all_back, told_after, gallow_ok, feast_ok])
 	var ok: bool = year_ok and goers.size() >= 3 and at_fire >= goers.size() * 0.9 and told and mine.size() >= 5 and lit_dark == 0 and hearth_dark \
-		and near_n > 0 and near_lit == near_n and far_n > 0 and far_lit == 0 and hearth_back and all_back == mine.size() and told_after and gallow_ok and feast_ok
+		and near_n > 0 and near_lit == near_n and far_n > 0 and far_lit == 0 and hearth_back and all_back == mine.size() and told_after and gallow_ok and feast_ok and vis_ok and wed_ok and sw_ok and bone_ok
 	print("BLINK ok=%s" % ok)
 	get_tree().quit()
 
@@ -29702,4 +29746,31 @@ func debug_foecurve() -> void:
 			print("FOECURVE   %-18s %5.1fs with %-12s harm %.0f/s%s" % [x[0], x[1][0], x[1][1], x[1][2], " (lead)" if x in leads else ""])
 	print("FOECURVE pace=%s spread=%s" % [shares, spread_ok])
 	print("FOECURVE ok=%s pace=%s spread=%s curve=%s ramp=%s risks=%s total=%d" % [pace_ok and spread_ok and curve_ok and ramp_ok, pace_ok, spread_ok, curve_ok, ramp_ok, risks, total])
+	get_tree().quit()
+
+
+## Testing aid: Cinderwick's market-day visitors (the cart and the trestle inside the south gate) at ten on
+## Salt-day, seen from the gate road, saved to SHOT_OUT.
+func debug_visitorshot() -> void:
+	# (no frames drawn while it waits, on a machine with no GPU: needs --fixed-fps; remove if GPU particles come in)
+	RenderingServer.render_loop_enabled = false
+	while not ready_world:
+		await get_tree().create_timer(0.5).timeout
+	var k := "cinderwick"
+	var c := gpos(WPlaces.spos(k))
+	weather.kind = "clear"
+	nights = 8
+	clock = 10.0
+	player.place(c + Vector3(1.5, 0.3, ward_r(k) - 3.5), atan2(-6.7, -4.5))
+	player.pitch = -0.12
+	for t in 40:
+		await get_tree().create_timer(0.5).timeout
+		if day_book.settled(k):
+			break
+	town_build.lights_tick()
+	await get_tree().create_timer(3.0).timeout
+	RenderingServer.render_loop_enabled = true
+	for f in 5:
+		await RenderingServer.frame_post_draw
+	get_viewport().get_texture().get_image().save_png(OS.get_environment("SHOT_OUT"))
 	get_tree().quit()
