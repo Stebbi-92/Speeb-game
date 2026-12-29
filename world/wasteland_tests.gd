@@ -29890,3 +29890,47 @@ func debug_folkask() -> void:
 		f.book, three, one_box, doing, doing_ok, where, where_ok, gave, not_twice, curt])
 	print("FOLKASK ok=%s" % [three and one_box and doing_ok and where_ok and gave and not_twice and curt])
 	get_tree().quit()
+
+
+## Test: the inn's talk of the road in the talk window's frame (WTownPeople.inn_talk): at the tables, a ruin not
+## yet found, marked on the map (two after dark); the innkeeper asked what the town is short of this week, in the
+## same frame, with the keys to answer; the hot meal from there too.
+func debug_inntalk() -> void:
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	combat_frozen = true
+	var k := "cinderwick"
+	var c := gpos(WPlaces.spos(k))
+	player.place(c + Vector3(0, 0.5, 4), 0.0)
+	for t in 60:
+		await get_tree().create_timer(0.5).timeout
+		if day_book.settled(k):
+			break
+	var known0 := known_ruins.size()
+	night = true
+	town_people.inn_talk(k)
+	await get_tree().process_frame
+	var framed: bool = ui.is_open() and ui._panel_name == "meet" and str(ui._meet.get("name", "")) == "At the tables"
+	var two: bool = known_ruins.size() == known0 + 2 and str(ui._meet.get("say", "")).count("They say") == 2
+	var replies: Array = ui._meet.get("replies", [])
+	var keys_ok: bool = replies.size() == 2 and str(replies[0][0]).begins_with("Ask the innkeeper")
+	(replies[0][1] as Callable).call()
+	await get_tree().process_frame
+	var keeper_ok: bool = ui.is_open() and str(ui._meet.get("name", "")) == "The innkeeper" \
+		and (str(ui._meet.get("say", "")).begins_with("This week we're short of") or str(ui._meet.get("say", "")).begins_with("Nothing wanted"))
+	var needs_named := true
+	for i in towns.needs(k).size():
+		if not flags.has(towns.need_flag(k, i)):
+			needs_named = needs_named and str(ui._meet.say).contains(Items.iname(towns.needs(k)[i][0]))
+	inv.add("salt", 10)
+	var s0 := inv.count("salt")
+	((ui._meet.replies as Array)[0][1] as Callable).call()
+	await get_tree().process_frame
+	var meal: bool = inv.count("salt") == s0 - 6 and not ui.is_open()
+	night = false
+	town_people.inn_talk(k)
+	var one_by_day: bool = known_ruins.size() == known0 + 3
+	ui.close_all()
+	print("INNTALK framed=%s two=%s keys=%s keeper=%s needs=%s meal=%s day=%s" % [framed, two, keys_ok, keeper_ok, needs_named, meal, one_by_day])
+	print("INNTALK ok=%s" % [framed and two and keys_ok and keeper_ok and needs_named and meal and one_by_day])
+	get_tree().quit()
