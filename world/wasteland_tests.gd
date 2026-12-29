@@ -29791,6 +29791,113 @@ func debug_visitorshot() -> void:
 	get_tree().quit()
 
 
+## (0.51.1) A foe that chases a pilgrim who keeps away gives it up after a while (or once drawn too far from its
+## place) and walks back there, alive, and settles; struck on the way it turns again; one cut off from its prey
+## gives up rather than being set down beside them; those sent against a place never give up.
+func debug_giveup() -> void:
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	clock = 12.0
+	night = false
+	# Out in the open, well away from any town's watch
+	var c := spawn_pos
+	for ring in range(1, 12):
+		var q := spawn_pos + Vector3(ring * 60.0, 0, ring * 45.0)
+		if settlement_at(q, 200.0) == "" and not terrain.is_water(q.x, q.z, 0.3) and not sheltered_at(q):
+			c = q
+			break
+	c = ground_below(c)
+	player.place(c + Vector3(0, 0.3, 0), 0.0)
+	for f in 10:
+		await get_tree().physics_frame
+	for e in enemies:
+		if is_instance_valid(e):
+			e.queue_free()
+	var fwd := Vector3(0, 0, 1)
+	var keep_away := func(e: LesserSpeeb, d: float) -> void:
+		var away := Vector3(player.global_position.x - e.global_position.x, 0, player.global_position.z - e.global_position.z)
+		away = away.normalized() if away.length() > 0.5 else -fwd
+		player.place(ground_below(e.global_position + away * d) + Vector3(0, 0.3, 0), player.yaw)
+	# 1. A stray and a blade hunt the pilgrim, who keeps thirty paces off
+	var stray := spawn_at("rusher", ground_below(c + fwd * 30.0) + Vector3(0, 1.5, 0))
+	var blade := spawn_at("unlit_blade", ground_below(c + fwd * 30.0 + Vector3(3, 0, 0)) + Vector3(0, 1.5, 0))
+	await get_tree().physics_frame
+	blade._alarm(player.global_position)
+	await get_tree().physics_frame
+	var homes := [stray._home, blade._home]
+	stray._chase_t = LesserSpeeb.CHASE_FOR - 1.0
+	blade._chase_t = LesserSpeeb.CHASE_FOR - 1.0
+	var hunted: bool = stray.mind == "hunt" and blade.mind == "hunt"
+	var saw := [false, false]
+	var d0 := 0.0
+	for f in 150:   # 2.5 s
+		keep_away.call(stray, 30.0)
+		await get_tree().physics_frame
+		if stray.homing and not saw[0]:
+			d0 = stray.global_position.distance_to(homes[0])   # how far the chase drew it, as it turned back
+		saw[0] = saw[0] or stray.homing
+		saw[1] = saw[1] or blade.homing
+		if saw[0] and saw[1]:
+			break
+	var gave_up: bool = is_instance_valid(stray) and is_instance_valid(blade) and saw[0] and saw[1]
+	# Going home: and it does not strike at the pilgrim
+	var hp0: float = player.health
+	for f in 60 * 20:
+		if not stray.homing and not blade.homing:
+			break
+		await get_tree().physics_frame
+	var settled: bool = is_instance_valid(stray) and stray.is_alive() and not stray.homing and stray.mind == "calm" and is_instance_valid(blade) and blade.is_alive() and not blade.homing and blade.mind == "calm"
+	var home_d: float = maxf(Vector2(stray.global_position.x - homes[0].x, stray.global_position.z - homes[0].z).length(), Vector2(blade.global_position.x - homes[1].x, blade.global_position.z - homes[1].z).length())
+	# Just home, it does not turn straight round at the sight of the same pilgrim
+	stray._take_notice(player, 1.0)
+	var rested: bool = stray.mind == "calm"
+	# 2. Struck on its way home, it turns on them again
+	blade.global_position = ground_below(blade.global_position + Vector3(20, 0, 0)) + Vector3(0, 1.2, 0)
+	blade._home_rest = 0.0
+	blade.mind = "hunt"
+	blade.go_home()
+	await get_tree().physics_frame
+	var going: bool = blade.homing
+	blade.hp -= 5.0
+	await get_tree().physics_frame
+	await get_tree().physics_frame
+	var turned: bool = not blade.homing and blade.mind == "hunt"
+	# 3. Drawn far from its place, it gives up soon however lately the chase began
+	var far := spawn_at("rusher", ground_below(player.global_position + fwd * 30.0) + Vector3(0, 1.5, 0))
+	await get_tree().physics_frame
+	far._home = far.global_position + Vector3(LesserSpeeb.LEASH + 20.0, 0, 0)
+	far._chase_t = 0.0
+	for f in 60 * 5:
+		keep_away.call(far, 30.0)
+		await get_tree().physics_frame
+		if far.homing:
+			break
+	var leashed: bool = far.homing and far._homing_t < 5.0
+	# 4. Cut off from its prey (here, under the ground, where no pilgrim's eye reaches it) it gives up, and is not
+	# set down beside them
+	var cut := spawn_at("rusher", ground_below(player.global_position + fwd * 40.0) + Vector3(0, 1.5, 0))
+	await get_tree().physics_frame
+	cut.mind = "hunt"
+	var at: Vector3 = cut.global_position - Vector3(0, 6.0, 0)
+	cut.global_position = at
+	cut._cut_off = 9.9
+	cut._sight_t = 0.0
+	cut._rescue(0.1, false, player)
+	var cut_ok: bool = not reachable(at) and cut.homing and cut.global_position.distance_to(at) < 0.5
+	# 5. One sent against a place never gives up
+	var raider := spawn_at("rusher", ground_below(player.global_position + fwd * 30.0) + Vector3(0, 1.5, 0))
+	raider.set_meta("raid", true)
+	await get_tree().physics_frame
+	raider._chase_t = LesserSpeeb.CHASE_FOR + 5.0
+	for f in 30:
+		keep_away.call(raider, 30.0)
+		await get_tree().physics_frame
+	var raid_kept: bool = not raider.homing and raider.mind == "hunt"
+	print("GIVEUP hunted=%s gave_up=%s d0=%.1f settled=%s home_d=%.1f unharmed=%s rested=%s going=%s turned=%s leashed=%s cut=%s raid_kept=%s" % [
+		hunted, gave_up, d0, settled, home_d, player.health >= hp0, rested, going, turned, leashed, cut_ok, raid_kept])
+	get_tree().quit()
+
+
 ## Test: the far towns' named people keep their days too (WDayBook.NAMED_DAYS, from the day books of the far
 ## reaches and shores). At Ember Hollow in the morning Gorm is at the pit-head and Pell down the shafts beside him,
 ## not in one another; after noon Gorm is back at the forge. Brannoch's, Aud's and Doran's hours read as written.
