@@ -33,6 +33,17 @@ const BLINK_GATHER := 0.4  ## hours before dusk the town is at the hearth
 ## Gallowmere does not keep it (section 3: "In Gallowmere, nobody celebrates at all").
 const NO_BLINK := ["gallowmere"]
 
+## The Oath (the nineteenth day): weddings are held (section 3; section 6, "A wedding": all out, the stalls shut
+## after noon, dancing at the fire). The evening at the fire lasts this long.
+const OATH_DAY := 19
+const WEDDING_HOURS := 3.0
+const WEDDING_SHUT := 12.0
+## Each town's own holy days (section 5) that change its day:
+## Gallowmere's Night of the Swallowing (day 13, Ashfall): every lamp put out, dusk to dawn. Nobody says why.
+const SWALLOWING_DAY := 13
+## Mourner's Rest on every Bone-day: folk visit their dead; the Rest's own at the graves at midday.
+const BONE_DAY := 5
+
 ## Those whose day the market and the funeral leave be: the keepers at their posts, the watch, the night's work.
 const KEEP_POST := ["innkeeper", "stallkeeper", "smith", "watch", "nightwatch", "nightcraft", "lamp"]
 
@@ -70,6 +81,26 @@ static func feast(w) -> String:
 	return str(FEASTS.get(year_day(w), ""))
 
 
+static func wedding(w) -> bool:
+	return year_day(w) == OATH_DAY
+
+
+## Gallowmere's dark night: from dusk on the thirteenth until the next dawn.
+static func swallowing(w, k: String) -> bool:
+	if k != "gallowmere" or w.get("weather") == null:
+		return false
+	var h := float(w.clock)
+	if year_day(w) == SWALLOWING_DAY and h >= float(w.weather.dusk()):
+		return true
+	return year_day(w) == SWALLOWING_DAY + 1 and h < float(w.weather.dawn())
+
+
+## Whether a lamp of town k, this far from its hearth (0 to 1), is out now by the calendar: the Blink, or the
+## Night of the Swallowing.
+static func lamp_out(w, k: String, out: float) -> bool:
+	return blink_out(w, k, out) or swallowing(w, k)
+
+
 static func blink(w) -> bool:
 	return year_day(w) == YEAR_DAYS
 
@@ -87,7 +118,16 @@ static func blink_out(w, k: String, out: float) -> bool:
 ## tab's Blink lines). Gallowmere's own.
 static var _said := {}
 static func tick(w) -> void:
-	if w.get("player") == null or w.get("hud") == null or w.get("weather") == null or not blink(w):
+	if w.get("player") == null or w.get("hud") == null or w.get("weather") == null:
+		return
+	if wedding(w) and not seventh(w):
+		var wk: String = w.settlement_at(w.player.global_position, 10.0)
+		var wh := float(w.clock)
+		var key0 := "%d:%s:wedding" % [int(w.day), wk]
+		if wk != "" and wk != "hesk" and not wk in NO_BLINK and wh >= WEDDING_SHUT and wh < float(w.weather.dusk()) + WEDDING_HOURS and not _said.has(key0):
+			_said[key0] = true
+			w.hud.notify("The Oath. \"Two weddings at the fire tonight.\"")
+	if not blink(w):
 		return
 	var k: String = w.settlement_at(w.player.global_position, 10.0)
 	if k == "" or k == "hesk":
@@ -128,6 +168,8 @@ static func change(w, k: String, trade: String, place: String, child: bool) -> A
 	if k == "" or k == "hesk" or trade in KEEP_POST:
 		if trade == "stallkeeper" and k != "hesk" and seventh(w) and place == "work" and float(w.clock) >= SEVENTH_SHUT:
 			return ["inn", "drink"]   # the stalls shut by noon on the Seventh
+		if trade == "stallkeeper" and k != "hesk" and wedding(w) and not seventh(w) and place == "work" and float(w.clock) >= WEDDING_SHUT:
+			return ["fire", "talk"]   # shut after noon for the weddings
 		return []
 	var h := float(w.clock)
 	if funeral(w, k):
@@ -135,6 +177,10 @@ static func change(w, k: String, trade: String, place: String, child: bool) -> A
 	var dk: float = w.weather.dusk() if w.get("weather") else 18.0
 	if blink(w) and not k in NO_BLINK and h >= dk - BLINK_GATHER and h < dk + 1.0:
 		return ["fire", "warm"]   # all at the hearth for the Blink
+	if wedding(w) and not seventh(w) and h >= dk and h < dk + WEDDING_HOURS and place in ["about", "well", "yard", "inn", "home", "fire"]:
+		return ["fire", "talk"]   # the Oath: weddings at the fire, the whole town about it
+	if k == "mourners" and weekday(w) == BONE_DAY and not child and h >= MARKET_FROM and h < MARKET_TO and place in ["about", "fire", "well", "yard"]:
+		return ["graves", "pray"]   # Bone-day at the Rest: visiting the dead
 	if feast(w) != "" and not blink(w) and not seventh(w) and h >= dk and h < dk + FEAST_HOURS \
 			and place in ["about", "well", "yard", "inn", "home", "fire"]:
 		return ["fire", "warm"]   # a feast's evening at the fire (the Seventh wins: in by dusk)

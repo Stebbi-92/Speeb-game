@@ -889,12 +889,13 @@ var _hearths_out := {}   ## the towns whose hearth is out for the Blink, now
 ## The Blink (WCalendar.blink_out): a lamp is out from dusk until the light, lit again at the hearth, reaches it.
 func _blink_out(e: Array) -> bool:
 	var k := str(e[8]) if e.size() > 8 else ""
-	if k == "" or not WCalendar.blink(w) or not WPlaces.SETTLEMENTS.has(k):
+	if k == "" or not (WCalendar.blink(w) or (k == "gallowmere" and WCalendar.year_day(w) in [WCalendar.SWALLOWING_DAY, WCalendar.SWALLOWING_DAY + 1])) \
+			or not WPlaces.SETTLEMENTS.has(k):
 		return false
 	var l: Node3D = e[0]
 	var c: Vector3 = w.gpos(WPlaces.spos(k))
 	var out := Vector2(l.global_position.x - c.x, l.global_position.z - c.z).length() / maxf(1.0, float(w.ward_r(k)))
-	return WCalendar.blink_out(w, k, out)
+	return WCalendar.lamp_out(w, k, out)
 
 
 ## Once a second: the town's lamps, and the chimneys that smoke at meal times
