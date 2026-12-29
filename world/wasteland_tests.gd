@@ -28709,8 +28709,26 @@ func debug_namedday() -> void:
 	clock = 12.5
 	night = false
 	player.place((people["maud"].pos as Vector3) + Vector3(3, 0.5, 0), 0.0)
-	var moves0: int = day_book.named_moves
+	var maud_was: Vector3 = people["maud"].pos
 	await get_tree().create_timer(2.0).timeout
-	var stays: bool = str(people["maud"].get("place", "")) == "fire" and day_book.named_moves == moves0
+	var stays: bool = str(people["maud"].get("place", "")) == "fire" and (people["maud"].pos as Vector3).distance_to(maud_was) < 0.1
+	# Before the towns' own buildings: Hal at the bottle kiln at dusk, Ione at the graves in the morning
+	var at_mark := {}
+	for pk in [["hal", "kiln", 1], ["ione", "mourners", 0]]:
+		var tk: String = pk[1]
+		var tc := gpos(WPlaces.spos(tk))
+		player.place(tc + Vector3(0, 0.5, 4), 0.0)
+		for t2 in 60:
+			await get_tree().create_timer(0.5).timeout
+			if day_book.settled(tk) and people.has(pk[0]) and not (day_book.spots[tk].marks as Array).is_empty():
+				break
+		clock = weather.dusk() + 0.5 if pk[2] == 1 else 9.0
+		night = pk[2] == 1
+		player.place(tc + Vector3(260, 0.5, 0), 0.0)
+		await get_tree().create_timer(2.0).timeout
+		var e: Dictionary = people.get(pk[0], {})
+		var mk: Array = day_book.spots[tk].marks if day_book.spots.has(tk) else []
+		at_mark[pk[0]] = not e.is_empty() and str(e.get("place", "")) == "mark" and not mk.is_empty() and (e.pos as Vector3).distance_to(mk[0].stand) < float(mk[0].fr) + 3.0
+	print("NAMEDDAY marks hal=%s ione=%s" % [at_mark.get("hal", false), at_mark.get("ione", false)])
 	print("NAMEDDAY maud_fire=%s tobin_pans=%s wren_post=%s body=%s journal=%s tobin_stall=%s wren_gate=%s stays=%s" % [maud_fire, tobin_pans, wren_post, body_moved, journal_ok, tobin_stall, wren_gate, stays])
 	get_tree().quit()

@@ -98,7 +98,7 @@ func _init(world) -> void:
 
 func _town(k: String) -> Dictionary:
 	if not spots.has(k):
-		spots[k] = {"c": Vector3.ZERO, "inns": [], "stalls": [], "smithies": [], "wells": [], "doors": []}
+		spots[k] = {"c": Vector3.ZERO, "inns": [], "stalls": [], "smithies": [], "wells": [], "doors": [], "marks": []}
 	return spots[k]
 
 
@@ -384,6 +384,13 @@ const NAMED_DAYS := {
 	"tobin": [[4.5, "edge", "dig", "out at the pans, digging"], [12.0, "post", "tend", "at his stall"],
 		["dusk", "fire", "talk", "drinking at the fire, talking too much"], [22.0, "post", "tend", "by his stall"]],
 	"wren": [[7.0, "post", "watch", "by the watch-house"], ["dusk", "gate", "watch", "on the wall by the gate"]],
+	# "mark": before the town's own building (WTownMarks): the well-house, the bottle kiln, the graveyard, the chapel
+	"benedek": [[5.5, "post", "tend", "at the vats"], [6.0, "mark", "draw", "measuring the night's draw at the well-house"], [9.0, "post", "tend", "at the vats"],
+		["dusk", "edge", "watch", "walking the derricks with a covered lamp"], [23.0, "post", "tend", "at the vats"]],
+	"hal": [[6.0, "post", "hammer", "at the forge"], ["dusk", "mark", "warm", "feeding the kiln himself, then sitting at its mouth"], [22.0, "post", "hammer", "at the forge"]],
+	"ione": [[5.0, "mark", "pray", "at the graves, walking the rows"], ["dusk", "mark", "pray", "lighting the lamps at the graves"], [22.0, "post", "pray", "at her door"]],
+	"corvin": [[6.0, "post", "watch", "hearing petitions at the hall"], ["dusk", "mark", "pray", "in the chapel, alone, until late"], [1.0, "post", "watch", "at the hall"]],
+	"ash_lena": [[6.0, "post", "watch", "sitting on the empty jetty"], ["dusk", "edge", "watch", "walking the lake bed with a lamp"], [22.0, "post", "watch", "by her house"]],
 }
 const NAMED_HIDE := 35.0   ## no pilgrim this near the spot they leave, or the one they go to, while they move
 
@@ -433,6 +440,16 @@ func named_spot(pid: String, place: String) -> Dictionary:
 		return {}
 	if place == "fire":
 		return WTownsfolk.fire_spot(w, pid, spots[k].c)
+	if place == "mark":
+		if (spots[k].marks as Array).is_empty():
+			return {}
+		var mk: Dictionary = spots[k].marks[0]
+		var mc: Vector3 = mk.stand
+		var c: Vector3 = spots[k].c
+		var out := Vector3(c.x - mc.x, 0, c.z - mc.z)
+		out = out.normalized() if out.length() > 0.5 else Vector3(0, 0, 1)
+		var at := mc + out * (float(mk.get("fr", 5.0)) + 1.2)
+		return {"stand": at, "face": atan2(mc.x - at.x, mc.z - at.z)}
 	return place_spot(k, place, pid)
 
 
