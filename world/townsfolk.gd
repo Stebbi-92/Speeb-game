@@ -166,6 +166,9 @@ func _ready() -> void:
 
 func _exit_tree() -> void:
 	_leave_cell()
+	if _follow_t > 0.0:
+		_follow_t = 0.0
+		following = maxi(0, following - 1)
 
 
 func _leave_cell() -> void:
@@ -510,6 +513,8 @@ func _live(delta: float) -> void:
 		_hawk(delta)
 	if _greet_day != int(w.get("day")) and global_position.distance_to(w.player.global_position) < 5.0 and is_friend():
 		_greet()
+	if _follow(delta):
+		return
 	if book != "" and _day(delta):
 		return
 	if fig.sit > 0.0:
@@ -543,13 +548,125 @@ func _live(delta: float) -> void:
 			_wait = _rng.randf_range(0.6, 1.6)
 			_pick()
 			return
-	var step := (to.normalized() + _push * 1.5).limit_length(1.0) * _speed * delta
+	var step := (to.normalized() + _push * 1.5 + _give_way(to.normalized())).limit_length(1.0) * _speed * delta
 	step = _keep_open(step, to.normalized() * _speed * delta)
 	global_position += step
 	global_position.y = _ground_y(global_position)
 	rotation.y = lerp_angle(rotation.y, atan2(to.x, to.z), minf(1.0, delta * 6.0))
 	fig.stride = move_toward(fig.stride, 1.0, delta * 4.0)
 	fig.walk += delta * _speed * 5.5
+
+
+## Towns remember (WKnown): where the town trusts the pilgrim, its children now and then follow them about for a while
+## by day, and its folk step aside for them in the street.
+const FOLLOW_NEAR := 9.0          ## a child this near a trusted pilgrim may fall in behind them
+const FOLLOW_SECS := Vector2(25.0, 45.0)
+const FOLLOW_BEHIND := 2.4        ## how far behind they keep
+const FOLLOW_LOSE := 16.0         ## a pilgrim who runs on further than this has lost them
+const FOLLOW_MAX := 2             ## children following at once
+const FOLLOW_LINES := ["Can I carry something?", "Where are you going? Can I come?", "I'll keep watch. I'm good at it."]
+const FOLLOW_BYE := ["I have to go in now.", "Mum's calling. Bye!"]
+const GIVE_WAY_R := 3.2           ## a trusted pilgrim coming at them this near, from ahead: they step aside
+static var following := 0         ## children following a pilgrim now (this machine's)
+static var followed := 0          ## (for the checks) times a child fell in behind
+var _follow_t := 0.0              ## seconds left following (0: not)
+var _follow_look := 0.0
+var _followed_day := -1
+var _follow_side := 0.0           ## which side of behind they keep
+
+
+func _is_child() -> bool:
+	return size < 0.9 or book == "child"
+
+
+## A child of a town that trusts the pilgrim, out by day and near them, falls in behind them a while, once a day.
+## True while following (their day waits).
+func _follow(delta: float) -> bool:
+	if _follow_t > 0.0:
+		return _follow_on(delta)
+	if not _is_child() or _hidden or at_work or w.player == null or following >= FOLLOW_MAX:
+		return false
+	_follow_look -= delta
+	if _follow_look > 0.0:
+		return false
+	_follow_look = _rng.randf_range(1.5, 2.5)
+	if _followed_day == int(w.get("day")) or not _out_by_day() or not WKnown.trusted_in(w, town):
+		return false
+	var p: Vector3 = w.player.global_position
+	if global_position.distance_to(p) > FOLLOW_NEAR or w.settlement_at(p) != town or _rng.randf() > 0.5:
+		return false
+	_followed_day = int(w.get("day"))
+	_follow_t = _rng.randf_range(FOLLOW_SECS.x, FOLLOW_SECS.y)
+	_follow_side = -1.0 if _rng.randf() < 0.5 else 1.0
+	following += 1
+	followed += 1
+	_way = []
+	_probe_way = []
+	_goal = {}
+	_say(FOLLOW_LINES[_rng.randi() % FOLLOW_LINES.size()])
+	return true
+
+
+func _out_by_day() -> bool:
+	var c := float(w.get("clock") if w.get("clock") != null else 12.0)
+	return c >= 7.0 and c < 18.0 and not bool(w.get("night"))
+
+
+func _follow_on(delta: float) -> bool:
+	var p: Vector3 = w.player.global_position if w.player != null else global_position
+	_follow_t -= delta
+	var d := Vector2(p.x - global_position.x, p.z - global_position.z)
+	if _follow_t <= 0.0 or d.length() > FOLLOW_LOSE or w.settlement_at(p) != town or not _out_by_day():
+		_stop_following(d.length() <= FOLLOW_LOSE)
+		return false
+	if fig.sit > 0.0:
+		_sit_to(0.0, delta)
+		return true
+	fig.act = ""
+	# Behind them, a little to one side, from wherever the child is now
+	var back := Vector3(global_position.x - p.x, 0, global_position.z - p.z).normalized()
+	if back.length() < 0.1:
+		back = Vector3(0, 0, 1)
+	var side := back.cross(Vector3.UP) * _follow_side * 0.8
+	var tgt := p + back * FOLLOW_BEHIND + side
+	var to := tgt - global_position
+	to.y = 0.0
+	if to.length() < 0.4:
+		fig.stride = move_toward(fig.stride, 0.0, delta * 4.0)
+		rotation.y = lerp_angle(rotation.y, atan2(d.x, d.y), minf(1.0, delta * 5.0))
+		return true
+	var spd := clampf(to.length() * 1.2, _speed, 4.2)   # (they run to keep up)
+	var step := to.normalized() * minf(spd * delta, to.length())
+	step = _keep_open(step, step)
+	global_position += step
+	global_position.y = _ground_y(global_position)
+	rotation.y = lerp_angle(rotation.y, atan2(step.x, step.z), minf(1.0, delta * 6.0))
+	fig.stride = move_toward(fig.stride, 1.0, delta * 4.0)
+	fig.walk += delta * spd * 5.5
+	return true
+
+
+func _stop_following(near: bool) -> void:
+	_follow_t = 0.0
+	following = maxi(0, following - 1)
+	_book_t = 0.0   # (their day, from where they are now)
+	if near and _rng.randf() < 0.6:
+		speak(FOLLOW_BYE[_rng.randi() % FOLLOW_BYE.size()])
+
+
+## A step aside for a trusted pilgrim coming at them in the street: a push to the side away from them, or zero.
+func _give_way(dir: Vector3) -> Vector3:
+	if w.player == null or _is_child() or not WKnown.trusted_in(w, town):
+		return Vector3.ZERO
+	var off: Vector3 = w.player.global_position - global_position
+	off.y = 0.0
+	var d := off.length()
+	if d > GIVE_WAY_R or d < 0.05 or dir.dot(off / d) < 0.4:
+		return Vector3.ZERO
+	var side := dir.cross(Vector3.UP)
+	if side.dot(off) > 0.0:
+		side = -side   # (to the side they are not on)
+	return side * (1.0 - d / GIVE_WAY_R) * 1.4
 
 
 ## Where the feet come down: on a built floor (its slab can stand a metre proud of the land on a slope), or
@@ -938,7 +1055,7 @@ func _walk_way(delta: float) -> void:
 		return
 	if not bool(_probe_way[0]):
 		_push = Vector3.ZERO   # (through a doorway, and within: straight on)
-	var push := _push
+	var push := _push + _give_way(dir)
 	if push.dot(dir) < 0.0:
 		push -= dir * push.dot(dir)   # a step aside from someone, never one back the way they came
 	var step := (dir + push * 1.2).limit_length(1.0) * minf(_speed * delta, to.length())   # (never past the point, at a slow frame)

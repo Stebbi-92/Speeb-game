@@ -3588,7 +3588,7 @@ func open_dialogue(pid: String) -> void:
 	_panel_name = "talk"
 	_open("talk")
 	var pd: Dictionary = WPlaces.PEOPLE[pid]
-	_talk(pd.greet)
+	_talk(WKnown.greet(w, pid, str(pd.greet)))   # (the last thing you did for or against them, the first time after)
 
 
 ## A meeting out in the waste with someone who has no talk window of their own (WLost, the lost found): who
@@ -4389,6 +4389,11 @@ func _draw_people() -> void:
 	side.add_child(_gap(8))
 	side.add_child(_label("What they told you", 16, GOLD))
 	side.add_child(_wrap(WPlaces.words(str(p.get("about", ""))), 17, PALE, 520))
+	var deed := WKnown.page_line(w, _person_sel)
+	if deed != "":
+		side.add_child(_gap(8))
+		side.add_child(_label("What they remember of you", 16, GOLD))
+		side.add_child(_wrap(deed, 17, PALE, 520))
 	if w.get("rep") != null:
 		var k := str(p.at)
 		var st := int(w.rep.get(k, 0))

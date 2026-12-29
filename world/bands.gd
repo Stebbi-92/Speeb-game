@@ -945,6 +945,8 @@ func on_end(id: String, end: String) -> void:
 		if not e.is_empty():
 			if e.has("rep"):
 				w.rep[str(e.rep)] = int(w.rep.get(str(e.rep), 0)) + 1
+			if str(e.get("who", "")) != "" and rows.has(id):
+				WKnown.note(w, str(e.who), "band", str(rows[id].get("name", id)))
 			if not Net.dedicated:
 				w.hud.notify(str(e.note))
 

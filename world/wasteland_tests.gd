@@ -28256,3 +28256,100 @@ func debug_bandsclient() -> void:
 	var paid: bool = inv.count("salt") == salt0 - int(bands._ui_toll) and int(bands._ui_toll) > 0
 	print("BANDSCLIENT told=%s laid=%s dressed=%s hailed=%s paid=%s" % [told, laid, dressed, hailed, paid])
 	get_tree().quit()
+
+
+## Test: towns remember (WKnown). A named person remembers the last thing done for or against them (a tale seen
+## through, a choice between two, a tale let go) and greets you with it once; the People page keeps it. A town
+## that trusts you has its children follow you about by day, and its folk step aside for you; a stranger gets neither.
+func debug_known() -> void:
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	combat_frozen = true
+	dev.god = true
+	# A tale seen through
+	quests._finish({"id": "kt1", "giver": "tobin", "title": "The Gully Wagon", "reward": {}, "at": "cinderwick"})
+	var g1 := WKnown.greet(self, "tobin", "plain")
+	var g2 := WKnown.greet(self, "tobin", "plain")
+	var done_ok: bool = g1.contains("Gully Wagon") and g2 == "plain" and WKnown.page_line(self, "tobin").contains("the Gully Wagon") and WKnown.last(self, "tobin").good
+	# A choice between two: the one who had it, and the one who did not
+	quests.quests["kt2"] = {"id": "kt2", "title": "The Olive Ship", "state": "active", "stage": 0, "chose_0": 1, "steps": [
+		{"t": "choose", "text": "", "item": "", "opts": [{"who": "orla", "ask": ""}, {"who": "hesk_marro", "ask": ""}]}, {"t": "talk", "text": "", "who": "maud"}]}
+	quests.step_done("kt2", 0)
+	var chose_ok: bool = str(WKnown.last(self, "hesk_marro").get("kind", "")) == "chose" and str(WKnown.last(self, "orla").get("kind", "")) == "passed" \
+		and not WKnown.last(self, "orla").good and WKnown.greet(self, "orla", "plain").contains(str(WPlaces.PEOPLE["hesk_marro"].name))
+	# A tale let go
+	quests.quests["kt3"] = {"id": "kt3", "giver": "wren", "title": "The Salt-Pan Caravans", "state": "active", "stage": 0, "steps": [{"t": "talk", "text": "", "who": "maud"}]}
+	quests.on_drop("kt3", "", "The Salt-Pan Caravans")
+	var drop_ok: bool = str(WKnown.last(self, "wren").get("kind", "")) == "dropped" and WKnown.page_line(self, "wren").contains("let the Salt-Pan")
+	# Spoken with: the talk window greets with it, once
+	WKnown.note(self, "maud", "done", "The Bell")
+	ui.open_dialogue("maud")
+	await get_tree().process_frame
+	var talk_ok: bool = flags.has("deedsaid_maud")
+	ui._person_sel = "maud"
+	ui.close_all()
+	print("KNOWN done=%s chose=%s dropped=%s talk=%s" % [done_ok, chose_ok, drop_ok, talk_ok])
+	# The children of a town that trusts you
+	var k := "cinderwick"
+	clock = 10.0
+	night = false
+	rep[k] = WTownRoads.HONOUR_FRIEND + 1
+	var c := gpos(WPlaces.spos(k))
+	player.place(c + Vector3(0, 0.5, 4), 0.0)
+	await get_tree().create_timer(6.0).timeout
+	var kids: Array = get_tree().get_nodes_in_group("townsfolk").filter(func(f): return f.town == k and f._is_child() and not f._hidden)
+	var follows := false
+	var kept_up := false
+	var kid = null
+	for f in kids:
+		f._follow_look = 0.0
+		f._followed_day = -1
+		var at: Vector3 = f.global_position
+		player.place(at + Vector3(2.5, 0.5, 0), 0.0)
+		for t in 40:
+			await get_tree().create_timer(0.25).timeout
+			f._follow_look = 0.0 if f._follow_t <= 0.0 else f._follow_look
+			if f._follow_t > 0.0:
+				break
+		if f._follow_t > 0.0:
+			follows = true
+			kid = f
+			break
+		f._followed_day = day   # (the half-chance went against it each look: the next)
+	if kid != null:
+		# Walk on a few steps: they keep up behind
+		var p0: Vector3 = player.global_position
+		for i in 6:
+			player.place(p0 + Vector3(0, 0.5, 1.2 * (i + 1)), 0.0)
+			await get_tree().create_timer(0.5).timeout
+		await get_tree().create_timer(2.0).timeout
+		kept_up = kid._follow_t > 0.0 and (kid.global_position as Vector3).distance_to(player.global_position) < 5.0
+	var count_ok := WTownsfolk.following <= WTownsfolk.FOLLOW_MAX
+	# A stranger: no child falls in behind
+	rep[k] = 0
+	if kid != null:
+		kid._follow_t = 0.01
+	await get_tree().create_timer(0.5).timeout
+	var strange_follow := false
+	for f in kids:
+		f._followed_day = -1
+		f._follow_look = 0.0
+	player.place((kids[0].global_position as Vector3) + Vector3(2.5, 0.5, 0) if not kids.is_empty() else c, 0.0)
+	await get_tree().create_timer(4.0).timeout
+	for f in kids:
+		strange_follow = strange_follow or f._follow_t > 0.0
+	# Who steps aside: a grown townsperson, the pilgrim two metres ahead of them
+	var grown: Array = get_tree().get_nodes_in_group("townsfolk").filter(func(f): return f.town == k and not f._is_child())
+	var aside_trusted := false
+	var aside_stranger := true
+	if not grown.is_empty():
+		var g = grown[0]
+		var dir := Vector3(0, 0, 1)
+		player.place((g.global_position as Vector3) + Vector3(0.3, 0.5, 2.0), 0.0)
+		await get_tree().process_frame
+		aside_stranger = g._give_way(dir).length() > 0.01
+		rep[k] = WTownRoads.HONOUR_FRIEND
+		var push: Vector3 = g._give_way(dir)
+		aside_trusted = push.length() > 0.01 and push.x < 0.0   # (away from the pilgrim's side)
+	print("KNOWN kids=%d follows=%s kept_up=%s count=%s stranger_follow=%s aside=%s stranger_aside=%s" % [kids.size(), follows, kept_up, count_ok, strange_follow, aside_trusted, aside_stranger])
+	get_tree().quit()
