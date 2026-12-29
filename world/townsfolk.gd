@@ -206,6 +206,8 @@ func _near_spots() -> Array:
 
 
 func _chat() -> void:
+	if is_instance_valid(_ask_ui) and _ask_ui.id == who:
+		return   # (their few words are waiting: interact answers there, and does not stop them again)
 	if _smoke_talk():
 		return
 	if keeps() != "" and w.get("ui") != null and w.ui.has_method("open_shop"):
@@ -217,6 +219,134 @@ func _chat() -> void:
 	fig.talk_t = maxf(secs, 1.5) if _voice.spoken else clampf(line.length() / 15.0, 1.5, 4.0)
 	_wait = 3.0
 	look_at(Vector3(w.player.global_position.x, global_position.y, w.player.global_position.z), Vector3.UP, true)
+	ask(line)
+
+
+# ------------------------------------------------------------------ a few words more (the roadmap's light prompt)
+
+## Stopped, a townsperson waits a moment for a word more: up to three choices in the hail's box low on the screen
+## (WHail; keys 1 to 3, or the d-pad and interact), no panel and nothing stopped. Ask what they are doing (their
+## day book), ask the way to one of the town's named people (theirs), or give them something to eat. What they
+## answer follows the town's standing: a town that does not trust the pilgrim says little.
+const ASK_SECS := 7.0
+static var _ask_ui: WHail
+var _given_day := -1
+
+func ask(said: String) -> void:
+	if on_talk.is_valid() or w.get("hud") == null or w.get("day_book") == null or town == "" or Net.dedicated:
+		return
+	if is_instance_valid(_ask_ui):
+		_ask_ui.queue_free()
+	var ch: Array = [["doing", "What are you doing?", ""]]
+	var pid := ask_about()
+	if pid != "":
+		ch.append(["where:" + pid, "Where's %s?" % str(WPlaces.PEOPLE[pid].name).split(" ")[0], ""])
+	var food: Array = _food_in_pack()
+	var why := ""
+	if food.is_empty():
+		why = "No food in your pack."
+	elif int(w.get("day")) == _given_day:
+		why = "You've given them something today."
+	ch.append(["give", "Give them something to eat.", why])
+	_ask_ui = WHail.new()
+	_ask_ui.on_pick = _answer
+	_ask_ui.setup(null, who, said, _ask_name(), ch, ASK_SECS)
+	w.hud.root.add_child(_ask_ui)
+
+
+## Who they would be asked after: the one of their town a tale now waits on, or else one of its named people
+## in turn by the day (and never one of their own; nor a town with none).
+func ask_about() -> String:
+	var mine: Array = []
+	for pid in WPlaces.PEOPLE:
+		if str(WPlaces.PEOPLE[pid].get("at", "")) == town and w.people.has(pid):
+			mine.append(pid)
+	if mine.is_empty():
+		return ""
+	if w.get("quests") != null:
+		for q in w.quests.active():
+			var st: Dictionary = w.quests.step_of(q)
+			if mine.has(str(st.get("who", ""))):
+				return str(st.who)
+	mine.sort()
+	return mine[posmod(int(w.get("day")) + absi(who.hash()), mine.size())]
+
+
+func _ask_name() -> String:
+	if str(crowd.get("name", "")) != "":
+		return str(crowd.name)
+	return "A child of %s" % WPlaces.place_name(town) if _is_child() else "One of %s" % WPlaces.place_name(town)
+
+
+func _food_in_pack() -> Array:
+	var out: Array = []
+	if w.get("inv") == null:
+		return out
+	for sl in w.inv.slots:
+		if sl != null and str(Items.DB.get(sl.id, {}).get("kind", "")) == "food" and not out.has(sl.id):
+			out.append(str(sl.id))
+	return out
+
+
+## Where they are, as they would say it (by the place their day book has them at), and what at.
+const PLACE_SAY := {"work": "At my work.", "well": "At the well.", "fire": "By the fire.", "inn": "In the inn.",
+	"yard": "Out in the inn yard.", "stall": "At the stalls.", "home": "Going home.", "edge": "Out past the wall.",
+	"gate": "Minding the gate.", "craft": "At the pans and the vats.", "about": "Just walking.", "graves": "At the graves.",
+	"muster": "To the gate!"}
+const ACT_SAY := {"draw": "Drawing water.", "dig": "Digging.", "carry": "Carrying.", "sweep": "Sweeping.", "scrub": "Washing.",
+	"hammer": "Smithing.", "stir": "Cooking.", "serve": "Serving.", "tend": "Minding things.", "browse": "Seeing what's for sale.",
+	"drink": "Having a drink.", "warm": "Getting warm.", "watch": "Keeping watch.", "pray": "Praying.", "sit": "Resting.",
+	"talk": "Talking."}
+## A town that does not trust the pilgrim (its standing below nothing) answers short.
+const CURT := ["Busy. Move along.", "Why do you want to know?", "Ask someone else."]
+
+func _answer(key: String) -> String:
+	if not is_instance_valid(self) or key == "silent":
+		return ""
+	var cold := int(w.rep.get(town, 0)) < 0 if w.get("rep") != null else false
+	var said := ""
+	if key == "doing":
+		said = CURT[_rng.randi() % CURT.size()] if cold else answer_doing()
+	elif key.begins_with("where:"):
+		said = CURT[_rng.randi() % CURT.size()] if cold else answer_where(key.substr(6))
+	elif key == "give":
+		said = _give()
+	if said != "":
+		_say(said)
+	return said
+
+
+## "What are you doing?": their place and act now, by their day book (and so the same on every machine).
+func answer_doing() -> String:
+	var t := str(PLACE_SAY.get(place, "Just walking."))
+	var a := str(ACT_SAY.get(_act, ""))
+	if a != "" and not (place == "gate" and _act == "watch"):
+		t += " " + a
+	return t
+
+
+## "Where's Maud?": where the day book has them now, as the journal says it (WDayBook.NAMED_DAYS), or at their
+## usual place for one without a day of their own.
+func answer_where(pid: String) -> String:
+	if not WPlaces.PEOPLE.has(pid):
+		return ""
+	var nm := str(WPlaces.PEOPLE[pid].name).split(" ")[0]
+	var nb: Array = w.day_book.named_block(pid, float(w.clock))
+	if nb.is_empty():
+		return "%s? At the usual place." % nm
+	var ph := str(nb[2])
+	return "%s? %s." % [nm, ph.substr(0, 1).to_upper() + ph.substr(1)]
+
+
+## Given something to eat (once a day): they take it, and remember (a friend in this town, as for a smoke given).
+func _give() -> String:
+	var food := _food_in_pack()
+	if food.is_empty() or int(w.get("day")) == _given_day:
+		return ""
+	w.inv.take(food[0], 1)
+	_given_day = int(w.get("day"))
+	w.shared("_w_flag", [friend_flag()])
+	return ["Thank you. I won't forget it.", "For me? Thank you.", "That's kind. Truly."][_rng.randi() % 3]
 
 
 ## What they would say now: their own words, their voice's recorded ones for the hour, or the town's talk.

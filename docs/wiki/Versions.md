@@ -2,6 +2,10 @@
 
 Brelm is in alpha. Each version is on the [Releases page](https://github.com/Stebbi-92/Speeb-game/releases).
 
+## Next version
+
+- **Foes give up a chase:** a foe of the waste that follows you while you keep out of its reach for about 25 seconds, or that you draw 80 m from its own place, turns round and walks back there, striking at nothing, and goes back to its own business; it takes no notice of you by sight for a few seconds once home. Strike it on its way and it turns on you again. A foe cut off from you (out of every pilgrim's sight for ten seconds) gives up the same way instead of being set down again 25 paces off, and one prowling a town's edge walks home instead of vanishing into the waste. A foe that loses you and searches in vain goes back to its place, not wherever the search ended. Raiders, a beacon's attackers, a bowl's warden, a trial's foes and the great ones never give up.
+
 ## 0.51.0 (the turning year)
 
 - **Cooking by hand:** food at a base is cooked, not made. A cooking screen opens: keep the fire in its band (W and S), put it on, stir the pot or turn the meat (E), take it off (Space) and season it. The dish comes out Burnt, Rough, Plain, Good or Fine, and the grade scales its healing, its meal and how long the meal lasts (Fine: 40% more for 30% longer). Left to cook itself, a lot comes out Rough. Two new kitchens: the **Grill** (second fire; 6 stone, 2 bar iron, 2 scrap), the only place a roast reaches Fine, with **Ash Skewers**; and the **Bake Oven** (third fire; 14 stone, 4 deadwood, 1 bar iron), slow to heat, with **Hearth Bread** and **Oven Roast**. **Tuber Hash** fries in any pan. The cooking station stews to Fine but roasts only to Good and bakes only to Plain; the stove stews and fries to Fine. A better cooking of a meal you have eaten takes its place, and a Fine meal laid on the Long Table is Fine for all. Food from older saves, shops and towns is Plain.
