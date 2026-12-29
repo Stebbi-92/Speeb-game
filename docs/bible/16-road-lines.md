@@ -511,6 +511,15 @@ The travelling band of the road ledger (band 25). These lines are in the game, w
 - Ramiro: “Where a fire is lit again, someone should play.”
 - Luz: “Grandfather says no song twice. I hum them anyway.”
 
+**At the fire, before the evening** (one of them, once an evening, to a pilgrim who comes up while they wait)
+
+- Ramiro: “Water first. Then a song. Then talk.”
+- Benito: “Supper first. Then the song.”
+- Luz: “He has not made it yet. He is listening to the town.”
+- Paloma: “Sit. We play when it is dark.”
+- Chayo: “My lips need an hour. Come back after dusk.”
+- Jacinto: “He hums. We guess. Tonight we find out.”
+
 **A song heard through, by the fire:** “The last note goes up with the smoke. The night feels further off.”
 
 **Song names.** Drawn by the seed. Some are the band’s own: Salt and Sweetwater, The Kept Fire, Cold Water, Warm Fire, The Long Road at Night, Little Dove of the Canyon, The Last Spring, A Lamp in the Window, The Red Mesa, Dust on the Strings, The Water-Runner, Nine Fires, The Sun Clock Turns, Shade at Noon, The Mule Who Would Not Drink, A Bell Without a Caravan, The White Cat Watches, Shared Water, Bread Before Talk, The Road Gives Back, Two Guitars and a Grave, The Moon Over the Cistern, Blue Scarf, One More Before the Dark, The Fire That Waited. Some take the town (“[Town] Under the Lamps”, “The Water at [Town]”, “Night Falls on [Town]”, “For the Hearth of [Town]”, “[Town] Kept Its Fire”) or the next town (“The Road to [Town]”). Some take one of the town’s named people (“The Ballad of [Name]”, “[Name] at the Fire”, “A Song for [Name]”, “[Name] Does Not Dance”, and for a waltz “[Name]’s Waltz”).

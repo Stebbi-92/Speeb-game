@@ -20,6 +20,16 @@ const HEAR := 140.0         ## the song is heard within this (it fades with dist
 const LISTEN := 28.0        ## near enough the fire to have heard a song through
 const CALM := 90.0          ## seconds of steady nerves for a song heard through
 const START := "hesk"       ## where they came in, with Orla's caravan from the Far Shores
+const TUNE_H := 0.3         ## hours before the first song they get up from the fire, take their places and tune
+const RETUNE := 4.0         ## seconds after a song's end they check the tuning for the next (when there is time)
+const CAMP_R := 5.4         ## paces from the fire's middle they sit, waiting for the evening
+const CLAP_NEAR := 26.0     ## townsfolk this near the fire clap when a song ends
+const STEP := 1.3           ## paces a second, getting up and going to their places
+## How each waits at the fire before the evening (by MEMBERS), sat or stood at an act (WDayBook.ACTS): Chayo with a
+## cup, Benito warming his hands, the rest sat down, their instruments beside them.
+const CAMP := ["drink", "sit", "sit", "sit", "sit", "warm"]
+## Where each sits or stands round the fire, waiting: [angle off the gate side (radians), paces further out].
+const CAMP_AT := [[-1.25, 0.6], [-0.75, -0.3], [-0.2, 0.0], [0.35, -0.2], [0.85, 0.2], [1.35, 0.9]]
 
 ## The six, from left to right as they stand: [id, name, what they play, look overrides]
 const MEMBERS := [
@@ -54,6 +64,15 @@ const ROAD := [
 	["Luz", "Grandfather says no song twice. I hum them anyway."],
 ]
 const HEARD := "The last note goes up with the smoke. The night feels further off."
+## What one of them says to a pilgrim who comes to the fire while they wait for the evening (once an evening).
+const CAMP_LINES := [
+	["Ramiro", "Water first. Then a song. Then talk."],
+	["Benito", "Supper first. Then the song."],
+	["Luz", "He has not made it yet. He is listening to the town."],
+	["Paloma", "Sit. We play when it is dark."],
+	["Chayo", "My lips need an hour. Come back after dusk."],
+	["Jacinto", "He hums. We guess. Tonight we find out."],
+]
 
 var w
 var _route: Array = []        ## the town each day's evening is played at, from day 0
@@ -71,6 +90,11 @@ var _told := ""               ## the song last told of
 var _near_s := 0.0            ## seconds the pilgrim has stood by the fire through the song playing
 var _road_said := -1          ## the day they last spoke to a pilgrim on the road
 var _resync := 0.0
+var _camp_said := -1          ## the day they last spoke to a pilgrim at the fire, waiting
+var _clapped := ""            ## the song last clapped
+var _clap_audio: AudioStreamPlayer3D
+var _claps_asked := false
+var clappers := 0             ## (for the checks) townsfolk who clapped the last song
 
 
 func _init(world) -> void:
@@ -178,6 +202,49 @@ func now() -> Dictionary:
 	return {"doing": "playing", "town": town, "song": i, "into": into}
 
 
+## What the six are about, from now(): {mode: "walk" | "camp" | "tune" | "rest" | "bow" | "play" | "", t (seconds
+## into the song, the tuning or the bow), tune ([day, i] of the song being tuned for)}. Camp: sat about the fire
+## before the evening (or before they leave in the morning). Tune: up in their places, tuning for the next song.
+## Rest: in their places, instruments ready, talking among themselves.
+func phase(n: Dictionary) -> Dictionary:
+	var day := int(w.day)
+	match str(n.doing):
+		"walking":
+			return {"mode": "walk"}
+		"playing":
+			return {"mode": "play", "t": float(n.into)}
+		"between":
+			var i := int(n.song)
+			var s := song(day, i)
+			var since: float = (w.clock - play_start() - i * SLOT) / 24.0 * w.DAY_SECONDS - float(s.length)
+			if since < 3.0:
+				return {"mode": "bow", "t": since}
+			if i + 1 < songs_tonight() and since >= RETUNE:
+				var tn := tune(day, i + 1)
+				var left: float = SLOT / 24.0 * w.DAY_SECONDS - float(s.length) - RETUNE   # from the check to the next song
+				if float(tn.length) < left - 1.0 and since - RETUNE < float(tn.length):
+					return {"mode": "tune", "t": since - RETUNE, "tune": [day, i + 1]}
+			return {"mode": "rest"}
+		"waiting":
+			if n.town == town_on(day) and w.clock >= play_start() - TUNE_H:
+				var t: float = (w.clock - (play_start() - TUNE_H)) / 24.0 * w.DAY_SECONDS
+				if t < float(tune(day, 0).length):
+					return {"mode": "tune", "t": t, "tune": [day, 0]}
+				return {"mode": "rest"}
+			return {"mode": "camp"}
+	return {"mode": ""}
+
+
+## Where one sits or stands round a town's fire, waiting for the evening.
+func camp_at(k: String, i: int) -> Vector3:
+	var c := fire_at(k)
+	var a := _side(k).angle() + float(CAMP_AT[i][0])
+	var r := CAMP_R + float(CAMP_AT[i][1])
+	var p := Vector3(c.x + cos(a) * r, 0.0, c.z + sin(a) * r)
+	p.y = w.terrain.height_at(p.x, p.z)
+	return p
+
+
 func on_road(pts: PackedVector2Array, along: float) -> Vector3:
 	var left := along
 	for i in pts.size() - 1:
@@ -241,7 +308,27 @@ func song(day: int, i: int) -> Dictionary:
 
 ## The song's sound, or null while it is still being played into one (asked for on a worker thread).
 func sound(day: int, i: int) -> AudioStream:
-	var key := "%d:%d" % [day, i]
+	return _sound_for("%d:%d" % [day, i], func(): return song(day, i))
+
+
+## The tuning before a song (WBandSong.tuning): the long one before the evening's first, a quick one between.
+func tune(day: int, i: int) -> Dictionary:
+	var key := "t%d:%d" % [day, i]
+	if _songs.has(key):
+		return _songs[key]
+	var s := song(day, i)
+	var t := WBandSong.tuning(hash("tune:%d:%d:%d" % [w.world_seed, day, i]), int(s.key), bool(s.minor), i == 0)
+	_songs[key] = t
+	if _songs.size() > 12:
+		_songs.erase(_songs.keys()[0])
+	return t
+
+
+func tune_sound(day: int, i: int) -> AudioStream:
+	return _sound_for("t%d:%d" % [day, i], func(): return tune(day, i))
+
+
+func _sound_for(key: String, make: Callable) -> AudioStream:
 	if _sounds.has(key):
 		return _sounds[key]
 	_lock.lock()
@@ -252,13 +339,13 @@ func sound(day: int, i: int) -> AudioStream:
 	if got != null:
 		_sounds[key] = got
 		_jobs.erase(key)
-		if _sounds.size() > 3:
+		if _sounds.size() > 5:
 			for k in _sounds.keys():
-				if k != key and _sounds.size() > 3:
+				if k != key and _sounds.size() > 5:
 					_sounds.erase(k)
 		return got
 	if not _jobs.has(key):
-		var s := song(day, i)
+		var s: Dictionary = make.call()
 		_jobs[key] = WorkerThreadPool.add_task(_render.bind(key, s), false, "a mariachi song")
 	return null
 
@@ -297,26 +384,56 @@ func local_tick(delta: float) -> void:
 		r.seed = hash("road:%d:%d" % [w.world_seed, w.day])
 		var ln: Array = ROAD[r.randi() % ROAD.size()]
 		w.hud.notify("%s: “%s”" % [ln[0], ln[1]])
+	# And a word at the fire, once an evening, to one who comes up while they wait for it
+	if doing == "waiting" and n.town == town_on(int(w.day)) and _camp_said != int(w.day) and centre.distance_to(me) < 11.0:
+		_camp_said = int(w.day)
+		var r2 := RandomNumberGenerator.new()
+		r2.seed = hash("camp:%d:%d" % [w.world_seed, w.day])
+		var ln2: Array = CAMP_LINES[r2.randi() % CAMP_LINES.size()]
+		w.hud.notify("%s: “%s”" % [ln2[0], ln2[1]])
 
 
 func _music(n: Dictionary, delta: float, me: Vector3) -> void:
-	var playing: bool = n.doing == "playing"
-	var fire := fire_at(n.town) if playing else Vector3.ZERO
-	var near := playing and fire.distance_to(me) < HEAR + 60.0
-	# Ready the next song before it is wanted: from the evening's waiting, or the one after the one playing
 	var day := int(w.day)
-	if n.doing in ["waiting", "between", "playing"] and n.has("town") and n.town == town_on(day) and fire_at(n.town).distance_to(me) < HEAR + 160.0:
+	var at_fire: bool = n.doing in ["waiting", "between", "playing"] and n.has("town")
+	var fire := fire_at(n.town) if at_fire else Vector3.ZERO
+	var near := at_fire and fire.distance_to(me) < HEAR + 60.0
+	var ph := phase(n) if at_fire else {"mode": ""}
+	# Ready the next song (and its tuning) before it is wanted: from the evening's waiting, or the one after the one
+	# playing; and the clapping, while one plays
+	if at_fire and n.town == town_on(day) and fire.distance_to(me) < HEAR + 160.0:
 		var nxt := int(n.get("song", -1)) + (1 if n.doing != "waiting" else 0)
 		if n.doing == "waiting":
 			nxt = 0
 		if nxt < songs_tonight():
+			if n.doing == "waiting" or ph.mode != "play":
+				tune_sound(day, nxt)
 			sound(day, nxt)
-	if not near:
+		if n.doing == "playing" and not _claps_asked:
+			_claps_asked = true
+			WorkerThreadPool.add_task(_warm_claps, false, "the clapping")
+	# The song done: the town's folk by the fire clap, as the band bows
+	if n.doing == "between" and ph.mode == "bow" and near:
+		var ck := "%d:%d" % [day, int(n.song)]
+		if _clapped != ck:
+			_clapped = ck
+			_applaud(fire)
+	var playing: bool = n.doing == "playing" and near
+	var tuning: bool = ph.mode == "tune" and near
+	if not playing and not tuning:
 		_stop()
 		return
-	var i: int = n.song
-	var key := "%d:%d" % [day, i]
-	var snd := sound(day, i)
+	var key: String
+	var snd: AudioStream
+	var into: float
+	if playing:
+		key = "%d:%d" % [day, int(n.song)]
+		snd = sound(day, int(n.song))
+		into = float(n.into)
+	else:
+		key = "t%d:%d" % [int(ph.tune[0]), int(ph.tune[1])]
+		snd = tune_sound(int(ph.tune[0]), int(ph.tune[1]))
+		into = float(ph.t)
 	if snd == null:
 		return
 	if _audio == null or not is_instance_valid(_audio):
@@ -325,37 +442,69 @@ func _music(n: Dictionary, delta: float, me: Vector3) -> void:
 		_audio.unit_size = 14.0
 		_audio.max_distance = HEAR
 		_audio.attenuation_model = AudioStreamPlayer3D.ATTENUATION_INVERSE_DISTANCE
-		_audio.volume_db = 2.0
 		w.add_child(_audio)
+	_audio.volume_db = 2.0 if playing else -5.0   # (tuning is quieter than playing)
 	_audio.global_position = fire + Vector3(0, 1.6, 0)
-	var into: float = n.into
 	if _playing != key:
 		_playing = key
-		_near_s = 0.0
 		_audio.stream = snd
 		_audio.play(into)
-		var s := song(day, i)
-		if _told != key and fire.distance_to(me) < 70.0:
-			_told = key
-			var r := RandomNumberGenerator.new()
-			r.seed = hash("intro:%d:%s" % [w.world_seed, key])
-			if into < 6.0:
-				w.hud.notify("Ramiro: “%s”" % INTROS[r.randi() % INTROS.size()])
-			w.hud.notify("The Sweetwater Mariachi play “%s”, a %s." % [s.title, s.kind])
+		if playing:
+			_near_s = 0.0
+			var s := song(day, int(n.song))
+			if _told != key and fire.distance_to(me) < 70.0:
+				_told = key
+				var r := RandomNumberGenerator.new()
+				r.seed = hash("intro:%d:%s" % [w.world_seed, key])
+				if into < 6.0:
+					w.hud.notify("Ramiro: “%s”" % INTROS[r.randi() % INTROS.size()])
+				w.hud.notify("The Sweetwater Mariachi play “%s”, a %s." % [s.title, s.kind])
 	else:
 		_resync -= delta
 		if _resync <= 0.0:
 			_resync = 1.0
 			if not _audio.playing or absf(_audio.get_playback_position() - into) > 0.6:
 				_audio.play(into)
+	if not playing:
+		return
 	if fire.distance_to(me) < LISTEN:
 		_near_s += delta
-	var s2 := song(day, i)
+	var s2 := song(day, int(n.song))
 	if float(s2.length) - into < 0.6 and _near_s >= float(s2.length) * 0.8:
 		_near_s = -9999.0   # (once a song)
 		w.dread.level = 0.0
 		w.player.calm_for(CALM)
 		w.hud.notify(HEARD)
+
+
+static func _warm_claps() -> void:
+	for c in [1, 3, 8]:
+		WBandSong.applause(c)
+
+
+## The song done: the townsfolk near the fire clap (WTownsfolk.clap), and their clapping is heard from the fire.
+func _applaud(fire: Vector3) -> void:
+	var n := 0
+	for f in w.get_tree().get_nodes_in_group("townsfolk"):
+		var tf := f as WTownsfolk
+		if tf == null or not is_instance_valid(tf) or tf.global_position.distance_to(fire) > CLAP_NEAR:
+			continue
+		if tf.clap(randf_range(0.05, 0.6), randf_range(2.2, 3.6)):
+			n += 1
+	clappers = n
+	if n == 0:
+		return
+	var snd := WBandSong.applause(1 if n == 1 else (3 if n <= 4 else 8))
+	if _clap_audio == null or not is_instance_valid(_clap_audio):
+		_clap_audio = AudioStreamPlayer3D.new()
+		_clap_audio.bus = "World"
+		_clap_audio.unit_size = 10.0
+		_clap_audio.max_distance = HEAR
+		w.add_child(_clap_audio)
+	_clap_audio.global_position = fire + Vector3(0, 1.3, 0)
+	_clap_audio.volume_db = -4.0 + minf(6.0, float(n) * 0.6)
+	_clap_audio.stream = snd
+	_clap_audio.play()
 
 
 func _stop() -> void:
@@ -396,60 +545,97 @@ func _clear() -> void:
 func _draw(n: Dictionary, delta: float) -> void:
 	if not is_instance_valid(_node):
 		_make()
-	var doing: String = n.doing
 	var day := int(w.day)
 	var wall := Time.get_ticks_msec() / 1000.0
-	var mode := "rest"
-	var t := 0.0
+	var ph := phase(n)
+	var mode: String = ph.mode
+	var t := float(ph.get("t", 0.0))
 	var tl := {}
 	var beat := 0.5
-	match doing:
-		"walking":
-			mode = "walk"
-		"playing":
-			mode = "play"
-			t = float(n.into)
+	match mode:
+		"play":
 			var s := song(day, int(n.song))
-			tl = _timeline(day, int(n.song), s)
+			tl = _timeline("%d:%d" % [day, int(n.song)], s)
 			beat = float(s.step) * (3.0 if s.style == "son" else 2.0)
-		"between":
-			var s2 := song(day, int(n.song))
-			var since: float = (w.clock - play_start() - int(n.song) * SLOT) / 24.0 * w.DAY_SECONDS - float(s2.length)
-			if since < 3.0:
-				mode = "bow"
-				t = since
+		"tune":
+			var tk := "t%d:%d" % [int(ph.tune[0]), int(ph.tune[1])]
+			tl = _timeline(tk, tune(int(ph.tune[0]), int(ph.tune[1])))
+			beat = 0.7
+	var camp := mode == "camp"
+	# Waiting, they talk among themselves: one at a time (now and then nobody), the others turned to listen
+	var talker := -1
+	if camp or mode == "rest":
+		talker = posmod(hash(int(floor(wall / 4.2)) * 7 + day), _figs.size() + 2)
+		if talker >= _figs.size():
+			talker = -1
 	for i in _figs.size():
 		var f: Dictionary = _figs[i]
 		var fig: Figure = f.fig
-		var p: Vector3
-		var yaw: float
-		var walking := doing == "walking"
-		if walking:
+		if mode == "walk":
+			fig.sit = 0.0
+			fig.act = ""
 			var along: float = maxf(0.0, float(n.along) - i * 2.4)
-			p = on_road(n.road.pts, along)
+			var p := on_road(n.road.pts, along)
 			var ahead := on_road(n.road.pts, along + 2.0)
 			var to := ahead - p
-			yaw = atan2(to.x, to.z) if Vector2(to.x, to.z).length() > 0.05 else float(f.yaw)
+			var yaw: float = atan2(to.x, to.z) if Vector2(to.x, to.z).length() > 0.05 else float(f.yaw)
 			p += Vector3(cos(yaw), 0, -sin(yaw)) * (0.5 if i % 2 == 0 else -0.5)
 			p.y = w.terrain.height_at(p.x, p.z)
+			var moved := fig.global_position.distance_to(p) if fig.is_inside_tree() else 0.0
+			fig.global_position = p
+			f.at = p
+			f.yaw = yaw
+			fig.stride = move_toward(fig.stride, 1.0 if moved > 0.0005 else 0.0, delta * 4.0)
+			fig.walk += minf(moved, 1.0) * 5.5
+			WBandLook.pose(f, "walk", t, tl, beat, delta, wall)
+			continue
+		# At the fire: to their place (sat about it, waiting, or stood in the arc), getting up first to go
+		var want := camp_at(n.town, i) if camp else stand_at(n.town, i)
+		var c := fire_at(n.town)
+		var sits: bool = camp and CAMP[i] == "sit"
+		var at: Vector3 = f.get("at", want)
+		if at.distance_to(want) > 30.0:
+			at = want   # (come into sight already there)
+		var going := Vector2(want.x - at.x, want.z - at.z).length() > 0.08
+		var face := atan2(c.x - at.x, c.z - at.z)
+		if going and fig.sit > 0.0:
+			fig.sit = move_toward(fig.sit, 0.0, delta * 1.5)
+		elif going:
+			var mv := Vector3(want.x - at.x, 0, want.z - at.z).limit_length(STEP * delta)
+			at += mv
+			at.y = w.terrain.height_at(at.x, at.z)
+			face = atan2(mv.x, mv.z)
+			fig.walk += mv.length() * 5.5
 		else:
-			p = stand_at(n.town, i)
-			var c := fire_at(n.town)
-			yaw = atan2(c.x - p.x, c.z - p.z)
-		var moved := fig.global_position.distance_to(p) if fig.is_inside_tree() else 0.0
-		fig.global_position = p
-		f.yaw = yaw
-		fig.stride = move_toward(fig.stride, 1.0 if walking and moved > 0.0005 else 0.0, delta * 4.0)
-		fig.walk += minf(moved, 1.0) * 5.5
-		WBandLook.pose(f, mode, t, tl, beat, delta, wall)
+			at = want
+			fig.sit = move_toward(fig.sit, 1.0 if sits else 0.0, delta * 1.5)
+		f.at = at
+		f.yaw = lerp_angle(float(f.yaw), face, minf(1.0, delta * 5.0)) if fig.is_inside_tree() else face
+		fig.stride = move_toward(fig.stride, 1.0 if going and fig.sit <= 0.0 else 0.0, delta * 4.0)
+		fig.global_position = at - Vector3(0, Figure.SIT_DROP * smoothstep(0.0, 1.0, fig.sit), 0)
+		if camp or going:
+			fig.act = CAMP[i] if camp and not going and not sits else ""
+			WBandLook.camp(f, fig.sit > 0.3)
+		else:
+			fig.act = ""
+			WBandLook.pose(f, "play" if mode == "tune" else mode, t, tl, beat, delta, wall)
+		# Talking, or turned to whoever talks
+		var head: Node3D = fig.head_node
+		var turn := 0.0
+		if talker == i:
+			fig.talk_t = maxf(fig.talk_t, 0.2)
+		elif talker >= 0 and head:
+			var to2: Vector3 = (_figs[talker].at if _figs[talker].has("at") else at) - at
+			turn = clampf(wrapf(atan2(to2.x, to2.z) - fig.rotation.y, -PI, PI), -1.0, 1.0)
+		if head:
+			head.rotation.y = lerp_angle(head.rotation.y, turn, minf(1.0, delta * 3.0))
 
 
 var _tl_key := ""
 var _tl := {}
 
 
-func _timeline(day: int, i: int, s: Dictionary) -> Dictionary:
-	var key := "%d:%d" % [day, i]
+func _timeline(key: String, s: Dictionary) -> Dictionary:
 	if key != _tl_key:
 		_tl_key = key
 		_tl = WBandLook.timeline(s)
