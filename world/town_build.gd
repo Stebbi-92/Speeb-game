@@ -79,6 +79,8 @@ func _build_settlement(k: String) -> void:
 	fire.position = c + Vector3(0, 0.2, 0)
 	w.add_child(fire)
 	w.settle_nodes[k] = {"center": c, "fire": fire, "light": fl}
+	if WCalendar.MARKETS.has(k):
+		_market_visitors(k, c, r, rr)
 	_smoke(c + Vector3(0, 1.0, 0), true)   # (the hearth burns all day: the town's mark across the waste)
 	var lbl := w.label3d(s.name, c + Vector3(0, 6.5, 0), 1.2, Color(0.95, 0.85, 0.65), 0.0, true)
 	lbl.visibility_range_end = 70.0
@@ -818,6 +820,70 @@ static func lamp_state(h: float, dusk: float, bed: float, wake: float) -> int:
 	return 2 if h >= wake else 0
 
 
+## Market day's visitors (WCalendar.MARKETS; bible: the Calendar, section 6, "Plus outsiders and carts"): a carter's
+## cart drawn up just inside the south gate, beside the gate road and clear of it, and an outsider's trestle of
+## wares before it with its keeper behind, from another town. Built with the town, there only on its market day.
+const VISITOR_FROM := {"cinderwick": "lanternwell", "saltreach": "cinderwick", "lanternwell": "cinderwick", "kiln": "hesk", "emberhollow": "kiln"}
+const VISITOR_HOURS := Vector2(7.0, 15.0)
+var visitors := {}   ## k -> [the node, its body]
+
+func _market_visitors(k: String, c: Vector3, r: float, rr: RandomNumberGenerator) -> void:
+	var n := Node3D.new()
+	n.name = "MarketVisitors"
+	var at := c + Vector3(-5.2, 0, r - 8.0)
+	at.y = w.terrain.height_at(at.x, at.z)
+	n.position = at
+	n.rotation.y = PI * 0.5   # (its +Z toward the gate road)
+	w.add_child(n)
+	var body := StaticBody3D.new()
+	n.add_child(body)
+	var shapes := [[Vector3(1.0, 1.2, 2.4), Vector3(0, 0.6, 0.3)], [Vector3(3.4, 1.3, 1.8), Vector3(0, 0.65, -1.9)]]
+	for sh in shapes:
+		var cs := CollisionShape3D.new()
+		var bx := BoxShape3D.new()
+		bx.size = sh[0]
+		cs.shape = bx
+		cs.position = sh[1]
+		body.add_child(cs)
+	var put := func(mi: Node3D, pos: Vector3, rot := Vector3.ZERO) -> void:
+		mi.reparent(n, false)
+		mi.position = pos
+		mi.rotation = rot
+	# The trestle: a board on two trestles, the visitor's wares on it
+	put.call(w.box(Vector3.ZERO, Vector3(2.4, 0.08, 0.9), w._m.wood, false), Vector3(0, 0.86, 0.3))
+	for tx in [-1.0, 1.0]:
+		put.call(w.box(Vector3.ZERO, Vector3(0.08, 0.84, 0.7), w._m.darkwood, false), Vector3(tx, 0.42, 0.3))
+	WDress.wares(n, k, Vector3(0, 0.9, 0.3), rr)
+	# The cart behind it: its bed, two wheels, the shafts down on the ground, a load under a cloth
+	put.call(w.box(Vector3.ZERO, Vector3(3.2, 0.5, 1.6), w._m.darkwood, false), Vector3(0, 0.85, -1.9))
+	for wz in [-0.86, 0.86]:
+		put.call(w.cyl(Vector3.ZERO, 0.6, 0.12, w._m.wood, false, -1.0, 12), Vector3(0.3, 0.6, -1.9 + wz), Vector3(PI * 0.5, 0, 0))
+	for sz in [-0.45, 0.45]:
+		put.call(w.box(Vector3.ZERO, Vector3(2.2, 0.08, 0.08), w._m.wood, false), Vector3(2.5, 0.45, -1.9 + sz), Vector3(0, 0, -0.32))
+	put.call(w.box(Vector3.ZERO, Vector3(2.6, 0.55, 1.3), w._m.cloth, false), Vector3(-0.1, 1.35, -1.9), Vector3(0, 0, 0.04))
+	# Its keeper, from the town the cart came from, behind the trestle
+	var who := Figure.new().setup(Figure.townsman(("visitor:" + k).hash(), str(VISITOR_FROM.get(k, ""))))
+	n.add_child(who)
+	who.position = Vector3(0.2, 0, -0.45)
+	who.act = "tend"
+	visitors[k] = [n, body]
+	_visitors_show(k, false)
+
+
+func _visitors_show(k: String, on: bool) -> void:
+	var v: Array = visitors.get(k, [])
+	if v.is_empty() or not is_instance_valid(v[0]):
+		return
+	(v[0] as Node3D).visible = on
+	(v[1] as StaticBody3D).collision_layer = 1 if on else 0
+
+
+## Whether market day's visitors are in town k now.
+func visitors_in(k: String) -> bool:
+	var h := float(w.clock)
+	return WCalendar.market_day(w, k) and h >= VISITOR_HOURS.x and h < VISITOR_HOURS.y
+
+
 var _hearths_out := {}   ## the towns whose hearth is out for the Blink, now
 
 ## The Blink (WCalendar.blink_out): a lamp is out from dusk until the light, lit again at the hearth, reaches it.
@@ -851,6 +917,10 @@ func lights_tick() -> void:
 			if pn != null and is_instance_valid(pn):
 				(pn as MeshInstance3D).material_override = _glass_lit if st == 2 else _glass_dark
 		i += 1
+	for k in visitors:
+		var on := visitors_in(str(k))
+		if is_instance_valid(visitors[k][0]) and (visitors[k][0] as Node3D).visible != on:
+			_visitors_show(str(k), on)
 	# The Blink: the hearth out for a breath at dusk, then lit again from the coal (and the lamps from it, above)
 	if WCalendar.blink(w) or not _hearths_out.is_empty():
 		for k in w.settle_nodes:
