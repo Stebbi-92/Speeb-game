@@ -16,12 +16,17 @@ signal died
 ## The danger a form first walks at: the weak are met near home, the worst only far out.
 ## A land sends only the forms its danger allows, so new kinds come in one step at a time.
 const FORM_TIER := {
-	"box_cat": 1, "rusher": 1, "spitter": 1, "swarm": 1, "spider": 1, "howler": 1, "mite": 1, "saltbone": 1, "hollow": 1, "bloater": 1,
-	"idol": 2, "lurker": 2, "vigil": 2, "drowned": 2, "wisp": 2, "saltrifle": 2, "unlit_gun": 2, "unlit_blade": 2, "unlit_flame": 2,
-	"deacon": 3, "brute": 3, "warden": 3, "unlit_mark": 3, "unseen": 2, "elite": 3, "saucer": 2,
+	# (0.52) The six commons rise in every land from the first night. Everything else has a home land or isle of
+	# its own and comes in one danger at a time there, so the bestiary fills with the road (forms_at, debug_foecurve).
+	"box_cat": 1, "rusher": 1, "spitter": 1, "swarm": 1, "spider": 1, "howler": 1, "mite": 1, "hollow": 1,
+	"saltbone": 2, "bloater": 2, "idol": 2, "lurker": 2, "drowned": 2, "wisp": 2, "saltrifle": 2, "unlit_gun": 2, "unlit_blade": 2, "unlit_flame": 2,
+	"vigil": 3, "deacon": 3, "brute": 3, "warden": 3, "unlit_mark": 3, "unseen": 2, "elite": 3, "saucer": 2,
 	"colossus": 4, "knight": 4, "unlit_brute": 3,
-	"cinder_hound": 1, "rust_stalker": 2, "bog_crawler": 2, "rime_bones": 3, "bile_elder": 2, "mourner": 2,
-	"dirge_howler": 3, "iron_idol": 3, "pyre_sack": 3, "sand_maw": 3, "tar_giant": 3, "glass_crawler": 4, "cinder_hauler": 4,
+	"cinder_hound": 2, "rust_stalker": 2, "bog_crawler": 2, "rime_bones": 3, "bile_elder": 3, "mourner": 2,
+	"dirge_howler": 4, "iron_idol": 3, "pyre_sack": 3, "sand_maw": 3, "tar_giant": 3, "glass_crawler": 3, "cinder_hauler": 4,
+	# 0.52: the armoured forms of the deep lands and the near isles, each with plate that wants a piercing load,
+	# a heavy blow or a blast (see VARIANTS)
+	"wagon_back": 4, "salt_hauler": 4, "scalded": 4, "stone_carrier": 4, "muster_sergeant": 4, "unlit_stoker": 4,
 	# 0.10: the forms of the far lands. Each has a way of its own (see FoeTraits).
 	"flicker": 3, "archivist_hand": 3, "tunnel_unlit": 3, "kelp_drowner": 3, "weed_eel": 3, "geyser_wight": 3, "canyon_strider": 3,
 	"dust_choir": 3, "grass_stalker": 3, "raven_mask": 4, "rime_walker": 4, "glass_husk": 4, "mound_guard": 4, "herd_ghost": 4,
@@ -127,6 +132,27 @@ const VARIANTS := {
 	"herald_steppe": {"base": "knight", "name": "Ottilie the Lamp-Keeper", "hp": 660.0, "bite": 32.0, "size": 1.35, "speed": 3.8,
 		"tint": Color(0.82, 0.86, 0.8), "weak": {"fire": 1.3, "blast": 1.3}, "tough": {"bullet": 0.8, "blade": 0.8},
 		"text": "The ninth beacon's lamplighter, thirty years at its bowl, sent back up by the Mouth to walk the Pale Steppe putting lamps out."},
+	# 0.52: the armoured forms. Each keeps doing the last thing it did, and what it did left it plated. Its plate
+	# soaks shot and cuts until it breaks: piercing rounds (the second fire), the Sledge (the first), a blast or a
+	# head shot open it. Met only far out in its own land, or on its own isle.
+	"wagon_back": {"base": "spider", "name": "Wagon-Back", "hp": 150.0, "bite": 24.0, "size": 1.25, "speed": 5.2, "radius": 0.75, "plate": 160.0,
+		"tint": Color(0.5, 0.24, 0.14), "weak": {"blast": 1.6, "blunt": 1.5, "fire": 1.3}, "tough": {"shot": 0.7},
+		"text": "A caravan driver who crawled under the wagon when the night came, and still carries it. Red iron on its back turns shot and rounds. Get under the edge with a heavy blow, or a blast."},
+	"salt_hauler": {"base": "brute", "name": "Salt-Crusted Hauler", "hp": 260.0, "bite": 36.0, "size": 1.75, "plate": 150.0,
+		"tint": Color(0.92, 0.92, 0.88), "weak": {"blunt": 1.6, "blast": 1.4}, "tough": {"bullet": 0.75, "fire": 0.6},
+		"text": "A salt carter, still dragging blocks from the pans. The salt has grown over it in a white crust a hand thick. Break the crust with a heavy blow, then cut."},
+	"scalded": {"base": "deacon", "name": "Scalded Penitent", "hp": 150.0, "bite": 22.0, "size": 1.05, "speed": 4.2, "plate": 110.0, "burn": 2.0, "drain": 0.6,
+		"tint": Color(0.78, 0.42, 0.36), "weak": {"blunt": 1.5, "blade": 1.2}, "tough": {"fire": 0.2, "bullet": 0.8},
+		"text": "A cleric who came to Hrafnsey's springs to heal, and was in the water when it boiled. Its skin set hard as horn. Its touch scalds, and each scald mends it a little."},
+	"stone_carrier": {"base": "idol", "name": "Stone-Carrier", "hp": 170.0, "bite": 30.0, "size": 1.3, "speed": 2.4, "plate": 130.0,
+		"tint": Color(0.5, 0.52, 0.5), "weak": {"blunt": 1.6, "blast": 1.5}, "tough": {"shot": 0.5, "bullet": 0.7},
+		"text": "One of the fen-folk who carried the graves uphill, a hand a year. It holds a gravestone before it like a shield. Go round the stone."},
+	"muster_sergeant": {"base": "knight", "name": "Muster Sergeant", "hp": 230.0, "bite": 32.0, "size": 1.3, "speed": 3.6, "plate": 180.0,
+		"tint": Color(0.82, 0.78, 0.66), "weak": {"blunt": 1.5, "blast": 1.4}, "tough": {"shot": 0.6, "blade": 0.8},
+		"text": "Salt-kept bones in a warden's plate. It called Kalaja's Muster Roll every morning for sixty years, and it is calling it still. Piercing rounds or a heavy blow open the plate."},
+	"unlit_stoker": {"base": "unlit_brute", "name": "Unlit Stoker", "hp": 220.0, "bite": 32.0, "size": 1.3, "plate": 200.0, "burn": 3.0,
+		"tint": Color(0.3, 0.26, 0.24), "weak": {"blast": 1.5, "blunt": 1.2}, "tough": {"fire": 0.1, "shot": 0.7},
+		"text": "One of the Unlit who went into Cogwright's furnace halls to bank the engines, in a Wright's furnace-plate against the heat. The fires would not go out. Its shovel is red-hot."},
 	# 0.12: forms with scanned bodies of their own (see SCANS)
 	"ash_weaver": {"base": "spider", "name": "Ash Weaver", "hp": 150.0, "bite": 26.0, "size": 1.0, "speed": 6.0, "radius": 0.8,
 		"weak": {"fire": 1.8}, "tough": {"bullet": 0.8}, "text": "A spider the size of a cart. It climbs what you build. Fire still undoes it."},
@@ -620,6 +646,8 @@ func _ready() -> void:
 			_fit_shape(cs)
 			# Once its arms and plate are on and it has found its stance, fitted again
 			get_tree().create_timer(0.4, false).timeout.connect(_fit_shape.bind(cs))   # (bound, not a lambda: a form freed first is simply not called)
+	elif spec.has("plate"):
+		plate = float(spec.plate)   # (0.52) a lesser form's own plate (the Wagon-Back's wagon, a Stone-Carrier's stone)
 	if kind != "unseen":
 		_make_name()
 	if kind == "saucer":
@@ -736,6 +764,17 @@ const VOICE := {
 		"idle": ["wyrm_chorus", 0.0, 7.0, 13.0, 50.0]},
 	"lampeater": {"swap": {"growl": "lampeater_bellow", "pain_beast": ""}, "last": "lampeater_bellow",
 		"idle": ["lampeater_bellow", 4.0, 9.0, 16.0, 80.0]},
+	# 0.52: the armoured forms, each with the sound of what it carries over a throat of its own
+	"wagon_back": {"swap": {"skitter": "wagonback_idle", "chitter": "wagonback_cry", "spider_hiss": "wagonback_cry", "growl": "wagonback_cry"},
+		"last": "wagonback_cry", "idle": ["wagonback_idle", -3.0, 3.0, 6.0, 16.0]},
+	"salt_hauler": {"swap": {"growl": "salthauler_cry", "troll": "salthauler_cry", "pain_brute": "salthauler_cry", "roar": "salthauler_cry"},
+		"last": "salthauler_cry", "idle": ["salthauler_idle", -2.0, 4.0, 8.0, 20.0]},
+	"scalded": {"swap": {"growl": "scalded_cry", "whispers": "scalded_idle"}, "last": "scalded_cry", "idle": ["scalded_idle", -3.0, 3.5, 7.0, 14.0]},
+	"stone_carrier": {"swap": {"growl": "stonecarrier_cry", "shriek": "stonecarrier_cry", "pain_brute": "stonecarrier_cry"},
+		"last": "stonecarrier_cry", "idle": ["stonecarrier_idle", -2.0, 4.0, 9.0, 18.0]},
+	"muster_sergeant": {"swap": {"growl": "sergeant_cry", "troll": "sergeant_call"}, "last": "sergeant_cry",
+		"idle": ["sergeant_call", 0.0, 6.0, 12.0, 40.0]},
+	"unlit_stoker": {"swap": {}, "idle": ["stoker_idle", -3.0, 3.0, 6.0, 14.0]},
 }
 static var voices_heard := {}   ## (for the check) its own sounds heard, by sound
 

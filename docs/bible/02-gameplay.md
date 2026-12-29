@@ -773,3 +773,44 @@ Asked for by Stefan on 28 December; the numbers are to be tuned in play. For the
 - People of the story, of a tale or of a live quest, and every named trader, healer and leader, go down but never die. Children are never hurt.
 - Helping a wounded townsperson earns standing with that town, up to three people a night. Nothing is lost for failing to reach someone.
 - They say what hurts and ask for help (Voices and barks, section 20; Road lines, section 12).
+
+## 17. The foes' spread and the danger curve (0.52, proposed: needs Stefan's approval before other work builds on it)
+
+Asked for by Stefan on 29 December, after a playtest in which half the bestiary was known within a few hours. Each form now has a home land or isle, new kinds come with the fires, the isles are where the armour is, and a check in the tests (`debug_foecurve`) models every stage of the road and fails if one becomes a wall or the bestiary fills too fast.
+
+### What other open worlds do
+
+| Game | How danger rises | What Brelm takes from it |
+| --- | --- | --- |
+| Valheim | Each biome has its own creatures and a fixed danger; a boss's trophy opens the gear (and the ward) the next biome asks for. Few creatures cross biomes, so each biome is new to learn ([PC Gamer's biome order](https://www.pcgamer.com/games/survival-crafting/valheim-biome-order/)) | A form belongs to one or two lands. The ward and the arms are made before the land that needs them |
+| Elden Ring | No level scaling: a region's foes are as strong as the region, and the player chooses where to go. Being free to go elsewhere is what makes a hard region fair ([Game Developer](https://www.gamedeveloper.com/blogs/how-elden-ring-succeeds-by-ignoring-20-years-of-open-world-design)) | Danger stays set by place (distance and land), never by the pilgrim's level. A hard isle can be visited early and left |
+| Oblivion, then Skyrim | Oblivion levelled the world with the player, which made levelling feel pointless; its own designer called it a mistake and Skyrim fixed it with a better system ([GamesRadar](https://www.gamesradar.com/games/the-elder-scrolls/as-oblivion-remastered-introduces-new-fans-to-bethesdas-iconic-2006-rpg-ex-elder-scrolls-dev-admits-the-level-scaling-system-was-a-mistake-eventually-fixed-in-skyrim)) | Nothing in Brelm grows with the pilgrim's level or gear |
+| Terraria | Beating one boss rewrites the world (Hardmode): new foes everywhere | The fires already do this at five; now every fire widens what the mainland sends |
+| Open worlds in general | If every zone must be possible first, the late game goes flat; if it is tuned for the late game, the early spike drives players off ([Game Developer](https://gamedeveloper.com/design/doing-difficulty-right-the-problem-of-open-world-games)) | Measure the curve per stage and keep both ends inside limits |
+
+### The rules
+
+- **Six commons, then homes.** The Ash Stalker, Bile Choir, Cinder Mote, Tar Crawler, the Hollowed and the Howler walk every land from the first night. Every other form has one home land, two at most, and comes in there one danger at a time (the table in the Foes tab, "Where the forms walk").
+- **The fires set the kinds, distance sets the strength.** How many fires have burned sets the highest danger of form the mainland sends: danger 2 with none or one, 3 from two fires, 4 from four. Distance and land still set each form's health, harm and plate, as before.
+- **The answer comes before the problem.** No plated form rises anywhere before two fires burn, when the armoury makes piercing rounds (the Sledge comes with the first, frag grenades from the start).
+- **The isles are where the armour is.** The isles keep their own forms at danger 4 from the first crossing, so a raft trip at two fires is a dare: land, gather, and run. From three fires (rockets, the Glaive and the Battle Axe), every fleshly foe on an isle, near or far or a Far Shore, wears plate of 40% of its health (at most 240) and strikes 20% harder. A form whose own plate is thicker keeps its own.
+- **Six armoured forms** fill the deep end of the lands that had none of their own: the Wagon-Back (dunes), the Salt-Crusted Hauler (salt), the Scalded Penitent (Hrafnsey), the Stone-Carrier (the Sunk Fen), the Muster Sergeant (Kalaja) and the Unlit Stoker (Cogwright). The Foes tab has their stories.
+
+### The curve, as measured (29 December)
+
+`debug_foecurve` walks the whole map at each stage of the road, takes what rises there, and gives the pilgrim the kit the road has opened by then (the arms the armoury makes at that many fires, the step of work, the guard of their armour, their health). For every form it finds the best answer and the seconds it takes; for a typical pack (a lead and three of the rest, the lead weighted as often as the land sends it) it adds up the harm done before the pack is down, as a share of the pilgrim's health. A slow form is kited and reaches less; a lurker or a stampede strikes in passing.
+
+| Stage | Danger | Fires | Typical pack | Worst pack |
+| --- | --- | --- | --- | --- |
+| The Ash Plains, first nights | 1 | 0 | 0.34 | 0.34 |
+| The dunes and the forest | 2 | 1 | 0.41 | 0.41 |
+| The salt and the marsh | 3 | 2 | 0.48 | 0.65 |
+| The basalt, the far rim | 4 | 4 | 0.67 | 0.83 |
+| The near isles by raft (Hrafnsey, Fen, Kalaja, Cogwright) | 4 | 2 | 0.81 to 1.10 | 1.01 to 1.83 |
+| The near isles, armed | 4 | 4 | 0.60 to 0.89 | 0.75 to 1.37 |
+| Quietglass, the Thousand Domes | 4 | 6 | 0.68, 0.77 | 0.68, 0.77 |
+| The Far Shores | 5 | 7 | 0.77 to 0.93 | 0.83 to 1.20 |
+
+The check fails if a typical pack passes 0.95 (1.4 for the raft trip), a worst pack passes 1.6 (2.4), one foe takes more than 16 seconds of its best answer (20), a stage of the waste is more than a quarter easier than the one before it, a late isle or shore is under 0.6 of the basalt, a form other than the commons is sent by more than two lands, or the bestiary shows more than 32% of itself with no fire lit, 52% at two fires, or 85% at four with the near isles. It stood at 27%, 45% and 81%. Before this change, 50% of the bestiary walked the mainland at danger 3, which the hard lands reach 750 m from where you wake.
+
+The numbers are a model, not a playtest: they leave out head shots, grenades, cover, friends and skills, so they are read against each other, not as a promise. The playtest log now notes the land, the danger and the fires at each first kill and each fall, and `tools/playlog_pace.py` turns the logs into the bestiary's pace by the hour and the falls by stage, to set beside the model.

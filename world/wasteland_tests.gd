@@ -9777,9 +9777,10 @@ func debug_home() -> void:
 	for k in 400:
 		var q := Vector2(randf_range(-1700, 1700), randf_range(-1700, 1700))
 		kinds[terrain.biome_name(q.x, q.y)] = true
-	# No land sends a form beyond its danger; the worst only far out
+	# No land sends a form beyond its danger; the worst only far out (with the fires lit, so the plated come)
 	var tiered := true
 	var worst := {}
+	flags["most_lit"] = 9
 	for k in 600:
 		var q := Vector3(randf_range(-2600, 2600), 0, randf_range(-2600, 2600))
 		var t := tier_at(q)
@@ -29404,4 +29405,301 @@ func debug_blink() -> void:
 	var ok: bool = year_ok and goers.size() >= 3 and at_fire >= goers.size() * 0.9 and told and mine.size() >= 5 and lit_dark == 0 and hearth_dark \
 		and near_n > 0 and near_lit == near_n and far_n > 0 and far_lit == 0 and hearth_back and all_back == mine.size() and told_after and gallow_ok and feast_ok
 	print("BLINK ok=%s" % ok)
+	get_tree().quit()
+
+
+# ------------------------------------------------------------------ the foes' spread and the danger curve (0.52)
+
+## The kit a pilgrim is expected to carry at each stage of the road, for debug_foecurve: [label, danger, fires lit,
+## step of work on their arms, guard of their armour, health, isles]. The early isle stage is the raft trip
+## made at two fires, before the waste's own danger 4 (the isles' foes are danger 4 from the first crossing).
+const CURVE_STAGES := [
+	["the Ash Plains, first nights", 1, 0, 0, 0.10, 100.0, false, ["ash"]],
+	["the dunes and the forest", 2, 1, 1, 0.20, 120.0, false, ["dunes", "forest"]],
+	["the salt and the marsh", 3, 2, 2, 0.30, 140.0, false, ["salt", "marsh"]],
+	["the basalt, the far rim", 4, 4, 2, 0.35, 160.0, false, ["basalt"]],
+	["Hrafnsey by raft", 4, 2, 2, 0.30, 140.0, true, ["hrafn"]],
+	["the Sunk Fen by raft", 4, 2, 2, 0.30, 140.0, true, ["fen"]],
+	["Kalaja by raft", 4, 2, 2, 0.30, 140.0, true, ["kala"]],
+	["Cogwright by raft", 4, 2, 2, 0.30, 140.0, true, ["cog"]],
+	["Hrafnsey, armed", 4, 4, 3, 0.40, 160.0, true, ["hrafn"]],
+	["the Sunk Fen, armed", 4, 4, 3, 0.40, 160.0, true, ["fen"]],
+	["Kalaja, armed", 4, 4, 3, 0.40, 160.0, true, ["kala"]],
+	["Cogwright, armed", 4, 4, 3, 0.40, 160.0, true, ["cog"]],
+	["Quietglass", 4, 6, 3, 0.45, 170.0, true, ["quiet"]],
+	["the Thousand Domes", 4, 6, 3, 0.45, 170.0, true, ["domes"]],
+	["the Frostmark", 5, 7, 4, 0.45, 180.0, true, ["frost"]],
+	["the Sunward Reach", 5, 7, 4, 0.45, 180.0, true, ["sun"]],
+	["the Pale Steppe", 5, 7, 4, 0.45, 180.0, true, ["steppe"]],
+]
+const CURVE_HIT := 0.6      ## the share of a gun's rounds that land, in a fight
+const CURVE_SWING := 0.75   ## and of a blade's swings
+## Forms that strike in passing and are stepped aside from, not stood against: the share of their reach that lands
+const CURVE_PASSING := {"herd_ghost": 0.35, "canyon_strider": 0.6, "nykur": 0.8, "lurker": 0.6, "sand_maw": 0.6, "gaunt": 0.7}
+const CURVE_BLAST_HIT := 0.9   ## and of rockets: a burst finds its mark
+const CURVE_GAP := 1.4      ## seconds between a foe's blows, about
+const CURVE_REACH := 0.4    ## the share of its time alive a foe is close enough to strike
+## The limits the curve must keep (see the Gameplay bible, "The foes' spread"): a pack that does more than this share
+## of the pilgrim's health before it is cleared makes the stage a wall, not a climb; one foe that takes more than
+## this many seconds of the best answer to it is a sponge.
+const CURVE_RISK_MAX := 0.95
+const CURVE_WORST_MAX := 1.6   ## and the worst pack (its slowest lead) no more than this: a fight to back out of, not a wall
+const CURVE_TTK_MAX := 16.0
+## The raft trip to the near isles at two fires is meant to be past a pilgrim's kit: land, gather, and run. It is
+## held to these looser limits, so it stays a dare and not a death.
+const CURVE_EARLY_RISK_MAX := 1.4
+const CURVE_EARLY_WORST_MAX := 2.4
+const CURVE_EARLY_TTK_MAX := 20.0
+## From one stage of the waste to the next, the typical pack may get easier by no more than this share: new arms
+## may catch up with the land, but never run away from it.
+const CURVE_EASIER_MOST := 0.25
+## Past the near isles' raft trip, no isle or far shore may be easier than this share of the basalt's typical pack:
+## the late lands must not go flat.
+const CURVE_LATE_LEAST := 0.6
+## The bestiary's pace: the most of it the mainland may show at 0, 2 and 4 fires, and with the near isles at 4.
+const CURVE_PACE := {0: 0.32, 2: 0.52, 4: 0.85}
+
+
+## A pilgrim's best answer to one form at one stage: [seconds to bring it down, the arm, its harm a second].
+func _curve_answer(k: String, st: Array, plate_extra: float) -> Array:
+	var sp := _form_spec(k)
+	var base: Dictionary = LesserSpeeb.KINDS.get(str(sp.get("base", k)), {})
+	var full := base.duplicate(true)
+	for key in sp:
+		full[key] = sp[key]
+	var d := int(st[1])
+	var land: float = TIER_HP[d - 1]
+	var hp := float(full.get("hp", 50.0)) * LesserSpeeb.HP_K * land
+	var plate := maxf(float(full.get("plate", 0.0)) * land, plate_extra)
+	var step := WArms.tier_mult(int(st[3]))
+	var best := [INF, "", 0.0]
+	var arms: Array = []
+	for id in ArmsDB.GUNS:
+		var g: Dictionary = ArmsDB.GUNS[id]
+		if bool(g.get("far", false)) and d < 5:
+			continue
+		if WArms.opens_at(id) > int(st[2]):
+			continue
+		var kind := "shot" if int(g.pellets) > 1 else "bullet"
+		if g.mode == "rocket":
+			kind = "blast"
+		elif g.mode == "flame":
+			kind = "fire"
+		var per_mag := float(g.mag) * float(g.rate) + float(g.reload_t) * (float(g.mag) if str(g.reload) == "shell" else 1.0)
+		var dps := float(g.dmg) * int(g.pellets) * float(g.mag) / per_mag * (CURVE_HIT if kind != "blast" else CURVE_BLAST_HIT)
+		arms.append([id, kind, dps, 1.0])
+	# Piercing rounds once the armoury makes them: a rifle's round that goes through plate
+	var pierce_rounds := WArms.opens_at("piercing_rounds") <= int(st[2])
+	for id in ArmsDB.MELEE:
+		var m: Dictionary = ArmsDB.MELEE[id]
+		if bool(m.get("far", false)) and d < 5:
+			continue
+		if WArms.opens_at(id) > int(st[2]):
+			continue
+		arms.append([id, str(m.get("harm", "blade")), float(m.dmg) / float(m.rate) * CURVE_SWING, float(m.get("pierce", 1.0))])
+	for a in arms:
+		var kind: String = a[1]
+		var mult := float(full.get("weak", {}).get(kind, 1.0)) * float(full.get("tough", {}).get(kind, 1.0))
+		var dps := float(a[2]) * step * mult
+		if dps <= 0.0:
+			continue
+		var raw := hp
+		if plate > 0.0 and kind in ["bullet", "shot", "blade", "blunt"]:
+			# Plate soaks what does not go through it until it breaks: all of it is worn away first, then the body
+			var pierce := float(a[3]) if kind in ["blade", "blunt"] else (1.6 if pierce_rounds and kind == "bullet" else 1.0)
+			var through := clampf(0.35 * pierce * pierce, 0.1, 1.0) if kind != "blade" else clampf(0.5 * pierce, 0.1, 1.0)
+			raw = hp + plate * (1.0 - through)
+		var t := raw / dps
+		if t < float(best[0]):
+			var reach := CURVE_REACH * clampf(float(full.get("speed", 4.5)) / 4.5, 0.4, 1.2) * float(CURVE_PASSING.get(k, 1.0))
+			var isle_k := ISLE_HARM if bool(st[6]) and int(st[2]) >= ISLE_PLATE_FIRES else 1.0
+			best = [t, a[0], float(full.get("bite", 0.0)) * TIER_HARM[d - 1] * isle_k * (1.0 - float(st[4])) / CURVE_GAP * reach / CURVE_REACH, reach]
+	return best
+
+
+## A pack's fight for debug_foecurve: [seconds to clear it, harm it does]. Each member: [form, [ttk, arm, harm/s]].
+func _curve_pack(pack: Array) -> Array:
+	var order := pack.duplicate()
+	order.sort_custom(func(x, y): return float(x[1][0]) < float(y[1][0]))
+	var clock := 0.0
+	var harm := 0.0
+	for i in order.size():
+		clock += float(order[i][1][0])
+		# every one still standing strikes through this kill
+		for j in range(i, order.size()):
+			harm += float(order[j][1][2]) * float(order[i][1][0]) * CURVE_REACH
+	return [clock, harm]
+
+
+## Notes a roster met at a spot of danger t: each form's dangers, and its weight ("n": the most times one roster names it).
+func _curve_note(out: Dictionary, roster: Array, t: int) -> void:
+	for k in roster:
+		if not out.has(k):
+			out[k] = {"n": 0}
+		out[k][t] = true
+		out[k]["n"] = maxi(int(out[k]["n"]), roster.count(k))
+
+
+## What rises over the whole map (the mainland, or the isles), at the fires given: {form: [dangers]}. lands: only
+## the mainland's ground of these lands.
+func _curve_sample(fires: int, isles: bool, far_ok := false, lands: Array = []) -> Dictionary:
+	var keep_lit: Variant = flags.get("most_lit", 0)
+	flags["most_lit"] = fires
+	var out := {}
+	if not isles:
+		var half := WPlaces.HALF * 0.95
+		var stp := 80.0 * WPlaces.K
+		var x := -half
+		while x <= half:
+			var z := -half
+			while z <= half:
+				if not terrain.is_water(x, z, 0.8) and terrain.isle_at(x, z, 1.3).is_empty() and (lands.is_empty() or terrain.biome_name(x, z) in lands):
+					var q := Vector3(x, 0, z)
+					_curve_note(out, forms_at(q), tier_at(q))
+				z += stp
+			x += stp
+	else:
+		for il in terrain.isles:
+			if (WIsles.far(il) and not far_ok and lands.is_empty()) or (not lands.is_empty() and not str(il.key) in lands):
+				continue
+			for i in 60:
+				var a := TAU * i / 60.0
+				var p2: Vector2 = il.c + Vector2(cos(a), sin(a)) * float(il.r) * (0.2 + 0.6 * float(i % 3) / 2.0)
+				var q := Vector3(p2.x, 0, p2.y)
+				if terrain.isle_at(q.x, q.z, 1.3).is_empty():
+					continue
+				_curve_note(out, forms_at(q), tier_at(q))
+	flags["most_lit"] = keep_lit
+	return out
+
+
+## Testing aid (0.52): the foes' spread through the lands and the danger curve. Prints, for every stage of the road,
+## each form met there, its health and plate at that danger, the best answer the pilgrim then carries and how long it
+## takes, and a typical pack's harm against the pilgrim's health; then the bestiary's pace by fires lit. Fails
+## (ok=false) if a stage turns into a wall or a sponge, or the bestiary fills too fast.
+func debug_foecurve() -> void:
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	var total := bestiary_total()
+	# The pace: how much of the bestiary each part of the road can show
+	var main := {}
+	for f in [0, 1, 2, 3, 4]:
+		main[f] = _curve_sample(f, false)
+	var isle2 := _curve_sample(2, true)
+	var isle4 := _curve_sample(4, true)
+	var pace_ok := true
+	var shares := []
+	for f in CURVE_PACE:
+		var seen := {}
+		for k in main[f]:
+			seen[k] = true
+		if f == 4:
+			for k in isle4:
+				seen[k] = true
+		var share := float(seen.size()) / total
+		shares.append("%d:%d/%d" % [f, seen.size(), total])
+		pace_ok = pace_ok and share <= float(CURVE_PACE[f])
+	# Each new kind comes in its own land: no form but the commons is sent by more than two lands
+	var lands_of := {}
+	for b in BIOME_FORMS:
+		for k in BIOME_FORMS[b]:
+			if not lands_of.has(k):
+				lands_of[k] = {}
+			lands_of[k][b] = true
+	var spread_ok := true
+	var commons := ["rusher", "spitter", "swarm", "spider", "hollow", "howler"]
+	for k in lands_of:
+		if not k in commons and lands_of[k].size() > 2:
+			spread_ok = false
+			print("FOECURVE wide %s lands=%s" % [k, lands_of[k].keys()])
+	# The curve, stage by stage
+	var curve_ok := true
+	var risks := []
+	var last_ehp := 0.0
+	var last_risk := 0.0
+	var basalt_risk := 0.0
+	var ramp_ok := true
+	for st in CURVE_STAGES:
+		var d := int(st[1])
+		var fires := int(st[2])
+		var was_turned := flags.has("turned")
+		if d >= 5:
+			flags["turned"] = true
+		var pool: Dictionary = _curve_sample(fires, bool(st[6]), d >= 5, st[7])
+		if not was_turned:
+			flags.erase("turned")
+		var answers := []
+		var worst := [0.0, "", ""]
+		var ehp_sum := 0.0
+		for k in pool:
+			if LesserSpeeb.BOSSES.has(k) or not pool[k].has(d) and not (bool(st[6]) and d < 5):
+				continue
+			var sp := _form_spec(k)
+			var base_hp := float(sp.get("hp", LesserSpeeb.KINDS.get(str(sp.get("base", "")), {}).get("hp", 50.0)))
+			var extra: float = minf(base_hp * LesserSpeeb.HP_K * TIER_HP[d - 1] * ISLE_PLATE, ISLE_PLATE_MOST) if bool(st[6]) and fires >= ISLE_PLATE_FIRES and not k in ISLE_NO_PLATE else 0.0
+			var a := _curve_answer(k, st, extra)
+			answers.append([k, a])
+			ehp_sum += float(a[0])
+			if float(a[0]) > float(worst[0]):
+				worst = [float(a[0]), k, a[1]]
+		if answers.is_empty():
+			print("FOECURVE stage \"%s\" empty" % st[0])
+			continue
+		# A pack as pack_at makes one: a lead (a heavy, a caster or a howler) and three of the rest. The typical pack is
+		# the mean over the leads with a weighted-mean fill; the worst, the slowest lead to bring down. They die cheapest
+		# first, and each strikes while it lives, for the share of its life it can reach the pilgrim (a slow one is
+		# kited: it reaches less).
+		answers.sort_custom(func(x, y): return float(x[1][0]) < float(y[1][0]))
+		var leads := answers.filter(func(x): var sp := _form_spec(x[0]); return float(sp.get("hp", LesserSpeeb.KINDS.get(str(sp.get("base", "")), {}).get("hp", 0.0))) >= 120.0 or x[0] in ["howler", "idol", "deacon", "warden", "dust_choir"])
+		var rest := answers.filter(func(x): var sp := _form_spec(x[0]); return not x in leads and not (str(sp.get("role", "")) == "gun" or x[0] in ["spitter", "saltrifle", "unlit_mark"]))
+		if leads.is_empty():
+			leads = answers
+		if rest.is_empty():
+			rest = answers   # (as pack_at: with nothing light to fill it, a pack is filled from the whole roster)
+		# the pack's fill: the rest, weighted as often as the roster names them
+		var fill_t := 0.0
+		var fill_h := 0.0
+		var fill_n := 0.0
+		for x in rest:
+			var wn := float(pool[x[0]].get("n", 1))
+			fill_t += float(x[1][0]) * wn
+			fill_h += float(x[1][2]) * wn
+			fill_n += wn
+		var mid: Array = ["fill", [fill_t / fill_n, "", fill_h / fill_n]]
+		# (pack_at picks its lead at random: the typical pack is the mean over the leads)
+		var clock := 0.0
+		var harm := 0.0
+		var worst_risk := 0.0
+		var worst_lead := ""
+		var lead_n := 0.0
+		for ld in leads:
+			lead_n += float(pool[ld[0]].get("n", 1))
+		for ld in leads:
+			var wp := _curve_pack([ld, mid, mid, mid])
+			var wt := float(pool[ld[0]].get("n", 1)) / lead_n
+			clock += float(wp[0]) * wt
+			harm += float(wp[1]) * wt
+			if float(wp[1]) / float(st[5]) > worst_risk:
+				worst_risk = float(wp[1]) / float(st[5])
+				worst_lead = ld[0]
+		var risk := harm / float(st[5])
+		var mean_ttk := ehp_sum / answers.size()
+		risks.append("%.2f" % risk)
+		var early := bool(st[6]) and fires < ISLE_PLATE_FIRES
+		var flat := bool(st[6]) and not early and risk < basalt_risk * CURVE_LATE_LEAST
+		var good := not flat and risk <= (CURVE_EARLY_RISK_MAX if early else CURVE_RISK_MAX) and worst_risk <= (CURVE_EARLY_WORST_MAX if early else CURVE_WORST_MAX) \
+				and float(worst[0]) <= (CURVE_EARLY_TTK_MAX if early else CURVE_TTK_MAX)
+		curve_ok = curve_ok and good
+		if not bool(st[6]):
+			# the waste's own stages, in order: each at least as slow to clear, and its packs no more than a little easier
+			ramp_ok = ramp_ok and mean_ttk >= last_ehp * 0.9 and risk >= last_risk * (1.0 - CURVE_EASIER_MOST)
+			last_ehp = mean_ttk
+			last_risk = risk
+			if "basalt" in st[7]:
+				basalt_risk = risk
+		print("FOECURVE stage \"%s\" danger=%d fires=%d forms=%d mean_ttk=%.1fs worst=%s %.1fs (%s) pack=%.1fs risk=%.2f worst_pack=%.2f (%s) good=%s" % [st[0], d, fires, answers.size(), mean_ttk, worst[1], worst[0], worst[2], clock, risk, worst_risk, worst_lead, good])
+		for x in answers:
+			print("FOECURVE   %-18s %5.1fs with %-12s harm %.0f/s%s" % [x[0], x[1][0], x[1][1], x[1][2], " (lead)" if x in leads else ""])
+	print("FOECURVE pace=%s spread=%s" % [shares, spread_ok])
+	print("FOECURVE ok=%s pace=%s spread=%s curve=%s ramp=%s risks=%s total=%d" % [pace_ok and spread_ok and curve_ok and ramp_ok, pace_ok, spread_ok, curve_ok, ramp_ok, risks, total])
 	get_tree().quit()
