@@ -29997,3 +29997,226 @@ func debug_folkask() -> void:
 		f.book, three, one_box, doing, doing_ok, where, where_ok, gave, not_twice, curt])
 	print("FOLKASK ok=%s" % [three and one_box and doing_ok and where_ok and gave and not_twice and curt])
 	get_tree().quit()
+
+
+## (0.51.1) The caravan stops for a pilgrim who stands in its road and goes on once they step aside; one walking
+## beside it does not stop it.
+func debug_cartway() -> void:
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	for tk in WPlaces.SETTLEMENTS:
+		town_roads.safety[tk] = 100
+	night = false
+	var t := towns
+	var c := t.caravan_today()
+	if c.is_empty():
+		print("CARTWAY none")
+		get_tree().quit()
+		return
+	t._ambushed = day   # (no ambush in this check)
+	clock = float(c.out) + float(c.len) * 0.3 / WTowns.CARAVAN_SPEED / DAY_SECONDS * 24.0
+	var along := t.caravan_along(c)
+	var at := t.caravan_pos(c, along)
+	var ahead := t.caravan_pos(c, along + 3.0)
+	var f := Vector3(ahead.x - at.x, 0, ahead.z - at.z).normalized()
+	var side := Vector3(f.z, 0, -f.x)
+	# Beside it, walking with it: it goes on
+	player.place(at + side * 4.0 + Vector3(0, 1.0, 0), 0.0)
+	await get_tree().physics_frame
+	t.host_caravan(1.0)
+	var beside_ok := t._block_at < 0.0
+	# In front of it: it stops, and stays stopped as the hours go by
+	player.place(ground_below(at + f * 3.5) + Vector3(0, 1.0, 0), 0.0)
+	await get_tree().physics_frame
+	t.host_caravan(1.0)
+	var a0 := t.caravan_along(c)
+	var stopped := t._block_at >= 0.0
+	clock += 20.0 / DAY_SECONDS * 24.0
+	t.host_caravan(1.0)
+	var a1 := t.caravan_along(c)
+	var held_still := absf(a1 - a0) < 0.05
+	# Stepped aside: it goes on from where it stood, not leaping ahead
+	player.place(at + side * 6.0 + Vector3(0, 1.0, 0), 0.0)
+	await get_tree().physics_frame
+	t.host_caravan(1.0)
+	var a2 := t.caravan_along(c)
+	clock += 5.0 / DAY_SECONDS * 24.0
+	t.host_caravan(1.0)
+	var a3 := t.caravan_along(c)
+	var goes := t._block_at < 0.0 and absf(a2 - a1) < 0.05 and a3 > a2 + 5.0 and a3 < a2 + 10.0
+	print("CARTWAY beside=%s stopped=%s held_still=%s goes=%s a=%.1f/%.1f/%.1f/%.1f held=%.1f" % [beside_ok, stopped, held_still, goes, a0, a1, a2, a3, t.held])
+	get_tree().quit()
+
+
+## (0.51.1) No foe keeps its place inside a base, nor about its very edge: a ruin's guard whose ruin is built over,
+## one that gives a chase up inside, and one that goes about its business, all keep out past the edge.
+func debug_basehome() -> void:
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	clock = 12.0
+	combat_frozen = true
+	var fire_at := player.global_position + Vector3(90, 0, 0)
+	fire_at.y = terrain.height_at(fire_at.x, fire_at.z)
+	var made: Array = []
+	for pr in [["campfire", fire_at], ["wall", fire_at + Vector3(4, 0, 4)]]:
+		var pid: int = piece_next
+		builder._w_piece(pid, pr[0], pr[1], 0.0, 300.0, "camp")
+		made.append(pid)
+	await get_tree().process_frame
+	var flat := func(a: Vector3, b: Vector3) -> float: return Vector2(a.x - b.x, a.z - b.z).length()
+	var edge := BASE_SAFE
+	# A ruin's guards, for a ruin at the fire
+	var guards := 0
+	var guard_in := 0
+	for k in 6:
+		var e := _rise_unaware("rusher", fire_at, 6.0, 14.0)
+		if e:
+			guards += 1
+			if in_base(e._home) or flat.call(e._home, fire_at) < edge + 10.0:
+				guard_in += 1
+	# One that gives a chase up deep inside the base
+	var g := spawn_at("unlit_gun", fire_at + Vector3(60, 1.5, 0))
+	await get_tree().physics_frame
+	g.global_position = fire_at + Vector3(3, 1.0, 0)
+	g._home = fire_at + Vector3(2, 0, 2)
+	g._home_set = true
+	g.mind = "hunt"
+	g.go_home()
+	var gave_home_out: bool = not in_base(g._home) and flat.call(g._home, fire_at) > edge + 10.0
+	# Going about its business by a home at the edge: never wanders in
+	var w_in := 0
+	g.homing = false
+	g._home = out_of_base(fire_at + Vector3(10, 0, 0))
+	for k in 40:
+		var a := randf() * TAU
+		var wv: Vector3 = g.keep_out(g._home + Vector3(cos(a), 0, sin(a)) * randf_range(4.0, LesserSpeeb.AMBLE_R))
+		if in_base(wv):
+			w_in += 1
+	# Far from a base, a place is left as it is
+	var far := fire_at + Vector3(-300, 0, -300)
+	var kept: bool = flat.call(g.keep_out(far), far) < 0.01
+	for e in enemies:
+		if is_instance_valid(e):
+			e.queue_free()
+	for pid in made:
+		builder._w_piece_gone(pid)
+	print("BASEHOME guards=%d guard_in=%d gave_home_out=%s wander_in=%d far_kept=%s" % [guards, guard_in, gave_home_out, w_in, kept])
+	get_tree().quit()
+
+
+## (0.51.1) Buckshot flies on past the shotgun's listed range (45 m) until the air spends it, and a foe out past it
+## is struck (less hard); before, every pellet was gone at 45 m.
+func debug_buckreach() -> void:
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	clock = 12.0
+	night = false
+	combat_frozen = true
+	arms.owned.append("shotgun")
+	arms.primary = "shotgun"
+	rearm()
+	await get_tree().create_timer(0.5).timeout
+	var wpn = player.weapon
+	wpn.shells = 99
+	player.pitch = 0.02
+	var origin: Vector3 = player.cam.global_position
+	wpn._cool = 0.0
+	wpn._try_fire()
+	var far := 0.0
+	var n := 0
+	for k in 90:
+		await get_tree().physics_frame
+		for c in get_children():
+			if c is Arms.Slug:
+				n = maxi(n, 1)
+				far = maxf(far, Vector2(c.global_position.x - origin.x, c.global_position.z - origin.z).length())
+	print("BUCKREACH slugs=%s far=%.0f past=%s" % [n > 0, far, far > 60.0])
+	get_tree().quit()
+
+
+## (0.51.1) A gunman standing off with its gun up, turned to what it shoots at, and not a sure shot: from 45 m at a
+## pilgrim standing still about half its rounds would strike, fewer at one on the move.
+func debug_foeaim() -> void:
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	clock = 12.0
+	night = false
+	combat_frozen = true
+	var f := -player.global_transform.basis.z
+	f.y = 0.0
+	f = f.normalized()
+	var q := player.global_position + f * 45.0
+	var g := spawn_at("unlit_gun", Vector3(q.x, terrain.height_at(q.x, q.z) + 1.2, q.z))
+	await get_tree().create_timer(0.5).timeout
+	g.velocity = Vector3.ZERO
+	var to := player.global_position - g.global_position
+	g.rotation.y = atan2(to.x, to.z)
+	var share := func(moving: Vector3) -> float:
+		player.velocity = moving
+		var hit := 0
+		for i in 200:
+			for c in get_children():
+				if c is LesserSpeeb.Bolt:
+					c.queue_free()
+			g._shoot_at(player, g.global_position.distance_to(player.global_position))
+			var bs := get_children().filter(func(n): return n is LesserSpeeb.Bolt and not n.is_queued_for_deletion())
+			if bs.is_empty():
+				continue
+			var b = bs[-1]
+			var from: Vector3 = b.global_position
+			var dv: Vector3 = b.velocity.normalized()
+			var c: Vector3 = player.global_position + Vector3(0, 0.9, 0)
+			var t: float = (c - from).dot(dv)
+			var near: Vector3 = from + dv * t
+			if Vector2(near.x - c.x, near.z - c.z).length() < 0.4 and absf(near.y - c.y) < 0.9:
+				hit += 1
+		player.velocity = Vector3.ZERO
+		return hit / 200.0
+	var still: float = share.call(Vector3.ZERO)
+	var run: float = share.call(f.cross(Vector3.UP) * 6.0)
+	# Turned away from them, it is wilder still
+	g.rotation.y += PI * 0.5
+	var away: float = share.call(Vector3.ZERO)
+	g.rotation.y -= PI * 0.5
+	# Its gun up where it would open fire, though it keeps 40 m off
+	var up := false
+	var pace := 0.0
+	g.remove_meta("unaware")
+	g.mind = "hunt"
+	g.aware = 1.0
+	g._aim = 0.5
+	for k in 30:
+		g._foe_move(0.016, player, 45.0, to.normalized(), false)
+		pace = Vector2(g.velocity.x, g.velocity.z).length()
+		up = up or g._fb == null or g._fb.form == null or g._fb.form.aiming
+		await get_tree().physics_frame
+	print("FOEAIM pace=%.2f form=%s" % [pace, g._fb.form != null if g._fb else false])
+	print("FOEAIM still=%.2f run=%.2f away=%.2f fair=%s up=%s" % [still, run, away, still > 0.2 and still < 0.8 and run < still and away < still, up])
+	for c in get_children():
+		if c is LesserSpeeb.Bolt:
+			c.queue_free()
+	get_tree().quit()
+
+
+## (0.51.1) Asked "Seen the band?", a townsperson says where the Sweetwater Mariachi are, through their day.
+func debug_bandhint() -> void:
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	var rs: WRoadshow = roadshow
+	var said := {}
+	var bad := 0
+	for d in range(2, 6):
+		day = d
+		for h in [3.0, 7.0, 12.0, 17.0, 20.5, 23.9]:
+			clock = h
+			var n := rs.now()
+			for k in WPlaces.SETTLEMENTS:
+				var t := rs.hint(k)
+				if t == "" or "%" in t or t.contains(" of here.") and t.begins_with(" "):
+					bad += 1
+				said[str(n.doing) + ":" + str(k == str(n.get("town", "")))] = t
+	var no_mark := not FileAccess.get_file_as_string("res://world/wui.gd").contains("w.roadshow.mark()")
+	print("BANDHINT kinds=%d bad=%d no_mark=%s" % [said.size(), bad, no_mark])
+	for k in said:
+		print("BANDHINT ", k, " -> ", said[k])
+	get_tree().quit()

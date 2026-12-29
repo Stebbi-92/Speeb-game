@@ -370,6 +370,43 @@ func heard() -> bool:
 		_audio.global_position.distance_to(w.player.global_position) < HEAR
 
 
+## Where the band is now, as one of a town's folk would say it when asked (0.51.1: they are not on the compass, so
+## this is how a pilgrim finds them). Here: at the fire, or soon to be. Elsewhere: the town, and its way from here.
+func hint(here: String) -> String:
+	var n := now()
+	var k := str(n.get("town", ""))
+	if k == "" or not WPlaces.SETTLEMENTS.has(k):
+		return "The band? Haven't heard them in a while."
+	var nm := WPlaces.place_name(k)
+	var way := ""
+	if k != here and WPlaces.SETTLEMENTS.has(here):
+		way = WPlaces.dir_word(WPlaces.spos(here), WPlaces.spos(k))
+	match str(n.doing):
+		"playing", "between":
+			if k == here:
+				return "The band? By the fire. Can't you hear them?"
+			return "Playing at %s tonight. That's %s of here." % [nm, way]
+		"walking":
+			var from := str(n.road.from)
+			if k == here:
+				return "On the road from %s. They play here tonight." % WPlaces.place_name(from)
+			if from == here:
+				return "They left this morning for %s. %s, on the old road." % [nm, _up(way)]
+			return "On the road to %s, I heard. %s of here." % [nm, _up(way)]
+		"waiting":
+			if k == here:
+				return "Here, by the fire. They play after dusk." if w.clock >= w.weather.dawn() + OUT else "Here. They go out on the road this morning."
+			return "At %s, waiting to play. %s of here." % [nm, _up(way)]
+	if k == here:
+		return "Asleep at the inn, I'd think. They played here."
+	return "At %s, last I heard. %s of here." % [nm, _up(way)]
+
+
+func _up(t: String) -> String:
+	return t.substr(0, 1).to_upper() + t.substr(1)
+
+
+## Where they are, for a check (0.51.1: no longer drawn on the compass; see hint).
 func mark() -> Array:
 	if w.player == null:
 		return []

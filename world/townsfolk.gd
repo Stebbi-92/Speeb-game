@@ -224,9 +224,10 @@ func _chat() -> void:
 
 # ------------------------------------------------------------------ a few words more (the roadmap's light prompt)
 
-## Stopped, a townsperson waits a moment for a word more: up to three choices in the hail's box low on the screen
-## (WHail; keys 1 to 3, or the d-pad and interact), no panel and nothing stopped. Ask what they are doing (their
-## day book), ask the way to one of the town's named people (theirs), or give them something to eat. What they
+## Stopped, a townsperson waits a moment for a word more: up to four choices in the hail's box low on the screen
+## (WHail; keys 1 to 4, or the d-pad and interact), no panel and nothing stopped. Ask what they are doing (their
+## day book), ask the way to one of the town's named people (theirs), ask after the Sweetwater Mariachi (WRoadshow.hint),
+## or give them something to eat. What they
 ## answer follows the town's standing: a town that does not trust the pilgrim says little.
 const ASK_SECS := 7.0
 static var _ask_ui: WHail
@@ -241,6 +242,8 @@ func ask(said: String) -> void:
 	var pid := ask_about()
 	if pid != "":
 		ch.append(["where:" + pid, "Where's %s?" % str(WPlaces.PEOPLE[pid].name).split(" ")[0], ""])
+	if w.get("roadshow") != null and w.roadshow.town_on(int(w.get("day"))) != "":
+		ch.append(["band", "Seen the band?", ""])   # (0.51.1: the mariachi are not on the compass; folk say where they are)
 	var food: Array = _food_in_pack()
 	var why := ""
 	if food.is_empty():
@@ -309,6 +312,8 @@ func _answer(key: String) -> String:
 		said = CURT[_rng.randi() % CURT.size()] if cold else answer_doing()
 	elif key.begins_with("where:"):
 		said = CURT[_rng.randi() % CURT.size()] if cold else answer_where(key.substr(6))
+	elif key == "band":
+		said = CURT[_rng.randi() % CURT.size()] if cold else w.roadshow.hint(town)
 	elif key == "give":
 		said = _give()
 	if said != "":

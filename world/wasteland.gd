@@ -10466,7 +10466,7 @@ func _rise_unaware(kind: String, at: Vector3, rmin: float, rmax: float) -> Lesse
 	var e := _spawn_near(kind, at, rmin, rmax, true, false, RISE_CLEAR, HIDE_PREFER)
 	if e:
 		e.unaware()
-		e._home = Vector3(at.x, e.global_position.y, at.z).lerp(e.global_position, 0.5)   # (it keeps about the ruin)
+		e._home = e.keep_out(Vector3(at.x, e.global_position.y, at.z).lerp(e.global_position, 0.5))   # (it keeps about the ruin, outside a base)
 	return e
 
 
