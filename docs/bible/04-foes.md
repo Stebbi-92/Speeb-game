@@ -224,7 +224,7 @@ Each entry gives what it is, who it was, how it fights (as in the game now), whe
 
 **People say.** "Hal says the plate's good. Don't ask him how he knows."
 
-### The armoured forms (0.52, proposed: needs Stefan's approval before other work builds on it)
+### The armoured forms (0.51, approved by Stefan on 29 December)
 
 Six forms of the deep lands and the near isles. Each keeps doing the last thing the person did, and what they did left them plated. Their plate soaks shot and cuts until it breaks; piercing rounds (made from the second fire), the Sledge (from the first), a blast or a head shot open it. None rises anywhere before two fires burn, so the answer to plate is always in reach before the plate is.
 
@@ -350,7 +350,7 @@ Wren's grandmother. Not a cleric: a marsh woman who led the last children out of
 
 **Last word:** "I counted them. I counted them all." **Who knew her:** Wren. And Ysolde, who keeps a jar marked "Agathe, who sang" that is always warm. It is empty: Agathe was never burned.
 
-## Where the forms walk (0.52, proposed)
+## Where the forms walk (0.51)
 
 The six commons (Ash Stalker, Bile Choir, Cinder Mote, Tar Crawler, the Hollowed, Howler) walk every land from the first night. Every other form has a home land of its own (two at most) and comes in there one danger at a time. How many fires burn sets the highest danger of form the mainland sends (two dangers with no fire or one, three from two fires, four from four), and no plated form rises anywhere before two fires burn. Distance from where you woke still sets how strong each form is. The isles keep their own forms, met at the isles' danger from the first crossing, and from three fires every fleshly foe there wears extra plate and strikes harder (the Gameplay bible, "The foes' spread and the danger curve").
 
@@ -410,12 +410,12 @@ Approved by Stefan on 26 December. Every body has a nervous system, a circulatio
 | Tar-Drowned | Human | Tar | Drowned lungs: no breath to stop | The head, or the legs to break its walk |
 | Hollow Colossus | A brain for each pilgrim in it, all looking the same way | Three to six hearts | Many lungs | Every heart must stop. Piercing rounds reach the inner ones |
 | Ashen Knight | No body left | None: ash | None | The ember where the heart was, behind the plate |
-| Wagon-Back (0.52) | A driver’s, under the wagon | Dark blood | Human, cramped | The legs, under the edge of the bed, or the bed broken with a blast |
-| Salt-Crusted Hauler (0.52) | A carter’s spine under the crust | Dark blood, salted thick | Human, slow | The crust first, then the spine |
-| Scalded Penitent (0.52) | Human | Almost none: boiled | Steam, out of a throat with no voice | The horn breaks to a heavy blow; then the heart |
-| Stone-Carrier (0.52) | Human | Old blood, slow | Drowned lungs | From the side or behind the stone |
-| Muster Sergeant (0.52) | A skull and spine held together by salt | None | None | Skull and spine, through the plate's joints; piercing rounds |
-| Unlit Stoker (0.52) | Human (a living person) | Blood | Through a furnace mask | The head, over the plate; or a blast to open it |
+| Wagon-Back (0.51) | A driver’s, under the wagon | Dark blood | Human, cramped | The legs, under the edge of the bed, or the bed broken with a blast |
+| Salt-Crusted Hauler (0.51) | A carter’s spine under the crust | Dark blood, salted thick | Human, slow | The crust first, then the spine |
+| Scalded Penitent (0.51) | Human | Almost none: boiled | Steam, out of a throat with no voice | The horn breaks to a heavy blow; then the heart |
+| Stone-Carrier (0.51) | Human | Old blood, slow | Drowned lungs | From the side or behind the stone |
+| Muster Sergeant (0.51) | A skull and spine held together by salt | None | None | Skull and spine, through the plate's joints; piercing rounds |
+| Unlit Stoker (0.51) | Human (a living person) | Blood | Through a furnace mask | The head, over the plate; or a blast to open it |
 
 - **The great ones** keep their own rules, and the large bar across the top of the screen that shows how near they are to falling. Every other foe has no bar: its body shows how hurt it is.
 - **Beasts are not forms.** Hares, goats, tuskers, fowl, horses and the Far Shore herds and hunters have the real animal’s organs. A tusker has a shield of gristle over the shoulder that turns soft rounds. The cats are never hunted.
