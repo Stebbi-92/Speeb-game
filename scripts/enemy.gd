@@ -1038,14 +1038,19 @@ func _physics_tick(delta: float) -> void:
 	if WPerf.on: _lap_mark("target")
 	var idle := p == null
 	_prowl = false
-	if idle and gives_up():
+	if not level.combat_frozen and _homeward(delta, p):
+		# It has given the chase up: back to its own place, at a walk, striking at nothing (see may_give_up)
+		idle = false
+		p = _home_to
+		_prowl = true
+	elif idle and gives_up():
 		# Done with fighting, he goes on his way whoever may be hunted: with every pilgrim in a town's watch he stood
 		# where he was for good
 		idle = false
 		p = level.nearest_shut_out(global_position, INF)
 		if p == null:
 			p = level.player
-	if idle and not level.combat_frozen and _shut_out(delta):
+	if idle and not homing and not level.combat_frozen and _shut_out(delta):
 		# Its prey is within a town's watch: it prowls about the edge, or goes back into the waste (see _shut_out)
 		idle = false
 		p = _prowl_mark
@@ -1058,8 +1063,8 @@ func _physics_tick(delta: float) -> void:
 	if global_position.y < level.kill_y or (not idle and not level.get("foes_kept") and global_position.distance_to(p.global_position) > lost_at()):
 		die(false)
 		return
-	_amble = 1.0
-	_ambling = false
+	_amble = HOME_PACE if homing else 1.0
+	_ambling = homing
 	if not idle and not _prowl and _fb == null and mind != "hunt" and has_meta("unaware") and not level.combat_frozen:
 		# (0.51, stealth) Met unawares, a lesser form keeps to its own business until it notices a pilgrim: it goes
 		# where that takes it as a prowler goes (striking at nothing), only at its own pace
@@ -1147,7 +1152,7 @@ func _physics_tick(delta: float) -> void:
 					want.y = (target.y - 0.2 - global_position.y) * 2.0
 			_:
 				# They come at you from the sides as well as the front, closing straight only near
-				var d2 := dir.rotated(Vector3.UP, _flank * 0.7) if dist > 7.0 and (not Game.wasteland or WRules.flanks()) else dir
+				var d2 := dir.rotated(Vector3.UP, _flank * 0.7) if dist > 7.0 and not _ambling and (not Game.wasteland or WRules.flanks()) else dir
 				want = d2 * speed
 				if not _ambling:
 					want += dir.cross(Vector3.UP) * sin(_t * 2.0 + _strafe) * (2.5 if kind == "swarm" else 1.2)
@@ -4349,6 +4354,121 @@ func lost_at() -> float:
 	return LOST_HUNT if mind == "hunt" else LOST_CALM
 
 
+## (0.51.1) A foe of the waste does not follow a pilgrim for ever. One who keeps away from it (out of its reach, or
+## past a gunman's keeping distance) for CHASE_FOR seconds, or draws it LEASH metres from the place it was about,
+## is given up: it turns round and walks back there, striking at nothing, and settles to its own business again.
+## Struck on the way, it turns on them once more. Before, it followed until it was unmade far off, or was cut off
+## and set down again near its prey, which looked as if it had vanished and risen beside them (once inside them).
+## Those sent against a place (a raid, a beacon's attackers, a bowl's warden, a trial) and the great ones never
+## give up.
+const CHASE_FOR := 25.0     ## seconds of following a pilgrim who keeps away before it gives up
+const LEASH := 80.0         ## how far from its own place it follows before it gives up (on the flat)
+const CHASE_NEAR := 14.0    ## a pilgrim nearer than this is being fought, not followed (a gunman: its keeping distance + 12)
+const HOME_PACE := 0.55     ## its pace going home, as a share of its hunting pace
+const HOME_AT := 3.0        ## this near its place, it is home
+const HOME_MOST := 60.0     ## a way home it cannot finish in this long: it settles where it is
+const HOME_REST := 8.0      ## home again, it takes no notice by sight for this long (it does not turn straight round)
+var homing := false         ## it has given up the chase and goes back to its place
+var _chase_t := 0.0
+var _homing_t := 0.0
+var _homing_hp := 0.0
+var _home_rest := 0.0
+var _home_set := false
+var _home_to: Node3D
+
+## Whether this one may give up a chase: a form of the waste that keeps a place of its own.
+func may_give_up() -> bool:
+	if not Game.wasteland or puppet or boss != "" or kind in NEVER_UNAWARE or kind == "stranger" or mind == "flee":
+		return false
+	if level.get("foes_kept") or gives_up():
+		return false
+	for m in ["raid", "night_raid", "rush", "bowl_warden", "tether", "trial", "parley"]:
+		if has_meta(m):
+			return false
+	return true
+
+
+## Gives up the chase: back to its place it goes.
+func go_home() -> void:
+	if not _home_set or _home == Vector3.ZERO or (level.has_method("sheltered_at") and level.sheltered_at(_home)):
+		_home = global_position   # (no place of its own, or it lies in a town's watch: it settles where it is)
+	_home_set = true
+	homing = true
+	_homing_t = 0.0
+	_homing_hp = hp
+	_chase_t = 0.0
+	_lost_t = 0.0
+	mind = "calm"
+	aware = 0.0
+	_stalk = 0.0
+	_stalk_go = false
+	_wind = 0.0
+	_show_wind(-1.0)
+	if _home_to == null:
+		_home_to = Node3D.new()
+		_home_to.top_level = true
+		add_child(_home_to)
+	_home_to.global_position = _home
+
+
+## Home, or as near as it will get: it keeps to its own business there.
+func _settle_home() -> void:
+	homing = false
+	_chase_t = 0.0
+	_home_rest = HOME_REST
+	if _fb == null:
+		var at := _home
+		unaware()
+		_home = at if global_position.distance_to(at) < HOME_AT * 2.0 else global_position
+	else:
+		mind = "calm"
+		aware = 0.0
+		_home = global_position if global_position.distance_to(_home) > HOME_AT * 2.0 else _home
+		_wander = _home
+
+
+## (Each tick) Whether it is going home this tick: it counts how long it has followed prey that keeps away, gives
+## up when that or the way from its place is too long, and walks back. prey may be null (none it may hunt).
+func _homeward(delta: float, prey: Node3D) -> bool:
+	_home_rest = maxf(0.0, _home_rest - delta)
+	if not _home_set:
+		_home_set = true
+		if _home == Vector3.ZERO:
+			_home = global_position   # (sent out without a place of its own: where it rose)
+	if not may_give_up():
+		homing = false
+		return false
+	if homing:
+		if hp < _homing_hp - 0.01:
+			# Struck on its way home: it turns on them again
+			homing = false
+			_home_rest = 0.0
+			if prey:
+				_alarm(prey.global_position)
+			return false
+		_homing_hp = hp
+		_homing_t += delta
+		var off := _home - global_position
+		if Vector2(off.x, off.z).length() < HOME_AT or _homing_t > HOME_MOST:
+			_settle_home()
+			return false
+		return true
+	if prey == null or mind != "hunt":
+		_chase_t = maxf(0.0, _chase_t - delta)
+		return false
+	var fd := Vector2(prey.global_position.x - global_position.x, prey.global_position.z - global_position.z).length()
+	var near := CHASE_NEAR if spec.get("role", "") != "gun" else float(spec.get("keep", 18.0)) + 12.0
+	if fd < near:
+		_chase_t = maxf(0.0, _chase_t - delta * 2.0)   # fighting, not following
+		return false
+	_chase_t += delta
+	var hd := Vector2(_home.x - global_position.x, _home.z - global_position.z).length()
+	if _chase_t > CHASE_FOR or (hd > LEASH and _chase_t > 3.0):
+		go_home()
+		return true
+	return false
+
+
 ## Whom it goes for (0.50.1). Alone, the one pilgrim. In a fellowship it weighs each standing pilgrim it may hunt:
 ## the nearest, less PREY_THREAT paces for the one who has hurt it most of late (as a share of its health), more
 ## PREY_CROWD paces for each other foe already going for them (so a fellowship is set on evenly, not one of them by
@@ -4450,6 +4570,10 @@ func _shut_out(delta: float) -> bool:
 			return false
 		at = c + out * (edge + 4.0)
 	elif _prowl_t > PROWL_FOR:
+		if may_give_up():
+			_prowl_t = 0.0
+			go_home()   # (0.51.1) it gives the town up and goes back to its own place, not into nothing
+			return false
 		if r > edge + PROWL_GONE:
 			die(false)   # gone back into the waste
 			return false
@@ -4483,6 +4607,9 @@ func _rescue(delta: float, idle: bool, p: Node3D = null) -> void:
 	_cut_off += 0.5
 	if _cut_off >= (6.0 if kind in ["elite", "saucer"] else 10.0):
 		_cut_off = 0.0
+		if mind == "hunt" and may_give_up():
+			go_home()   # (0.51.1) a form of the waste cut off from its prey gives it up, and is not set down beside them
+			return
 		var spot = rescue_spot(p) if p else null
 		if spot == null and not level.has_method("rescue_toward"):
 			spot = level.open_spot_near(p.global_position if p else level.focus_pos(), 7.0, 14.0, kind == "saucer")
@@ -5563,8 +5690,9 @@ func _unaware_tick(delta: float, p: Node3D):
 		_search_t -= delta
 		if _search_t <= 0.0 and aware < AWARE_LOOK:
 			mind = "calm"
-			_home = global_position
-			_ambient = ""
+			_ambient = "walk"   # nothing found: back to its own place (0.51.1)
+			_ambient_t = 25.0
+			_wander = _home
 		else:
 			# Something caught its eye, or its ear: it comes to look, and stands there looking about
 			var to := _last_known - global_position
@@ -5648,6 +5776,8 @@ const AWARE_FADE := 0.12   ## how much it lets go each second it sees nothing
 var aware := 0.0          ## 0 (knows nothing) to 1 (knows where you are, and hunts)
 
 func _take_notice(p: Node3D, dt: float) -> void:
+	if homing or _home_rest > 0.0:
+		return   # (going home, or just home: it has given that one up for now)
 	var d := global_position.distance_to(p.global_position)
 	var reach := sight_reach(p)
 	var k := clampf((d - AWARE_NEAR) / maxf(reach - AWARE_NEAR, 1.0), 0.0, 1.0)
@@ -5675,7 +5805,7 @@ func _rush(d: float) -> float:
 func hear(at: Vector3, radius: float) -> void:
 	if radius >= FoeCare.LOUD and not puppet and human() and global_position.distance_squared_to(at) < FoeCare.HEARD * FoeCare.HEARD:
 		FoeCare.under_fire(self)
-	if not _alive or puppet or mind == "hunt" or mind == "flee" or (_fb == null and not has_meta("unaware")):
+	if not _alive or puppet or mind == "hunt" or mind == "flee" or homing or (_fb == null and not has_meta("unaware")):
 		return
 	var d := global_position.distance_to(at)
 	if d > radius:
@@ -5691,7 +5821,7 @@ func hear(at: Vector3, radius: float) -> void:
 
 ## Sent to look somewhere (the night's walkers, drawn to the living).
 func seek(at: Vector3, for_t: float) -> void:
-	if (_fb == null and not has_meta("unaware")) or mind == "hunt":
+	if (_fb == null and not has_meta("unaware")) or mind == "hunt" or homing:
 		return
 	mind = "search"
 	_search_t = for_t
@@ -5700,7 +5830,7 @@ func seek(at: Vector3, for_t: float) -> void:
 
 ## It knows where the pilgrim is, and calls the others of its band near it.
 func _alarm(at: Vector3, call := true) -> void:
-	if mind == "hunt" or mind == "flee":
+	if mind == "hunt" or mind == "flee" or homing:
 		return
 	mind = "hunt"
 	aware = 1.0
@@ -5879,9 +6009,11 @@ func _think(delta: float, p: Node3D, fd: float, speed: float):
 		"search":
 			_search_t -= delta
 			if _search_t <= 0.0:
+				# Nothing found: it goes back to its own place (0.51.1: before, wherever it stood became its place)
 				mind = "calm"
-				_home = global_position
-				_wander = global_position
+				if _home == Vector3.ZERO:
+					_home = global_position
+				_wander = _home
 				return Vector3.ZERO
 			var to := _last_known - global_position
 			to.y = 0.0
@@ -5948,7 +6080,7 @@ func _foe_move(delta: float, p: Node3D, dist: float, dir: Vector3, frozen: bool)
 	flat.y = 0.0
 	var fd := flat.length()
 	var fdir := flat / maxf(fd, 0.01)
-	var speed: float = spec.speed * Game.difficulty_scale("speed") * (0.55 if _shot_slow > 0.0 else 1.0) * (0.6 if _guard else 1.0) * _rush(fd) * _pace_k
+	var speed: float = spec.speed * Game.difficulty_scale("speed") * (0.55 if _shot_slow > 0.0 else 1.0) * (0.6 if _guard else 1.0) * _rush(fd) * _pace_k * _amble
 	_shot_slow = maxf(0.0, _shot_slow - delta)
 	_flash = maxf(0.0, _flash - delta * 5.0)
 	_show_flash()   # (this way of moving let the flash fade unseen: the body-built foes never showed a hit)
