@@ -127,6 +127,9 @@ static func tick(w) -> void:
 		if wk != "" and wk != "hesk" and not wk in NO_BLINK and wh >= WEDDING_SHUT and wh < float(w.weather.dusk()) + WEDDING_HOURS and not _said.has(key0):
 			_said[key0] = true
 			w.hud.notify("The Oath. \"Two weddings at the fire tonight.\"")
+	var hk: String = w.settlement_at(w.player.global_position, 10.0)
+	if hk != "":
+		holy_tick(w, hk)
 	if not blink(w):
 		return
 	var k: String = w.settlement_at(w.player.global_position, 10.0)
@@ -193,6 +196,9 @@ static func funeral(w, k: String) -> bool:
 
 ## The day's place and act changed by the calendar, or [] to keep the day book's. place: what the day book gives.
 static func change(w, k: String, trade: String, place: String, child: bool) -> Array:
+	var hc := holy_change(w, k, trade, place, child) if k != "" and not trade in KEEP_POST else []
+	if not hc.is_empty():
+		return hc
 	if k == "" or k == "hesk" or trade in KEEP_POST:
 		if trade == "stallkeeper" and k != "hesk" and seventh(w) and place == "work" and float(w.clock) >= SEVENTH_SHUT:
 			return ["inn", "drink"]   # the stalls shut by noon on the Seventh
@@ -217,3 +223,154 @@ static func change(w, k: String, trade: String, place: String, child: bool) -> A
 	if not child and market_day(w, k) and h >= MARKET_FROM and h < MARKET_TO and place in ["about", "fire", "well", "yard"]:
 		return ["stall", "browse"]
 	return []
+
+
+## Holy days by town (bible: the Calendar, section 5): each town's own day, by the play year's day. A day may come
+## every season (the Thing, the Sun Clock's noon, Hatch Post's pay-day). Cinderwick's is the Blink, Mourner's Rest's
+## Bone-day and Gallowmere's the Swallowing, done above. [name, what changes, as the journal and town panel say it]
+const THING_DAYS := [1, 6, 11, 16]       ## the first day of each season
+const SUN_DAYS := [3, 8, 13, 18]         ## the third
+const PAY_DAYS := [5, 10, 15, 20]        ## the last
+const HOLY := {
+	"hesk": [[6], "the Hesk", "no toll at the night gate"],
+	"emberhollow": [[8], "the day the crater first burned", "the pits shut, and Gorm forges for anyone, free"],
+	"saltreach": [[1], "first salt", "Brannoch digs the first sack himself"],
+	"lastlight": [[12], "the Rift", "Aud does not sleep, and the lamp is trimmed every hour"],
+	"hearthholm": [THING_DAYS, "the Thing", "law spoken at the fire from mid-morning"],
+	"rimefold": [THING_DAYS, "the Thing", "law spoken at the fire from mid-morning"],
+	"hanging": [SUN_DAYS, "the noon of the Sun Clock", "water shared free at noon"],
+	"shadewell": [SUN_DAYS, "the noon of the Sun Clock", "water shared free at noon"],
+	"hornring": [[11], "the herd's return", "the bell posts all rung at dusk"],
+	"hatchpost": [PAY_DAYS, "pay-day", "Brann Hatch pays out, and the inn is loud"],
+}
+const THING_HOURS := Vector2(10.0, 13.0)
+const SUN_HOURS := Vector2(11.5, 12.5)
+const PAY_HOURS := 3.0     ## the inn's loud evening, from dusk
+
+## Town k's holy day on play-year day yd (today if -1): its HOLY entry, or [].
+static func holy(w, k: String, yd := -1) -> Array:
+	var e: Array = HOLY.get(k, [])
+	if e.is_empty():
+		return []
+	return e if (year_day(w) if yd < 0 else yd) in e[0] else []
+
+
+static func holy_today(w, k: String) -> bool:
+	return not holy(w, k).is_empty()
+
+
+## The journal's line: today's feast, and the holy days today and tomorrow in the towns the fellowship has been to.
+static func journal(w) -> String:
+	var bits: Array = []
+	var f := feast(w)
+	if f != "" and not blink(w):
+		bits.append("Today is the feast of %s." % f)
+	elif blink(w):
+		bits.append("Today is the Blink, the year's last night.")
+	var yd := year_day(w)
+	for when in [["Today", yd], ["Tomorrow", yd % YEAR_DAYS + 1]]:
+		var here: Array = []
+		for k in HOLY:
+			if w.visited.has(k) and not holy(w, k, int(when[1])).is_empty():
+				here.append("%s, %s: %s" % [WPlaces.SETTLEMENTS[k].name, HOLY[k][1], HOLY[k][2]])
+		if not here.is_empty():
+			bits.append("%s at %s." % [when[0], "; at ".join(here)])
+	return " ".join(bits)
+
+
+## The town panel's line for k: its holy day today or tomorrow, as [text, kind].
+static func panel_lines(w, k: String) -> Array:
+	var yd := year_day(w)
+	if not holy(w, k, yd).is_empty():
+		return [["Today is %s: %s." % [HOLY[k][1], HOLY[k][2]], "notice"]]
+	if not holy(w, k, yd % YEAR_DAYS + 1).is_empty():
+		return [["Tomorrow is %s: %s." % [HOLY[k][1], HOLY[k][2]], "record"]]
+	return []
+
+
+## Where the town's folk are on its holy day, or []: like change, for the hours the day takes.
+static func holy_change(w, k: String, trade: String, place: String, child: bool) -> Array:
+	if not holy_today(w, k) or seventh(w):
+		return []
+	var h := float(w.clock)
+	var dk: float = w.weather.dusk() if w.get("weather") else 18.0
+	var free := place in ["about", "fire", "well", "yard", "edge", "craft"]
+	match k:
+		"hearthholm", "rimefold":
+			if not child and free and h >= THING_HOURS.x and h < THING_HOURS.y:
+				return ["fire", "talk"]
+		"hanging", "shadewell":
+			if free and h >= SUN_HOURS.x and h < SUN_HOURS.y:
+				return ["fire", "drink"]
+		"hatchpost":
+			if not child and place in ["about", "fire", "well", "yard", "home"] and h >= dk and h < dk + PAY_HOURS:
+				return ["inn", "drink"]
+		"emberhollow":
+			if place in ["edge", "craft"] and h < dk:
+				return ["fire", "talk"]   # the pits shut
+	return []
+
+
+## The named people's days on their town's holy day: [place, act, words], or [] to keep their book's.
+static func holy_block(w, pid: String, h: float) -> Array:
+	var dk: float = w.weather.dusk() if w.get("weather") else 18.0
+	match pid:
+		"gorm":
+			if holy_today(w, "emberhollow") and h >= 6.0 and h < dk:
+				return ["post", "hammer", "at the forge all day, free to anyone"]
+		"pell":
+			if holy_today(w, "emberhollow") and h >= 6.0 and h < dk:
+				return ["post", "tend", "in his hut; the pits are shut"]
+		"brannoch":
+			if holy_today(w, "saltreach") and h >= 5.0 and h < 14.0:
+				return ["edge", "dig", "digging the year's first sack himself"]
+		"aud":
+			if holy_today(w, "lastlight"):
+				return ["mark", "tend", "up the tower all day, trimming the lamp every hour"]
+		"sigrun":
+			if holy_today(w, "hearthholm") and h >= THING_HOURS.x and h < THING_HOURS.y:
+				return ["fire", "talk", "speaking the law at the fire"]
+	return []
+
+
+## Said to a pilgrim in the town on its holy day, once each (and the Sun Clock's water, the herd's bells).
+static func holy_tick(w, k: String) -> void:
+	if not holy_today(w, k) or seventh(w):
+		return
+	var h := float(w.clock)
+	var dk: float = w.weather.dusk()
+	var line := ""
+	match k:
+		"hanging", "shadewell":
+			if h >= SUN_HOURS.x and h < SUN_HOURS.y:
+				line = "The noon of the Sun Clock. Water for anyone, free. You drink your fill."
+				if not _said.has("%d:%s:holy" % [int(w.day), k]):
+					w.player.stamina = w.player.stamina_max
+		"hornring":
+			if h >= dk and h < dk + 0.5:
+				line = "The herd's come home. Every bell post is rung at dusk."
+				if not _said.has("%d:%s:holy" % [int(w.day), k]) and w.settle_nodes.has(k):
+					for i in 3:
+						w.get_tree().create_timer(1.6 * i).timeout.connect(func(): w.sfx("bell", -4, w.settle_nodes[k].center, 0.8 + 0.1 * i))
+		"hatchpost":
+			if h >= dk and h < dk + PAY_HOURS:
+				line = "Pay-day at Hatch Post. Brann Hatch pays out, and the inn is loud."
+		"hearthholm", "rimefold":
+			if h >= THING_HOURS.x and h < THING_HOURS.y:
+				line = "The Thing. Law is spoken at the fire, and disputes are settled."
+		"emberhollow":
+			if h >= 6.0 and h < dk:
+				line = "The day the crater first burned. The pits are shut, and Gorm forges for anyone, free."
+		"saltreach":
+			if h >= 5.0 and h < 14.0:
+				line = "First salt. Brannoch is digging the first sack himself."
+		"lastlight":
+			line = "The Rift. Aud won't sleep today. The lamp is trimmed every hour."
+		"hesk":
+			if w.night:
+				line = "The Hesk, the day the toll began. No toll at the night gate."
+	var key := "%d:%s:holy" % [int(w.day), k]
+	if line == "" or _said.has(key):
+		return
+	_said[key] = true
+	w.hud.notify(line)

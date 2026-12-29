@@ -443,6 +443,9 @@ func named_block(pid: String, h: float) -> Array:
 		if bh <= h and bh > best_h:
 			best_h = bh
 			best = b
+	var hb := WCalendar.holy_block(w, pid, h)   # their town's holy day (bible: the Calendar, section 5)
+	if not hb.is_empty():
+		return hb
 	var kind := str(w.weather.kind) if w.get("weather") != null else "clear"
 	if kind in ["rain", "ashstorm"] and str(best[1]) != "gate":
 		return ["post", str(best[2]), "in out of the weather"]

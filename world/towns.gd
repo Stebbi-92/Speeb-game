@@ -82,7 +82,9 @@ func talk_options(pid: String) -> Array:
 			out.append(["Put me in the pit.", func(): return pit_ask()])
 	if role == "smith" or (role == "trader" and not w.town_roads._town_has_role(k, "smith")):
 		var cost := care_cost()
-		if cost > 0:
+		if cost > 0 and forge_free(pid):
+			out.append(["See to my guns. (free today)", func(): return care(k, true)])
+		elif cost > 0:
 			out.append(["See to my guns. (%d salt)" % cost, func(): return care(k)])
 	if role == "healer":
 		w.wounds.healer_met()
@@ -251,9 +253,14 @@ func _guns() -> Array:
 	return out
 
 
-func care(k: String) -> String:
-	var cost := care_cost()
-	if cost <= 0:
+## Ember Hollow's holy day, the day the crater first burned: Gorm forges for anyone, free.
+func forge_free(pid: String) -> bool:
+	return pid == "gorm" and WCalendar.holy_today(w, "emberhollow")
+
+
+func care(k: String, free := false) -> String:
+	var cost := 0 if free else care_cost()
+	if care_cost() <= 0:
 		return "\"There is nothing wrong with these. Go and use them.\""
 	if w.inv.count("salt") < cost:
 		return "\"%d salt, and I strip every one of them down. You have not got it.\"" % cost
@@ -266,6 +273,8 @@ func care(k: String) -> String:
 	if w.player and w.player.weapon:
 		w.player.weapon.set_jammed(false)
 	w.sfx("thud", -6)
+	if free:
+		return "\"The day the crater first burned. I forge for anyone today, and take nothing for it.\" Your guns are as good as new."
 	return "\"Springs, pins, the lot. A bench in the field gets the grit out; it does not do this.\" Your guns are as good as new."
 
 
