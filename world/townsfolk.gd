@@ -740,6 +740,43 @@ static func _after_shot(w, k: String) -> void:
 		best._say(line)
 
 
+## A raid at the wall (bible: Day books, "What changes their day"; Voices, 13): while the night is at a town's wall
+## (WTowns.wall_at), its able folk stand just inside the gates, watching out, and its old ones and children go to
+## the hall (the inn). One or two cry out as the bell starts; when the wall is quiet one says so.
+const HALL := ["child", "elder", "cook", "mourner", "innkeeper"]
+const WALL_CRIES := ["To the gate! Bring what you've got!", "Old ones and children to the hall!", "They're at the wall. They're at the wall!",
+	"Lamps! Get the lamps up on the wall!"]
+const WALL_SMITH := "Here, take this one. It's loaded."
+const WALL_ELDER := "Hold the gate. Hold it!"
+const WALL_HELD := "That's all of them. I think that's all."
+
+
+static func at_wall(w, k: String) -> bool:
+	return k != "" and bool(w.get("night")) and w.get("towns") != null and int(w.towns.wall_at.get(k, -1)) == int(w.nights)
+
+
+## (Every machine) The bell at town k's wall has started (on) or stopped: its folk look at their day again at once.
+static func wall_rung(w, k: String, on: bool) -> void:
+	if Net.dedicated or w.player == null:
+		return
+	var cried := 0
+	for f in w.get_tree().get_nodes_in_group("townsfolk"):
+		if not f is WTownsfolk or f.town != k or f.away:
+			continue
+		f._book_t = 0.0
+		if f._follow_t > 0.0:
+			f._follow_t = 0.01
+		if cried >= (2 if on else 1) or (f.global_position as Vector3).distance_to(w.player.global_position) > 30.0 or f._is_child():
+			continue
+		var line: String = WALL_HELD
+		if on:
+			line = WALL_SMITH if f.book == "smith" else (WALL_ELDER if f.book == "elder" else WALL_CRIES[f._rng.randi() % WALL_CRIES.size()])
+		f.speak(line)
+		if cried == 0:
+			w.hud.notify(line)
+		cried += 1
+
+
 ## Where the feet come down: on a built floor (its slab can stand a metre proud of the land on a slope), or
 ## anything else up to half a metre above them, as a step; else the land. They used to keep to the land
 ## alone, and so waded through a base's floor.
@@ -888,7 +925,12 @@ func _replan() -> void:
 	var b: Array = w.day_book.block(book, float(w.clock), kind) if hours.x < 0.0 else WCityCrowd.block_of(w, book, float(w.clock), kind, hours)
 	var nplace: String = b[0]
 	_act = b[1]
-	if frightened(town):
+	if at_wall(w, town):
+		# The night at the wall: the able to the gate, the old and the children to the hall (the inn)
+		var hall := _is_child() or book in HALL
+		nplace = "inn" if hall else "muster"
+		_act = "" if hall else "watch"
+	elif frightened(town):
 		nplace = "home"   # a shot inside the walls: everyone indoors (WTownsfolk.shot_in)
 		_act = ""
 	if nplace == place and (not _way.is_empty() or not _goal.is_empty() or nplace == "about" or _hidden):
@@ -1049,7 +1091,7 @@ static func _spot_of(w, k: String, who: String, p: String, from: Vector3, post: 
 			if d.is_empty():
 				return fire_spot(w, who, town_c)
 			return {"stand": d[1], "face": 0.0, "way": [d[0]], "home": true}
-	return db.place_spot(k, p, who)   # the places the written residents' days add (gate, edge, craft)
+	return db.place_spot(k, p, who)   # the places the written residents' days add (gate, edge, craft; muster)
 
 
 ## Where they stand about the town's fire: their own place in the ring round it, facing in.
@@ -1132,7 +1174,7 @@ func _walk_way(delta: float) -> void:
 	var push := _push + _give_way(dir)
 	if push.dot(dir) < 0.0:
 		push -= dir * push.dot(dir)   # a step aside from someone, never one back the way they came
-	var spd := _speed * (RUN if frightened(town) else 1.0)
+	var spd := _speed * (RUN if frightened(town) or place == "muster" else 1.0)   # (running in, or to the gate)
 	var step := (dir + push * 1.2).limit_length(1.0) * minf(spd * delta, to.length())   # (never past the point, at a slow frame)
 	if bool(_probe_way[0]) or _leg_routed:
 		step = _keep_open(step, dir * minf(_speed * delta, to.length()))

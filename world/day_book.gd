@@ -314,7 +314,7 @@ func nearest(k: String, kind: String, p: Vector3) -> Dictionary:
 ## gate: just inside a gate, looking out. edge: outside the wall by a gate (the pans, the pits, the graves, the herds),
 ## reached through it. craft: at the side of the gate road within (the pans and vats, the wheel, the rope).
 func place_spot(k: String, p: String, who: String) -> Dictionary:
-	if k == "" or not WPlaces.SETTLEMENTS.has(k) or not p in ["gate", "edge", "craft"]:
+	if k == "" or not WPlaces.SETTLEMENTS.has(k) or not p in ["gate", "edge", "craft", "muster"]:
 		return {}
 	var c: Vector3 = _town(k).c
 	var r: float = w.ward_r(k)
@@ -325,6 +325,12 @@ func place_spot(k: String, p: String, who: String) -> Dictionary:
 	match p:
 		"gate":
 			var at := c + Vector3(side * (1.2 + u * 0.8), 0, g * (r - 2.2 - u))
+			at.y = w.terrain.height_at(at.x, at.z)
+			return {"stand": at, "face": 0.0 if g > 0.0 else PI}
+		"muster":
+			# The night at the wall (WTownsfolk.at_wall): the able along the inside of the wall by a gate, looking out,
+			# the gate road between them kept clear for those going out to hold it
+			var at := c + Vector3(side * (2.8 + u * 6.0), 0, g * (r - 2.5 - float((h / 7) % 4) * 1.1))
 			at.y = w.terrain.height_at(at.x, at.z)
 			return {"stand": at, "face": 0.0 if g > 0.0 else PI}
 		"craft":

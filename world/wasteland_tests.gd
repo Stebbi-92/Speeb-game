@@ -28445,3 +28445,42 @@ func debug_shotintown() -> void:
 	print("SHOTINTOWN waste_quiet=%s heard=%s folk=%d out0=%d going=%d inside=%d out_again=%d" % [waste_quiet, heard, folk.size(), out0, going, inside, out_again])
 	print("SHOTINTOWN ok=%s" % [waste_quiet and heard and folk.size() >= 5 and going >= folk.size() * 0.8 and inside >= folk.size() * 0.4 and out_again >= folk.size() * 0.6])
 	get_tree().quit()
+
+
+## Test: a raid at the wall (WTownsfolk.wall_rung). With the night at Cinderwick's wall, its able folk go to stand
+## just inside the gates and its children and old ones to the hall; when the wall is quiet they go home again.
+func debug_wallfolk() -> void:
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	combat_frozen = true
+	dev.god = true
+	var k := "cinderwick"
+	clock = 22.0
+	night = true
+	var c := gpos(WPlaces.spos(k))
+	player.place(c + Vector3(0, 0.5, 4), 0.0)
+	for t in 60:
+		await get_tree().create_timer(0.5).timeout
+		if day_book.settled(k):
+			break
+	await get_tree().create_timer(6.0).timeout
+	var folk: Array = get_tree().get_nodes_in_group("townsfolk").filter(func(f): return f is WTownsfolk and f.town == k and f.book != "" and not f.away \
+		and (f.global_position as Vector3).distance_to(player.global_position) < 70.0)
+	var hall_n := folk.filter(func(f): return f._is_child() or f.book in WTownsfolk.HALL).size()
+	towns.wall_at[k] = nights
+	WTownsfolk.wall_rung(self, k, true)
+	await get_tree().create_timer(4.0).timeout
+	var to_gate := folk.filter(func(f): return not (f._is_child() or f.book in WTownsfolk.HALL) and f.place == "muster").size()
+	var to_hall := folk.filter(func(f): return (f._is_child() or f.book in WTownsfolk.HALL) and f.place == "inn").size()
+	await get_tree().create_timer(30.0).timeout
+	var at_gate := folk.filter(func(f): return f.place == "muster" and not f._hidden and f._way.is_empty()).size()
+	# The gate road kept clear between them
+	var in_lane := folk.filter(func(f): return f.place == "muster" and absf((f.global_position as Vector3).x - c.x) < 2.0).size()
+	towns.wall_at.erase(k)
+	WTownsfolk.wall_rung(self, k, false)
+	await get_tree().create_timer(4.0).timeout
+	var home_again := folk.filter(func(f): return f.place != "muster").size()
+	var able := folk.size() - hall_n
+	print("WALLFOLK folk=%d able=%d to_gate=%d hall=%d to_hall=%d at_gate=%d lane=%d home_again=%d" % [folk.size(), able, to_gate, hall_n, to_hall, at_gate, in_lane, home_again])
+	print("WALLFOLK ok=%s" % [folk.size() >= 5 and able > 0 and to_gate >= able * 0.9 and to_hall >= hall_n * 0.9 and at_gate >= able * 0.6 and in_lane == 0 and home_again >= folk.size() * 0.8])
+	get_tree().quit()
