@@ -786,6 +786,15 @@ func _demote(p: Dictionary) -> void:
 	p.yaw = f.rotation.y
 	if p.state == "about":
 		_anchor_about(p, at, _now())
+	_retire.call_deferred(f)
+
+
+## The end of a frame: their figure kept for when they come near again (Figure.put_by), the rest let go.
+func _retire(f: WTownsfolk) -> void:
+	if not is_instance_valid(f):
+		return
+	if is_instance_valid(f.fig) and f.look_fix.is_empty() and not f.bundle:
+		Figure.put_by(f.fig)
 	f.queue_free()
 
 

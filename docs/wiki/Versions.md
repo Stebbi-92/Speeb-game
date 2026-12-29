@@ -4,6 +4,8 @@ Brelm is in alpha. Each version is on the [Releases page](https://github.com/Ste
 
 ## Next version
 
+- **Saint Hesk's passers-by come back quicker:** someone who walks out of reach and back keeps their figure, instead of being made anew each time, so walking the city stutters less.
+- **No foe warm-up in towns:** the game's quiet making of each kind of foe (so its first meeting does not stall) now waits until you are out of town, where a frame has more room.
 - **Foes give up a chase:** a foe of the waste that follows you while you keep out of its reach for about 25 seconds, or that you draw 80 m from its own place, turns round and walks back there, striking at nothing, and goes back to its own business; it takes no notice of you by sight for a few seconds once home. Strike it on its way and it turns on you again. A foe cut off from you (out of every pilgrim's sight for ten seconds) gives up the same way instead of being set down again 25 paces off, and one prowling a town's edge walks home instead of vanishing into the waste. A foe that loses you and searches in vain goes back to its place, not wherever the search ended. Raiders, a beacon's attackers, a bowl's warden, a trial's foes and the great ones never give up.
 
 ## 0.51.0 (the turning year)

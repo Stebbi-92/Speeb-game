@@ -109,7 +109,7 @@ func setup(lvl, at: Vector3, r: float, seed: int) -> WTownsfolk:
 func _ready() -> void:
 	var drawn: Dictionary = Figure.townsman(who.hash(), w.settlement_at(home) if w.has_method("settlement_at") else "")
 	drawn.merge(look_fix, true)
-	fig = Figure.new().setup(drawn)
+	fig = Figure.reused(drawn)   # (theirs again, if they were near before: Figure.put_by)
 	fig.arms_forward = bundle
 	fig.scale = Vector3.ONE * size
 	add_child(fig)
