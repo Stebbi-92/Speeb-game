@@ -406,13 +406,28 @@ const NAMED_DAYS := {
 	"tobin": [[4.5, "edge", "dig", "out at the pans, digging"], [12.0, "post", "tend", "at his stall"],
 		["dusk", "fire", "talk", "drinking at the fire, talking too much"], [22.0, "post", "tend", "by his stall"]],
 	"wren": [[7.0, "post", "watch", "by the watch-house"], ["dusk", "gate", "watch", "on the wall by the gate"]],
-	# "mark": before the town's own building (WTownMarks): the well-house, the bottle kiln, the graveyard, the chapel
+	# "mark": before the town's own building (WTownMarks): the well-house, the bottle kiln, the graveyard, the chapel,
+	# the pit-head, the tower, the bell frame
 	"benedek": [[5.5, "post", "tend", "at the vats"], [6.0, "mark", "draw", "measuring the night's draw at the well-house"], [9.0, "post", "tend", "at the vats"],
 		["dusk", "edge", "watch", "walking the derricks with a covered lamp"], [23.0, "post", "tend", "at the vats"]],
 	"hal": [[6.0, "post", "hammer", "at the forge"], ["dusk", "mark", "warm", "feeding the kiln himself, then sitting at its mouth"], [22.0, "post", "hammer", "at the forge"]],
 	"ione": [[5.0, "mark", "pray", "at the graves, walking the rows"], ["dusk", "mark", "pray", "lighting the lamps at the graves"], [22.0, "post", "pray", "at her door"]],
 	"corvin": [[6.0, "post", "watch", "hearing petitions at the hall"], ["dusk", "mark", "pray", "in the chapel, alone, until late"], [1.0, "post", "watch", "at the hall"]],
 	"ash_lena": [[6.0, "post", "watch", "sitting on the empty jetty"], ["dusk", "edge", "watch", "walking the lake bed with a lamp"], [22.0, "post", "watch", "by her house"]],
+	# The far towns (bible: Day books, the far reaches and the far shores)
+	"brannoch": [[5.0, "edge", "dig", "out on the deep pans"], [14.0, "post", "talk", "weighing the salt, shouting every weight"],
+		["dusk", "fire", "talk", "at the fire, loudest"], [22.0, "post", "talk", "by his hut on the stilts"]],
+	"tamsin": [["dawn", "edge", "tend", "walking the pans' edge with her kit"], [11.0, "post", "tend", "at her hut by the ladder"],
+		["dusk", "fire", "talk", "at the fire, telling Brannoch off"], [22.0, "post", "tend", "at her hut by the ladder"]],
+	"gorm": [[6.0, "mark", "watch", "at the pit-head"], [12.0, "post", "hammer", "at the forge"],
+		["dusk", "edge", "talk", "on the crater rim, boasting"], [22.0, "post", "hammer", "at the forge"]],
+	"pell": [[6.0, "mark", "carry", "down the shafts with the lamps"], ["dusk", "mark", "watch", "sitting at the shaft mouth, watching"],
+		[22.0, "post", "tend", "in his hut at the shaft mouth"]],
+	"aud": [["dawn", "post", "tend", "asleep, then cleaning the lens"], ["dusk", "mark", "watch", "up the tower until dawn"]],
+	"sigrun": [[6.0, "post", "talk", "hearing disputes at the hall"], [13.0, "fire", "talk", "walking the hearths, naming each"],
+		["dusk", "post", "talk", "at the hall fire, law-talk"]],
+	"doran": [[6.0, "mark", "watch", "walking the bell posts"], [9.0, "post", "tend", "at the bell tent"],
+		["dusk", "mark", "watch", "walking the bell posts"], [21.0, "post", "tend", "at the bell tent"]],
 }
 const NAMED_HIDE := 35.0   ## no pilgrim this near the spot they leave, or the one they go to, while they move
 
@@ -470,7 +485,8 @@ func named_spot(pid: String, place: String) -> Dictionary:
 		var c: Vector3 = spots[k].c
 		var out := Vector3(c.x - mc.x, 0, c.z - mc.z)
 		out = out.normalized() if out.length() > 0.5 else Vector3(0, 0, 1)
-		var at := mc + out * (float(mk.get("fr", 5.0)) + 1.2)
+		# (two who keep the same building stand side by side before it, not in one another)
+		var at := mc + out * (float(mk.get("fr", 5.0)) + 1.2) + out.cross(Vector3.UP) * float(posmod(pid.hash(), 3) - 1) * 1.4
 		return {"stand": at, "face": atan2(mc.x - at.x, mc.z - at.z)}
 	return place_spot(k, place, pid)
 
