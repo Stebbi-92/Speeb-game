@@ -28646,5 +28646,9 @@ func debug_wallfolk() -> void:
 	var home_again := folk.filter(func(f): return f.place != "muster").size()
 	var able := folk.size() - hall_n
 	print("WALLFOLK folk=%d able=%d to_gate=%d hall=%d to_hall=%d at_gate=%d lane=%d home_again=%d" % [folk.size(), able, to_gate, hall_n, to_hall, at_gate, in_lane, home_again])
+	# (and snow keeps them by the fire, where rain sends them in)
+	var snow_ok: bool = day_book.block("water", 9.5, "frost") == ["fire", "warm"] and day_book.block("digger", 9.0, "frost") == ["fire", "warm"] \
+		and day_book.block("smith", 9.0, "frost")[0] == "work" and day_book.block("water", 9.5, "rain")[0] == "home"
+	print("WALLFOLK snow=%s" % snow_ok)
 	print("WALLFOLK ok=%s" % [folk.size() >= 5 and able > 0 and to_gate >= able * 0.9 and to_hall >= hall_n * 0.9 and at_gate >= able * 0.6 and in_lane == 0 and home_again >= folk.size() * 0.8])
 	get_tree().quit()

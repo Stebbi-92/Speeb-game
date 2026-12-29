@@ -155,6 +155,8 @@ func block(trade: String, h: float, kind := "clear") -> Array:
 	if kind in ["rain", "ashstorm"] and out[0] in ["about", "fire", "well", "stall", "yard", "edge", "craft", "gate"] \
 			and not (out[0] == "gate" and trade in GATE_KEEPS):
 		out = ["inn", "drink"] if trade in ["drinker", "stallkeeper", "smith", "buyer", "carter", "digger", "forager"] else ["home", ""]
+	elif kind == "frost" and out[0] in ["about", "well", "yard", "edge"]:
+		out = ["fire", "warm"]   # snow keeps them by the fire (bible: Day books, "What changes their day")
 	return out
 
 
