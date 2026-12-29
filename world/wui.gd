@@ -703,7 +703,7 @@ func _input(e: InputEvent) -> void:
 		_take_all()
 		accept_event()
 	elif not get_viewport().gui_get_focus_owner() is LineEdit and _panel_name == "pack" and _tab == "craft" and e is InputEventKey and e.pressed and not e.echo and e.physical_keycode in [KEY_ENTER, KEY_KP_ENTER] and _rsel >= 0 and _rhere:
-		_make(Items.RECIPES[_rsel])
+		_make_or_cook(Items.RECIPES[_rsel])
 		accept_event()
 	elif _panel_name == "furnace" and e is InputEventKey and e.pressed and not e.echo and e.physical_keycode in [KEY_ENTER, KEY_KP_ENTER]:
 		_smelt(1)
@@ -772,6 +772,8 @@ func close_all() -> void:
 		return
 	if _panel_name == "child" and w.births:
 		w.births.asking = -1   # put by: asked once; the town names it if no one else does
+	if _panel_name == "cook" and is_instance_valid(_cook_view):
+		_cook_view.leave()   # what is on the fire comes off as it stands
 	_panel = null
 	_panel_name = ""
 	_cont_id = ""
@@ -883,6 +885,8 @@ func _redraw_now() -> void:
 			_draw_brew()
 		"furnace":
 			_draw_furnace()
+		"cook":
+			_draw_cook()
 		"trade":
 			_draw_trade()
 		"planter":
@@ -2580,6 +2584,8 @@ static func made_here(r: Dictionary, bench: bool, fire: bool, furnace: bool) -> 
 static func made_at(r: Dictionary) -> String:
 	if r.get("furnace", false):
 		return "Furnace"
+	if r.has("at"):
+		return WKitchen.at_text(r)
 	return "Workbench" if r.bench else ("Cooking station" if r.get("fire", false) else "By hand")
 
 
@@ -3122,11 +3128,12 @@ func _draw_craft() -> void:
 	var fire: bool = (pot >= 0 and w.burning(pot)) or w.settlement_at(w.player.global_position) != ""
 	var furnace: bool = at_furnace()
 	var chests: int = w.base_chests().size()
+	_kitchen = kitchen_here()
 	# Where you stand, at a glance
 	var top := HBoxContainer.new()
 	top.add_theme_constant_override("separation", 8)
 	top.add_child(_pill("Workbench", bench))
-	top.add_child(_pill("Cooking station", fire))
+	top.add_child(_pill(WKitchen.station_name(_kitchen) if fire and _kitchen != "cookpot" else "Cooking station", fire))
 	top.add_child(_pill("Furnace", furnace))
 	if furnace:
 		top.add_child(_chip("Open the furnace", false, func(): open_furnace()))
@@ -3161,7 +3168,7 @@ func _draw_craft() -> void:
 			continue
 		if not station_shows(r, bench, pot >= 0, furnace):
 			continue
-		var here: bool = made_here(r, bench, fire, false) and w.trades.can_make(r)
+		var here: bool = made_here(r, bench, fire, false) and w.trades.can_make(r) and (not r.get("fire", false) or WKitchen.can_cook(_kitchen, r))
 		var ok: bool = here and w.stock_has_all(w.trades.recipe_cost(r))
 		var grp := _make_group(r)
 		if ok:
@@ -3232,11 +3239,31 @@ func _draw_craft() -> void:
 			if furnace:
 				side.add_child(_secondary("Open the furnace", func(): open_furnace()))
 			return
+		if fire and rr.get("fire", false):
+			side.add_child(_wrap("Not at a %s. Cooked at a %s." % [WKitchen.station_name(_kitchen).to_lower(), (WKitchen.at_text(rr) if rr.has("at") else _ways_at(WKitchen.way_of(rr))).to_lower()], 17, NO_C, 220))
+			return
 		side.add_child(_wrap("Made at a %s." % made_at(rr).to_lower(), 17, NO_C, 220))
 		return
 	var most := 99
 	for k in cost2:
 		most = mini(most, w.stock_count(k) / maxi(1, int(cost2[k])))
+	var way := WKitchen.way_of(rr)
+	if way != "":
+		# Cooked by hand (0.51): the grade is the cook's; left to itself it comes out Rough
+		var best := WKitchen.cap(_kitchen, way)
+		side.add_child(_wrap("%s, %s. The best it can be here: %s." % [WKitchen.station_name(_kitchen), str(WKitchen.WAYS[way].name).to_lower(), WKitchen.GRADE_NAMES[best]], 15, GOLD if best == WKitchen.FINE else DIM, 220))
+		var lots := mini(most, WKitchen.BATCH)
+		side.add_child(_primary("Cook by hand   [Enter]", func(): open_cook(rr, 1), most >= 1))
+		var row := HBoxContainer.new()
+		row.add_theme_constant_override("separation", 8)
+		var bl := _secondary("Cook %d at once" % maxi(2, lots), func(): open_cook(rr, lots), lots >= 2)
+		var bq := _secondary("Leave it (Rough)", func(): _make(rr, most), most >= 1)
+		bq.tooltip_text = "Leave all %d on the fire to cook themselves: they come out Rough." % most
+		for b in [bl, bq]:
+			b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			row.add_child(b)
+		side.add_child(row)
+		return
 	var b1 := _primary("Make   [Enter]", func(): _make(rr), most >= 1)
 	side.add_child(b1)
 	var more := HBoxContainer.new()
@@ -3311,7 +3338,7 @@ func _recipe_card(i: int, here: bool, ok: bool) -> PanelContainer:
 	fill.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	foot.add_child(fill)
 	if here:
-		var mb := _primary("Make", func(): _rsel = i; _make(r), ok, 15)
+		var mb := _primary("Cook" if WKitchen.way_of(r) != "" else "Make", func(): _rsel = i; _make_or_cook(r), ok, 15)
 		mb.custom_minimum_size = Vector2(72, 0)
 		foot.add_child(mb)
 	v.add_child(foot)
@@ -3430,12 +3457,132 @@ func _make(r: Dictionary, times := 1) -> void:
 		w.sfx("deny", -8)
 		return
 	w.sfx("carve", -6)
-	w.give([[r.id, (int(r.n) + w.skills.make_bonus(r.id) + w.trades.bonus(r)) * made]])
+	# A dish left to cook itself comes out Rough (cooked by hand, it is graded: open_cook)
+	var out: String = WKitchen.qid(str(r.id), WKitchen.UNWATCHED) if WKitchen.way_of(r) != "" else str(r.id)
+	w.give([[out, (int(r.n) + w.skills.make_bonus(r.id) + w.trades.bonus(r)) * made]])
 	for t in made:
 		w.award("make")
 	if r.get("fire", false):
 		w.quests.home_deed("cook", made, str(r.id))   # (the home tales: a hot meal cooked)
 	_redraw()
+
+
+# ------------------------------------------------------------------ cooking by hand (0.51)
+
+var _kitchen := "cookpot"   ## the kitchen the pilgrim stands at, as the craft list last saw it
+var _cook_r: Dictionary = {}
+var _cook_lots := 1
+var _cook_paid := false
+var _cook_view: WCookView = null
+var cooked := 0   ## dishes cooked by hand (a testing aid)
+
+
+## The kitchen where the pilgrim stands: the nearest cooking piece, or a town's fire ("town").
+func kitchen_here() -> String:
+	var pid: int = w.builder.near_pid(w.player.global_position, "cookpot", 5.0)
+	if pid >= 0 and w.pieces.has(pid):
+		var k := str(w.pieces[pid].kind)
+		return k if WKitchen.STATIONS.has(k) else "cookpot"
+	return "town" if w.settlement_at(w.player.global_position) != "" else "cookpot"
+
+
+## The kitchens that cook a way, by name: "Cooking Station, Iron Stove or Long-Hearth".
+static func _ways_at(way: String) -> String:
+	var at := []
+	for k in WKitchen.KINDS:
+		if (WKitchen.STATIONS[k].ways as Dictionary).has(way):
+			at.append(WKitchen.station_name(k))
+	return " or ".join(at)
+
+
+func _make_or_cook(r: Dictionary) -> void:
+	if WKitchen.way_of(r) != "":
+		open_cook(r, 1)
+	else:
+		_make(r)
+
+
+## A dish to cook by hand, lots of it at once (a pot or an oven takes four).
+func open_cook(r: Dictionary, lots := 1) -> void:
+	if not w.trades.can_make(r) or not w.stock_has_all(w.trades.recipe_cost(r)):
+		w.sfx("deny", -8)
+		return
+	_cook_r = r
+	_cook_lots = clampi(lots, 1, WKitchen.BATCH)
+	_cook_paid = false
+	_kitchen = kitchen_here()
+	_cook_view = null
+	_open("cook")
+
+
+func _draw_cook() -> void:
+	_clear()
+	if _cook_r.is_empty():
+		return
+	var r := _cook_r
+	var top := HBoxContainer.new()
+	top.add_theme_constant_override("separation", 10)
+	var lot_n: int = (int(r.n) + w.skills.make_bonus(r.id) + w.trades.bonus(r)) * _cook_lots
+	top.add_child(_title("%s%s" % [Items.iname(r.id), "" if lot_n == 1 else "  × %d" % lot_n]))
+	top.add_child(_pill(WKitchen.station_name(_kitchen), true))
+	if w.trades.trade == "cook":
+		top.add_child(_pill("A cook's eye: more room for error", true))
+	_body.add_child(top)
+	var run := WKitchen.Run.new(str(r.id), WKitchen.way_of(r), _kitchen, _cook_lots, w.trades.trade == "cook")
+	var v := WCookView.new()
+	v.ui = self
+	v.run = run
+	v.on_put = func() -> bool: return _cook_pay()
+	v.on_done = func(): _cook_done(run)
+	v.on_again = func(ask: bool) -> bool:
+		var can: bool = w.stock_has_all(w.trades.recipe_cost(r))
+		if not ask and can:
+			open_cook(r, mini(_cook_lots, _cook_most(r)))
+		return can
+	v.on_back = func(): open_inventory("craft")
+	_cook_view = v
+	_body.add_child(v)
+
+
+func _cook_most(r: Dictionary) -> int:
+	var cost: Dictionary = w.trades.recipe_cost(r)
+	var most := 99
+	for k in cost:
+		most = mini(most, w.stock_count(k) / maxi(1, int(cost[k])))
+	return most
+
+
+## The dish goes on the fire: its makings, for every lot, are paid now.
+func _cook_pay() -> bool:
+	if _cook_paid:
+		return true
+	var cost: Dictionary = w.trades.recipe_cost(_cook_r)
+	var all := {}
+	for k in cost:
+		all[k] = int(cost[k]) * _cook_lots
+	if not w.stock_pay(all):
+		w.sfx("deny", -8)
+		w.hud.notify("You no longer have what it takes.")
+		return false
+	_cook_paid = true
+	return true
+
+
+## Judged: the dish, of its grade, into the pack.
+func _cook_done(run: WKitchen.Run) -> void:
+	if not _cook_paid:
+		return
+	_cook_paid = false
+	var r := _cook_r
+	var id := WKitchen.qid(str(r.id), run.grade)
+	var n: int = (int(r.n) + w.skills.make_bonus(r.id) + w.trades.bonus(r)) * _cook_lots
+	w.give([[id, n]])
+	cooked += 1
+	for t in _cook_lots:
+		w.award("make")
+	w.quests.home_deed("cook", _cook_lots, str(r.id))   # (the home tales: a hot meal cooked)
+	w.sfx("deny" if run.grade == WKitchen.BURNT else "carve", -10)
+	w.hud.notify("%s × %d." % [Items.iname(id), n])
 
 
 # ------------------------------------------------------------------ chests, crates and satchels

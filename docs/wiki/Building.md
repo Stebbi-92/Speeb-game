@@ -18,8 +18,8 @@ New to a camp, planters, coops or waystones? A tale walks you through each, step
 |---|---|
 | The start | Campfire, Torch, Bedroll, Storage Chest, Workbench, Floor, Timber Wall, Doorway, Door, Roof, Spike Barricade, Pitched Roof, Gable End, Low Wall, Ledger Board, Cartography Table |
 | Light the first fire | Cooking Station, Canvas Tent, Barrel, Window Wall, Stairs, Stone Wall, Table, Chair, Rug, Railing, Post, Candle Stand, Pawprint Stone, Yard Gate, Cat Basket, Tripwire Flare |
-| Light the second fire | Bed, Shelf, Oil Lamp, Standing Lamp, Iron Stove, Palisade, Iron Brazier, Strongbox, Watchtower, Iron Fence, Well, Cat Wheel |
-| Light the third fire | Planter Box, Curing Rack, Coop, Feather Bedroll, Anvil, Fellowship Banner, Iron-bound Barricade, Keepsake Shelf, Fountain, Smokehouse |
+| Light the second fire | Bed, Shelf, Oil Lamp, Standing Lamp, Iron Stove, Grill, Palisade, Iron Brazier, Strongbox, Watchtower, Iron Fence, Well, Cat Wheel |
+| Light the third fire | Planter Box, Curing Rack, Coop, Feather Bedroll, Anvil, Bake Oven, Fellowship Banner, Iron-bound Barricade, Keepsake Shelf, Fountain, Smokehouse |
 | Light the fourth fire | Waystone, Tar Lamp-post |
 | Fell a great one | Trophy Shrine |
 | Fell 3 great ones | Trophy Hall |
@@ -92,7 +92,9 @@ Look at a wall, window, doorway or floor and press **E** to build it up a step.
 | Piece | Cost | Strength | Notes |
 |---|---|---|---|
 | **Campfire** | 3 Deadwood, 3 Stone | 200 | Makes a camp. Lit or not, no forms rise within 40 paces. Sleep here. |
-| **Cooking Station** | 4 Deadwood, 4 Stone, 2 Scrap Iron | 160 | Cook raw food here. |
+| **Cooking Station** | 4 Deadwood, 4 Stone, 2 Scrap Iron | 160 | Cook raw food here, by hand: a pot, a spit and a pan over an open fire. Stews to Fine; roasts and fries to Good; bakes in the coals to Plain. |
+| **Grill** | 6 Stone, 2 Bar Iron, 2 Scrap Iron | 200 | An iron grate over coals, quick to heat. Roasts to Fine, and makes Ash Skewers. Burns wood. Second fire. |
+| **Bake Oven** | 14 Stone, 4 Deadwood, 1 Bar Iron | 340 | A domed stone oven, slow to heat. Bakes to Fine, and makes Hearth Bread and Oven Roast. Burns wood. Third fire. |
 | **Watch-fire** | 20 Stone, 4 Bar Iron, 4 Oil, 1 Salt Crystal | 1200 | Opens with the fifth fire. No forms rise within 60 paces, and the night does not come into its ground. A village needs one. |
 | **Torch** | 1 Torch | 80 | While lit, no forms rise within 15 paces. |
 | **Bedroll** | 3 Cloth | 120 | Rest here. You wake here if you fall. |
@@ -143,7 +145,7 @@ Look at a wall, window, doorway or floor and press **E** to build it up a step.
 | **Table** | 5 Deadwood | 140 | A home is more than walls. Makes a place snug. |
 | **Chair** | 3 Deadwood | 100 | To sit and be still. Makes a place snug. |
 | **Shelf** | 8 Deadwood, 1 Scrap Iron | 200 | Sixteen places to keep things, like a chest. |
-| **Iron Stove** | 6 Scrap Iron, 4 Stone | 260 | Cook here, like a cooking station. Burns wood and warms the room. |
+| **Iron Stove** | 6 Scrap Iron, 4 Stone | 260 | Cook here on a steady heat: stews and fries to Fine, bakes to Good, no spit. Burns wood and warms the room. |
 | **Rug** | 4 Cloth, 1 Hide | 60 | Soft underfoot. Makes a place snug. |
 | **Standing Lamp** | 2 Scrap Iron, 1 Lamp Oil, 1 Cloth | 80 | A warm light for indoors. |
 | **Keepsake Shelf** | 10 Deadwood, 4 Stone, 2 Cloth | 260 | Lay your named finds here, where the fellowship can see them: the Round's, each far land's, the Bell-Wound's. Every shelf shows every find laid. A whole set laid out pays once, to all. |

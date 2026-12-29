@@ -102,10 +102,14 @@ const DB := {
 	"lighter_bone": {"name": "Bone Lighter", "kind": "material", "stack": 1, "value": 20, "color": Color(0.9, 0.86, 0.74), "lighter": true, "light": true, "text": "A flint in a carved bone. Lights a smoke in any weather."},
 	"crate_hen": {"name": "Crated Hen", "kind": "animal", "stack": 1, "value": 10, "color": Color(0.72, 0.55, 0.35), "text": "A hen in a slatted crate. Let her loose at a coop."},
 	"crate_rooster": {"name": "Crated Rooster", "kind": "animal", "stack": 1, "value": 12, "color": Color(0.6, 0.3, 0.16), "text": "A rooster in a slatted crate. With him in the coop, a hen will sit on eggs."},
-	"grain": {"name": "Grain", "kind": "material", "stack": 40, "value": 1, "color": Color(0.85, 0.72, 0.4), "text": "Hard little seeds. Birds live on it: one feeds a flock half a day."},
+	"grain": {"name": "Grain", "kind": "material", "stack": 40, "value": 1, "color": Color(0.85, 0.72, 0.4), "text": "Hard little seeds. Birds live on it: one feeds a flock half a day. A bake oven makes bread of it."},
 	"grain_seed": {"name": "Grain Seed", "kind": "seed", "stack": 30, "value": 2, "color": Color(0.78, 0.66, 0.38), "grows": "grain", "yield": [4, 6], "hours": 18.0, "text": "Plant in a planter box. A day later there is grain for the birds."},
 	"egg": {"name": "Egg", "kind": "food", "stack": 12, "value": 2, "color": Color(0.93, 0.88, 0.76), "heal": 3.0, "food": 10.0, "text": "From your own hens. Better cooked."},
 	"fried_egg": {"name": "Fried Eggs", "kind": "food", "stack": 10, "value": 5, "color": Color(0.98, 0.85, 0.35), "heal": 20.0, "food": 30.0, "text": "Two eggs in a hot pan. Simple and good."},
+	"skewers": {"name": "Ash Skewers", "kind": "food", "stack": 10, "value": 8, "color": Color(0.58, 0.32, 0.2), "heal": 14.0, "food": 35.0, "meal": {"hp": 12, "stam": 15, "mins": 20}, "text": "Meat and tuber on sticks, charred over a grill. A meal: more health and breath for a while."},
+	"bread": {"name": "Hearth Bread", "kind": "food", "stack": 10, "value": 6, "color": Color(0.8, 0.62, 0.38), "heal": 8.0, "food": 45.0, "meal": {"stam": 20, "breath": 0.2, "mins": 30}, "text": "Grain and salt, baked in an oven. It keeps. A meal: more breath, and it comes back faster."},
+	"oven_roast": {"name": "Oven Roast", "kind": "food", "stack": 10, "value": 16, "color": Color(0.52, 0.3, 0.17), "heal": 25.0, "food": 75.0, "meal": {"hp": 25, "regen": 0.4, "mins": 35}, "text": "Meat and tuber roasted slow under an oven's roof. A great meal: much more health, and wounds close faster."},
+	"hash": {"name": "Tuber Hash", "kind": "food", "stack": 10, "value": 7, "color": Color(0.72, 0.55, 0.3), "heal": 15.0, "food": 40.0, "meal": {"hp": 10, "stam": 15, "mins": 20}, "text": "Tuber and egg fried hard in a pan. A meal: a little more health and breath."},
 	"egg_pie": {"name": "Egg Pie", "kind": "food", "stack": 10, "value": 14, "color": Color(0.85, 0.62, 0.3), "heal": 25.0, "food": 60.0, "meal": {"hp": 20, "stam": 10, "mins": 30}, "text": "Eggs, tuber and salt in a crust. A meal: more health and breath for a while."},
 	"feather": {"name": "Feather", "kind": "material", "stack": 40, "value": 1, "color": Color(0.9, 0.88, 0.82), "text": "Light and soft. Enough of them make a bed worth waking in."},
 	"cig_case": {"name": "Cigarette Case", "kind": "material", "stack": 1, "value": 10, "color": Color(0.6, 0.6, 0.62), "text": "Keeps your smokes dry: they light at once, rain or no."},
@@ -407,6 +411,11 @@ const RECIPES := [
 	{"id": "cig_case", "n": 1, "cost": {"scrap": 2, "cloth": 1}, "bench": true},
 	{"id": "fried_egg", "n": 1, "cost": {"egg": 2}, "bench": false, "fire": true},
 	{"id": "egg_pie", "n": 1, "cost": {"egg": 2, "tuber": 1, "salt": 1}, "bench": false, "fire": true},
+	# Cooking by hand (0.51): what only a grill or an oven cooks ("at"), and a pan dish for any kitchen (WKitchen)
+	{"id": "skewers", "n": 2, "cost": {"raw_meat": 1, "tuber": 2, "herb": 1}, "bench": false, "fire": true, "at": ["grill"]},
+	{"id": "bread", "n": 2, "cost": {"grain": 4, "salt": 1}, "bench": false, "fire": true, "at": ["oven"]},
+	{"id": "oven_roast", "n": 1, "cost": {"raw_meat": 2, "tuber": 2, "herb": 1, "salt": 1}, "bench": false, "fire": true, "at": ["oven", "far_hearth"]},
+	{"id": "hash", "n": 1, "cost": {"tuber": 2, "egg": 1, "salt": 1}, "bench": false, "fire": true},
 	{"id": "salve", "n": 3, "cost": {"herb": 4, "cloth": 1}, "bench": false, "needs": "book_herbal"},
 	{"id": "fittings_rare", "n": 1, "cost": {"fittings_fine": 3, "scrap": 4, "clockwork": 1}, "bench": true, "needs": "book_gunwright"},
 	{"id": "meat", "n": 5, "cost": {"raw_meat": 3, "salt": 4}, "bench": false, "needs": "book_salter"},
@@ -444,7 +453,9 @@ const PIECES := {
 	"roof": {"name": "Roof", "group": "Frame", "cost": {"wood": 4}, "hp": 300.0, "text": "Sits atop the walls."},
 	"stairs": {"name": "Stairs", "group": "Frame", "cost": {"wood": 6}, "hp": 300.0, "text": "Up to a roof or a second floor."},
 	"campfire": {"name": "Campfire", "group": "Camp", "cost": {"wood": 3, "stone": 3}, "hp": 200.0, "text": "Makes a camp. Lit or not, no enemies rise within 40 paces of it, nor near anything you build. With a roof over it and walls about it, a snug camp: the night stays off 40 paces about it, and you sleep sound. Sleep here."},
-	"cookpot": {"name": "Cooking Station", "group": "Camp", "cost": {"wood": 4, "stone": 4, "scrap": 2}, "hp": 160.0, "text": "Cook raw food here."},
+	"cookpot": {"name": "Cooking Station", "group": "Camp", "cost": {"wood": 4, "stone": 4, "scrap": 2}, "hp": 160.0, "text": "Cook raw food here, by hand: a pot, a spit and a pan over an open fire. It stews to Fine; it roasts and fries only to Good, and bakes in the coals only to Plain."},
+	"grill": {"name": "Grill", "group": "Camp", "cost": {"stone": 6, "bar_iron": 2, "scrap": 2}, "hp": 200.0, "text": "An iron grate over a bed of coals, quick to heat. Only a grill roasts meat to Fine, and only a grill makes skewers. Burns wood."},
+	"oven": {"name": "Bake Oven", "group": "Camp", "cost": {"stone": 14, "wood": 4, "bar_iron": 1}, "hp": 340.0, "text": "A domed oven of stone. It heats slowly and holds its heat. Only an oven bakes bread and the slow oven roast, and bakes pies to Fine. Burns wood."},
 	"torch": {"name": "Torch", "group": "Camp", "cost": {"torchwood": 1}, "hp": 80.0, "ward": 15.0, "text": "While lit, no enemies spawn within 15 paces."},
 	"bedroll": {"name": "Bedroll", "group": "Camp", "cost": {"cloth": 3}, "hp": 120.0, "text": "Rest here. You wake here if you fall."},
 	"chest": {"name": "Storage Chest", "group": "Camp", "cost": {"wood": 8}, "hp": 250.0, "text": "Sixteen places to keep things."},
@@ -470,7 +481,7 @@ const PIECES := {
 	"table": {"name": "Table", "group": "Home", "cost": {"wood": 5}, "hp": 140.0, "text": "A home is more than walls. Makes a place snug."},
 	"chair": {"name": "Chair", "group": "Home", "cost": {"wood": 3}, "hp": 100.0, "text": "To sit and be still. Makes a place snug."},
 	"shelf": {"name": "Shelf", "group": "Home", "cost": {"wood": 8, "scrap": 1}, "hp": 200.0, "text": "Sixteen places to keep things, like a chest."},
-	"stove": {"name": "Iron Stove", "group": "Home", "cost": {"bar_iron": 3, "stone": 4}, "hp": 260.0, "text": "Cook here, like a cooking station. Burns wood and warms the room."},
+	"stove": {"name": "Iron Stove", "group": "Home", "cost": {"bar_iron": 3, "stone": 4}, "hp": 260.0, "text": "Cook here on a steady heat: it stews and fries to Fine and bakes to Good, but has no spit. Burns wood and warms the room."},
 	"rug": {"name": "Rug", "group": "Home", "cost": {"cloth": 4, "hide": 1}, "hp": 60.0, "text": "Soft underfoot. Makes a place snug."},
 	"floorlamp": {"name": "Standing Lamp", "group": "Home", "cost": {"scrap": 2, "oil": 1, "cloth": 1}, "hp": 80.0, "text": "A warm light for indoors."},
 	"tent": {"name": "Canvas Tent", "group": "Camp", "cost": {"cloth": 6, "wood": 4}, "hp": 180.0, "text": "Rest here. You wake here if you fall. Easy to carry the makings of."},
@@ -516,7 +527,7 @@ const PIECES := {
 	"tripwire": {"name": "Tripwire Flare", "group": "Defence", "cost": {"scrap": 2, "oil": 1, "wood": 2}, "hp": 60.0, "text": "A wire between two stakes, a flare at one end. At night a foe that crosses it sets off the flare: it lights the ground about it and shows every foe within 40 paces for twenty seconds. It is set again a minute later."},
 	"iron_fence": {"name": "Iron Fence", "group": "Defence", "cost": {"bar_iron": 2, "stone": 2}, "hp": 500.0, "text": "Iron railings on a stone kerb, on a floor's edge. You can see and shoot through it."},
 }
-const PIECE_ORDER := ["campfire", "cookpot", "torch", "bedroll", "tent", "chest", "barrel", "strongbox", "post_box", "bench", "armoury", "anvil", "furnace", "planter", "rack", "coop", "featherbed", "portal", "lamp", "brazier", "lamppost", "shrine", "trophy_hall", "well", "smokehouse", "watch_fire",
+const PIECE_ORDER := ["campfire", "cookpot", "grill", "oven", "torch", "bedroll", "tent", "chest", "barrel", "strongbox", "post_box", "bench", "armoury", "anvil", "furnace", "planter", "rack", "coop", "featherbed", "portal", "lamp", "brazier", "lamppost", "shrine", "trophy_hall", "well", "smokehouse", "watch_fire",
 	"floor", "wall", "window", "doorway", "door", "roof", "stairs", "stonewall", "spikes", "palisade", "barricade", "watchtower", "tripwire", "oil_trench", "sentry",
 	"bed", "table", "chair", "shelf", "stove", "rug", "floorlamp", "keepsake_shelf", "banner", "ledger_board", "chart_table", "cat_basket", "cat_wheel", "long_table", "lens_lamp", "dome_barricade", "far_hearth", "pelt_bed",
 	"slope", "gable", "half_wall", "railing", "pillar", "iron_fence", "gate",
@@ -615,6 +626,12 @@ static var dyn := {}
 static func info(id: String) -> Dictionary:
 	if dyn.has(id):
 		return dyn[id]
+	# A cooked dish's grade (0.51): "good:roast" is a Good Roast Meat (WKitchen)
+	var grade := WKitchen.grade_in(id)
+	if grade >= 0 and DB.has(WKitchen.base_of(id)):
+		var gd := WKitchen.graded(DB[WKitchen.base_of(id)], grade)
+		dyn[id] = gd
+		return gd
 	if id.begins_with("loose:") and DB.has(id.substr(6)):
 		var base: Dictionary = DB[id.substr(6)].duplicate()
 		base.name = "Loose " + str(base.name)
