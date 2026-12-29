@@ -397,11 +397,27 @@ func _draw(n: Dictionary, delta: float) -> void:
 	if not is_instance_valid(_node):
 		_make()
 	var doing: String = n.doing
-	var t := Time.get_ticks_msec() / 1000.0
 	var day := int(w.day)
-	var bpm := 120.0
-	if doing == "playing":
-		bpm = float(song(day, int(n.song)).bpm)
+	var wall := Time.get_ticks_msec() / 1000.0
+	var mode := "rest"
+	var t := 0.0
+	var tl := {}
+	var beat := 0.5
+	match doing:
+		"walking":
+			mode = "walk"
+		"playing":
+			mode = "play"
+			t = float(n.into)
+			var s := song(day, int(n.song))
+			tl = _timeline(day, int(n.song), s)
+			beat = float(s.step) * (3.0 if s.style == "son" else 2.0)
+		"between":
+			var s2 := song(day, int(n.song))
+			var since: float = (w.clock - play_start() - int(n.song) * SLOT) / 24.0 * w.DAY_SECONDS - float(s2.length)
+			if since < 3.0:
+				mode = "bow"
+				t = since
 	for i in _figs.size():
 		var f: Dictionary = _figs[i]
 		var fig: Figure = f.fig
@@ -413,7 +429,7 @@ func _draw(n: Dictionary, delta: float) -> void:
 			p = on_road(n.road.pts, along)
 			var ahead := on_road(n.road.pts, along + 2.0)
 			var to := ahead - p
-			yaw = atan2(to.x, to.z) if Vector2(to.x, to.z).length() > 0.05 else fig.rotation.y
+			yaw = atan2(to.x, to.z) if Vector2(to.x, to.z).length() > 0.05 else float(f.yaw)
 			p += Vector3(cos(yaw), 0, -sin(yaw)) * (0.5 if i % 2 == 0 else -0.5)
 			p.y = w.terrain.height_at(p.x, p.z)
 		else:
@@ -422,143 +438,42 @@ func _draw(n: Dictionary, delta: float) -> void:
 			yaw = atan2(c.x - p.x, c.z - p.z)
 		var moved := fig.global_position.distance_to(p) if fig.is_inside_tree() else 0.0
 		fig.global_position = p
-		fig.rotation = Vector3(0, yaw, 0)
+		f.yaw = yaw
 		fig.stride = move_toward(fig.stride, 1.0 if walking and moved > 0.0005 else 0.0, delta * 4.0)
 		fig.walk += minf(moved, 1.0) * 5.5
-		var playing := doing == "playing"
-		var held := doing in ["playing", "between"]
-		_hold(f, held, playing, t, bpm, i)
+		WBandLook.pose(f, mode, t, tl, beat, delta, wall)
 
 
-## An instrument in the hands, or slung on the back; and the hands at it, bowing, strumming or fingering.
-func _hold(f: Dictionary, held: bool, playing: bool, t: float, bpm: float, i: int) -> void:
-	var fig: Figure = f.fig
-	var inst: Node3D = f.inst
-	var kind: String = f.kind
-	var beat := t * bpm / 60.0 * TAU * 0.5
-	if not held:
-		inst.position = Vector3(0, 1.15, -0.26)
-		inst.rotation = Vector3(0, 0, 0.5 if kind in ["vih", "gtn"] else 0.2)
-		if kind == "tpt":
-			inst.position = Vector3(0.24, 0.98, 0.05)
-			inst.rotation = Vector3(PI * 0.5, 0, 0)
-		fig.hands_at = []
-		return
-	var go := 1.0 if playing else 0.0
-	match kind:
-		"vln":
-			inst.position = Vector3(-0.12, 1.42, 0.2)
-			inst.rotation = Vector3(-0.25, -0.55, 0.35)
-			var bow := sin(beat * 0.5 + i) * 0.13 * go
-			fig.hands_at = [Vector3(-0.3, 1.42, 0.5), Vector3(0.1 + bow, 1.32 - bow * 0.3, 0.26)]
-		"tpt":
-			var up := 0.05 * sin(beat * 0.25 + i) * go
-			inst.position = Vector3(0, 1.55 + up, 0.32)
-			inst.rotation = Vector3(-0.12 - up, 0, 0)
-			fig.hands_at = [Vector3(-0.05, 1.47 + up, 0.34), Vector3(0.05, 1.5 + up, 0.4)]
-		"vih", "gtn":
-			var big := kind == "gtn"
-			inst.position = Vector3(0.02, 1.05 if big else 1.15, 0.2 if big else 0.16)
-			inst.rotation = Vector3(0, 0, 0.9)
-			var strum := (absf(sin(beat * (0.5 if big else 1.0) + i)) * (0.08 if big else 0.12)) * go
-			fig.hands_at = [Vector3(-0.42 if big else -0.36, 1.38 if big else 1.4, 0.24), Vector3(0.1, (1.05 if big else 1.13) + strum, 0.3)]
+var _tl_key := ""
+var _tl := {}
+
+
+func _timeline(day: int, i: int, s: Dictionary) -> Dictionary:
+	var key := "%d:%d" % [day, i]
+	if key != _tl_key:
+		_tl_key = key
+		_tl = WBandLook.timeline(s)
+	return _tl
 
 
 func _make() -> void:
 	_node = Node3D.new()
 	w.add_child(_node)
-	_figs.clear()
+	_figs = make_band(_node)
+
+
+## The six, made under a node: [{fig, inst, bow, kind, voice, up, yaw, seed, id}], left to right.
+static func make_band(parent: Node3D) -> Array:
+	var out: Array = []
 	for m in MEMBERS:
-		var look := Figure.townsman(str(m[0]).hash(), "")
-		look.head = 0         # (bare: the Reach's broad hat goes on over the hair, _dress)
-		look.coat = 1         # a long coat, black as a charro's
-		look.dye = 7
-		look.pack = 0
-		look.trinket = 0
-		look.held = 0
-		look.apron = 0
-		look.cloak = 0
-		look.mask = 0
-		look.eyes = 0
-		look.neck = 0
-		look.trim = 4         # bone-white at the cuffs and collar
-		for k in m[3]:
-			look[k] = m[3][k]
-		var fig := Figure.new().setup(look)
+		var fig := Figure.new().setup(WBandLook.look_of(str(m[0]), m[3]))
 		fig.arms_forward = false
-		_node.add_child(fig)
-		_dress(fig)
-		var inst := _instrument(str(m[2]))
-		fig.add_child(inst)
-		_figs.append({"fig": fig, "inst": inst, "kind": str(m[2]), "id": m[0]})
-
-
-func _box(parent: Node3D, size: Vector3, at: Vector3, m: Material, rot := Vector3.ZERO) -> MeshInstance3D:
-	var mi := MeshInstance3D.new()
-	var bm := BoxMesh.new()
-	bm.size = size
-	mi.mesh = bm
-	mi.material_override = m
-	mi.position = at
-	mi.rotation = rot
-	parent.add_child(mi)
-	return mi
-
-
-func _cyl(parent: Node3D, r_top: float, r_bot: float, h: float, at: Vector3, m: Material, rot := Vector3.ZERO) -> MeshInstance3D:
-	var mi := MeshInstance3D.new()
-	var cm := CylinderMesh.new()
-	cm.top_radius = r_top
-	cm.bottom_radius = r_bot
-	cm.height = h
-	cm.radial_segments = 16
-	mi.mesh = cm
-	mi.material_override = m
-	mi.position = at
-	mi.rotation = rot
-	parent.add_child(mi)
-	return mi
-
-
-## The Reach's dress over the figure: a broad crowned hat, a turquoise bow at the throat, and silver down the legs.
-func _dress(fig: Figure) -> void:
-	var felt: Material = w.mat(Color(0.12, 0.1, 0.09), 0.95)
-	var silver: Material = w.mat(Color(0.82, 0.82, 0.8), 0.35, 0.1, 0.25, 0.7)
-	var turq: Material = w.mat(Color(0.19, 0.66, 0.66), 0.8)
-	var hat := Node3D.new()
-	hat.position = Vector3(0, 0.09, -0.01)
-	(fig.head_node if fig.head_node else fig).add_child(hat)
-	if fig.head_node == null:
-		hat.position = Vector3(0, 1.75, 0)
-	_cyl(hat, 0.38, 0.38, 0.02, Vector3.ZERO, felt)
-	_cyl(hat, 0.4, 0.38, 0.05, Vector3(0, 0.02, 0), silver).scale = Vector3(1, 0.4, 1)   # (the stitched rim, turned up)
-	_cyl(hat, 0.085, 0.125, 0.22, Vector3(0, 0.12, 0), felt)
-	_cyl(hat, 0.128, 0.128, 0.035, Vector3(0, 0.035, 0), silver)
-	_box(fig, Vector3(0.16, 0.06, 0.04), Vector3(0, 1.5, 0.15), turq)
-	for side in [-1.0, 1.0]:
-		for k in 6:
-			_box(fig, Vector3(0.025, 0.025, 0.025), Vector3(side * 0.165, 0.2 + k * 0.12, 0.0), silver)
-
-
-func _instrument(kind: String) -> Node3D:
-	var n := Node3D.new()
-	var wood: Material = w.mat(Color(0.55, 0.3, 0.14), 0.6)
-	var dark: Material = w.mat(Color(0.18, 0.11, 0.07), 0.7)
-	var brass: Material = w.mat(Color(0.85, 0.66, 0.28), 0.3, 0.1, 0.25, 0.8)
-	match kind:
-		"vln":
-			_box(n, Vector3(0.2, 0.06, 0.34), Vector3(0, 0, 0), wood)
-			_box(n, Vector3(0.04, 0.03, 0.26), Vector3(0, 0.02, 0.28), dark)
-			# the bow, in the other hand's reach
-			_box(n, Vector3(0.012, 0.012, 0.66), Vector3(0.16, 0.05, -0.02), dark, Vector3(0, 1.2, 0))
-		"tpt":
-			_cyl(n, 0.012, 0.012, 0.42, Vector3(0, 0, 0.05), brass, Vector3(PI * 0.5, 0, 0))
-			_cyl(n, 0.075, 0.015, 0.16, Vector3(0, 0, 0.32), brass, Vector3(PI * 0.5, 0, 0))
-			_box(n, Vector3(0.05, 0.09, 0.14), Vector3(0, -0.05, 0.0), brass)
-		"vih":
-			_box(n, Vector3(0.34, 0.1, 0.4), Vector3(0, 0, 0), wood, Vector3(PI * 0.5, 0, 0))
-			_box(n, Vector3(0.36, 0.05, 0.05), Vector3(-0.34, 0, 0), dark)
-		"gtn":
-			_box(n, Vector3(0.52, 0.22, 0.62), Vector3(0, 0, 0), wood, Vector3(PI * 0.5, 0, 0))
-			_box(n, Vector3(0.46, 0.06, 0.06), Vector3(-0.48, 0, 0), dark)
-	return n
+		parent.add_child(fig)
+		WBandLook.dress(fig)
+		var made: Array = WBandLook.make(str(m[2]))
+		fig.add_child(made[0])
+		if made[1]:
+			fig.add_child(made[1])
+		out.append({"fig": fig, "inst": made[0], "bow": made[1], "kind": str(m[2]), "voice": WBandLook.VOICES[str(m[0])],
+			"up": 0.0, "yaw": 0.0, "seed": float(posmod(str(m[0]).hash(), 100)) * 0.07, "id": m[0]})
+	return out

@@ -28988,6 +28988,46 @@ func debug_roadshow() -> void:
 	for i in rs._figs.size():
 		standing = maxf(standing, (rs._figs[i].fig as Node3D).global_position.distance_to(rs.stand_at(k, i)))
 	var quiet: bool = music.now == ""
+	# They play what the song plays (WBandLook): a violin's bow hand moves through a note, a trumpet is up for its
+	# part and the violins down while the trumpets have the tune, and the vihuela's hand crosses the strings
+	var tl := WBandLook.timeline(s0)
+	var beat: float = float(s0.step) * 2.0
+	var vst: PackedFloat32Array = tl["vln1"][0]
+	var vdu: PackedFloat32Array = tl["vln1"][1]
+	var vi := 0
+	while vi < vst.size() - 1 and vdu[vi] < 0.3:
+		vi += 1
+	var fv: Dictionary = rs._figs[2]
+	fv.up = 1.0
+	WBandLook.pose(fv, "play", vst[vi] + 0.02, tl, beat, 0.016, 0.0)
+	var h0: Vector3 = (fv.fig as Figure).hands_at[1]
+	WBandLook.pose(fv, "play", vst[vi] + vdu[vi] * 0.9, tl, beat, 0.016, 0.0)
+	var bowed: bool = ((fv.fig as Figure).hands_at[1] as Vector3).distance_to(h0) > 0.08
+	var tst: PackedFloat32Array = tl["tpt1"][0]
+	var t_alone := -1.0
+	for ti in tst.size():
+		var clear := true
+		for vj in vst.size():
+			if vst[vj] < tst[ti] + 1.6 and vst[vj] + vdu[vj] > tst[ti] - 1.6:
+				clear = false
+				break
+		if clear:
+			t_alone = tst[ti] + 0.05
+			break
+	var ft: Dictionary = rs._figs[1]
+	ft.up = 0.0
+	fv.up = 1.0
+	for kk in 60:
+		WBandLook.pose(ft, "play", t_alone + kk * 0.016, tl, beat, 0.016, 0.0)
+		WBandLook.pose(fv, "play", t_alone + kk * 0.016, tl, beat, 0.016, 0.0)
+	var trumpet_up: bool = t_alone > 0.0 and float(ft.up) > 0.9 and float(fv.up) < 0.1
+	var sv: PackedFloat32Array = tl["vih"][0]
+	var fg: Dictionary = rs._figs[4]
+	WBandLook.pose(fg, "play", sv[4] + 0.005, tl, beat, 0.016, 0.0)
+	var g0: Vector3 = (fg.fig as Figure).hands_at[1]
+	WBandLook.pose(fg, "play", sv[4] + 0.07, tl, beat, 0.016, 0.0)
+	var strummed: bool = ((fg.fig as Figure).hands_at[1] as Vector3).distance_to(g0) > 0.08
+	print("ROADSHOW bowed=%s trumpet_up=%s strummed=%s" % [bowed, trumpet_up, strummed])
 	# Heard through: the dread lifted, the nerves steadied
 	dread.level = 60.0
 	rs._near_s = 9999.0
