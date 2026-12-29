@@ -340,7 +340,10 @@ func place_spot(k: String, p: String, who: String) -> Dictionary:
 			at.y = w.terrain.height_at(at.x, at.z)
 			return {"stand": at, "face": -side * PI * 0.5}
 		"edge":
-			# Outside, off the road to one side; by the other gate where this one looks onto the sea
+			# Outside, off the road to one side; by the other gate where this one looks onto the sea. Where the
+			# town's roads are Dangerous, by the south gate only (WTownsfolk.unsafe)
+			if WTownsfolk.unsafe(w, k):
+				g = 1.0
 			for tries in 2:
 				var gg := g if tries == 0 else -g
 				var at := c + Vector3(side * (3.0 + u * 6.0), 0, gg * (r + 4.0 + float((h / 7) % 6)))

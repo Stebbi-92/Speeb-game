@@ -762,6 +762,14 @@ const WALL_ELDER := "Hold the gate. Hold it!"
 const WALL_HELD := "That's all of them. I think that's all."
 
 
+## Where a town's roads are Dangerous (WTownRoads.safety_word), its day closes in (bible: Cinderwick's day book, "The
+## town is Unsafe"): the stalls shut at three, and the diggers work only by the south gate (WDayBook.place_spot).
+const UNSAFE_SHUT := 15.0
+
+static func unsafe(w, k: String) -> bool:
+	return k != "" and w.get("town_roads") != null and WPlaces.SETTLEMENTS.has(k) and WTownRoads.safety_word(w.town_roads.safety_of(k)) == "Dangerous"
+
+
 static func at_wall(w, k: String) -> bool:
 	return k != "" and bool(w.get("night")) and w.get("towns") != null and int(w.towns.wall_at.get(k, -1)) == int(w.nights)
 
@@ -944,6 +952,9 @@ func _replan() -> void:
 	elif frightened(town):
 		nplace = "home"   # a shot inside the walls: everyone indoors (WTownsfolk.shot_in)
 		_act = ""
+	elif nplace == "work" and book == "stallkeeper" and float(w.clock) >= UNSAFE_SHUT and unsafe(w, town):
+		nplace = "inn"   # (the stalls shut at three where the roads are Dangerous: the day books' Fortune)
+		_act = "drink"
 	if nplace == place and (not _way.is_empty() or not _goal.is_empty() or nplace == "about" or _hidden):
 		return
 	place = nplace

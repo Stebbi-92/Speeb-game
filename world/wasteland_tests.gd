@@ -28649,6 +28649,16 @@ func debug_wallfolk() -> void:
 	# (and snow keeps them by the fire, where rain sends them in)
 	var snow_ok: bool = day_book.block("water", 9.5, "frost") == ["fire", "warm"] and day_book.block("digger", 9.0, "frost") == ["fire", "warm"] \
 		and day_book.block("smith", 9.0, "frost")[0] == "work" and day_book.block("water", 9.5, "rain")[0] == "home"
-	print("WALLFOLK snow=%s" % snow_ok)
+	# Dangerous roads: the diggers by the south gate only (and the stalls shut at three, in _replan)
+	var sf0: int = town_roads.safety_of(k)
+	town_roads.safety[k] = 5
+	var south := 0
+	for i in 12:
+		var sp: Dictionary = day_book.place_spot(k, "edge", "digger%d" % i)
+		south += 1 if not sp.is_empty() and (sp.stand as Vector3).z > c.z else 0
+	var unsafe_ok: bool = WTownsfolk.unsafe(self, k) and south == 12
+	town_roads.safety[k] = sf0
+	unsafe_ok = unsafe_ok and not WTownsfolk.unsafe(self, k)
+	print("WALLFOLK snow=%s unsafe=%s" % [snow_ok, unsafe_ok])
 	print("WALLFOLK ok=%s" % [folk.size() >= 5 and able > 0 and to_gate >= able * 0.9 and to_hall >= hall_n * 0.9 and at_gate >= able * 0.6 and in_lane == 0 and home_again >= folk.size() * 0.8])
 	get_tree().quit()
