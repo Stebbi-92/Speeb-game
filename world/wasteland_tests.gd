@@ -1285,6 +1285,188 @@ func debug_split() -> void:
 	get_tree().quit()
 
 
+## Testing aid: one dish cooked by a careful hand (or a careless one) to the end, at 30 steps a second:
+## the fire held to the band's middle, stirred when it catches, turned when a side is done, taken off when
+## done through, and seasoned in the mark. Returns the run, judged.
+func _cook_by(run: WKitchen.Run, careful: bool) -> WKitchen.Run:
+	var dt := 1.0 / 30.0
+	var want := run.mid() if careful else 0.95
+	var n := 0
+	while run.phase != "done" and n < 30 * 120:
+		n += 1
+		var up := run.aim < want - 0.01
+		var down := run.aim > want + 0.01
+		var act := false
+		match run.phase:
+			"warm":
+				var b := run.band()
+				act = run.heat >= float(b[0]) + 0.02 and run.heat <= float(b[1]) - 0.02
+			"cook":
+				if careful:
+					match run.way:
+						"simmer":
+							act = run.stick > 0.5
+							if run.core >= 1.05:
+								run.take_off()
+						"roast", "fry":
+							act = float(run.sides[0]) >= 1.0 and float(run.sides[1]) < 1.0
+							if run.core >= 1.0 and float(run.sides[0]) >= 0.8 and float(run.sides[1]) >= 0.8:
+								run.take_off()
+						"bake":
+							if run.core >= 1.0 and float(run.sides[0]) >= 0.85:
+								run.take_off()
+				elif run.t >= 30.0:
+					run.take_off()
+			"season":
+				var mid_w := (float(run.window[0]) + float(run.window[1])) * 0.5
+				if not careful or absf(run.needle - mid_w) < 0.02:
+					run.take_off()
+		if run.phase != "done":
+			run.step(dt, up, down, act)
+	return run
+
+
+## Testing aid: cooking by hand (0.51). A careful hand grills to Fine and bakes bread to Fine, a cooking
+## station holds a roast to Good and a pie to Plain, a neglected pot or a roast never turned comes out
+## poorly; grades scale a dish's healing and meal, and a better cooking of a meal takes its place; at a
+## grill the craft list cooks skewers by hand into the pack, graded, paid for once.
+func debug_kitchen() -> void:
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	clock = 12.0
+	# Grades in item ids
+	var plain: Dictionary = Items.info("roast")
+	var fine: Dictionary = Items.info("fine:roast")
+	var burnt: Dictionary = Items.info("burnt:roast")
+	var graded: bool = str(fine.name) == "Fine Roast Meat" and float(fine.heal) > float(plain.heal) and int(fine.meal.hp) > int(plain.meal.hp) \
+		and int(fine.meal.mins) > int(plain.meal.mins) and float(burnt.heal) < float(plain.heal) and int(fine.value) > int(plain.value) \
+		and WKitchen.base_of("good:stew") == "stew" and WKitchen.grade_of("stew") == WKitchen.PLAIN and WKitchen.qid("pie", WKitchen.PLAIN) == "pie" \
+		and int(Items.info("roast").meal.hp) == 20   # (the plain one untouched)
+	# The sim, by a careful hand and a careless one
+	var seed := 7
+	var grill_roast := _cook_by(WKitchen.Run.new("roast", "roast", "grill", 1, false, seed), true)
+	var pot_roast := _cook_by(WKitchen.Run.new("roast", "roast", "cookpot", 1, false, seed), true)
+	var stew := _cook_by(WKitchen.Run.new("stew", "simmer", "cookpot", 1, false, seed), true)
+	var stew_left := _cook_by(WKitchen.Run.new("stew", "simmer", "cookpot", 1, false, seed), false)
+	var roast_left := _cook_by(WKitchen.Run.new("roast", "roast", "grill", 1, false, seed), false)
+	var bread := _cook_by(WKitchen.Run.new("bread", "bake", "oven", 2, false, seed), true)
+	var pie_pot := _cook_by(WKitchen.Run.new("pie", "bake", "cookpot", 1, false, seed), true)
+	var fry := _cook_by(WKitchen.Run.new("fried_egg", "fry", "stove", 1, false, seed), true)
+	print("KITCHEN grades=%s grill_roast=%s pot_roast=%s stew=%s stew_left=%s roast_left=%s bread=%s pie_pot=%s fry=%s" % [graded,
+		WKitchen.GRADE_NAMES[grill_roast.grade], WKitchen.GRADE_NAMES[pot_roast.grade], WKitchen.GRADE_NAMES[stew.grade], WKitchen.GRADE_NAMES[stew_left.grade],
+		WKitchen.GRADE_NAMES[roast_left.grade], WKitchen.GRADE_NAMES[bread.grade], WKitchen.GRADE_NAMES[pie_pot.grade], WKitchen.GRADE_NAMES[fry.grade]])
+	print("KITCHEN scores grill=%.2f pot=%.2f stew=%.2f bread=%.2f fry=%.2f secs=%d/%d/%d" % [grill_roast.score, pot_roast.score, stew.score, bread.score, fry.score, int(grill_roast.t), int(stew.t), int(bread.t)])
+	# Where each dish may be cooked
+	var where: bool = WKitchen.can_cook("grill", {"id": "skewers", "fire": true, "at": ["grill"]}) and not WKitchen.can_cook("cookpot", {"id": "skewers", "fire": true, "at": ["grill"]}) \
+		and not WKitchen.can_cook("grill", {"id": "stew", "fire": true}) and WKitchen.can_cook("stove", {"id": "stew", "fire": true}) \
+		and WKitchen.way_of({"id": "elixir", "fire": true}) == "" and WBuilder.acts("grill") == "cookpot" and WBuilder.acts("oven") == "cookpot" \
+		and "grill" in Items.PIECE_ORDER and "oven" in Items.PIECE_ORDER and "grill" in FIRE_KINDS
+	# Meals: a better cooking takes the place of the same meal, and it lasts and gives more
+	inv.from_data([])
+	meals.clear()
+	_meal_stats()
+	food = 20.0
+	inv.add("roast", 1)
+	inv.add("fine:roast", 1)
+	eat("roast")
+	var hp_plain := player.max_health
+	eat("fine:roast")
+	var one_meal: bool = meals.size() == 1 and meals.has("fine:roast") and player.max_health > hp_plain
+	var d: Dictionary = char_data().duplicate(true)
+	meals.clear()
+	apply_char(d)
+	var kept: bool = meals.has("fine:roast")
+	print("KITCHEN where=%s one_meal=%s kept=%s" % [where, one_meal, kept])
+	# At a grill, by the craft list: skewers cooked by hand, paid once, into the pack graded
+	var c := player.global_position + Vector3(2, 0, 2)
+	builder._rq_build(1, "grill", Vector3(c.x, terrain.height_at(c.x, c.z), c.z), 0.0)
+	await get_tree().create_timer(0.5).timeout
+	var gp := builder.near_pid(c, "cookpot", 3.0)
+	var lit: bool = gp >= 0 and pieces[gp].kind == "grill" and burning(gp)
+	player.global_position = Vector3(c.x + 1.2, terrain.height_at(c.x + 1.2, c.z) + 0.1, c.z)
+	inv.from_data([])
+	trades.trade = ""
+	inv.add("raw_meat", 3)
+	inv.add("tuber", 6)
+	inv.add("herb", 3)
+	var at_k: String = ui.kitchen_here()
+	var r: Dictionary = {}
+	for rr in Items.RECIPES:
+		if str(rr.id) == "skewers":
+			r = rr
+	ui.open_cook(r, 2)
+	await get_tree().process_frame
+	await get_tree().process_frame
+	var v: WCookView = ui._cook_view
+	var opened: bool = ui._panel_name == "cook" and is_instance_valid(v)
+	var before := inv.count("raw_meat")
+	# The fire built up to its band, then put on by the screen's own key (which pays), then cooked by hand
+	var wb := v.run.band()
+	for i in 30 * 20:
+		if v.run.heat >= float(wb[0]) + 0.02:
+			break
+		v.run.step(1.0 / 30.0, v.run.aim < v.run.mid(), false, false)
+	var unpaid := inv.count("raw_meat") == 3
+	v._act_now = true
+	v._process(0.016)
+	var put_on: bool = v.run.phase == "cook" and unpaid and inv.count("raw_meat") == 1
+	_cook_by(v.run, true)
+	v._process(0.016)
+	var got := ""
+	for g in [WKitchen.FINE, WKitchen.GOOD, WKitchen.PLAIN, WKitchen.ROUGH, WKitchen.BURNT]:
+		if inv.count(WKitchen.qid("skewers", g)) > 0:
+			got = WKitchen.qid("skewers", g)
+	var paid: bool = put_on and before == 3 and inv.count("raw_meat") == 1 and inv.count("tuber") == 2 and inv.count("herb") == 1
+	var n_got := inv.count(got) if got != "" else 0
+	# Leaving it to cook itself: Rough
+	ui.open_inventory("craft")
+	ui._make(r, 1)
+	var rough := inv.count("rough:skewers") == 2
+	ui.close_all()
+	print("KITCHEN grill lit=%s at=%s opened=%s cooked=%d got=%s n=%d paid=%s rough=%s" % [lit, at_k, opened, ui.cooked, got, n_got, paid, rough])
+	get_tree().quit()
+
+
+## Testing aid: a picture of the cooking screen (SHOT_OUT=path, under a display): at a grill, a roast
+## part done, one side turned; COOK_AT and COOK_DISH choose another kitchen and dish, COOK_PHASE "done" the end.
+func debug_cookshot() -> void:
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	clock = 12.0
+	var at := OS.get_environment("COOK_AT") if OS.get_environment("COOK_AT") != "" else "grill"
+	var dish := OS.get_environment("COOK_DISH") if OS.get_environment("COOK_DISH") != "" else "roast"
+	var c := player.global_position + Vector3(2, 0, 2)
+	builder._rq_build(1, at, Vector3(c.x, terrain.height_at(c.x, c.z), c.z), 0.0)
+	await get_tree().create_timer(0.5).timeout
+	player.global_position = Vector3(c.x + 1.2, terrain.height_at(c.x + 1.2, c.z) + 0.1, c.z)
+	for k in ["raw_meat", "tuber", "herb", "salt", "grain", "egg", "bone"]:
+		inv.add(k, 10)
+	for rr in Items.RECIPES:
+		if str(rr.id) == dish and rr.get("fire", false):
+			ui.open_cook(rr, 1)
+			break
+	await get_tree().process_frame
+	var v: WCookView = ui._cook_view
+	var run := v.run
+	var b := run.band()
+	for i in 30 * 20:
+		if run.heat >= float(b[0]) + 0.03:
+			break
+		run.step(1.0 / 30.0, run.aim < run.mid() + 0.02, false, false)
+	v._act_now = true
+	v._process(0.016)
+	if OS.get_environment("COOK_PHASE") == "done":
+		_cook_by(run, true)
+	else:
+		for i in int(30 * run.secs() * 0.7):
+			run.step(1.0 / 30.0, run.aim < run.mid(), run.aim > run.mid() + 0.02, run.two_sided() and float(run.sides[0]) >= 1.0 and float(run.sides[1]) < 0.9)
+	for k in 20:
+		await get_tree().process_frame
+	get_viewport().get_texture().get_image().save_png(OS.get_environment("SHOT_OUT"))
+	print("COOKSHOT ", run.phase, " ", WKitchen.GRADE_NAMES[run.grade])
+	get_tree().quit()
+
+
 ## Testing aid: at a cooking station only what is cooked is listed; at a workbench, everything.
 func debug_cooklist() -> void:
 	while not ready_world:
@@ -21429,6 +21611,17 @@ func debug_sculptshot() -> void:
 func debug_daybook() -> void:
 	while not ready_world:
 		await get_tree().create_timer(1.0).timeout
+	# The posts and tables as built: the named people put back at their posts and kept there (their own days are
+	# debug_namedday's)
+	day_book.named_still = true
+	for pid in WDayBook.NAMED_DAYS:
+		var e: Dictionary = people.get(pid, {})
+		if e.has("post_pos") and is_instance_valid(e.get("node")):
+			(e.node as Node3D).global_position = e.post_pos
+			(e.node as Node3D).rotation.y = float(e.post_yaw)
+			e.pos = e.post_pos
+			e.yaw = float(e.post_yaw)
+			e["place"] = "post"
 	clock = 10.0
 	night = false
 	var db: WDayBook = day_book
@@ -21516,12 +21709,16 @@ func debug_daybook() -> void:
 	clock = 2.0
 	for f in here:
 		f._book_t = 0.0
-	await get_tree().create_timer(45.0).timeout
 	# (all but the night's own trades: the night watch is on the gate, as its day book says)
 	var sleepers := here.filter(func(f): return str(db.block(f.book, 2.0)[0]) == "home")
 	# (a digger called home straight from the pans outside the wall at two may still be on the last of the way,
 	# not stuck: that counts; in play they come in an hour before dusk)
-	var asleep := sleepers.filter(func(f): return f._hidden or (f.place == "home" and not f._way.is_empty() and f._stuck < 1.0)).size()
+	var asleep := 0
+	for t in 45:   # (up to 45 s: done as soon as all are in)
+		await get_tree().create_timer(1.0).timeout
+		asleep = sleepers.filter(func(f): return f._hidden or (f.place == "home" and not f._way.is_empty() and f._stuck < 1.0)).size()
+		if t >= 10 and asleep == sleepers.size():
+			break
 	for f in sleepers:
 		if not f._hidden:
 			print("DAYBOOK awake %s book=%s place=%s way=%d stuck=%.1f d=%.1f" % [f.who, f.book, f.place, f._way.size(), f._stuck, f.global_position.distance_to(c)])
@@ -28872,4 +29069,104 @@ func debug_stealth() -> void:
 	print("STEALTH calm stayed=%s tasks=%s near_most=%.0f" % [stayed, ",".join(tasks.keys()), near_most])
 	print("STEALTH notice first=%s hunt_after=%.1f gradual=%s shot=%s hurt=%s" % [first_mind, t_hunt, gradual, shot, hurt])
 	print("STEALTH strays=%d unseen=%d calm=%d mean_m=%.0f" % [strays, unseen, calm, far_sum / maxf(1.0, strays)])
+	# A form let go far off (a calm one past 250 m, a hunting one past 300) leaves nothing: no satchel, no kill
+	for x in enemies.duplicate():
+		if is_instance_valid(x):
+			x.die(false)
+	await get_tree().physics_frame
+	var bags := satchels.size()
+	var kills_was := kills
+	var gone: Array = []
+	for k in ["rusher", "brute", "hl_rifle", "unlit_gun"]:
+		var a2 := randf() * TAU
+		var q := gpos(Vector2(pp.x + cos(a2) * 330.0, pp.z + sin(a2) * 330.0)) + Vector3(0, 1.2, 0)
+		var x := spawn_at(k, q)
+		if x:
+			if k == "rusher":
+				x.unaware()
+			gone.append(x)
+	for i in 30:
+		await get_tree().physics_frame
+	var left := gone.filter(func(x): return is_instance_valid(x) and x.is_alive()).size()
+	print("STEALTH let_go=%d left=%d bags=%d kills=%d" % [gone.size(), left, satchels.size() - bags, kills - kills_was])
+	get_tree().quit()
+
+
+## Test: the week (WCalendar). The days are named from the night count, the Seventh being the great raid's; the
+## HUD's clock line names the day. On Cinderwick's market day (Salt-day) folk spend the midday at the stalls; on
+## the Seventh the stalls shut at noon and folk are in by late afternoon; the day after a death in town, the town
+## is at the graves at dusk. Their keepers and the watch keep their posts.
+func debug_calendar() -> void:
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	combat_frozen = true
+	dev.god = true
+	var k := "cinderwick"
+	weather.kind = "clear"
+	var c := gpos(WPlaces.spos(k))
+	player.place(c + Vector3(0, 0.5, 4), 0.0)
+	for t in 60:
+		await get_tree().create_timer(0.5).timeout
+		if day_book.settled(k):
+			break
+	var names_ok := true
+	for n in 14:
+		nights = n
+		names_ok = names_ok and (WCalendar.seventh(self) == great_night(nights + 1)) and WCalendar.weekday(self) == n % 7 + 1
+	nights = 8   # Salt-day
+	names_ok = names_ok and WCalendar.day_name(self) == "Salt-day" and WCalendar.market_day(self, k) and not WCalendar.market_day(self, "kiln")
+	await get_tree().create_timer(0.5).timeout
+	var hud_ok: bool = str(ui._clock.text).contains("Salt-day")
+	var folk: Array = get_tree().get_nodes_in_group("townsfolk").filter(func(f): return f is WTownsfolk and f.town == k and f.book != "" and not f.away \
+		and (f.global_position as Vector3).distance_to(player.global_position) < 70.0)
+	var goers: Array = folk.filter(func(f): return not f.book in WCalendar.KEEP_POST and not f._is_child() \
+		and day_book.block(f.book, 12.0)[0] in ["about", "fire", "well", "yard"])
+	var keepers: Array = folk.filter(func(f): return f.book in ["stallkeeper", "watch"])
+	var replan := func():
+		for f in folk:
+			f._book_t = 0.0
+		await get_tree().create_timer(1.0).timeout
+	# Market day, at noon
+	clock = 12.0
+	await replan.call()
+	var at_stall := goers.filter(func(f): return f.place == "stall").size()
+	var kept := keepers.filter(func(f): return f.place != "stall" or f.book == "stallkeeper").size()
+	# Not a market day: none sent to the stalls by the calendar
+	nights = 9
+	await replan.call()
+	var off_market := goers.filter(func(f): return f.place == "stall" and day_book.block(f.book, float(clock))[0] != "stall").size()
+	# The Seventh: the stalls shut at noon, and folk in by four
+	nights = 6
+	clock = 12.5
+	await replan.call()
+	var shut := folk.filter(func(f): return f.book == "stallkeeper" and f.place == "work").size()
+	clock = 16.5
+	await replan.call()
+	var outdoors := folk.filter(func(f): return f.place in ["about", "fire", "well", "stall", "yard", "edge", "craft"] and not f.book in WCalendar.KEEP_POST).size()
+	var in_seventh := folk.filter(func(f): return f.place == "home").size()
+	# A funeral: one of the town's died yesterday; at dusk the town is at the graves
+	nights = 9
+	day = 20
+	flags[WNews.key("dead", k)] = day - 1
+	clock = weather.dusk() + 0.3
+	await replan.call()
+	var mourners := folk.filter(func(f): return f.place == "graves").size()
+	var watch_kept := folk.filter(func(f): return f.book in WCalendar.KEEP_POST and f.place == "graves").size()
+	var gv := c + Vector3(9.0, 0, ward_r(k) + 7.0)
+	var there := 0
+	for t in 25:
+		await get_tree().create_timer(2.0).timeout
+		there = folk.filter(func(f): return f.place == "graves" and (f.global_position as Vector3).distance_to(gv) < 12.0).size()
+		if there >= mourners * 0.7:
+			break
+	flags.erase(WNews.key("dead", k))
+	clock = weather.dusk() + 0.3
+	await replan.call()
+	var after := folk.filter(func(f): return f.place == "graves").size()
+	print("CALENDAR names=%s hud=%s folk=%d goers=%d at_stall=%d keepers=%d kept=%d off_market=%d shut=%d outdoors=%d home=%d mourners=%d watch_kept=%d there=%d after=%d" % [
+		names_ok, hud_ok, folk.size(), goers.size(), at_stall, keepers.size(), kept, off_market, shut, outdoors, in_seventh, mourners, watch_kept, there, after])
+	var ok: bool = names_ok and hud_ok and goers.size() >= 2 and at_stall >= goers.size() * 0.9 and kept == keepers.size() and off_market == 0 \
+		and shut == 0 and outdoors == 0 and in_seventh >= 3 and mourners >= (folk.size() - keepers.size()) * 0.6 and watch_kept == 0 \
+		and there >= mourners * 0.6 and after == 0
+	print("CALENDAR ok=%s" % ok)
 	get_tree().quit()

@@ -27,7 +27,7 @@ const UPGRADES := ["wall", "window", "doorway", "floor"]
 ## Furniture that does the work of a camp piece
 const ACTS := {"armoury": "bench", "bed": "bedroll", "stove": "cookpot", "shelf": "chest", "floorlamp": "lamp", "tent": "bedroll", "barrel": "chest", "anvil": "bench",
 	"strongbox": "chest", "post_crate": "chest", "post_box": "postbox", "brazier": "lamp", "lamppost": "lamp", "banner": "table", "featherbed": "bedroll",
-	"lens_lamp": "lamp", "far_hearth": "cookpot", "pelt_bed": "bedroll",
+	"lens_lamp": "lamp", "far_hearth": "cookpot", "pelt_bed": "bedroll", "grill": "cookpot", "oven": "cookpot",
 	"slope": "roof", "gable": "wall", "half_wall": "wall", "lantern": "lamp", "candles": "lamp", "paw_stone": "table", "fountain": "table", "gate": "door"}
 ## The pieces that stand on a floor's edge, as walls do (one to an edge)
 const EDGE_KINDS := ["wall", "stonewall", "doorway", "window", "palisade", "barricade", "dome_barricade", "half_wall", "railing", "iron_fence", "gate"]
@@ -1314,7 +1314,7 @@ func _w_piece(pid: int, k: String, p: Vector3, yaw: float, hp: float, sty := "ca
 		"campfire":
 			w.personal_interactable(body, "Sit by the fire", func(): w.ui.ask_rest("fire", pid))
 		"cookpot":
-			w.personal_interactable(body, "Cook", func(): w.ui.open_inventory("craft"))
+			w.personal_interactable(body, {"grill": "Cook at the grill", "oven": "Bake at the oven", "stove": "Cook at the stove"}.get(k, "Cook"), func(): w.ui.open_inventory("craft"))
 		"furnace":
 			w.personal_interactable(body, "Work the furnace", func(): w.ui.open_furnace())
 		"torch":
@@ -1587,6 +1587,55 @@ func _make_piece(k: String, is_ghost: bool, tier := 0, footing := true, sty := "
 				e.position.y = 0.25
 				n.add_child(e)
 				n.set_meta("fire", [e, l])
+		"grill":
+			# A low stone hearth, waist high, a bed of coals in it and an iron grate laid over them
+			_part(n, body, Vector3(1.6, 0.8, 1.0), Vector3(0, 0.4, 0), m.stone, is_ghost)
+			_part(n, null, Vector3(1.3, 0.06, 0.7), Vector3(0, 0.83, 0), m.ember, is_ghost)
+			for gi in 7:
+				_part(n, null, Vector3(0.04, 0.04, 0.8), Vector3(-0.6 + gi * 0.2, 0.98, 0), m.iron, is_ghost)
+			_part(n, null, Vector3(1.4, 0.05, 0.05), Vector3(0, 0.98, 0.4), m.iron, is_ghost)
+			_part(n, null, Vector3(1.4, 0.05, 0.05), Vector3(0, 0.98, -0.4), m.iron, is_ghost)
+			_part(n, null, Vector3(0.3, 0.05, 0.05), Vector3(0.95, 0.98, 0), m.darkwood, is_ghost)
+			if not is_ghost:
+				var gl := OmniLight3D.new()
+				gl.light_color = Color(1.0, 0.55, 0.25)
+				gl.light_energy = 1.1
+				gl.omni_range = 7.0
+				gl.position.y = 1.2
+				n.add_child(gl)
+				var ge := WFire.make(0.45, true, false).with_light(gl)
+				ge.position.y = 0.86
+				n.add_child(ge)
+				n.set_meta("fire", [ge, gl])
+		"oven":
+			# A beehive oven of stone on a plinth: a dark arched mouth, a fire glowing in it, a stub of flue
+			_part(n, body, Vector3(1.8, 0.7, 1.8), Vector3(0, 0.35, 0), m.stone, is_ghost)
+			var dome := MeshInstance3D.new()
+			var sm := SphereMesh.new()
+			sm.radius = 0.8
+			sm.height = 1.6
+			sm.is_hemisphere = true
+			sm.radial_segments = 12
+			sm.rings = 6
+			dome.mesh = sm
+			dome.material_override = m.stone if not is_ghost else _ok_m
+			dome.position.y = 0.7
+			n.add_child(dome)
+			_part(n, body, Vector3(1.2, 0.7, 1.2), Vector3(0, 1.05, 0), null, is_ghost)
+			_part(n, null, Vector3(0.6, 0.5, 0.3), Vector3(0, 0.95, 0.72), m.darkwood, is_ghost)
+			_part(n, null, Vector3(0.46, 0.38, 0.08), Vector3(0, 0.92, 0.84), m.ember, is_ghost)
+			_cyl(n, 0.14, 0.5, Vector3(0, 1.6, -0.2), m.stone, is_ghost)
+			if not is_ghost:
+				var ol := OmniLight3D.new()
+				ol.light_color = Color(1.0, 0.55, 0.25)
+				ol.light_energy = 0.9
+				ol.omni_range = 6.0
+				ol.position = Vector3(0, 0.9, 1.2)
+				n.add_child(ol)
+				var oe := WFire.make(0.3, true, false).with_light(ol)
+				oe.position = Vector3(0, 0.75, 0.55)
+				n.add_child(oe)
+				n.set_meta("fire", [oe, ol])
 		"cookpot":
 			_part(n, body, Vector3(1.4, 0.3, 1.4), Vector3(0, 0.15, 0), m.stone, is_ghost)
 			for li in 3:

@@ -72,13 +72,29 @@ func _draw() -> void:
 	_ink = base.lightened(0.25)
 	var a := 0.35 if dim else 1.0
 	modulate.a = a
-	var tex := icon(id)
+	var tex := icon(WKitchen.base_of(id))
 	if tex:
 		var k := 1.12 if tile else 1.0
 		var sz := Vector2(_s, _s) * k
 		draw_texture_rect(tex, Rect2(Vector2(side, side) * 0.5 - sz * 0.5, sz), false)
+	else:
+		_picture(WKitchen.base_of(id), info, base)
+	_grade_mark(side)
+
+
+## A cooked dish's grade (0.51), as marks along the tile's foot: one for Good, two for Fine, a dark one for
+## Rough, a black one for Burnt. Plain has none.
+func _grade_mark(side: float) -> void:
+	var g := WKitchen.grade_in(id)
+	if g < 0:
 		return
-	_picture(id, info, base)
+	var c: Color = WKitchen.GRADE_COLORS[g]
+	var r := maxf(2.0, side * 0.06)
+	var n := 2 if g == WKitchen.FINE else 1
+	for i in n:
+		var at := Vector2(side - r * 2.0 - i * r * 2.6, side - r * 2.0)
+		draw_circle(at, r + 1.0, Color(0, 0, 0, 0.6))
+		draw_circle(at, r, Color(0.12, 0.1, 0.09) if g == WKitchen.BURNT else c)
 
 
 static var _icons := {}
@@ -236,6 +252,27 @@ func _picture(item: String, info: Dictionary, c: Color) -> void:
 		"fried_egg":
 			_poly([[0.2, 0.45], [0.35, 0.25], [0.65, 0.22], [0.82, 0.42], [0.75, 0.7], [0.45, 0.78], [0.24, 0.66]], Color(0.97, 0.96, 0.92))
 			_dot(0.5, 0.48, 0.13, Color(0.98, 0.75, 0.2))
+		"skewers":
+			for i in 2:
+				var x := 0.3 + i * 0.3
+				_ln([x - 0.12, 0.88], [x + 0.12, 0.12], wood, 0.04)
+				for j in 3:
+					_dot(x - 0.06 + j * 0.06, 0.66 - j * 0.18, 0.08, c if j != 1 else Color(0.6, 0.5, 0.32))
+		"bread":
+			_poly([[0.12, 0.66], [0.2, 0.42], [0.4, 0.3], [0.6, 0.3], [0.8, 0.42], [0.88, 0.66], [0.8, 0.74], [0.2, 0.74]], c)
+			for i in 3:
+				_ln([0.32 + i * 0.16, 0.42], [0.4 + i * 0.16, 0.56], c.darkened(0.35), 0.04)
+		"oven_roast":
+			_poly([[0.08, 0.66], [0.92, 0.66], [0.84, 0.8], [0.16, 0.8]], Color(0.4, 0.4, 0.42))
+			_poly([[0.2, 0.62], [0.3, 0.38], [0.55, 0.32], [0.78, 0.42], [0.82, 0.64]], c)
+			_dot(0.3, 0.62, 0.07, Color(0.6, 0.48, 0.3))
+			_dot(0.72, 0.63, 0.07, Color(0.6, 0.48, 0.3))
+		"hash":
+			_ln([0.55, 0.52], [0.95, 0.3], Color(0.3, 0.3, 0.32), 0.07)
+			_dot(0.4, 0.55, 0.3, Color(0.25, 0.25, 0.27))
+			for p in [[0.32, 0.5], [0.45, 0.45], [0.38, 0.62], [0.5, 0.6]]:
+				_dot(p[0], p[1], 0.07, c)
+			_dot(0.42, 0.53, 0.06, Color(0.98, 0.8, 0.3))
 		"egg_pie":
 			_poly([[0.12, 0.55], [0.88, 0.55], [0.78, 0.78], [0.22, 0.78]], c.darkened(0.2))
 			_poly([[0.16, 0.55], [0.5, 0.32], [0.84, 0.55]], c)
@@ -869,6 +906,16 @@ func _piece(k: String) -> void:
 			_ln([0.2, 0.7], [0.8, 0.82], wood, 0.07)
 			_poly([[0.3, 0.72], [0.45, 0.25], [0.55, 0.45], [0.62, 0.2], [0.72, 0.72]], Color(1.0, 0.6, 0.2))
 			_poly([[0.42, 0.72], [0.5, 0.42], [0.6, 0.72]], Color(1.0, 0.88, 0.45))
+		"grill":
+			_box(0.15, 0.55, 0.7, 0.3, Color(0.5, 0.48, 0.45))
+			_box(0.18, 0.5, 0.64, 0.06, Color(1.0, 0.5, 0.2))
+			for i in 5:
+				_ln([0.18 + i * 0.16, 0.44], [0.18 + i * 0.16, 0.52], Color(0.3, 0.3, 0.32), 0.03)
+			_ln([0.12, 0.44], [0.88, 0.44], Color(0.3, 0.3, 0.32), 0.05)
+		"oven":
+			_poly([[0.12, 0.82], [0.12, 0.5], [0.3, 0.26], [0.5, 0.2], [0.7, 0.26], [0.88, 0.5], [0.88, 0.82]], Color(0.6, 0.55, 0.5))
+			_poly([[0.36, 0.82], [0.36, 0.6], [0.5, 0.5], [0.64, 0.6], [0.64, 0.82]], Color(0.12, 0.08, 0.06))
+			_poly([[0.42, 0.82], [0.46, 0.7], [0.5, 0.74], [0.55, 0.68], [0.58, 0.82]], Color(1.0, 0.6, 0.2))
 		"cookpot", "stove":
 			_ln([0.2, 0.2], [0.2, 0.85], Color(0.4, 0.4, 0.42), 0.04)
 			_ln([0.8, 0.2], [0.8, 0.85], Color(0.4, 0.4, 0.42), 0.04)

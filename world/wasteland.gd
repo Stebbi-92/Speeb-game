@@ -10,7 +10,7 @@ const RUINS_N := 44
 const NODES_N := 900
 const RUINS_FAR := 140      ## ruins in the far reaches, beyond the old rim
 const NODES_FAR := 2700
-const FIRE_KINDS := ["campfire", "cookpot", "torch", "stove"]
+const FIRE_KINDS := ["campfire", "cookpot", "torch", "stove", "grill", "oven"]
 const WOOD_HOURS := 24.0     ## one piece of wood keeps a fire for a whole day
 const FUEL_MAX := 240.0      ## a fire holds ten days of wood at most
 const FUEL_START := 72.0     ## a new fire is laid with three days' wood
@@ -5403,9 +5403,13 @@ var _meal_hp := 0.0
 
 
 ## Which meal slot this food may take: 0 a free one, 1 to freshen or replace a thin one, -1 none.
+## A dish of another grade is the same meal (0.51): a Fine roast takes the place of a Plain one.
 func meal_room(id: String) -> int:
-	if meals.has(id):
-		return 1 if float(meals[id][0]) <= float(meals[id][1]) * THIN else -1
+	var same := _same_meal(id)
+	if same != "":
+		if WKitchen.grade_of(id) > WKitchen.grade_of(same):
+			return 1   # a better cooking of it may always take its place
+		return 1 if float(meals[same][0]) <= float(meals[same][1]) * THIN else -1
 	if meals.size() < MEALS_MAX:
 		return 0
 	for k in meals:
@@ -5414,7 +5418,19 @@ func meal_room(id: String) -> int:
 	return -1
 
 
+## The meal now eaten that is this dish, of any grade, or "".
+func _same_meal(id: String) -> String:
+	var b := WKitchen.base_of(id)
+	for k in meals:
+		if WKitchen.base_of(str(k)) == b:
+			return str(k)
+	return ""
+
+
 func _take_meal(id: String, meal: Dictionary) -> void:
+	var same := _same_meal(id)
+	if same != "" and same != id:
+		meals.erase(same)
 	if not meals.has(id) and meals.size() >= MEALS_MAX:
 		# The thinnest meal makes way
 		var worst := ""
@@ -11268,12 +11284,12 @@ func cat_home(c: WCat) -> String:
 func feed_cat(c: WCat) -> bool:
 	if c == null or c.fed_left() > WCat.FEED_CAP - WCat.FEED_H:
 		return false
-	for f in ["raw_meat", "meat", "roast"]:
-		if inv.count(f) > 0:
-			inv.take(f, 1)
-			c.feed()
-			sfx("carve", -12, c.global_position, 1.4)
-			return true
+	var f := WKitchen.first_held(inv, ["raw_meat", "meat", "roast"])
+	if f != "":
+		inv.take(f, 1)
+		c.feed()
+		sfx("carve", -12, c.global_position, 1.4)
+		return true
 	hud.notify("You have no meat to give %s." % c.cat_name)
 	return false
 
@@ -11330,11 +11346,7 @@ func cat_used(c: WCat) -> void:
 		_kit_used()
 		return
 	if c.wild:
-		var food := ""
-		for f in ["raw_meat", "meat", "roast"]:
-			if inv.count(f) > 0:
-				food = f
-				break
+		var food := WKitchen.first_held(inv, ["raw_meat", "meat", "roast"])
 		if food == "":
 			hud.notify("The cat sniffs your hands and finds nothing. It would take meat.")
 			return
@@ -11359,16 +11371,16 @@ func cat_used(c: WCat) -> void:
 		return
 	if not c.can_ride():
 		# Meat soothes a hurt cat at once
-		for f in ["roast", "meat", "raw_meat"]:
-			if inv.count(f) > 0:
-				inv.take(f, 1)
-				c.feed()
-				c._rest = 0.0
-				c.hp = minf(WCat.HP_MAX, c.hp + 40.0)
-				c._refresh()
-				hud.notify("%s eats, and lets you up again." % c.cat_name)
-				ride()
-				return
+		var f := WKitchen.first_held(inv, ["roast", "meat", "raw_meat"])
+		if f != "":
+			inv.take(f, 1)
+			c.feed()
+			c._rest = 0.0
+			c.hp = minf(WCat.HP_MAX, c.hp + 40.0)
+			c._refresh()
+			hud.notify("%s eats, and lets you up again." % c.cat_name)
+			ride()
+			return
 		hud.notify("%s is hurt and will not carry you for %d seconds. Meat would soothe it." % [c.cat_name, ceili(c._rest)])
 		return
 	ride()
