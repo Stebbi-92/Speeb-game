@@ -27600,6 +27600,10 @@ func debug_bands() -> void:
 	var fresh: bool = older.rows.size() == bands.rows.size()
 	older.queue_free()
 	Game.road_bands = false
+	var far_ids := ["unhearthed", "cistern_takers", "grey_mares", "shell_pickers"]
+	var far_ok: bool = far_ids.all(func(i): return bands.rows.has(i) and terrain.height_at(bands.rows[i].camp.x, bands.rows[i].camp.z) > WIsles.SEA_Y + 0.5 \
+		and (bands.rows[i].camp as Vector3).distance_to(gpos(WPlaces.spos(str(WBands.WRITTEN[i].town)))) < 1000.0)
+	print("BANDS far=%s %s" % [far_ok, far_ids.map(func(i): return [i, bands.rows[i].camp, land_at(bands.rows[i].camp)] if bands.rows.has(i) else [i, "none"])])
 	print("BANDS off=%s written=%d drawn=%d clear=%s hours=%s" % [off, written, drawn.size(), clear, hours])
 	print("BANDS built=%s held=%s asked=%s outcomes=%s" % [built_ok, held, asked, ",".join(outcomes)])
 	print("BANDS paid=%s fed=%s fought=%s silent=%s broken=%s left=%s kept=%s fresh=%s" % [paid, fed, fought, silent, broken, left, kept, fresh])
@@ -27994,6 +27998,21 @@ func debug_bandends() -> void:
 	var claimed: bool = before_slain and claim_o.size() == 1 and inv.count("coin") == coin0 + bands.price_of(pid_r) \
 		and int(rep.get(bands._town_of(bands.rows[pid_r]), 0)) == rep0 + WBands.PRICE_REP and not bands.priced(pid_r) \
 		and bands.talk_options(payer).all(func(o): return not str(o[0]).contains("price"))
+	# The Far Shores: Bjarni named again once the Oath-Ring is home; the Grey Mares vouched for; Zara's spring; Marah's price
+	flags["bandmet_unhearthed"] = true
+	var ring_wanted: bool = says.call("sigrun").is_empty()
+	flags["done_frost2"] = true
+	var named_o: Array = bands.talk_options("sigrun")
+	if named_o.size() == 1:
+		named_o[0][1].call()
+	flags["bandmet_grey_mares"] = true
+	flags["bandmet_cistern_takers"] = true
+	var marah_price: bool = bands.priced("cistern_takers") and bands.payer_of("cistern_takers") == "marah"
+	for pid in ["yeva", "tobiah"]:
+		for op in bands.talk_options(pid):
+			op[1].call()
+	var far_ends: bool = ring_wanted and bands.ended.has(["unhearthed", "named"]) and bands.ended.has(["grey_mares", "herders"]) \
+		and bands.ended.has(["cistern_takers", "spring"]) and marah_price and not bands.priced("cistern_takers")
 	# The journal's Bands page: the bands met, how each stands, and who might hear of them
 	ui.open_journal()
 	ui._jtab = "bands"
@@ -28012,7 +28031,7 @@ func debug_bandends() -> void:
 	var off: bool = bands.talk_options("varro").is_empty()
 	print("BANDENDS none=%s untrusted=%s pinned=%s inside=%s both=%s marro=%s" % [none, untrusted, pinned, inside, both, marro])
 	print("BANDENDS kin_wanted=%s kin_heard=%s foe_kept=%s wardens=%s kept=%s off=%s gilt=%s page=%s" % [kin_wanted, kin_heard, foe_kept, wardens, kept, off, shared_gilt, page])
-	print("BANDENDS priced=%s claimed=%s" % [priced, claimed])
+	print("BANDENDS priced=%s claimed=%s far=%s" % [priced, claimed, far_ends])
 	get_tree().quit()
 
 

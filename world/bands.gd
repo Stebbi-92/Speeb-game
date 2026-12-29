@@ -36,6 +36,15 @@ const WRITTEN := {
 		"meet": "Gold on the stones is anyone's. That's the law up here."},
 	"causeway_folk": {"colour": Color(0.78, 0.62, 0.2), "wear": "arm", "name": "The Causeway Folk", "leader": "Grandfather Teague", "land": "marsh", "size": 5, "route": "never", "toll": "salt",
 		"meet": "Causeway's ours. Pay in eels or pay in salt."},
+	# The Far Shores (the ledger, 4): the raider bands, near the towns whose roads they work
+	"unhearthed": {"colour": Color(0.5, 0.52, 0.55), "wear": "coat", "name": "The Unhearthed", "leader": "Bjarni Unhearthed", "land": "", "size": 4, "town": "hearthholm", "far": true,
+		"dir": Vector2(1, 0.4), "dist": 650.0, "route": "day", "toll": "coin", "meet": "Hearthless. Yes. Want to make something of it?"},
+	"cistern_takers": {"colour": Color(0.3, 0.68, 0.66), "wear": "arm", "name": "The Cistern-Takers", "leader": "Zara Nadir", "land": "", "size": 7, "town": "shadewell", "far": true,
+		"dir": Vector2(-0.6, 1), "dist": 600.0, "route": "day", "toll": "salt", "meet": "Water. Not coin. Water, or we take it."},
+	"grey_mares": {"colour": Color(0.62, 0.62, 0.6), "wear": "ribbon", "name": "The Grey Mares", "leader": "Kasim the Laughing", "land": "", "size": 6, "town": "hornring", "far": true,
+		"dir": Vector2(0.3, -1), "dist": 700.0, "route": "day", "toll": "coin", "meet": "Ha! You ride a cat. We ride what we find."},
+	"shell_pickers": {"colour": Color(0.82, 0.16, 0.12), "wear": "head", "name": "The Shell-Pickers", "leader": "Big Dorrit", "land": "", "size": 5, "town": "hatchpost", "far": true,
+		"dir": Vector2(-1, -0.3), "dist": 500.0, "route": "never", "toll": "coin", "meet": "Trench is ours. Shells are ours. You're not."},
 	"gallows_widows": {"colour": Color(0.06, 0.06, 0.07), "wear": "ribbon", "name": "The Widows of the Gallows Road", "leader": "Brenna Stook", "land": "", "size": 7, "town": "gallowmere", "dir": Vector2(0, -1), "dist": 400.0,
 		"route": "dawn", "toll": "coin", "meet": "We're not after you. Unless you're Wall."},
 }
@@ -186,6 +195,15 @@ func _camp_for(b: Dictionary, rr: RandomNumberGenerator) -> Vector3:
 			if best != Vector3.INF:
 				return _clear(best + Vector3(12, 0, 0))
 		var at: Vector2 = c + (b.dir as Vector2).normalized() * (float(b.dist) + float(WPlaces.SETTLEMENTS[str(b.town)].radius))
+		if b.get("far", false):
+			# A far shore's band: on its own isle's dry ground, turning from its way until it finds some
+			for i in 16:
+				var d := (b.dir as Vector2).normalized().rotated(i * TAU / 16.0)
+				for k in [1.0, 0.7, 0.45]:
+					var q: Vector2 = c + d * (float(b.dist) * k + float(WPlaces.SETTLEMENTS[str(b.town)].radius))
+					if w.terrain.height_at(q.x, q.y) > WIsles.SEA_Y + 0.8 and w.settlement_at(Vector3(q.x, 0, q.y), 100.0) == "":
+						return _clear(Vector3(q.x, 0, q.y))
+			return Vector3.INF
 		return _clear(Vector3(at.x, 0, at.y))
 	return _landmark_spot(str(b.land), rr, str(b.get("at", "")))
 
@@ -628,6 +646,18 @@ const ENDS := [
 		"note": "Davey Stook walked out of the barracks to his mother. The Widows have settled at Gallowmere, which needed hands.", "rep": "gallowmere"},
 	{"band": "gilt_hands", "who": "", "end": "share", "goes": "in", "needs": ["lair_basalt"],
 		"say": "", "reply": "", "note": "The Gilt-Hands took their share of the Idol's gilt and left the heights, rich, and kinder for it."},
+	{"band": "unhearthed", "who": "sigrun", "end": "named", "goes": "in", "needs": ["bandmet_unhearthed", "done_frost2"], "friendly": true,
+		"say": "Bjarni Unhearthed says his oath was sworn on a false ring. The true one is back at the Thing.",
+		"reply": "Then the oath was sworn on nothing, and the outlawry with it. Bring him to the Thing-field. I will say his hearth's name aloud, and the dead may listen.",
+		"note": "Sigrun named Bjarni's hearth again at the Thing. The Unhearthed have a hearth.", "rep": "hearthholm"},
+	{"band": "grey_mares", "who": "yeva", "end": "herders", "goes": "in", "needs": ["bandmet_grey_mares"], "friendly": true,
+		"say": "Kasim's Grey Mares want a herd of their own. I'll vouch for them.",
+		"reply": "The old mares, then. They are slow and they are stubborn, and so is Kasim. If you vouch, he eats at my fire. If he steals, you answer for it.",
+		"note": "The Grey Mares are herders at Hornring now. Esen rides with the herd.", "rep": "hornring"},
+	{"band": "cistern_takers", "who": "tobiah", "end": "spring", "goes": "in", "needs": ["bandmet_cistern_takers"], "friendly": true,
+		"say": "Zara Nadir's village has no water. Can you hear any under their rock?",
+		"reply": "Under the cliff village? Yes. I have heard it for a year, a long way down. Tell Zara to bring picks. I will show them where.",
+		"note": "Tobiah found a spring under Zara's village. The Cistern-Takers went home to dig it."},
 	{"band": "gallows_widows", "who": "varro", "end": "told", "goes": "taken", "needs": ["bandmet_gallows_widows"],
 		"say": "I know where the Widows of the Gallows Road camp.",
 		"reply": "Show me on the map. There. The Wardens ride at dawn.",
@@ -649,7 +679,7 @@ func priced(id: String) -> bool:
 		return false
 	if w.flags.has("bandgone_" + id) and not w.flags.has("bandslain_" + id):
 		return false   # (ended in town: no one is hunting them now)
-	return w.flags.has("bandfoe_" + id) or (id == "seventh_gate" and w.flags.has("bandmet_" + id))
+	return w.flags.has("bandfoe_" + id) or (id in ["seventh_gate", "cistern_takers"] and w.flags.has("bandmet_" + id))
 
 
 func price_of(id: String) -> int:
@@ -658,7 +688,11 @@ func price_of(id: String) -> int:
 
 ## Who pays the price: the one who keeps the law in the town nearest the band's camp (its captain, warden or elder),
 ## else the first of its people.
+const PAYER := {"seventh_gate": "varro", "cistern_takers": "marah"}   ## (Varro's notice names Brask; Marah pays to drive Zara off)
+
 func payer_of(id: String) -> String:
+	if PAYER.has(id):
+		return PAYER[id]
 	var town := _town_of(rows[id])
 	var first := ""
 	for pid in WPlaces.PEOPLE:
