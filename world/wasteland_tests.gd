@@ -28732,3 +28732,144 @@ func debug_namedday() -> void:
 	print("NAMEDDAY marks hal=%s ione=%s" % [at_mark.get("hal", false), at_mark.get("ione", false)])
 	print("NAMEDDAY maud_fire=%s tobin_pans=%s wren_post=%s body=%s journal=%s tobin_stall=%s wren_gate=%s stays=%s" % [maud_fire, tobin_pans, wren_post, body_moved, journal_ok, tobin_stall, wren_gate, stays])
 	get_tree().quit()
+
+
+## Testing aid (0.51, stealth): how much of the waste is out of a pilgrim's sight at each distance (over every
+## land, from spots about its ruins and the open), and whether a form met unawares keeps to its business until it
+## notices you: it stays calm out of sight, comes to look ("search") when it half sees you, hunts once it is sure,
+## wakes to a near shot and to a wound, and a day's stray rises out of sight and calm.
+func debug_stealth() -> void:
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	clock = 12.0
+	player.max_health = 100000.0
+	player.health = 100000.0
+	# --- How much is hidden, by distance
+	var bands := [40.0, 80.0, 120.0, 160.0, 200.0, 240.0, 280.0, 320.0, 400.0]
+	var hid := {}
+	var by_land := {}
+	var spots: Array = []
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 51
+	for r in ruins:
+		var a := rng.randf() * TAU
+		spots.append(Vector3(r.pos.x + cos(a) * 60.0, 0, r.pos.z + sin(a) * 60.0))
+	var pp := player.global_position
+	for i in 80:
+		var a := rng.randf() * TAU
+		spots.append(Vector3(pp.x + cos(a) * rng.randf_range(100, 1400), 0, pp.z + sin(a) * rng.randf_range(100, 1400)))
+	var used := 0
+	var t0 := Time.get_ticks_usec()
+	var rays := 0
+	for sp in spots:
+		if used >= 70 or terrain.is_water(sp.x, sp.z, 0.5) or settlement_at(sp, 40.0) != "":
+			continue
+		used += 1
+		var eye := Vector3(sp.x, terrain.height_at(sp.x, sp.z) + 1.6, sp.z)
+		var land := land_at(sp)
+		for d in bands:
+			for k in 16:
+				var a := k * TAU / 16.0
+				var x: float = sp.x + cos(a) * d
+				var z: float = sp.z + sin(a) * d
+				var ok := not seen_from(eye, Vector3(x, terrain.height_at(x, z), z), 2.2)
+				rays += 2
+				var key := "%d" % int(d)
+				hid[key] = Vector2(hid.get(key, Vector2.ZERO)) + Vector2(1.0 if ok else 0.0, 1.0)
+				if d == 160.0:
+					by_land[land] = Vector2(by_land.get(land, Vector2.ZERO)) + Vector2(1.0 if ok else 0.0, 1.0)
+	var us := float(Time.get_ticks_usec() - t0) / maxf(1.0, rays)
+	var line := ""
+	for d in bands:
+		var v: Vector2 = hid.get("%d" % int(d), Vector2(0, 1))
+		line += " %d=%.0f%%" % [int(d), 100.0 * v.x / maxf(v.y, 1.0)]
+	print("STEALTH hidden spots=%d%s per_ray_us=%.1f" % [used, line, us])
+	var ll := ""
+	for k in by_land:
+		ll += " %s=%.0f%%" % [k, 100.0 * by_land[k].x / maxf(by_land[k].y, 1.0)]
+	print("STEALTH hidden_160_by_land%s" % ll)
+	# --- A form met unawares: behind the pilgrim, then turned to face them
+	var f := -player.global_transform.basis.z
+	f.y = 0.0
+	f = f.normalized()
+	var at := gpos(Vector2(pp.x, pp.z) + Vector2(f.x, f.z) * 45.0) + Vector3(0, 1.2, 0)
+	var e := spawn_at("rusher", at)
+	e.unaware()
+	e.rotation.y = atan2(f.x, f.z)   # looking away from the pilgrim
+	e.max_hp = 5000.0
+	e.hp = 5000.0
+	var start := e.global_position
+	var near_most := INF
+	for i in 24:
+		await get_tree().create_timer(0.25).timeout
+		near_most = minf(near_most, e.global_position.distance_to(player.global_position))
+	var stayed: bool = e.mind == "calm" and e.global_position.distance_to(start) < LesserSpeeb.AMBLE_R + 3.0 and near_most > 30.0
+	var tasks := {}
+	for i in 40:
+		await get_tree().physics_frame
+		tasks[e._ambient] = true
+	# It turns to face the pilgrim, 45 m off (in sight): it takes some notice first, not all at once
+	var back := player.global_position - e.global_position
+	e.rotation.y = atan2(back.x, back.z)
+	e._ambient = "stand"   # (standing about, so that it keeps facing them)
+	e._ambient_t = 100.0
+	var looked := ""
+	var first_mind := ""
+	var t_hunt := -1.0
+	for i in 60:
+		await get_tree().create_timer(0.1).timeout
+		if not is_instance_valid(e):
+			break
+		if e._ambient != "walk":
+			var bk := player.global_position - e.global_position
+			e.rotation.y = atan2(bk.x, bk.z)   # (kept facing, as it might be)
+		if first_mind == "" and e.mind != "calm":
+			first_mind = e.mind
+		if e.mind == "search":
+			looked = "search"
+		if e.mind == "hunt":
+			t_hunt = i * 0.1
+			break
+	var gradual := first_mind == "search" and t_hunt > 0.3
+	e.die(false)
+	# A near shot wakes one; a wound wakes another
+	var e2 := spawn_at("brute", at)
+	e2.unaware()
+	e2.rotation.y = atan2(f.x, f.z)
+	await get_tree().create_timer(0.5).timeout
+	noise(e2.global_position, 30.0)
+	await get_tree().create_timer(0.4).timeout
+	var shot := e2.mind
+	e2.die(false)
+	var e3 := spawn_at("spider", at)
+	e3.unaware()
+	e3.rotation.y = atan2(f.x, f.z)
+	await get_tree().create_timer(0.5).timeout
+	e3.hurt(5.0, f)
+	await get_tree().create_timer(0.3).timeout
+	var hurt := e3.mind
+	e3.die(false)
+	# A day's stray: out of sight of the pilgrim, and calm
+	var strays := 0
+	var unseen := 0
+	var calm := 0
+	var far_sum := 0.0
+	for k in 6:
+		for x in enemies.duplicate():
+			if is_instance_valid(x):
+				x.die(false)
+		await get_tree().physics_frame
+		_roam()
+		await get_tree().physics_frame
+		for x in enemies:
+			if is_instance_valid(x) and x.is_alive():
+				strays += 1
+				far_sum += x.global_position.distance_to(player.global_position)
+				if not seen_by_pilgrim(x.global_position - Vector3(0, 1.0, 0), 1.6):
+					unseen += 1
+				if x.mind == "calm" or x.has_meta("unaware") and x.mind == "calm":
+					calm += 1
+	print("STEALTH calm stayed=%s tasks=%s near_most=%.0f" % [stayed, ",".join(tasks.keys()), near_most])
+	print("STEALTH notice first=%s hunt_after=%.1f gradual=%s shot=%s hurt=%s" % [first_mind, t_hunt, gradual, shot, hurt])
+	print("STEALTH strays=%d unseen=%d calm=%d mean_m=%.0f" % [strays, unseen, calm, far_sum / maxf(1.0, strays)])
+	get_tree().quit()

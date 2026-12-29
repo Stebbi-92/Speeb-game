@@ -139,6 +139,7 @@ check bile      debug_bile     "BILE inside=(9|10|11) edge=(9|10|11) outside=0 s
 check foes      debug_foes     "FOES gunman shot=true" "FOES parried=true guarded_harm=[0-9]\." "FOES dead_gone=true"
 check armour    debug_armour   "ARMOUR foe plate=120 body=[0-9]+ head=40 pierce=[0-9]+ broken=true" "ARMOUR worn left=[0-9]+ took=[0-9]+ mend=\{ \"scrap\": [0-9]+ \} whole=120 kept=7"
 check minds     debug_minds    "MINDS calm=calm quiet=calm loud=(search|hunt) band=(search|hunt) saw=hunt hurt=flee back=hunt"
+check stealth   debug_stealth  "STEALTH hidden spots=[1-9][0-9]* .*160=[2-9][0-9]%" "STEALTH calm stayed=true" "STEALTH notice first=search hunt_after=[0-9.]+ gradual=true shot=(search|hunt) hurt=hunt" "STEALTH strays=([1-9][0-9]*) unseen=\\1 calm=\\1"
 check glass     debug_glass    "GLASS old=true new=false"
 check cat       debug_cat      "CAT drains=true blocked=true tamed=true riding=true faster=true sprint=true spent=true shared=true followed=true off=true back=true" "CAT neck=true"
 check saddle    debug_saddle   "SADDLE riding=true blocked=true down=true target_after=true"
