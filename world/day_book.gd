@@ -316,7 +316,7 @@ func nearest(k: String, kind: String, p: Vector3) -> Dictionary:
 ## gate: just inside a gate, looking out. edge: outside the wall by a gate (the pans, the pits, the graves, the herds),
 ## reached through it. craft: at the side of the gate road within (the pans and vats, the wheel, the rope).
 func place_spot(k: String, p: String, who: String) -> Dictionary:
-	if k == "" or not WPlaces.SETTLEMENTS.has(k) or not p in ["gate", "edge", "craft", "muster"]:
+	if k == "" or not WPlaces.SETTLEMENTS.has(k) or not p in ["gate", "edge", "craft", "muster", "graves"]:
 		return {}
 	var c: Vector3 = _town(k).c
 	var r: float = w.ward_r(k)
@@ -335,6 +335,28 @@ func place_spot(k: String, p: String, who: String) -> Dictionary:
 			var at := c + Vector3(side * (2.8 + u * 6.0), 0, g * (r - 2.5 - float((h / 7) % 4) * 1.1))
 			at.y = w.terrain.height_at(at.x, at.z)
 			return {"stand": at, "face": 0.0 if g > 0.0 else PI}
+		"graves":
+			# A funeral (WCalendar.funeral): the town about its graves, a ring facing in. Mourner's Rest's are its
+			# graveyard (WTownMarks); elsewhere the graves lie outside the south gate, off the road to the east
+			var gv := c + Vector3(9.0, 0, r + 7.0)
+			var mk: Array = _town(k).get("marks", [])
+			if k == "mourners" and not mk.is_empty():
+				# before the graveyard's lych-gate, side by side in rows, facing it (not in among the markers)
+				var mc: Vector3 = mk[0].stand
+				var out := Vector3(c.x - mc.x, 0, c.z - mc.z)
+				out = out.normalized() if out.length() > 0.5 else Vector3(0, 0, 1)
+				var at0 := mc + out * (float(mk[0].get("fr", 5.0)) + 1.6 + float((h / 7) % 3) * 0.9) \
+						+ out.cross(Vector3.UP) * (side * u * 5.0)
+				at0.y = w.terrain.height_at(at0.x, at0.z)
+				return {"stand": at0, "face": atan2(mc.x - at0.x, mc.z - at0.z)}
+			var a := float(h % 628) / 100.0
+			var at := gv + Vector3(cos(a), 0, sin(a)) * (2.4 + u * 2.6)
+			at.y = w.terrain.height_at(at.x, at.z)
+			var inside := c + Vector3(0, 0, r - 3.0)
+			var outside := c + Vector3(0, 0, r + 3.0)
+			inside.y = w.terrain.height_at(inside.x, inside.z)
+			outside.y = w.terrain.height_at(outside.x, outside.z)
+			return {"stand": at, "face": atan2(gv.x - at.x, gv.z - at.z), "way": [inside, outside]}
 		"craft":
 			var at := c + Vector3(side * (1.3 + u * 0.6), 0, g * r * (0.5 + 0.3 * float((h / 7) % 5) / 4.0))
 			at.y = w.terrain.height_at(at.x, at.z)
@@ -454,6 +476,7 @@ func named_spot(pid: String, place: String) -> Dictionary:
 
 
 var named_moves := 0   ## (for the checks)
+var named_still := false   ## (for the checks of posts and tables: the named people kept at their posts)
 
 func _named_day(pid: String, e: Dictionary, pp: Vector3) -> void:
 	var b := named_block(pid, float(w.clock))
@@ -490,7 +513,7 @@ func tick(delta: float) -> void:
 		return
 	_named_t = 0.5
 	for pid in NAMED_DAYS:
-		if w.people.has(pid):
+		if w.people.has(pid) and not named_still:
 			_named_day(pid, w.people[pid], w.player.global_position)
 	var pp: Vector3 = w.player.global_position
 	var h := float(w.clock)

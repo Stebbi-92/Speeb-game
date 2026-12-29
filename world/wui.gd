@@ -928,8 +928,7 @@ func _process(_delta: float) -> void:
 	var ct := "Day %d   %02d:%02d   %s" % [w.day, h, mn, part]
 	if w.weather:
 		var wl: String = w.weather.label(w.staged("seasons"))
-		if wl != "":
-			ct += "\n" + wl
+		ct += "\n" + WCalendar.clock_name(w) + (", " + wl if wl != "" else "")   # "Salt-day, High Ember"
 	if _clock.text != ct:
 		_clock.text = ct
 	_compass.w = w
