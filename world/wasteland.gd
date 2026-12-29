@@ -9480,9 +9480,10 @@ func _w_wind(ang: float) -> void:
 func near_fire(at: Vector3, reach := 8.0) -> bool:
 	if settlement_at(at, 0.0) != "":
 		return true
+	var r2 := reach + (WCalendar.COAL_REACH if WCalendar.coal(self) else 0.0)   # (a coal from the Blink: warmer for a year)
 	for pid in pieces:
 		var pc: Dictionary = pieces[pid]
-		if pc.kind in FIRE_KINDS and burning(pid) and pc.pos.distance_to(at) < reach:
+		if pc.kind in FIRE_KINDS and burning(pid) and pc.pos.distance_to(at) < r2:
 			return true
 	return false
 
