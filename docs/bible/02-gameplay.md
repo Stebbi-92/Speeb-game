@@ -774,7 +774,7 @@ Asked for by Stefan on 28 December; the numbers are to be tuned in play. For the
 - Helping a wounded townsperson earns standing with that town, up to three people a night. Nothing is lost for failing to reach someone.
 - They say what hurts and ask for help (Voices and barks, section 20; Road lines, section 12).
 
-## 17. The foes' spread and the danger curve (0.52, proposed: needs Stefan's approval before other work builds on it)
+## 17. The foes' spread and the danger curve (0.51, approved by Stefan on 29 December)
 
 Asked for by Stefan on 29 December, after a playtest in which half the bestiary was known within a few hours. Each form now has a home land or isle, new kinds come with the fires, the isles are where the armour is, and a check in the tests (`debug_foecurve`) models every stage of the road and fails if one becomes a wall or the bestiary fills too fast.
 
