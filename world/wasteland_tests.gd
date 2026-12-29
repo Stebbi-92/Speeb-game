@@ -29829,3 +29829,64 @@ func debug_farday() -> void:
 	print("FARDAY gorm_pit=%s pell_pit=%s apart=%s gorm_forge=%s hours=%s journal=%s" % [gorm_pit, pell_pit, apart, gorm_forge, hours_ok, line.replace("\n", " | ")])
 	print("FARDAY ok=%s" % [gorm_pit and pell_pit and apart and gorm_forge and hours_ok and line.contains("pit-head")])
 	get_tree().quit()
+
+
+## Test: a townsperson's few words more (WTownsfolk.ask). Stopped in Cinderwick, one offers three choices in the
+## hail's box: what they are doing (their day book's place and act), where one of the town's named people is
+## (the day book's words for them now), and something to eat given once a day (a friend after). A town that
+## does not trust the pilgrim answers short; stopping them again while the box waits does not open another.
+func debug_folkask() -> void:
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	combat_frozen = true
+	dev.god = true
+	weather.kind = "clear"
+	var k := "cinderwick"
+	var c := gpos(WPlaces.spos(k))
+	player.place(c + Vector3(0, 0.5, 4), 0.0)
+	for t in 60:
+		await get_tree().create_timer(0.5).timeout
+		if day_book.settled(k) and people.has("maud"):
+			break
+	clock = 10.0
+	var folk: Array = get_tree().get_nodes_in_group("townsfolk").filter(func(f): return f is WTownsfolk and f.town == k and f.book in ["water", "sweeper", "digger", "buyer"] \
+		and not f.smoker and not f.on_talk.is_valid() and not f._is_child())
+	if folk.is_empty():
+		print("FOLKASK none")
+		get_tree().quit()
+		return
+	var f: WTownsfolk = folk[0]
+	await get_tree().create_timer(1.0).timeout
+	inv.add("roast", 2)
+	f._chat()
+	var ui0: WHail = WTownsfolk._ask_ui
+	var three: bool = is_instance_valid(ui0) and ui0.choices.size() == 3 and str(ui0.choices[0][0]) == "doing" \
+		and str(ui0.choices[1][0]).begins_with("where:") and str(ui0.choices[2][0]) == "give" and str(ui0.choices[2][2]) == ""
+	f._chat()
+	var one_box: bool = WTownsfolk._ask_ui == ui0
+	var doing := f.answer_doing()
+	var doing_ok: bool = doing.begins_with(str(WTownsfolk.PLACE_SAY.get(f.place, "Just walking.")))
+	var pid := str(ui0.choices[1][0]).substr(6) if three else ""
+	var where := f.answer_where(pid)
+	var nb: Array = day_book.named_block(pid, float(clock))
+	var where_ok: bool = pid != "" and str(WPlaces.PEOPLE[pid].at) == k and (nb.is_empty() or where.to_lower().contains(str(nb[2]).to_lower()))
+	# Given something to eat: from the pack, a friend after, and not again today
+	var first: String = f._food_in_pack()[0]
+	var r0 := inv.count(first)
+	ui0.pick(2)
+	await get_tree().create_timer(0.3).timeout
+	var gave: bool = inv.count(first) == r0 - 1 and f.is_friend()
+	f._wait = 0.0
+	f._chat()
+	var ui1: WHail = WTownsfolk._ask_ui
+	var not_twice: bool = is_instance_valid(ui1) and ui1 != ui0 and str(ui1.choices[2][2]) != ""
+	ui1.pick(-1)
+	# A town that does not trust the pilgrim answers short
+	var r_was := int(rep.get(k, 0))
+	rep[k] = -3
+	var curt: bool = WTownsfolk.CURT.has(f._answer("doing")) and WTownsfolk.CURT.has(f._answer("where:" + pid))
+	rep[k] = r_was
+	print("FOLKASK book=%s three=%s one_box=%s doing=\"%s\" doing_ok=%s where=\"%s\" where_ok=%s gave=%s not_twice=%s curt=%s" % [
+		f.book, three, one_box, doing, doing_ok, where, where_ok, gave, not_twice, curt])
+	print("FOLKASK ok=%s" % [three and one_box and doing_ok and where_ok and gave and not_twice and curt])
+	get_tree().quit()

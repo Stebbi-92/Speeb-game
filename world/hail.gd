@@ -12,13 +12,14 @@ var sel := 0
 var _rows: Array = []
 var _timer: ProgressBar
 var _done := false
+var on_pick: Callable       ## (a townsperson's few words, WTownsfolk.ask: the answer goes here, not to the bands)
 
 
-func setup(b: WBands, band_id: String, line: String, who: String, ch: Array) -> void:
+func setup(b: WBands, band_id: String, line: String, who: String, ch: Array, secs := WBands.ANSWER_SECS) -> void:
 	bands = b
 	id = band_id
 	choices = ch
-	t = WBands.ANSWER_SECS
+	t = secs
 	for i in choices.size():
 		if str(choices[i][2]) == "":
 			sel = i
@@ -54,7 +55,7 @@ func setup(b: WBands, band_id: String, line: String, who: String, ch: Array) -> 
 	_timer = ProgressBar.new()
 	_timer.show_percentage = false
 	_timer.custom_minimum_size = Vector2(0, 5)
-	_timer.max_value = WBands.ANSWER_SECS
+	_timer.max_value = secs
 	v.add_child(_timer)
 	_paint()
 
@@ -110,5 +111,8 @@ func pick(i: int) -> void:
 	if i >= 0 and str(choices[i][2]) != "":
 		return
 	_done = true
-	bands.say(id, str(choices[i][0]) if i >= 0 else "silent")
+	if on_pick.is_valid():
+		on_pick.call(str(choices[i][0]) if i >= 0 else "silent")
+	elif bands != null:
+		bands.say(id, str(choices[i][0]) if i >= 0 else "silent")
 	queue_free()
