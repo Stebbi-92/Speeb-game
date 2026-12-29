@@ -3588,7 +3588,7 @@ func open_dialogue(pid: String) -> void:
 	_panel_name = "talk"
 	_open("talk")
 	var pd: Dictionary = WPlaces.PEOPLE[pid]
-	_talk(pd.greet)
+	_talk(WKnown.greet(w, pid, str(pd.greet)))   # (the last thing you did for or against them, the first time after)
 
 
 ## A meeting out in the waste with someone who has no talk window of their own (WLost, the lost found): who
@@ -3737,7 +3737,7 @@ func talk_menu() -> Dictionary:
 	var at := str(pd.get("at", ""))
 	var said := func(cb: Callable): return func(): _talk(cb.call())
 	var m := {"pinned": [], "work": [], "services": [], "talk": [], "safety": [], "trade": []}
-	for o in w.quests.talk_options(_talking) + (w.afterward.talk_options(_talking) if w.afterward else []):
+	for o in w.quests.talk_options(_talking) + (w.afterward.talk_options(_talking) if w.afterward else []) + (w.bands.talk_options(_talking) if w.get("bands") else []):
 		m.pinned.append([o[0], said.call(o[1]), GOLD])
 	var offers: int = w.quests.offers_from(_talking).size()
 	m.work.append(["Have you any work for me?" + ("  (%d)" % offers if offers > 0 else ""), func(): _offers(), PALE])
@@ -3855,7 +3855,7 @@ func _speaker_head(pd: Dictionary) -> void:
 			bl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 			cv.add_child(bl)
 	# The town's wanted notice, and the named ones hunted for it (WWanted); its festival, and those kept (WFestivals)
-	for wl in w.wanted.panel_lines(str(pd.get("at", ""))) + w.festivals.panel_lines(str(pd.get("at", ""))):
+	for wl in w.wanted.panel_lines(str(pd.get("at", ""))) + (w.bands.notice_lines(str(pd.get("at", ""))) if w.get("bands") else []) + w.festivals.panel_lines(str(pd.get("at", ""))):
 		var wlab := _label(wl[0], 15, Color(0.95, 0.5, 0.4) if wl[1] == "notice" else PALE)
 		wlab.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 		wlab.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -4344,6 +4344,12 @@ func person_now(pid: String) -> String:
 		acts = ["serve", "serve"]
 	var h := float(w.clock)
 	var evening: bool = h >= w.weather.dusk() or h < w.weather.dawn()
+	# One with a day of their own (WDayBook.NAMED_DAYS): where it has them now, and where next
+	var nb: Array = w.day_book.named_block(pid, h)
+	if not nb.is_empty():
+		var nx: Array = w.day_book.named_next(pid, h)
+		var then := ("  Next, from %d:%02d: %s." % [int(nx[0]), int(fmod(float(nx[0]), 1.0) * 60.0), str(nx[1])]) if not nx.is_empty() else ""
+		return "In %s, %s.%s" % [WPlaces.place_name(str(pd.at)), str(nb[2]), then]
 	return "In %s, %s." % [WPlaces.place_name(str(pd.at)), ACT_WORDS.get(str(acts[1] if evening else acts[0]), "about the town")]
 
 
@@ -4389,6 +4395,11 @@ func _draw_people() -> void:
 	side.add_child(_gap(8))
 	side.add_child(_label("What they told you", 16, GOLD))
 	side.add_child(_wrap(WPlaces.words(str(p.get("about", ""))), 17, PALE, 520))
+	var deed := WKnown.page_line(w, _person_sel)
+	if deed != "":
+		side.add_child(_gap(8))
+		side.add_child(_label("What they remember of you", 16, GOLD))
+		side.add_child(_wrap(deed, 17, PALE, 520))
 	if w.get("rep") != null:
 		var k := str(p.at)
 		var st := int(w.rep.get(k, 0))
@@ -4398,6 +4409,100 @@ func _draw_people() -> void:
 	var me: Vector3 = w.player.global_position
 	var at: Vector3 = w.people[_person_sel].pos if w.people.has(_person_sel) else w.gpos(WPlaces.spos(str(p.at)))
 	side.add_child(_label("%d m %s" % [int(Vector2(at.x - me.x, at.z - me.z).length()), WPlaces.dir_word(Vector2(me.x, me.z), Vector2(at.x, at.z))], 16, DIM))
+
+
+## The road bands met (WBands): who leads them, where they camp, how they stand with the fellowship, and who in town
+## might hear of them.
+var _band_sel := ""
+
+func met_bands() -> Array:
+	if w.get("bands") == null:
+		return []
+	return w.bands.rows.keys().filter(func(id): return w.flags.has("bandmet_" + str(id)))
+
+
+## How a band stands, as far as the fellowship knows it (from the world's flags, the same on every machine).
+func band_stands(id: String) -> String:
+	for e in WBands.ENDS:
+		if w.flags.has("bandend_%s_%s" % [id, str(e.end)]) and str(e.band) == id:
+			return str(e.note)
+	var want := str(w.bands.rows[id].get("want", ""))
+	if want != "" and w.flags.has("bandend_%s_%s" % [id, want]):
+		return str(w.bands.end_of(id, want).get("note", "They have left the road."))
+	if w.flags.has("bandsettled_" + id):
+		return "Two of them live at your fire now. The rest have gone their way."
+	if w.flags.has("bandslain_" + id) and w.bands.priced(id):
+		var payer: Dictionary = WPlaces.PEOPLE.get(w.bands.payer_of(id), {})
+		return "Broken. The price on %s waits with %s at %s." % [str(w.bands.rows[id].leader), str(payer.get("name", "the town")), WPlaces.place_name(str(payer.get("at", "")))]
+	if w.flags.has("bandgone_" + id):
+		return "Broken. They are not on the road any more."
+	if w.flags.has("bandfoe_" + id):
+		return "They want you dead, and will not hail you again."
+	if w.flags.has("bandowed_" + id):
+		return "They owe you. They let you by, and greet you as a friend."
+	return "Wary. They let no one by without a word."
+
+
+func _draw_bands() -> void:
+	var met := met_bands()
+	var split := HBoxContainer.new()
+	split.add_theme_constant_override("separation", 22)
+	split.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_body.add_child(split)
+	var sc := ScrollContainer.new()
+	sc.custom_minimum_size = Vector2(400, 400)
+	sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	var list := VBoxContainer.new()
+	list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	list.add_theme_constant_override("separation", 2)
+	sc.add_child(list)
+	split.add_child(sc)
+	var side := _side_panel(split)
+	if met.is_empty():
+		list.add_child(_wrap("No band met yet. The bands of the road hail before they fire, and once one has, it is written here.", 19, DIM, 380))
+		side.add_child(_label("No bands yet", 22, DIM))
+		return
+	if not _band_sel in met:
+		_band_sel = str(met[0])
+	for id in met:
+		var r: Dictionary = w.bands.rows[id]
+		var key := str(id)
+		var gone: bool = w.flags.has("bandgone_" + key)
+		list.add_child(_action(str(r.name), func(): _band_sel = key; _redraw(), "", GOLD if key == _band_sel else (DIM if gone else PALE)))
+	var b: Dictionary = w.bands.rows[_band_sel]
+	side.add_child(_label(str(b.name), 25, PALE))
+	side.add_child(_label("Led by %s" % str(b.leader), 16, DIM))
+	side.add_child(_gap(6))
+	side.add_child(_wrap(band_stands(_band_sel), 18, PALE, 520))
+	if not w.flags.has("bandgone_" + _band_sel):
+		var me: Vector3 = w.player.global_position
+		var c: Vector3 = b.camp
+		side.add_child(_gap(6))
+		side.add_child(_wrap("Their camp: %s, %d m %s. %s" % [WTerrain.BIOME_NAMES.get(str(w.land_at(c)), "the waste"), int(Vector2(c.x - me.x, c.z - me.z).length()),
+			WPlaces.dir_word(Vector2(me.x, me.z), Vector2(c.x, c.z)), {"dawn": "They are on the road at dawn.", "day": "They are on the road by day.", "never": "They never leave it."}.get(str(b.route), "")], 16, DIM, 520))
+		if WBands.WANTS.has(str(b.get("want", ""))) and w.flags.has("bandheard_" + _band_sel):
+			side.add_child(_gap(6))
+			side.add_child(_wrap("What they want: %s." % str(WBands.WANTS[str(b.want)].text).to_lower(), 16, PALE, 520))
+		if w.bands.priced(_band_sel):
+			var payer: Dictionary = WPlaces.PEOPLE.get(w.bands.payer_of(_band_sel), {})
+			side.add_child(_gap(6))
+			side.add_child(_wrap("A price of %d coin on %s, paid by %s at %s." % [w.bands.price_of(_band_sel), str(b.leader), str(payer.get("name", "the town")), WPlaces.place_name(str(payer.get("at", "")))], 16, GOLD, 520))
+		if w.flags.has("bandnote_" + _band_sel):
+			side.add_child(_gap(6))
+			side.add_child(_label("What you found on one of them", 16, GOLD))
+			side.add_child(_wrap(str(WBands.LETTER_OF.get(_band_sel, "")), 17, PALE, 520))
+		var told: Array = []
+		for e in WBands.ENDS:
+			if str(e.band) == _band_sel and str(e.who) != "" and w.bands.open_end(e):
+				var pd: Dictionary = WPlaces.PEOPLE[str(e.who)]
+				var line := "%s, at %s" % [pd.name, WPlaces.place_name(str(pd.at))]
+				if not line in told:
+					told.append(line)
+		if not told.is_empty():
+			side.add_child(_gap(8))
+			side.add_child(_label("Who might hear of them", 16, GOLD))
+			for t in told:
+				side.add_child(_wrap(t, 17, PALE, 520))
 
 
 func _draw_bestiary() -> void:
@@ -4463,7 +4568,15 @@ func _draw_bestiary() -> void:
 func _draw_journal() -> void:
 	_clear()
 	var st := _label("Day %d    %d of 9 beacons burn    %d nights lived through" % [w.day, w.lit.size(), w.nights], 17, DIM)
-	_header("Journal", [["tasks", "Tasks"], ["ahead", "Ahead"], ["character", "Character"], ["people", "People"], ["bestiary", "Bestiary"]], _jtab, func(t): _jtab = t; _redraw(), st)
+	var tabs := [["tasks", "Tasks"], ["ahead", "Ahead"], ["character", "Character"], ["people", "People"], ["bestiary", "Bestiary"]]
+	if WBands.on():
+		tabs.insert(4, ["bands", "Bands"])
+	elif _jtab == "bands":
+		_jtab = "tasks"
+	_header("Journal", tabs, _jtab, func(t): _jtab = t; _redraw(), st)
+	if _jtab == "bands":
+		_draw_bands()
+		return
 	if _jtab == "ahead":
 		_draw_ahead()
 		return
@@ -7302,7 +7415,7 @@ class Compass extends Control:
 		if w.open_sea and not w.open_sea.ev.is_empty():
 			# A sea event under way (WOpenSea), and where the castaways are to be brought
 			marks.append([w.open_sea.ev.pos, Color(0.7, 0.9, 1.0), 6.5, WOpenSea.KINDS[w.open_sea.ev.kind].name])
-		for wm in w.wanted.marks():
+		for wm in w.wanted.marks() + (w.bands.marks() if w.get("bands") else []):
 			marks.append([wm[0], Color(0.95, 0.45, 0.35), 6.5, wm[1]])
 		for fm in w.festivals.marks():
 			marks.append([fm[0], Color(1.0, 0.78, 0.4), 6.5, fm[1]])
@@ -7488,7 +7601,7 @@ class MapDraw extends Control:
 			var fc := Color(1.0, 0.78, 0.4)
 			draw_circle(fp, 7.0, fc)
 			draw_string(font, fp + Vector2(10, -6), fm[1], HORIZONTAL_ALIGNMENT_LEFT, -1, 12, fc.lightened(0.3))
-		for wm in w.wanted.marks():
+		for wm in w.wanted.marks() + (w.bands.marks() if w.get("bands") else []):
 			# A notice taken up (where the named one was seen), or the town owed a mark carried
 			var wp := _to(wm[0])
 			var wc := Color(0.95, 0.45, 0.35)

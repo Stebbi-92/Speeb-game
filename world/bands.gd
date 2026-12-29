@@ -16,7 +16,9 @@ extends Node
 ## without coming close enough to be hailed hears it talk (Road lines, 4). Its people say a word as they fall
 ## (Road lines, 9), and now and then one carries a note (Road lines, 5). A band that is owed greets the one who fed
 ## it, who may feed it again; a drawn band fed three times comes to the pilgrim's fire as settlers (the ledger, 5).
-## Not yet: the written bands' turns and ends, their own bodies (they are the Hearthless's, in their colours), and
+## The written bands' ends that are a word in a town are told there (ENDS): spoken for to Maud, the eleventh wagon's
+## letter to Orla or to Marro, the Ford Lot hired or given up, Brask pardoned, Davey Stook let out or the Widows given up.
+## Not yet: the rest of the written bands' turns and ends, their own bodies (they are the Hearthless's, in their colours), and
 ## the non-raider bands of the ledger.
 
 ## The written raider bands of the home lands (the road ledger, section 2). camp: where it is, from a town (dir and
@@ -34,6 +36,15 @@ const WRITTEN := {
 		"meet": "Gold on the stones is anyone's. That's the law up here."},
 	"causeway_folk": {"colour": Color(0.78, 0.62, 0.2), "wear": "arm", "name": "The Causeway Folk", "leader": "Grandfather Teague", "land": "marsh", "size": 5, "route": "never", "toll": "salt",
 		"meet": "Causeway's ours. Pay in eels or pay in salt."},
+	# The Far Shores (the ledger, 4): the raider bands, near the towns whose roads they work
+	"unhearthed": {"colour": Color(0.5, 0.52, 0.55), "wear": "coat", "name": "The Unhearthed", "leader": "Bjarni Unhearthed", "land": "", "size": 4, "town": "hearthholm", "far": true,
+		"dir": Vector2(1, 0.4), "dist": 650.0, "route": "day", "toll": "coin", "meet": "Hearthless. Yes. Want to make something of it?"},
+	"cistern_takers": {"colour": Color(0.3, 0.68, 0.66), "wear": "arm", "name": "The Cistern-Takers", "leader": "Zara Nadir", "land": "", "size": 7, "town": "shadewell", "far": true,
+		"dir": Vector2(-0.6, 1), "dist": 600.0, "route": "day", "toll": "salt", "meet": "Water. Not coin. Water, or we take it."},
+	"grey_mares": {"colour": Color(0.62, 0.62, 0.6), "wear": "ribbon", "name": "The Grey Mares", "leader": "Kasim the Laughing", "land": "", "size": 6, "town": "hornring", "far": true,
+		"dir": Vector2(0.3, -1), "dist": 700.0, "route": "day", "toll": "coin", "meet": "Ha! You ride a cat. We ride what we find."},
+	"shell_pickers": {"colour": Color(0.82, 0.16, 0.12), "wear": "head", "name": "The Shell-Pickers", "leader": "Big Dorrit", "land": "", "size": 5, "town": "hatchpost", "far": true,
+		"dir": Vector2(-1, -0.3), "dist": 500.0, "route": "never", "toll": "coin", "meet": "Trench is ours. Shells are ours. You're not."},
 	"gallows_widows": {"colour": Color(0.06, 0.06, 0.07), "wear": "ribbon", "name": "The Widows of the Gallows Road", "leader": "Brenna Stook", "land": "", "size": 7, "town": "gallowmere", "dir": Vector2(0, -1), "dist": 400.0,
 		"route": "dawn", "toll": "coin", "meet": "We're not after you. Unless you're Wall."},
 }
@@ -54,6 +65,35 @@ const PAST_SAID := ["We lost our pans in the collapse.", "Turned us out of the C
 const FIRE_TALK := ["Three nights on boiled boot. I'm done with boot.", "Saw a light on the hill. Someone lit a fire. Up there.",
 	"If the fires come back, what's left for us?", "My mother's in Cinderwick. She thinks I'm dead.", "Don't sleep with your back to the dark.",
 	"The Wardens hanged Col. Hanged him at the ford.", "We should go in. Ask for work. They'd hang us.", "Who took the first watch? Not me. Not again."]
+## Each written band's own line at its fire (Road lines, 4: "then one of its own from the road ledger"): its want, or
+## its past, in its own mouths
+const OWN_TALK := {
+	"cold_pans": "Prynne can't see the pans any more. He wants to die inside the wall.",
+	"ford_lot": "Four hundred times I paid Corrigan's toll. Four hundred.",
+	"sand_captains": "It wasn't my wagon that went into the lurker's run. It was his order.",
+	"seventh_gate": "Ree still counts that night. Every night.",
+	"gilt_hands": "Grandfather gilded that face every year. The gold is owed.",
+	"causeway_folk": "Agathe went back into the tar. I watched her go. I didn't follow.",
+	"gallows_widows": "Davey's fifteen now. Fifteen, behind their door.",
+	"unhearthed": "I never swore it. Not on any ring that was true.",
+	"cistern_takers": "Thirty mouths, and Marah wants coin for water.",
+	"grey_mares": "No cats, no herd, the Riders said. Then we'll find our own herd.",
+	"shell_pickers": "Two fingers last spring. Which shell's a dud? Nobody knows.",
+}
+## A drawn band's want, each with a way to end it without a fight (the ledger, 5): what the table calls it, what
+## they say of it at their fire, what the pilgrim may offer when hailed, and how it is heard when it is done. (Of the
+## table's wants, those that need a town's word, an escort or a proof are not drawn yet.)
+const WANTS := {
+	"food": {"text": "Food for the winter", "fire": "Winter's coming and there's nothing in the sacks.", "offer": "", "note": ""},
+	"cure": {"text": "A cure for a sick one", "fire": "The fever's worse tonight. Nothing we have helps.", "offer": "Give them a salve for their sick one.",
+		"note": "%s took the salve to their sick one, and left the road."},
+	"debt": {"text": "Coin for a debt", "fire": "We owe, and they'll come for what we owe.", "offer": "Pay what they owe (%d coin).",
+		"note": "%s paid what they owed, and left the road."},
+	"settle": {"text": "A place to settle", "fire": "Somewhere to stop. That's all I want. Somewhere to stop.", "offer": "There's room at my fire.",
+		"note": ""},
+}
+const DEBT_EACH := 4         ## coin a head, for a band's debt
+
 const TALK_R := 50.0       ## a pilgrim this near the fire (and farther than a hail) hears them talk
 const TALK_EVERY := 6.0
 ## Notes on bodies (Road lines, 5): the written bands' own, each found once in a world; and those any may carry.
@@ -108,6 +148,9 @@ var _t := 0.0
 var _laid := false
 var answered := []     ## (testing aid) the answers settled: [id, answer, outcome]
 var talked := []       ## (testing aid) what was said at the fires
+var ended := []        ## (testing aid) the ends seen done: [id, end]
+var road_met := []     ## (testing aid) the bands the road's meetings drew
+var dress_got := []    ## (testing aid) the dressings heard
 var notes_left := []   ## (testing aid) the notes left on the fallen
 var _dead_seen := {}   ## (host) id -> the fallen already looked at
 var _noted := {}       ## (host) id -> whether this meeting has left a note
@@ -118,7 +161,12 @@ func setup(world) -> WBands:
 	return self
 
 
+## Whether the bands are on: the host's switch (Game.road_bands), which a joiner is told (host_on).
+static var host_on := false
+
 static func on() -> bool:
+	if Net.online and not Net.authority():
+		return host_on
 	return Game.road_bands
 
 
@@ -151,7 +199,7 @@ func lay() -> void:
 				"leader": "%s %s" % [LEADERS[rr.randi() % LEADERS.size()], BYNAMES[rr.randi() % BYNAMES.size()]],
 				"land": land, "size": rr.randi_range(3, 5), "route": "day" if rr.randf() < 0.6 else "dawn",
 				"toll": "salt" if rr.randf() < 0.5 else "coin", "meet": HAILS[rr.randi() % HAILS.size()],
-				"colour": FILL_COLOURS[rr.randi() % FILL_COLOURS.size()], "wear": FILL_WEAR[rr.randi() % FILL_WEAR.size()], "past": rr.randi() % PAST_SAID.size()}
+				"colour": FILL_COLOURS[rr.randi() % FILL_COLOURS.size()], "wear": FILL_WEAR[rr.randi() % FILL_WEAR.size()], "past": rr.randi() % PAST_SAID.size(), "want": WANTS.keys()[rr.randi() % WANTS.size()]}
 			rows[id] = _row(id, b, camp, false)
 	for id in kept:
 		if rows.has(id):
@@ -166,7 +214,7 @@ const KEPT := ["alive", "mood", "let_day", "met", "broken", "fed", "fed_day", "s
 
 func _row(id: String, b: Dictionary, camp: Vector3, written: bool) -> Dictionary:
 	return {"id": id, "written": written, "name": b.name, "leader": b.leader, "land": b.land, "camp": camp, "road": _road_near(camp),
-		"route": b.route, "size": int(b.size), "meet": b.meet, "toll": b.toll, "colour": b.colour, "wear": b.wear, "past": int(b.get("past", -1)),
+		"route": b.route, "size": int(b.size), "meet": b.meet, "toll": b.toll, "colour": b.colour, "wear": b.wear, "past": int(b.get("past", -1)), "want": str(b.get("want", "")),
 		"alive": int(b.size), "mood": "wary", "let_day": -1, "met": false, "broken": false, "fed": 0, "fed_day": -1, "settle": false,
 		"settled": false, "letter": false}
 
@@ -183,6 +231,15 @@ func _camp_for(b: Dictionary, rr: RandomNumberGenerator) -> Vector3:
 			if best != Vector3.INF:
 				return _clear(best + Vector3(12, 0, 0))
 		var at: Vector2 = c + (b.dir as Vector2).normalized() * (float(b.dist) + float(WPlaces.SETTLEMENTS[str(b.town)].radius))
+		if b.get("far", false):
+			# A far shore's band: on its own isle's dry ground, turning from its way until it finds some
+			for i in 16:
+				var d := (b.dir as Vector2).normalized().rotated(i * TAU / 16.0)
+				for k in [1.0, 0.7, 0.45]:
+					var q: Vector2 = c + d * (float(b.dist) * k + float(WPlaces.SETTLEMENTS[str(b.town)].radius))
+					if w.terrain.height_at(q.x, q.y) > WIsles.SEA_Y + 0.8 and w.settlement_at(Vector3(q.x, 0, q.y), 100.0) == "":
+						return _clear(Vector3(q.x, 0, q.y))
+			return Vector3.INF
 		return _clear(Vector3(at.x, 0, at.y))
 	return _landmark_spot(str(b.land), rr, str(b.get("at", "")))
 
@@ -251,8 +308,42 @@ func fire_hours() -> bool:
 	return h >= float(w.weather.dusk()) - 1.0 or h < float(w.weather.dawn())
 
 
-## Where a band is at this hour: on its road in its route's hours, else at its camp.
+## (host) The road's meetings (Wasteland._road_event) draw from the ledger: of the Hearthless the road would have
+## put ahead, ROAD_SHARE are a band of the ledger instead, the nearest of the land that is about and not built, met
+## where the road put them for the rest of the day. Whether one was met.
+const ROAD_SHARE := 0.5
+const ROAD_REACH := 2500.0
+
+func road_meet(at: Vector3) -> bool:
+	if not on() or not Net.authority():
+		return false
+	if not _laid:
+		lay()
+	var land := str(w.land_at(at))
+	var best := ""
+	var bd := ROAD_REACH
+	for id in rows:
+		var r: Dictionary = rows[id]
+		if r.broken or r.settled or int(r.alive) <= 0 or built.has(id) or w.flags.has("bandgone_" + str(id)) or str(r.land) != land:
+			continue
+		var d: float = (r.camp as Vector3).distance_to(at)
+		if d < bd:
+			bd = d
+			best = id
+	if best == "":
+		return false
+	var r: Dictionary = rows[best]
+	r["roam"] = at
+	r["roam_day"] = int(w.day)
+	_build(best, r, at)
+	road_met.append(best)
+	return true
+
+
+## Where a band is at this hour: where the road met it today; else on its road in its route's hours, else at its camp.
 func where(r: Dictionary) -> Vector3:
+	if int(r.get("roam_day", -1)) == int(w.day):
+		return r.roam
 	var h := float(w.clock)
 	var dawn: float = w.weather.dawn()
 	var dusk: float = w.weather.dusk()
@@ -267,8 +358,18 @@ func where(r: Dictionary) -> Vector3:
 
 # ---------------------------------------------------------------- the host, every second
 
+var _rule_t := 0.0
+
 func _process(delta: float) -> void:
-	if not on() or w == null or not w.get("ready_world"):
+	if w == null or not w.get("ready_world"):
+		return
+	if Net.online and Net.authority():
+		# The host's switch, told to the fellowship now and then (and so to one who has just come)
+		_rule_t -= delta
+		if _rule_t <= 0.0:
+			_rule_t = 5.0
+			w.shared("_w_band_rule", [Game.road_bands])
+	if not on():
 		return
 	_t -= delta
 	if _t > 0.0:
@@ -336,7 +437,7 @@ func _build(id: String, r: Dictionary, at: Vector3) -> void:
 
 
 func _centre(id: String, fallback: Vector3) -> Vector3:
-	for f in built[id]:
+	for f in built.get(id, []):
 		if is_instance_valid(f) and f.is_alive():
 			return f.global_position
 	return fallback
@@ -384,9 +485,12 @@ func _tend(id: String, r: Dictionary, near: float, who: Node3D, dt: float) -> vo
 		r["told_day"] = int(w.day)
 		w.shared("_w_band_says", [id, _leader_at(id), "Paid's paid. Go on."])
 		return
+	if not r.met:
+		w.shared("_w_flag", ["bandmet_" + id])   # (met: a town may now be told of them)
 	r.met = true
 	hailing[id] = {"by": by, "t": ANSWER_SECS}
-	w.shared("_w_band_hail", [id, by, _leader_at(id), str(r.meet), str(r.name), str(r.leader), toll_of(r), _town_of(r)])
+	var meet := GILT_HAIL if id == GILT and gilt_turn(w) else str(r.meet)
+	w.shared("_w_band_hail", [id, by, _leader_at(id), meet, str(r.name), str(r.leader), toll_of(r), _town_of(r)])
 
 
 ## At their fire, with one listening from the dark: two or three of the raiders' lines, then (a drawn band) its own.
@@ -403,6 +507,10 @@ func _talk(id: String, r: Dictionary, dt: float) -> void:
 			lines.append(pool.pop_at(rr.randi() % pool.size()))
 		if int(r.past) >= 0:
 			lines.append(PAST_SAID[int(r.past)])
+		elif OWN_TALK.has(id):
+			lines.append(OWN_TALK[id])
+		if WANTS.has(str(r.get("want", ""))):
+			lines.insert(lines.size() - 1 if int(r.past) >= 0 else lines.size(), str(WANTS[str(r.want)].fire))
 		r["talk"] = lines
 		r["talk_t"] = 1.0
 	var lines: Array = r.get("talk", [])
@@ -417,6 +525,8 @@ func _talk(id: String, r: Dictionary, dt: float) -> void:
 		return
 	var f: Node3D = alive[randi() % alive.size()]
 	talked.append(lines[0])
+	if WANTS.has(str(r.get("want", ""))) and lines[0] == str(WANTS[str(r.want)].fire) and not w.flags.has("bandheard_" + id):
+		w.shared("_w_flag", ["bandheard_" + id])   # (what they want is known: the journal says it)
 	w.shared("_w_band_says", [id, f.global_position + Vector3(0, 2.1, 0), str(lines.pop_front())])
 
 
@@ -472,6 +582,7 @@ func _gone(id: String, r: Dictionary, left: int) -> void:
 	if left <= 0:
 		r.broken = true
 		w.shared("_w_flag", ["bandgone_" + id])
+		w.shared("_w_flag", ["bandslain_" + id])   # (put down: a price on them may be claimed)
 		var town := _town_of(r)
 		w.shared("_w_news", ["band", town])
 		w.shared("_w_note", ["%s are broken. The road near %s is quieter." % [str(r.name), WPlaces.place_name(town)]])
@@ -486,6 +597,35 @@ func answer(id: String, by: int, said: String) -> void:
 	var r: Dictionary = rows[id]
 	hailing.erase(id)
 	var out := ""
+	if said in ["cure", "debt", "settle"] and not r.written and str(r.get("want", "")) == said:
+		answered.append([id, said, said])
+		w.shared("_w_band_says", [id, _leader_at(id), AFTER.fed[2]])   # "We owe you now. We pay what we owe."
+		if said == "settle":
+			for f in built.get(id, []):
+				if is_instance_valid(f) and f.is_alive():
+					f.die(false)
+			built.erase(id)
+			r.settle = true
+			r["settle_t"] = 0.0
+			_settle_tick(id, r, 0.0)
+		else:
+			end_band(id, said)
+		return
+	if id == CAUSEWAY and said in ["grease", "moss"]:
+		answered.append([id, said, said])
+		if said == "grease":
+			r["told_day"] = int(w.day)
+			r.let_day = int(w.day)
+			w.shared("_w_band_says", [id, _leader_at(id), "Grease? For moss? Take it, take it. We've more grease than legs."])
+		else:
+			w.shared("_w_band_says", [id, _leader_at(id), AFTER.fed[2]])
+			end_band(id, "moss")
+		return
+	if said == "share" and id == GILT:
+		answered.append([id, said, "share"])
+		w.shared("_w_band_says", [id, _leader_at(id), "Ma Kade will weigh it twice. Go on, and go well."])
+		end_band(id, "share")
+		return
 	if r.mood == "owed" and said != "food" and said != "fight":
 		answered.append([id, said, "pass"])
 		return   # (they let the one who fed them by, and ask nothing)
@@ -503,6 +643,8 @@ func answer(id: String, by: int, said: String) -> void:
 		"food":
 			r.mood = "owed"
 			out = "fed"
+			if not w.flags.has("bandowed_" + id):
+				w.shared("_w_flag", ["bandowed_" + id])
 			if int(r.fed_day) != int(w.day):
 				r.fed_day = int(w.day)
 				r.fed = int(r.fed) + 1
@@ -523,6 +665,8 @@ func answer(id: String, by: int, said: String) -> void:
 
 
 func _turn_hostile(id: String, r: Dictionary, line: String, _by) -> void:
+	if r.mood != "hostile":
+		w.shared("_w_flag", ["bandfoe_" + id])
 	r.mood = "hostile"
 	hailing.erase(id)
 	if line != "":
@@ -543,14 +687,7 @@ func _settle_tick(id: String, r: Dictionary, dt: float) -> void:
 	if float(r.settle_t) > 0.0:
 		return
 	r["settle_t"] = 30.0
-	var fire := -1
-	var bd := INF
-	for pid in w.pieces.keys():
-		if w.settlers.room_at(pid):
-			var d: float = (w.pieces[pid].pos as Vector3).distance_to(r.camp)
-			if d < bd:
-				bd = d
-				fire = pid
+	var fire := fire_with_room(r.camp)
 	if fire < 0:
 		if not r.get("told_room", false):
 			r["told_room"] = true
@@ -571,8 +708,289 @@ func _settle_tick(id: String, r: Dictionary, dt: float) -> void:
 		came.append(nm)
 	r.settled = true
 	r.settle = false
+	w.shared("_w_flag", ["bandsettled_" + id])
 	w.shared("_w_flag", ["bandgone_" + id])
 	w.shared("_w_note", ["%s of %s came to your fire to stay. The rest have gone their way." % [" and ".join(came), str(r.name)]])
+
+
+# ---------------------------------------------------------------- turns and ends, in town (the ledger, 2)
+
+## The written bands' ends that are a word in town: [band, who is told, what the pilgrim says, what is said back,
+## the end's key, how the band goes ("in": it leaves the road for good, and lives; "taken": it is broken),
+## what it needs (flags, standing in the town of the one told: "trusted" or "kin"; "friendly": not hostile),
+## the note when it is done, and what follows (rep: +1 to a town; salt: paid to the one who told)].
+const ENDS := [
+	{"band": "cold_pans", "who": "maud", "end": "inside", "goes": "in", "needs": ["bandmet_cold_pans"], "standing": "trusted", "friendly": true,
+		"say": "Garrow Pike and the Cold Pans want to come home.",
+		"reply": "Garrow stole from the salt store in a hungry winter, and I put him out for it. Nine years. Prynne is half blind now, and the boy was seven when they went. You are trusted here, so I will hear you. Tell them the west gate is open at dawn. Once.",
+		"note": "The Cold Pans came in at Cinderwick's west gate at dawn. The pans have two more diggers.", "rep": "cinderwick"},
+	{"band": "sand_captains", "who": "orla", "end": "orla", "goes": "in", "needs": ["bandnote_sand_captains"],
+		"say": "A letter from one of Ruel Dask's men. It names the eleventh wagon.",
+		"reply": "Marro's mark. On the eleventh. He had it driven into the lurker's run, and I put Ruel out for it. Tell Ruel to come in. I will say it to his face, in front of every driver: it was not his fault.",
+		"note": "Ruel Dask walked into the Crossing and stood at Orla's wagons again. Marro did not come out to see it."},
+	{"band": "sand_captains", "who": "hesk_marro", "end": "marro", "goes": "taken", "needs": ["bandnote_sand_captains"], "salt": 120,
+		"say": "A letter with your mark on it. About the eleventh wagon.",
+		"reply": "Where did you find this? No. Do not tell me. Here: for your trouble, and for your memory, which I think is poor.",
+		"note": "Word on the dune road: Ruel Dask was found dead in a dune. The Sand Captains have scattered."},
+	{"band": "ford_lot", "who": "orla", "end": "keepers", "goes": "in", "needs": ["bandmet_ford_lot"], "friendly": true,
+		"say": "Nan Okes and the Ford Lot could keep a crossing for you. One the Guild won't see.",
+		"reply": "Half Corrigan's toll and no Guild book to write it in? Tell Nan she has work. Ford-keepers, on my wagons' road.",
+		"note": "The Ford Lot keep the old ford for Orla's wagons now."},
+	{"band": "ford_lot", "who": "varro", "end": "wardens", "goes": "taken", "needs": ["bandmet_ford_lot"],
+		"say": "The Ford Lot take tolls at the old ford below the bridge.",
+		"reply": "Then they take them from my road. The Wardens will see to it.",
+		"note": "The Road Wardens took the Ford Lot at the old ford.", "rep": "hesk"},
+	{"band": "seventh_gate", "who": "varro", "end": "pardon", "goes": "in", "needs": ["bandmet_seventh_gate"], "standing": "kin", "friendly": true,
+		"say": "Sergeant Brask asks for a pardon. He was right about the gate.",
+		"reply": "Brask left the wall the night the gates shut on the cast-out. A child died out there that night. I heard it. You are Kin to this wall, and you have walked the flats. He is pardoned. And the gate will open to the cast-out, when a town speaks for them.",
+		"note": "Sergeant Brask and the Seventh Gate came in from the flats, pardoned."},
+	{"band": "gallows_widows", "who": "varro", "end": "davey", "goes": "in", "needs": ["bandnote_gallows_widows"], "standing": "kin", "friendly": true,
+		"say": "Brenna Stook's boy, Davey. He's in your barracks for his father's crimes.",
+		"reply": "The Stook boy. He was twelve. He has done nothing in here but sweep. You are Kin to this wall, so I will sign it. Take him to his mother, and tell her the Gallowmere road is not hers any more.",
+		"note": "Davey Stook walked out of the barracks to his mother. The Widows have settled at Gallowmere, which needed hands.", "rep": "gallowmere"},
+	{"band": "gilt_hands", "who": "", "end": "share", "goes": "in", "needs": ["lair_basalt"],
+		"say": "", "reply": "", "note": "The Gilt-Hands took their share of the Idol's gilt and left the heights, rich, and kinder for it."},
+	{"band": "unhearthed", "who": "sigrun", "end": "named", "goes": "in", "needs": ["bandmet_unhearthed", "done_frost2"], "friendly": true,
+		"say": "Bjarni Unhearthed says his oath was sworn on a false ring. The true one is back at the Thing.",
+		"reply": "Then the oath was sworn on nothing, and the outlawry with it. Bring him to the Thing-field. I will say his hearth's name aloud, and the dead may listen.",
+		"note": "Sigrun named Bjarni's hearth again at the Thing. The Unhearthed have a hearth.", "rep": "hearthholm"},
+	{"band": "grey_mares", "who": "yeva", "end": "herders", "goes": "in", "needs": ["bandmet_grey_mares"], "friendly": true,
+		"say": "Kasim's Grey Mares want a herd of their own. I'll vouch for them.",
+		"reply": "The old mares, then. They are slow and they are stubborn, and so is Kasim. If you vouch, he eats at my fire. If he steals, you answer for it.",
+		"note": "The Grey Mares are herders at Hornring now. Esen rides with the herd.", "rep": "hornring"},
+	{"band": "cistern_takers", "who": "tobiah", "end": "spring", "goes": "in", "needs": ["bandmet_cistern_takers"], "friendly": true,
+		"say": "Zara Nadir's village has no water. Can you hear any under their rock?",
+		"reply": "Under the cliff village? Yes. I have heard it for a year, a long way down. Tell Zara to bring picks. I will show them where.",
+		"note": "Tobiah found a spring under Zara's village. The Cistern-Takers went home to dig it."},
+	# The Causeway Folk's turn (the ledger, 9): Tamsin has fen moss for Mab's leg, and wants the marsh's eel-grease
+	{"band": "causeway_folk", "who": "tamsin", "end": "ask_moss", "goes": "", "needs": ["bandmet_causeway_folk"], "friendly": true, "unless": ["bandturn_causeway_folk"],
+		"say": "The Causeway Folk need fen moss. Mab's leg won't close.",
+		"reply": "Then it wants fen moss, and I have some. I want eel-grease for it, from the marsh. No one here will go near the tar to get it. Bring me a pot, and the moss is yours.",
+		"note": "Tamsin will trade fen moss for a pot of the marsh's eel-grease.", "flag": "bandturn_causeway_folk"},
+	{"band": "causeway_folk", "who": "tamsin", "end": "trade_moss", "goes": "", "needs": ["bandturn_causeway_folk"], "item": "eel_grease", "gives": "fen_moss", "unless": ["bandmoss_causeway_folk"],
+		"say": "Here's the marsh's eel-grease.",
+		"reply": "Faugh. That's it, right enough. Here: the moss. Pack it into the wound and bind it, and tell her not to pick at it.",
+		"note": "", "flag": "bandmoss_causeway_folk"},
+	{"band": "causeway_folk", "who": "", "end": "moss", "goes": "owed", "needs": ["bandturn_causeway_folk"],
+		"say": "", "reply": "", "note": "Mab's leg is closing. Teague says he will tell Wren what he saw her grandmother do."},
+	{"band": "gallows_widows", "who": "varro", "end": "told", "goes": "taken", "needs": ["bandmet_gallows_widows"],
+		"say": "I know where the Widows of the Gallows Road camp.",
+		"reply": "Show me on the map. There. The Wardens ride at dawn.",
+		"note": "The Wardens took the Widows at the gutted inn. Davey Stook was sent to the pit."},
+]
+
+
+# ---------------------------------------------------------------- a price on a band (the ledger, 1: "a town's wanted
+# notice can name a written band's leader")
+
+const PRICE_BASE := 8        ## coin, and PRICE_EACH more for each of the band
+const PRICE_EACH := 2
+const PRICE_REP := 2
+
+## Whether a town has put a price on a band: one that has turned on the fellowship, and the Seventh Gate's deserters
+## once met (Varro's notice names Brask: the ledger, 7).
+func priced(id: String) -> bool:
+	if not rows.has(id) or w.flags.has("bandpaid_" + id):
+		return false
+	if w.flags.has("bandgone_" + id) and not w.flags.has("bandslain_" + id):
+		return false   # (ended in town: no one is hunting them now)
+	return w.flags.has("bandfoe_" + id) or (id in ["seventh_gate", "cistern_takers"] and w.flags.has("bandmet_" + id))
+
+
+func price_of(id: String) -> int:
+	return PRICE_BASE + PRICE_EACH * int(rows[id].size)
+
+
+## Who pays the price: the one who keeps the law in the town nearest the band's camp (its captain, warden or elder),
+## else the first of its people.
+const PAYER := {"seventh_gate": "varro", "cistern_takers": "marah"}   ## (Varro's notice names Brask; Marah pays to drive Zara off)
+
+func payer_of(id: String) -> String:
+	if PAYER.has(id):
+		return PAYER[id]
+	var town := _town_of(rows[id])
+	var first := ""
+	for pid in WPlaces.PEOPLE:
+		var pd: Dictionary = WPlaces.PEOPLE[pid]
+		if str(pd.get("at", "")) != town:
+			continue
+		if first == "":
+			first = pid
+		if str(pd.get("role", "")) in ["captain", "warden", "elder"]:
+			return pid
+	return first
+
+
+## Why a town wants a band, for its notice: turned on the fellowship, else the ledger's own reason.
+const PRICE_WHY := {"seventh_gate": "who left the Wall the night the gates shut", "cistern_takers": "who raid Shadewell's water road"}
+
+## (Wanted draws from the ledger) The notices town k has up for bands: [words, "notice"], as WWanted.panel_lines.
+func notice_lines(k: String) -> Array:
+	var out: Array = []
+	if not on() or w.player == null:
+		return out
+	var me: Vector3 = w.player.global_position
+	for id in rows:
+		if not priced(id) or str(WPlaces.PEOPLE.get(payer_of(id), {}).get("at", "")) != k:
+			continue
+		var r: Dictionary = rows[id]
+		var payer := str(WPlaces.PEOPLE[payer_of(id)].name)
+		if w.flags.has("bandslain_" + id):
+			out.append(["Wanted: %s are broken. %s pays the price (%d coin)" % [str(r.name), payer, price_of(id)], "notice"])
+			continue
+		var why := "who turned on the fellowship" if w.flags.has("bandfoe_" + id) else str(PRICE_WHY.get(id, "who turned on the fellowship"))
+		var at := where(r)
+		out.append(["Wanted: %s and %s, %s, last seen %d m %s (%d coin, from %s)" % [str(r.leader), str(r.name).replace("The ", "the "), why,
+			int(me.distance_to(at)), WPlaces.dir_word(Vector2(me.x, me.z), Vector2(at.x, at.z)), price_of(id), payer], "notice"])
+	return out
+
+
+## For the map: where each band with a price on it was last seen, [pos, words]; and the payer's town once broken.
+func marks() -> Array:
+	var out: Array = []
+	if not on():
+		return out
+	for id in rows:
+		if not priced(id):
+			continue
+		var r: Dictionary = rows[id]
+		if w.flags.has("bandslain_" + id):
+			var pd: Dictionary = WPlaces.PEOPLE.get(payer_of(id), {})
+			if not pd.is_empty():
+				out.append([w.gpos(WPlaces.spos(str(pd.at))), "Price: %s" % str(r.leader)])
+		else:
+			out.append([where(r), "Wanted: %s" % str(r.leader)])
+	return out
+
+
+## (the one who claims) The price paid: coin to them, and standing in the town for all.
+func claim(id: String) -> String:
+	w.inv.add("coin", price_of(id))
+	w.shared("_rq_band_claim", [id, Net.me()])
+	return "%s and %s are put down, then. The road owes you for that. Here: %d coin, as the notice said." % [str(rows[id].leader), str(rows[id].name), price_of(id)]
+
+
+## (host) A price claimed: marked paid, once.
+func on_claim(id: String) -> void:
+	if not rows.has(id) or w.flags.has("bandpaid_" + id) or not w.flags.has("bandslain_" + id):
+		return
+	w.shared("_w_flag", ["bandpaid_" + id])
+	w.shared("_w_band_paid", [id, _town_of(rows[id])])
+
+
+## What may be said to this one of the bands they know of: each [line, what it does (returns the reply)].
+func talk_options(pid: String) -> Array:
+	var out: Array = []
+	if not on():
+		return out
+	for id in rows:
+		if priced(id) and w.flags.has("bandslain_" + id) and payer_of(id) == pid:
+			var key: String = id
+			out.append(["%s are broken. I've come for the price on %s." % [str(rows[id].name), str(rows[id].leader)], func(): return claim(key)])
+	for e in ENDS:
+		if str(e.who) != pid or not open_end(e):
+			continue
+		out.append([str(e.say), func(): return tell(e)])
+	return out
+
+
+## Whether an end may be told now: the band still on the road, what it needs found, the standing it needs.
+func open_end(e: Dictionary) -> bool:
+	var id := str(e.band)
+	if w.flags.has("bandgone_" + id):
+		return false
+	for f in e.get("needs", []):
+		if not w.flags.has(f):
+			return false
+	if e.get("friendly", false) and w.flags.has("bandfoe_" + id):
+		return false
+	for f in e.get("unless", []):
+		if w.flags.has(f):
+			return false
+	if e.has("item") and w.inv.count(str(e.item)) < 1:
+		return false
+	var town := str(WPlaces.PEOPLE.get(str(e.who), {}).get("at", ""))
+	var st := int(w.rep.get(town, 0))
+	match str(e.get("standing", "")):
+		"trusted":
+			return st >= WTownRoads.HONOUR_FRIEND
+		"kin":
+			return st >= WTownRoads.HONOUR_WARDEN
+	return true
+
+
+## (the one who tells) The end told: what is paid for it, and the host is asked to see it done.
+func tell(e: Dictionary) -> String:
+	if int(e.get("salt", 0)) > 0:
+		w.inv.add("salt", int(e.salt))
+	if e.has("item"):
+		w.inv.take(str(e.item), 1)
+	if e.has("gives"):
+		w.inv.add(str(e.gives), 1)
+	if str(e.goes) == "":
+		# A step of a band's turn, not its end: marked, for what it opens
+		w.shared("_w_flag", [str(e.flag)])
+		if str(e.note) != "":
+			w.hud.notify(str(e.note))
+		return str(e.reply)
+	w.shared("_rq_band_end", [str(e.band), Net.me(), str(e.end)])
+	return str(e.reply)
+
+
+## A band's end by its key: one of the written ENDS, or a drawn band's want met.
+func end_of(id: String, end: String) -> Dictionary:
+	for x in ENDS:
+		if str(x.band) == id and str(x.end) == end:
+			return x
+	if rows.has(id) and not rows[id].written and str(rows[id].get("want", "")) == end and str(WANTS.get(end, {}).get("note", "")) != "":
+		return {"band": id, "end": end, "goes": "in", "note": str(WANTS[end].note) % str(rows[id].name)}
+	return {}
+
+
+## (host) A band's end: it leaves the road, alive or broken, and everyone hears how.
+func end_band(id: String, end: String) -> void:
+	var e := end_of(id, end)
+	if e.is_empty() or not rows.has(id) or w.flags.has("bandgone_" + id):
+		return
+	var r: Dictionary = rows[id]
+	if str(e.goes) == "owed":
+		# Ended well, and still on the road: owed from now on
+		r.mood = "owed"
+		hailing.erase(id)
+		ended.append([id, end])
+		w.shared("_w_flag", ["bandend_%s_%s" % [id, end]])
+		if not w.flags.has("bandowed_" + id):
+			w.shared("_w_flag", ["bandowed_" + id])
+		w.shared("_w_band_end", [id, end])
+		return
+	if w.flags.has("bandend_%s_%s" % [id, end]):
+		return
+	for f in built.get(id, []):
+		if is_instance_valid(f) and f.is_alive():
+			f.die(false)
+	built.erase(id)
+	hailing.erase(id)
+	if str(e.goes) == "in":
+		r.settled = true
+	else:
+		r.broken = true
+		r.alive = 0
+	ended.append([id, end])
+	w.shared("_w_flag", ["bandend_%s_%s" % [id, end]])
+	w.shared("_w_flag", ["bandgone_" + id])
+	w.shared("_w_band_end", [id, end])
+
+
+## (all) How a band's end is heard: the note, and a town that thinks better of the fellowship for it.
+func on_end(id: String, end: String) -> void:
+	for e in [end_of(id, end)]:
+		if not e.is_empty():
+			if e.has("rep"):
+				w.rep[str(e.rep)] = int(w.rep.get(str(e.rep), 0)) + 1
+			if str(e.get("who", "")) != "" and rows.has(id):
+				WKnown.note(w, str(e.who), "band", str(rows[id].get("name", id)))
+			if not Net.dedicated:
+				w.hud.notify(str(e.note))
 
 
 # ---------------------------------------------------------------- what a pilgrim sees (every machine)
@@ -596,6 +1014,20 @@ func see_tick() -> void:
 			if is_instance_valid(_fires[id]):
 				_fires[id].queue_free()
 			_fires.erase(id)
+	# A joiner may not have heard a band's colours (its world still arriving when they were told): any of the
+	# Hearthless standing where a band of the ledger is now wears that band's
+	if not Net.authority():
+		for e in w.enemies:
+			if not is_instance_valid(e) or e.has_meta("band_dressed") or not str(e.get("kind")).begins_with("hl_") or not e.is_alive():
+				continue
+			var ep: Vector3 = e.global_position
+			if ep.distance_to(me) > 200.0:
+				continue
+			for id in rows:
+				var r: Dictionary = rows[id]
+				if not w.flags.has("bandgone_" + id) and ep.distance_to(where(r)) < 12.0:
+					dress(e, r.colour, str(r.wear))
+					break
 	for nid in _dress_wait.keys():
 		var f = w.foes.get(int(nid))
 		if f != null and is_instance_valid(f):
@@ -635,6 +1067,7 @@ func _make_fire(at: Vector3) -> Node3D:
 
 ## (all) The band's people, in its colour: dressed now if they are here, or when they come.
 func on_dress(ids: Array, colour: Color, wear: String) -> void:
+	dress_got.append(ids)
 	for nid in ids:
 		_dress_wait[int(nid)] = [colour, wear]
 	if not Net.dedicated:
@@ -703,7 +1136,19 @@ func on_hail(id: String, by: int, at: Vector3, line: String, band_name: String, 
 		_ui.queue_free()
 	_ui_toll = toll
 	_ui = WHail.new()
-	_ui.setup(self, id, line, "%s, of %s" % [leader, band_name], choices(toll, town) if toll >= 0 else owed_choices())
+	var ch: Array = choices(toll, town) if toll >= 0 else owed_choices()
+	var want := str(rows.get(id, {}).get("want", "")) if rows.has(id) and not rows[id].written else ""
+	if toll >= 0 and want in ["cure", "debt", "settle"]:
+		ch.insert(ch.size() - 1, want_offer(id, want))
+	if id == CAUSEWAY and w.flags.has("bandturn_causeway_folk") and not w.flags.has("bandend_causeway_folk_moss"):
+		if w.inv.count("fen_moss") >= 1:
+			ch.push_front(["moss", "Give them the fen moss, for Mab's leg.", ""])
+		elif not w.flags.has("bandmoss_causeway_folk") and w.inv.count("eel_grease") < 1:
+			ch.push_front(["grease", "Ask them for a pot of eel-grease, for Tamsin.", ""])
+	if id == GILT and gilt_turn(w):
+		# The Idol fallen, they have come for its gilt: a share of it may be given (the ledger, the Gilt-Hands' end)
+		ch.push_front(["share", "Give them a share of the Idol's Gilt.", "" if w.inv.count("t_basalt") >= 1 else "You carry none of the Idol's Gilt."])
+	_ui.setup(self, id, line, "%s, of %s" % [leader, band_name], ch)
 	w.hud.root.add_child(_ui)
 
 
@@ -743,6 +1188,46 @@ func choices(toll: int, town: String) -> Array:
 	return out
 
 
+## What may be offered for a drawn band's want: [key, words, why not].
+func want_offer(id: String, want: String) -> Array:
+	match want:
+		"cure":
+			return ["cure", str(WANTS.cure.offer), "" if w.inv.count("salve") >= 1 else "You carry no salve."]
+		"debt":
+			var n := debt_of(id)
+			return ["debt", str(WANTS.debt.offer) % n, "" if w.inv.count("coin") >= n else "Not enough coin."]
+		"settle":
+			return ["settle", str(WANTS.settle.offer), "" if fire_with_room(rows[id].camp) >= 0 else "No fire of yours has room."]
+	return []
+
+
+func debt_of(id: String) -> int:
+	return DEBT_EACH * int(rows[id].size)
+
+
+## The fellowship's fire nearest a place that has room for settlers (WSettlers.room_at), or -1.
+func fire_with_room(near: Vector3) -> int:
+	var fire := -1
+	var bd := INF
+	for pid in w.pieces.keys():
+		if w.settlers.room_at(pid):
+			var d: float = (w.pieces[pid].pos as Vector3).distance_to(near)
+			if d < bd:
+				bd = d
+				fire = pid
+	return fire
+
+
+const CAUSEWAY := "causeway_folk"
+
+## The Gilt-Hands' turn (the ledger, 8): after the Basalt Idol falls, they come for its gilt.
+const GILT := "gilt_hands"
+const GILT_HAIL := "The Idol's down. Its face is ours now. It was always ours."
+
+static func gilt_turn(world) -> bool:
+	return world.flags.has("lair_basalt") and not world.flags.has("bandgone_" + GILT)
+
+
 ## What the one who fed a band can say when it greets them: feed it again, or walk on.
 func owed_choices() -> Array:
 	return [["food", "\"%s\" (some food)" % SAY.food, "" if food_in_pack().size() >= 1 else "No food in your pack."], ["pass", "Walk on.", ""]]
@@ -769,6 +1254,29 @@ func say(id: String, key: String) -> void:
 				key = "silent"
 			else:
 				w.inv.take("salt", _ui_toll)
+		"cure":
+			if w.inv.count("salve") < 1:
+				key = "silent"
+			else:
+				w.inv.take("salve", 1)
+		"debt":
+			var n := debt_of(id)
+			if w.inv.count("coin") < n:
+				key = "silent"
+			else:
+				w.inv.take("coin", n)
+		"grease":
+			w.inv.add("eel_grease", 1)
+		"moss":
+			if w.inv.count("fen_moss") < 1:
+				key = "silent"
+			else:
+				w.inv.take("fen_moss", 1)
+		"share":
+			if w.inv.count("t_basalt") < 1:
+				key = "silent"
+			else:
+				w.inv.take("t_basalt", 1)
 		"food":
 			var left := FOOD_GIVE
 			for f in food_in_pack():
@@ -777,7 +1285,7 @@ func say(id: String, key: String) -> void:
 					break
 			if left == FOOD_GIVE:
 				key = "silent"
-	if key != "silent":
+	if key != "silent" and not key in ["share", "pass", "cure", "debt", "settle", "grease", "moss"]:
 		w.hud.notify("You: \"%s\"" % (SAY.get(key, "") if key != "standing" and key != "bluff" else ("I'm known there. Ask them." if key == "standing" else "They'd hang you for this.")))
 	w.shared("_rq_band_answer", [id, Net.me(), key])
 

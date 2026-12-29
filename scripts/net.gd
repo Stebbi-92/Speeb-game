@@ -807,11 +807,11 @@ const JOINER_W := [
 	"_w_pass", "_w_piece_gone", "_w_post", "_w_qbot_probe", "_w_quest", "_w_rally", "_w_renown", "_w_road_sign", "_w_safety",
 	"_w_satchel_gone", "_w_signal", "_w_slain", "_w_slam_fx", "_w_smoke_shared", "_w_smother", "_w_spirit",
 	"_w_squad_kill", "_w_stage", "_w_stranger_says", "_w_stub", "_w_tale_rise", "_w_tell", "_w_tended", "_w_town",
-	"_w_town_rep", "_w_trade_of", "_w_vault_build", "_w_warn"]
+	"_w_town_rep", "_w_town_shot", "_w_trade_of", "_w_vault_build", "_w_warn"]
 ## The world's marks (flags) a joiner may set, by the start of their names: things found, given, met or
 ## learnt by one pilgrim. Never the ending, a vow, a rite or a great one's token, which the host sets.
 const JOINER_FLAGS := ["favour_found_", "shrine_", "found_", "delvefind_", "rarefind_", "seafind_", "felled_", "cove_letter",
-	"honour_gift_", "ruth_met", "heap_", "salvtip_", "salvage_", "smokefriend:", "need_", "bandnote_", "met_"]
+	"honour_gift_", "ruth_met", "heap_", "salvtip_", "salvage_", "smokefriend:", "need_", "bandnote_", "bandturn_", "bandmoss_", "met_"]
 var debug_refusals := "netrefused" in OS.get_cmdline_user_args() or OS.get_environment("BRELM_NETREFUSED") != ""   ## (for the tests: say each joiner's word refused)
 
 

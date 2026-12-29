@@ -286,6 +286,7 @@ const DB := {
 	"stored_light": {"name": "Jar of Stored Light", "kind": "quest", "stack": 1, "value": 0, "color": Color(0.95, 0.92, 0.7), "text": "A glass jar, warm to hold. Cover it and it glows."},
 	"teacher_loupe": {"name": "Old Loupe", "kind": "quest", "stack": 1, "value": 0, "color": Color(0.7, 0.78, 0.85), "text": "A lens-cutter's loupe in a brass ring. Not a scratch on the glass."},
 	"pay_roll": {"name": "Dren's Pay Roll", "kind": "quest", "stack": 1, "value": 0, "color": Color(0.7, 0.68, 0.6), "text": "Names of the dome-builders, and what each was owed. The last pay never went out."},
+	"eel_grease": {"name": "Eel-Grease", "kind": "quest", "stack": 1, "value": 0, "color": Color(0.3, 0.27, 0.2), "text": "A pot of grease rendered from marsh eels. It stinks. Tamsin wants it."},
 	"layers_book": {"name": "Gun-Layer's Book", "kind": "quest", "stack": 1, "value": 0, "color": Color(0.4, 0.42, 0.35), "text": "Every shell in the trench, row by row, ticked sound or crossed a dud."},
 	"caravan_bell": {"name": "Caravan Bell", "kind": "quest", "stack": 1, "value": 0, "color": Color(0.75, 0.55, 0.3), "text": "A drover's bell with a red mark on it. The lead beast wore it."},
 	"cistern_seal": {"name": "Cistern Seal", "kind": "quest", "stack": 1, "value": 0, "color": Color(0.6, 0.45, 0.3), "text": "A clay seal, pressed with a keeper's mark. It closed a cistern when it ran dry."},

@@ -570,9 +570,11 @@ func on_shared(op: String, args: Array) -> void:
 			wall_at[str(args[0])] = w.nights
 			WNews.note(w, "raid", str(args[0]))   # the day the raid is talked of as last night's is the next one
 			_wall_told(str(args[0]))
+			WTownsfolk.wall_rung(w, str(args[0]), true)   # the able to the gate, the old and the children to the hall
 		"wall_quiet":
 			var kq := str(args[0])
 			wall_at.erase(kq)
+			WTownsfolk.wall_rung(w, kq, false)
 			if not Net.dedicated and w.player and w.settlement_at(w.player.global_position, w.TOWN_SAFE + 40.0) == kq:
 				w.hud.notify("The bell stops. %s's wall is quiet again." % WPlaces.SETTLEMENTS[kq].name)
 		"wall_held":

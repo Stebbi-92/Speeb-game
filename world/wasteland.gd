@@ -55,6 +55,7 @@ var town_build := WTownBuild.new(self)     ## how a settlement is built: its wal
 var doors: WTownDoors                      ## the towns' and the city's doors, which open (WTownDoors)
 var town_people := WTownPeople.new(self)   ## its named people, the folk who walk it, and the inn's meal, talk and bed
 var day_book := WDayBook.new(self)         ## where each townsperson is and what they do at this hour (Phase 2)
+var fortune := WFortune.new(self)          ## the town's fortune seen in the street: homecomings, dark houses
 var city: WCity               ## the city's terraces, streets and life (see WCity)
 var town_roads := WTownRoads.new(self)     ## the roads about each town: their safety, the standing they earn, pleas, gates, militia
 var kraken: WKraken      ## the whirlpool out past the Sunk Fen
@@ -822,6 +823,7 @@ func _process_ticks(delta: float) -> void:
 				city.tick(delta)
 		_part("w.post_city")
 		day_book.tick(delta)
+		fortune.tick(delta)
 		_part("w.day_book")
 		_gate_t -= delta
 		if _gate_t <= 0.0:
@@ -4206,6 +4208,21 @@ func _in_rain() -> bool:
 ## A loud thing happened: the Dead Forest swallows sound, so there it carries only so far (WLands.hush_at).
 func noise(at: Vector3, radius: float) -> void:
 	super(at, radius * (lands.hush_at(at) if lands else 1.0))
+	# A shot inside a town's walls, or close outside them (in a town a pilgrim's gun is carried low, so most are
+	# fired at its gates), sends its folk running indoors (WTownsfolk.shot_in), on every machine. Not the pit's,
+	# nor the night at the wall's: those have folk of their own to see to them.
+	if radius >= 30.0 and Time.get_ticks_msec() >= _town_shot_ms:
+		var k := settlement_at(at, SHOT_HEARD)
+		if k != "" and not (towns and towns.fight_at(at)):
+			_town_shot_ms = Time.get_ticks_msec() + 5000
+			shared("_w_town_shot", [k, at, Net.me()])
+
+
+var _town_shot_ms := 0
+const SHOT_HEARD := 30.0   ## a shot this far outside a town's edge is heard in it as a shot at its gates
+
+func _w_town_shot(k: String, at: Vector3, by: int) -> void:
+	WTownsfolk.shot_in(self, k, at, by == Net.me())
 
 
 ## How hard the wind blows where you stand, 0..1.
@@ -12999,6 +13016,35 @@ func _w_band_note(at: Vector3, text: String, flag: String) -> void:
 		a.queue_free())
 
 
+## A pilgrim tells a town of a road band (WBands.ENDS); the host sees the band's end done.
+func _rq_band_end(id: String, by: int, end: String) -> void:
+	if Net.authority() and bands:
+		bands.end_band(id, end)
+
+
+## The host's road bands switch, told to the fellowship (WBands.on).
+func _w_band_rule(on: bool) -> void:
+	WBands.host_on = on
+
+
+## A pilgrim claims the price on a road band put down (WBands.claim); the host marks it paid.
+func _rq_band_claim(id: String, by: int) -> void:
+	if Net.authority() and bands:
+		bands.on_claim(id)
+
+
+## The price on a road band paid: the town thinks better of the fellowship.
+func _w_band_paid(id: String, town: String) -> void:
+	rep[town] = int(rep.get(town, 0)) + WBands.PRICE_REP
+	if not Net.dedicated:
+		hud.notify("%s writes %s's name off its notice." % [WPlaces.place_name(town), str(bands.rows[id].leader) if bands.rows.has(id) else "the band"])
+
+
+## A road band's end, heard by all (WBands.on_end).
+func _w_band_end(id: String, end: String) -> void:
+	bands.on_end(id, end)
+
+
 ## A pilgrim answers a road band's hail (what they gave has already left their pack); the host settles it.
 func _rq_band_answer(id: String, by: int, key: String) -> void:
 	if Net.authority() and bands:
@@ -13513,6 +13559,10 @@ func _road_event(at: Vector3, seen_from: Vector3) -> void:
 		kind = "unlit"
 	# Some of the forms crossing and the caravans set upon are the Hearthless instead (WHearthless)
 	if kind in ["pack", "attack"] and rr.randf() < WHearthless.ROAD_SHARE:
+		# ...and of those, some are a band of the road ledger, which hails before it fires (WBands.road_meet)
+		if bands and rr.randf() < WBands.ROAD_SHARE and bands.road_meet(at):
+			shared("_w_road_sign", [at, "hl_band", Vector2(seen_from.x, seen_from.z)])
+			return
 		kind = WHearthless.meet(self, at, seen_from, rr)
 		shared("_w_road_sign", [at, kind, Vector2(seen_from.x, seen_from.z)])
 		return

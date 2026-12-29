@@ -647,7 +647,7 @@ func _town_house(k: String, c: Vector3, b: Dictionary) -> void:
 	lamp.omni_range = 8.0 if inn else 5.5
 	lamp.position = Vector3(0, 2.4, 0)
 	n.add_child(lamp)
-	_keep_lamp(lamp, inn, rr, _window_panes(n))
+	_keep_lamp(lamp, inn, rr, _window_panes(n), k)
 	if inn:
 		n.set_meta("inn_name", inn_name(k, b))
 		if kit and (WTownKit.inn_kit(k) or WTownKit.two_storey(k)):
@@ -723,14 +723,14 @@ var _smoke_town := ""
 var _lamps: Array = []   ## [light, full energy, dusk, bed, wake, lit state]
 
 
-func _keep_lamp(lamp: OmniLight3D, inn: bool, rr: RandomNumberGenerator, panes: MeshInstance3D = null) -> void:
+func _keep_lamp(lamp: OmniLight3D, inn: bool, rr: RandomNumberGenerator, panes: MeshInstance3D = null, k := "") -> void:
 	lamp.distance_fade_enabled = true
 	lamp.distance_fade_begin = 30.0
 	lamp.distance_fade_length = 12.0
 	var dusk := rr.randf_range(17.8, 18.8)
 	var bed := 25.5 if inn else rr.randf_range(21.0, 23.6)   # (past 24: after midnight)
 	var wake := rr.randf_range(4.8, 6.2) if rr.randf() < 0.6 else 99.0   # some rise before the light
-	_lamps.append([lamp, lamp.light_energy, dusk, bed, wake, -1, panes])
+	_lamps.append([lamp, lamp.light_energy, dusk, bed, wake, -1, panes, k if not inn else ""])
 
 
 const GLASS_CLEAR := 2.5   ## nearer than this a window's glass is clear (m)...
@@ -790,6 +790,25 @@ func _window_panes(n: Node3D) -> MeshInstance3D:
 	return mi
 
 
+## The lamps of the towns' dark houses (WFortune) that are dark now: lamp -> true. A town's dark house is one of its
+## ordinary houses, picked from its key among them in the order they were built, the same on every machine.
+func dark_lamps() -> Dictionary:
+	var out := {}
+	if w.get("fortune") == null:
+		return out
+	var by_town := {}
+	for e in _lamps:
+		var k := str(e[7]) if e.size() > 7 else ""
+		if k != "" and WFortune.DARK_HOUSES.has(k) and is_instance_valid(e[0]):
+			if not by_town.has(k):
+				by_town[k] = []
+			by_town[k].append(e[0])
+	for k in by_town:
+		if w.fortune.house_dark(k):
+			out[by_town[k][WFortune.dark_index(k, by_town[k].size())]] = true
+	return out
+
+
 ## The lamp's state at hour h: 2 lit, 1 dim day light, 0 dark (asleep)
 static func lamp_state(h: float, dusk: float, bed: float, wake: float) -> int:
 	if h >= dusk or h < bed - 24.0:
@@ -802,6 +821,7 @@ static func lamp_state(h: float, dusk: float, bed: float, wake: float) -> int:
 ## Once a second: the town's lamps, and the chimneys that smoke at meal times
 func lights_tick() -> void:
 	var h := float(w.clock)
+	var dark := dark_lamps()
 	var i := 0
 	while i < _lamps.size():
 		var e: Array = _lamps[i]
@@ -809,7 +829,7 @@ func lights_tick() -> void:
 		if not is_instance_valid(l):
 			_lamps.remove_at(i)
 			continue
-		var st := lamp_state(h, e[2], e[3], e[4])
+		var st := 0 if dark.has(l) else lamp_state(h, e[2], e[3], e[4])
 		if st != int(e[5]):
 			e[5] = st
 			l.visible = st > 0

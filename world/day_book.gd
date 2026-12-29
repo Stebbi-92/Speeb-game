@@ -155,6 +155,8 @@ func block(trade: String, h: float, kind := "clear") -> Array:
 	if kind in ["rain", "ashstorm"] and out[0] in ["about", "fire", "well", "stall", "yard", "edge", "craft", "gate"] \
 			and not (out[0] == "gate" and trade in GATE_KEEPS):
 		out = ["inn", "drink"] if trade in ["drinker", "stallkeeper", "smith", "buyer", "carter", "digger", "forager"] else ["home", ""]
+	elif kind == "frost" and out[0] in ["about", "well", "yard", "edge"]:
+		out = ["fire", "warm"]   # snow keeps them by the fire (bible: Day books, "What changes their day")
 	return out
 
 
@@ -222,6 +224,17 @@ func settle(k: String, c: Vector3) -> void:
 	for rl in loose:
 		_resident(k, rl[0], rl[1], n)
 		n += 1
+	# Those who have come home to it since (WFortune: a band ended well into this town)
+	_settled[k] = true
+	if w.get("fortune") != null:
+		w.fortune.settle(k)
+
+
+var _settled := {}
+
+## Whether town k's folk have been put in it.
+func settled(k: String) -> bool:
+	return _settled.has(k)
 
 
 ## The written residents put in town k so far (for WTownPeople, which brings fewer nameless folk where there are some).
@@ -303,7 +316,7 @@ func nearest(k: String, kind: String, p: Vector3) -> Dictionary:
 ## gate: just inside a gate, looking out. edge: outside the wall by a gate (the pans, the pits, the graves, the herds),
 ## reached through it. craft: at the side of the gate road within (the pans and vats, the wheel, the rope).
 func place_spot(k: String, p: String, who: String) -> Dictionary:
-	if k == "" or not WPlaces.SETTLEMENTS.has(k) or not p in ["gate", "edge", "craft"]:
+	if k == "" or not WPlaces.SETTLEMENTS.has(k) or not p in ["gate", "edge", "craft", "muster"]:
 		return {}
 	var c: Vector3 = _town(k).c
 	var r: float = w.ward_r(k)
@@ -316,12 +329,21 @@ func place_spot(k: String, p: String, who: String) -> Dictionary:
 			var at := c + Vector3(side * (1.2 + u * 0.8), 0, g * (r - 2.2 - u))
 			at.y = w.terrain.height_at(at.x, at.z)
 			return {"stand": at, "face": 0.0 if g > 0.0 else PI}
+		"muster":
+			# The night at the wall (WTownsfolk.at_wall): the able along the inside of the wall by a gate, looking out,
+			# the gate road between them kept clear for those going out to hold it
+			var at := c + Vector3(side * (2.8 + u * 6.0), 0, g * (r - 2.5 - float((h / 7) % 4) * 1.1))
+			at.y = w.terrain.height_at(at.x, at.z)
+			return {"stand": at, "face": 0.0 if g > 0.0 else PI}
 		"craft":
 			var at := c + Vector3(side * (1.3 + u * 0.6), 0, g * r * (0.5 + 0.3 * float((h / 7) % 5) / 4.0))
 			at.y = w.terrain.height_at(at.x, at.z)
 			return {"stand": at, "face": -side * PI * 0.5}
 		"edge":
-			# Outside, off the road to one side; by the other gate where this one looks onto the sea
+			# Outside, off the road to one side; by the other gate where this one looks onto the sea. Where the
+			# town's roads are Dangerous, by the south gate only (WTownsfolk.unsafe)
+			if WTownsfolk.unsafe(w, k):
+				g = 1.0
 			for tries in 2:
 				var gg := g if tries == 0 else -g
 				var at := c + Vector3(side * (3.0 + u * 6.0), 0, gg * (r + 4.0 + float((h / 7) % 6)))
@@ -350,11 +372,109 @@ func door_near(k: String, p: Vector3) -> Array:
 
 
 ## The named people's acts, by the hour, for those near a pilgrim (twice a second, not every frame).
+## The named people's own days (bible: Cinderwick's day book; "Named people leave their fixed spot"). Each block is
+## [from hour, place, act, the journal's words]; "post" is where they stood as the town was raised (their table, their
+## door). The places are the folk's own (WTownsfolk.spot_of): the fire, the gate, the edge. A named person moves only
+## while no pilgrim is near where they are or where they go, so no one is seen to blink across the square; their talk
+## follows them (the body they are spoken to by goes with them), and the journal says where they are, and where next.
+## Rain and ash send them back to their post.
+const NAMED_DAYS := {
+	"maud": [[6.0, "fire", "talk", "holding court at the fire"], [12.0, "post", "talk", "at her door"],
+		["dusk", "fire", "warm", "at the fire with whoever is there"], [22.0, "post", "talk", "at her door"]],
+	"tobin": [[4.5, "edge", "dig", "out at the pans, digging"], [12.0, "post", "tend", "at his stall"],
+		["dusk", "fire", "talk", "drinking at the fire, talking too much"], [22.0, "post", "tend", "by his stall"]],
+	"wren": [[7.0, "post", "watch", "by the watch-house"], ["dusk", "gate", "watch", "on the wall by the gate"]],
+}
+const NAMED_HIDE := 35.0   ## no pilgrim this near the spot they leave, or the one they go to, while they move
+
+## [place, act, words] for named pid at hour h, or [] for one with no day of their own.
+func named_block(pid: String, h: float) -> Array:
+	var day: Array = NAMED_DAYS.get(pid, [])
+	if day.is_empty():
+		return []
+	var best: Array = day[-1]
+	var best_h := -INF
+	for b in day:
+		var bh := hour_of(b[0])
+		if bh <= h and bh > best_h:
+			best_h = bh
+			best = b
+	var kind := str(w.weather.kind) if w.get("weather") != null else "clear"
+	if kind in ["rain", "ashstorm"] and str(best[1]) != "gate":
+		return ["post", str(best[2]), "in out of the weather"]
+	return [str(best[1]), str(best[2]), str(best[3])]
+
+
+## The next block of their day after hour h: [hour, words], or [].
+func named_next(pid: String, h: float) -> Array:
+	var day: Array = NAMED_DAYS.get(pid, [])
+	if day.is_empty():
+		return []
+	var nxt: Array = []
+	var nh := INF
+	for b in day:
+		var bh := hour_of(b[0])
+		var ahead := bh - h if bh > h else bh + 24.0 - h
+		if ahead > 0.01 and ahead < nh:
+			nh = ahead
+			nxt = [fmod(bh, 24.0), str(b[3])]
+	return nxt
+
+
+## Where a named person stands for a place of their day: {stand, face}, or {} where the town has no such place yet.
+func named_spot(pid: String, place: String) -> Dictionary:
+	var e: Dictionary = w.people.get(pid, {})
+	if e.is_empty():
+		return {}
+	if place == "post":
+		return {"stand": e.get("post_pos", e.pos), "face": float(e.get("post_yaw", e.get("yaw", 0.0)))}
+	var k := str(WPlaces.PEOPLE[pid].at)
+	if not spots.has(k) or (spots[k].c as Vector3) == Vector3.ZERO:
+		return {}
+	if place == "fire":
+		return WTownsfolk.fire_spot(w, pid, spots[k].c)
+	return place_spot(k, place, pid)
+
+
+var named_moves := 0   ## (for the checks)
+
+func _named_day(pid: String, e: Dictionary, pp: Vector3) -> void:
+	var b := named_block(pid, float(w.clock))
+	if b.is_empty():
+		return
+	if not e.has("post_pos"):
+		e["post_pos"] = e.pos
+		e["post_yaw"] = float(e.get("yaw", 0.0))
+	if str(e.get("place", "post")) == b[0]:
+		return
+	var sp := named_spot(pid, str(b[0]))
+	if sp.is_empty():
+		return
+	var to: Vector3 = sp.stand
+	if pp.distance_to(e.pos) < NAMED_HIDE or pp.distance_to(to) < NAMED_HIDE:
+		return   # (seen: they go when no one is looking)
+	var n: Node3D = e.node
+	if not is_instance_valid(n):
+		return
+	to.y = w.terrain.height_at(to.x, to.z)
+	n.global_position = to
+	n.rotation.y = float(sp.get("face", 0.0))
+	e.pos = to
+	e.yaw = float(sp.get("face", 0.0))
+	e["place"] = str(b[0])
+	if is_instance_valid(e.get("label")):
+		(e.label as Node3D).global_position = to + Vector3(0, 2.25, 0)
+	named_moves += 1
+
+
 func tick(delta: float) -> void:
 	_named_t -= delta
 	if _named_t > 0.0 or w.player == null:
 		return
 	_named_t = 0.5
+	for pid in NAMED_DAYS:
+		if w.people.has(pid):
+			_named_day(pid, w.people[pid], w.player.global_position)
 	var pp: Vector3 = w.player.global_position
 	var h := float(w.clock)
 	var evening: bool = h >= w.weather.dusk() or h < w.weather.dawn()
@@ -368,6 +488,9 @@ func tick(delta: float) -> void:
 			acts = ["serve", "serve"]
 		var fig: Figure = e.fig
 		fig.act = str(acts[1] if evening else acts[0])
+		var nb := named_block(pid, h)
+		if not nb.is_empty() and str(e.get("place", "post")) == nb[0]:
+			fig.act = str(nb[1])
 
 
 # ------------------------------------------------------------------ the poses, on today's Figure

@@ -1818,6 +1818,14 @@ func step_done(qid: String, stage: int) -> void:
 			w.give(o.get("give", []))
 		if o.has("rep") and not gives_again:
 			w.rep[str(o.rep[0])] = int(w.rep.get(str(o.rep[0]), 0)) + int(o.rep[1])
+		# Who had it of you remembers, and so does the one who did not (WKnown)
+		var whos: Array = (s.opts as Array).map(func(x): return str(x.get("who", ""))).filter(func(x): return WPlaces.PEOPLE.has(x))
+		var chosen := str(o.get("who", ""))
+		if chosen in whos:
+			for other in whos:
+				if other != chosen:
+					WKnown.note(w, chosen, "chose", str(q.title), str(WPlaces.PEOPLE[other].name))
+					WKnown.note(w, other, "passed", str(q.title), str(WPlaces.PEOPLE[chosen].name))
 	if s.get("reveal", "") == "beacons":
 		for bp in WPlaces.beacon_points():
 			w.reveal_place(bp, 60.0)
@@ -1905,6 +1913,8 @@ func pay_owed() -> Array:
 
 
 func _finish(q: Dictionary) -> void:
+	if WPlaces.PEOPLE.has(str(q.get("giver", ""))):
+		WKnown.note(w, str(q.giver), "done", str(q.title))
 	if q.has("story"):
 		w.flags["done_" + str(q.story)] = true
 	if q.get("main", false):
@@ -2290,6 +2300,8 @@ func rq_drop(by: int, qid: String) -> void:
 func on_drop(qid: String, who: String, title: String) -> void:
 	if not quests.has(qid):
 		return
+	if WPlaces.PEOPLE.has(str(quests[qid].get("giver", ""))):
+		WKnown.note(w, str(quests[qid].giver), "dropped", title)
 	_clear_things(qid)
 	quests.erase(qid)
 	if tracked == qid:

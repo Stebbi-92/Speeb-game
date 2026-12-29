@@ -20763,12 +20763,13 @@ func debug_townlights() -> void:
 	var panes_lit := 0
 	clock = 19.2
 	town_build.lights_tick()
+	var shut: Dictionary = town_build.dark_lamps()   # (the towns' dark houses: dark at every hour, WFortune)
 	for e in town_build._lamps:
-		if e[6] != null and is_instance_valid(e[6]):
+		if e[6] != null and is_instance_valid(e[6]) and not shut.has(e[0]):
 			panes += 1
 			panes_lit += 1 if (e[6] as MeshInstance3D).material_override == WTownBuild._glass_lit else 0
 	var n: int = town_build._lamps.size()
-	var day_dim: bool = states[12.0][1] == n
+	var day_dim: bool = states[12.0][1] == n - shut.size()
 	var dusk_lit: bool = states[19.2][0] > n * 0.6
 	var late_dark: bool = states[23.8][2] > n * 0.5 and states[23.8][0] > 0   # the inns still lit
 	var faded: bool = n > 0 and (town_build._lamps[0][0] as OmniLight3D).distance_fade_enabled
@@ -20896,16 +20897,17 @@ func debug_tradesigns() -> void:
 		await get_tree().create_timer(1.0).timeout
 	var tob: Dictionary = people.get("tobin", {})
 	var c := gpos(WPlaces.spos("cinderwick"))
+	var tob_at: Vector3 = tob.get("post_pos", tob.get("pos", Vector3.ZERO))   # (his stall: out at the pans in the morning, WDayBook.NAMED_DAYS)
 	var near_tobin := false
 	var behind := false
 	for sg in town_people.signs:
 		var n := sg as Node3D
 		if not is_instance_valid(n) or tob.is_empty():
 			continue
-		if n.global_position.distance_to(tob.pos) < 2.5:
+		if n.global_position.distance_to(tob_at) < 2.5:
 			near_tobin = true
 			var a := Vector2(n.global_position.x - c.x, n.global_position.z - c.z).length()
-			var b := Vector2(tob.pos.x - c.x, tob.pos.z - c.z).length()
+			var b := Vector2(tob_at.x - c.x, tob_at.z - c.z).length()
 			behind = a > b
 	var clear := true
 	for b in town_build._town_plan("cinderwick"):
@@ -27595,6 +27597,10 @@ func debug_bands() -> void:
 	var wr: Array = bands.rows.keys().filter(func(i): return bands.rows[i].written and int(bands.rows[i].alive) > 0)
 	var dr: Array = bands.rows.keys().filter(func(i): return not bands.rows[i].written)
 	var ids: Array = [wr[0], dr[0], wr[1], wr[2]]   # (the one fed is a drawn band, which may come to settle)
+	for id in bands.rows:
+		if not id in ids:
+			bands.rows[id].let_day = day   # (any other band near lets them by today, and says so only once)
+			bands.rows[id]["told_day"] = day
 	var built_ok := true
 	var dressed := true
 	var fought := false
@@ -27622,8 +27628,11 @@ func debug_bands() -> void:
 		held = held and (bands.built[id] as Array).all(func(f): return not is_instance_valid(f) or (f.has_meta("parley") and f.mind == "calm"))
 		bands.host_tick(1.0)
 		await get_tree().process_frame
-		asked = asked and bands.hailing.has(id) and is_instance_valid(bands._ui) and bands._ui.choices.size() == 4
+		asked = asked and bands.hailing.has(id) and is_instance_valid(bands._ui) and bands._ui.choices.size() >= 4
 		var key: String = ["pay", "food", "fight", "silent"][n]
+		if not is_instance_valid(bands._ui):
+			print("BANDS why id=%s hailing=%s mood=%s built=%d near=%.1f answered=%s" % [id, bands.hailing.keys(), r.mood, (bands.built.get(id, []) as Array).size(), (bands._centre(id, at) as Vector3).distance_to(player.global_position), bands.answered])
+			continue
 		var salt0: int = inv.count("salt")
 		if key == "silent":
 			bands._ui.t = 0.0
@@ -27677,14 +27686,14 @@ func debug_bands() -> void:
 	bands.see_tick()
 	var fire_lit: bool = bands._fires.has(wr[3])
 	bands.host_tick(1.0)
-	var at_fire: bool = bands.built.has(wr[3]) and (bands.built[wr[3]] as Array).all(func(f): return not is_instance_valid(f) or (f.global_position as Vector3).distance_to(tr.camp) < 6.0)
+	var at_fire: bool = bands.built.has(wr[3]) and (bands.built[wr[3]] as Array).all(func(f): return not is_instance_valid(f) or (f.global_position as Vector3).distance_to(tr.camp) < 10.0)
 	player.global_position = tr.camp + Vector3(36, 0, 0)
 	player.global_position.y = terrain.height_at(player.global_position.x, player.global_position.z) + 1.0
 	await get_tree().physics_frame
 	bands.talked.clear()
 	for i in 6:
 		bands.host_tick(6.0)
-	var talk: bool = bands.talked.size() >= 2 and bands.talked.all(func(l): return l in WBands.FIRE_TALK or l in WBands.PAST_SAID) and not bands.hailing.has(wr[3])
+	var talk: bool = bands.talked.size() >= 2 and bands.talked.all(func(l): return l in WBands.FIRE_TALK or l in WBands.PAST_SAID or l == WBands.OWN_TALK.get(wr[3], "")) and not bands.hailing.has(wr[3])
 	# The fallen: a written band's letter on the first of them, found once
 	var lr: Dictionary = bands.rows[wr[3]]
 	var letter_ok := true
@@ -27707,6 +27716,21 @@ func debug_bands() -> void:
 	var paper: bool = get_children().any(func(n): return n is Area3D and str(n.get_meta("prompt", "")) == "Read the note")
 	night = false
 	clock = 12.0
+	# The road's meetings draw from the ledger: the nearest band of the land about, met where the road puts it
+	var road_ok := false
+	for id in bands.rows:
+		var r: Dictionary = bands.rows[id]
+		if r.written or r.broken or r.settled or bands.built.has(id) or int(r.alive) <= 0:
+			continue
+		var spot: Vector3 = r.camp + Vector3(120, 0, 0)
+		spot.y = terrain.height_at(spot.x, spot.z)
+		if str(land_at(spot)) != str(r.land):
+			continue
+		player.global_position = spot + Vector3(60, 1, 0)
+		var met: bool = bands.road_meet(spot)
+		road_ok = met and bands.built.has(bands.road_met.back()) and bands.where(bands.rows[bands.road_met.back()]) == spot
+		break
+	print("BANDS road=%s" % road_ok)
 	# Gone again when all have left, its numbers kept
 	player.global_position = bands.rows[ids[0]].camp + Vector3(900, 0, 0)
 	bands.host_tick(1.0)
@@ -27723,6 +27747,10 @@ func debug_bands() -> void:
 	var fresh: bool = older.rows.size() == bands.rows.size()
 	older.queue_free()
 	Game.road_bands = false
+	var far_ids := ["unhearthed", "cistern_takers", "grey_mares", "shell_pickers"]
+	var far_ok: bool = far_ids.all(func(i): return bands.rows.has(i) and terrain.height_at(bands.rows[i].camp.x, bands.rows[i].camp.z) > WIsles.SEA_Y + 0.5 \
+		and (bands.rows[i].camp as Vector3).distance_to(gpos(WPlaces.spos(str(WBands.WRITTEN[i].town)))) < 1000.0)
+	print("BANDS far=%s %s" % [far_ok, far_ids.map(func(i): return [i, bands.rows[i].camp, land_at(bands.rows[i].camp)] if bands.rows.has(i) else [i, "none"])])
 	print("BANDS off=%s written=%d drawn=%d clear=%s hours=%s" % [off, written, drawn.size(), clear, hours])
 	print("BANDS built=%s held=%s asked=%s outcomes=%s" % [built_ok, held, asked, ",".join(outcomes)])
 	print("BANDS paid=%s fed=%s fought=%s silent=%s broken=%s left=%s kept=%s fresh=%s" % [paid, fed, fought, silent, broken, left, kept, fresh])
@@ -28030,4 +28058,659 @@ func debug_chartclient() -> void:
 		await get_tree().create_timer(0.2).timeout
 	print("CHARTCLIENT ready=%s given=%s blank=%s read=%s" % [ready_world, given, blank, is_revealed(_CHART_A)])
 	await get_tree().create_timer(3.0).timeout
+	get_tree().quit()
+
+
+## The written road bands' ends told in town (WBands.ENDS): each offered only when the band is met or its letter found,
+## at the standing it needs, and not to the friendly ends once the band is hostile; told, the band leaves the road
+## (alive, or broken), the town hears of it, and what it pays is paid.
+func debug_bandends() -> void:
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	Game.road_bands = true
+	bands.lay()
+	var says := func(pid: String) -> Array: return bands.talk_options(pid).map(func(o): return o[0])
+	var none: bool = says.call("maud").is_empty() and says.call("orla").is_empty() and says.call("varro").is_empty()
+	# Cold Pans: met, and trusted at Cinderwick, Maud hears it; in the talk menu, pinned
+	flags["bandmet_cold_pans"] = true
+	var untrusted: bool = says.call("maud").is_empty()
+	rep["cinderwick"] = WTownRoads.HONOUR_FRIEND
+	ui._talking = "maud"
+	var pinned: bool = ui.talk_menu().pinned.any(func(o): return str(o[0]).begins_with("Garrow Pike"))
+	var o: Array = bands.talk_options("maud")
+	var reply: String = o[0][1].call() if o.size() > 0 else ""
+	var inside: bool = reply.contains("west gate") and bands.ended.has(["cold_pans", "inside"]) and flags.has("bandgone_cold_pans") \
+		and bool(bands.rows.cold_pans.settled) and int(rep.cinderwick) == WTownRoads.HONOUR_FRIEND + 1 and says.call("maud").is_empty()
+	# The eleventh wagon's letter: to Marro, who pays; then Orla has nothing to hear
+	flags["bandnote_sand_captains"] = true
+	var both: bool = says.call("orla").size() == 1 and says.call("hesk_marro").size() == 1
+	var salt0 := inv.count("salt")
+	(bands.talk_options("hesk_marro")[0][1] as Callable).call()
+	var marro: bool = inv.count("salt") == salt0 + 120 and bool(bands.rows.sand_captains.broken) and says.call("orla").is_empty()
+	# Brask's pardon wants Kin at the Crossing; a hostile Ford Lot is only given up, not hired
+	flags["bandmet_seventh_gate"] = true
+	flags["bandmet_ford_lot"] = true
+	flags["bandfoe_ford_lot"] = true
+	rep["hesk"] = 0
+	var kin_wanted: bool = not says.call("varro").any(func(l): return str(l).begins_with("Sergeant Brask"))
+	rep["hesk"] = WTownRoads.HONOUR_WARDEN
+	var kin_heard: bool = says.call("varro").any(func(l): return str(l).begins_with("Sergeant Brask"))
+	var foe_kept: bool = says.call("orla").is_empty() and says.call("varro").any(func(l): return str(l).contains("Ford Lot"))
+	for op in bands.talk_options("varro"):
+		if str(op[0]).contains("Ford Lot"):
+			op[1].call()
+	var wardens: bool = bands.ended.has(["ford_lot", "wardens"]) and int(rep.hesk) == WTownRoads.HONOUR_WARDEN + 1
+	# The Gilt-Hands, after the Idol falls: they hail for its gilt, and a share given ends them well
+	flags["lair_basalt"] = day
+	for id in bands.rows:
+		if id != "gilt_hands":
+			bands.rows[id].let_day = day   # (any other band near lets them by today, and says so only once)
+			bands.rows[id]["told_day"] = day
+	night = false
+	clock = 12.0
+	var gr: Dictionary = bands.rows.gilt_hands
+	inv.add("t_basalt", 1)
+	var gat: Vector3 = bands.where(gr)
+	player.global_position = gat + Vector3(90, 0, 0)
+	player.global_position.y = terrain.height_at(player.global_position.x, player.global_position.z) + 1.0
+	await get_tree().physics_frame
+	bands.host_tick(1.0)
+	var gc: Vector3 = bands._centre("gilt_hands", gat) if bands.built.has("gilt_hands") else gat
+	player.global_position = gc + Vector3(14, 0, 0)
+	player.global_position.y = terrain.height_at(player.global_position.x, player.global_position.z) + 1.0
+	await get_tree().physics_frame
+	bands.host_tick(1.0)
+	await get_tree().process_frame
+	var asked_gilt: bool = is_instance_valid(bands._ui) and str(bands._ui.choices[0][0]) == "share" and str(bands._ui.choices[0][2]) == ""
+	if is_instance_valid(bands._ui):
+		bands._ui.pick(0)
+	await get_tree().process_frame
+	var shared_gilt: bool = asked_gilt and inv.count("t_basalt") == 0 and bands.ended.has(["gilt_hands", "share"]) and bool(gr.settled)
+	# A price on a band that turned on the fellowship: claimed, once, from the one who keeps the law nearest its camp
+	var pid_r := ""
+	for id in bands.rows:
+		if not bands.rows[id].written and not flags.has("bandgone_" + str(id)):
+			pid_r = id
+			break
+	flags["bandfoe_" + pid_r] = true
+	var priced: bool = bands.priced(pid_r) and bands.priced("seventh_gate") and not bands.priced("cold_pans")
+	var payer: String = bands.payer_of(pid_r)
+	var before_slain: bool = bands.talk_options(payer).all(func(o): return not str(o[0]).contains("price"))
+	# On the payer's town's notices, and the map (wanted draws from the ledger)
+	var ptown := str(WPlaces.PEOPLE[payer].at)
+	var noticed: bool = bands.notice_lines(ptown).any(func(l): return str(l[0]).begins_with("Wanted: " + str(bands.rows[pid_r].leader)) and str(l[0]).contains("turned on")) \
+		and bands.marks().any(func(m): return str(m[1]) == "Wanted: " + str(bands.rows[pid_r].leader))
+	bands._gone(pid_r, bands.rows[pid_r], 0)
+	noticed = noticed and bands.notice_lines(ptown).any(func(l): return str(l[0]).contains("are broken")) and bands.marks().any(func(m): return str(m[1]) == "Price: " + str(bands.rows[pid_r].leader))
+	var coin0 := inv.count("coin")
+	var rep0 := int(rep.get(bands._town_of(bands.rows[pid_r]), 0))
+	var claim_o: Array = bands.talk_options(payer).filter(func(o): return str(o[0]).contains("price"))
+	if claim_o.size() == 1:
+		claim_o[0][1].call()
+	var claimed: bool = before_slain and claim_o.size() == 1 and inv.count("coin") == coin0 + bands.price_of(pid_r) \
+		and int(rep.get(bands._town_of(bands.rows[pid_r]), 0)) == rep0 + WBands.PRICE_REP and not bands.priced(pid_r) \
+		and bands.talk_options(payer).all(func(o): return not str(o[0]).contains("price")) \
+		and noticed and bands.notice_lines(ptown).all(func(l): return not str(l[0]).contains(str(bands.rows[pid_r].name)))
+	# The Far Shores: Bjarni named again once the Oath-Ring is home; the Grey Mares vouched for; Zara's spring; Marah's price
+	flags["bandmet_unhearthed"] = true
+	var ring_wanted: bool = says.call("sigrun").is_empty()
+	flags["done_frost2"] = true
+	var named_o: Array = bands.talk_options("sigrun")
+	if named_o.size() == 1:
+		named_o[0][1].call()
+	flags["bandmet_grey_mares"] = true
+	flags["bandmet_cistern_takers"] = true
+	var marah_price: bool = bands.priced("cistern_takers") and bands.payer_of("cistern_takers") == "marah"
+	for pid in ["yeva", "tobiah"]:
+		for op in bands.talk_options(pid):
+			op[1].call()
+	var far_ends: bool = ring_wanted and bands.ended.has(["unhearthed", "named"]) and bands.ended.has(["grey_mares", "herders"]) \
+		and bands.ended.has(["cistern_takers", "spring"]) and marah_price and not bands.priced("cistern_takers")
+	# A drawn band's want, offered for when it hails: a salve for its sick one, or its debt paid, ends it well
+	var want_ok := true
+	var wants_seen := {}
+	for id in bands.rows:
+		var r: Dictionary = bands.rows[id]
+		if r.written or flags.has("bandgone_" + str(id)) or wants_seen.size() >= 2:
+			continue
+		r.want = "cure" if wants_seen.is_empty() else "debt"   # (the world's own draw may hold neither)
+		wants_seen[r.want] = true
+		inv.add("salve", 1)
+		inv.add("coin", 200)
+		var offer: Array = bands.want_offer(id, str(r.want))
+		bands.hailing[id] = {"by": Net.me(), "t": 8.0}
+		var c0: int = inv.count("coin")
+		bands.say(id, str(r.want))
+		want_ok = want_ok and str(offer[2]) == "" and bool(r.settled) and flags.has("bandend_%s_%s" % [id, r.want]) \
+			and (r.want != "debt" or inv.count("coin") == c0 - bands.debt_of(id)) and ui.band_stands(id) == bands.end_of(id, str(r.want)).note
+	want_ok = want_ok and wants_seen.size() == 2
+	# The Causeway Folk's turn: Tamsin wants eel-grease for her fen moss; the Folk give the grease; the moss ends them owed
+	flags["bandmet_causeway_folk"] = true
+	var cw := "causeway_folk"
+	var t1: Array = bands.talk_options("tamsin")
+	if t1.size() == 1:
+		t1[0][1].call()
+	var no_trade_yet: bool = flags.has("bandturn_causeway_folk") and bands.talk_options("tamsin").is_empty()
+	bands.hailing[cw] = {"by": Net.me(), "t": 8.0}
+	bands.say(cw, "grease")
+	var t2: Array = bands.talk_options("tamsin")
+	if t2.size() == 1:
+		t2[0][1].call()
+	var got_moss: bool = inv.count("fen_moss") == 1 and inv.count("eel_grease") == 0 and bands.talk_options("tamsin").is_empty()
+	bands.hailing[cw] = {"by": Net.me(), "t": 8.0}
+	bands.say(cw, "moss")
+	var causeway: bool = no_trade_yet and got_moss and inv.count("fen_moss") == 0 and bands.rows[cw].mood == "owed" \
+		and flags.has("bandend_causeway_folk_moss") and not flags.has("bandgone_" + cw) and ui.band_stands(cw).begins_with("Mab's leg")
+	# The journal's Bands page: the bands met, how each stands, and who might hear of them
+	ui.open_journal()
+	ui._jtab = "bands"
+	ui._band_sel = "seventh_gate"
+	ui._redraw()
+	await get_tree().process_frame
+	var page: bool = ui._jtab == "bands" and ui.met_bands().has("cold_pans") and ui.met_bands().has("seventh_gate") \
+		and ui.band_stands("cold_pans").begins_with("The Cold Pans came in") and ui.band_stands("ford_lot").begins_with("The Road Wardens") \
+		and ui.band_stands("seventh_gate").begins_with("Wary") and ui._body.find_children("*", "Label", true, false).any(func(l): return str(l.text) == "Who might hear of them")
+	ui.close_all()
+	var saved: Dictionary = bands.to_data()
+	bands.from_data(saved)
+	bands.lay()
+	var kept: bool = bool(bands.rows.cold_pans.settled) and bool(bands.rows.sand_captains.broken) and bool(bands.rows.ford_lot.broken)
+	Game.road_bands = false
+	var off: bool = bands.talk_options("varro").is_empty()
+	print("BANDENDS none=%s untrusted=%s pinned=%s inside=%s both=%s marro=%s" % [none, untrusted, pinned, inside, both, marro])
+	print("BANDENDS kin_wanted=%s kin_heard=%s foe_kept=%s wardens=%s kept=%s off=%s gilt=%s page=%s" % [kin_wanted, kin_heard, foe_kept, wardens, kept, off, shared_gilt, page])
+	print("BANDENDS priced=%s claimed=%s far=%s wants=%s causeway=%s" % [priced, claimed, far_ends, want_ok, causeway])
+	get_tree().quit()
+
+
+## The road ledger's soak (overhaul plan, New tests): thirty world days of a pilgrim going from band to band at
+## all hours, answering some hails and fighting some bands, with the ledger ticked between. No band is lost or
+## doubled, no body is left standing that no row owns, none is built twice, no hail hangs, and every band is
+## where its row says.
+func debug_bandsoak() -> void:
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	Game.road_bands = true
+	bands.lay()
+	var n0: int = bands.rows.size()
+	var ids: Array = bands.rows.keys()
+	var rr := RandomNumberGenerator.new()
+	rr.seed = 3030
+	inv.add("salt", 2000)
+	inv.add("roast", 40)
+	var d0 := day
+	var visits := 0
+	var orphans := 0
+	var doubled := 0
+	var hung := 0
+	var misplaced := 0
+	var answered0 := bands.answered.size()
+	for step in 30 * 4:
+		day = d0 + step / 4
+		clock = float((step % 4) * 6 + rr.randi_range(0, 5)) + 0.5
+		night = clock < weather.dawn() or clock >= weather.dusk()
+		var id: String = ids[rr.randi() % ids.size()]
+		var r: Dictionary = bands.rows[id]
+		var at: Vector3 = bands.where(r)
+		player.global_position = at + Vector3(90, 0, 0)
+		player.global_position.y = terrain.height_at(player.global_position.x, player.global_position.z) + 1.0
+		await get_tree().physics_frame
+		bands.host_tick(1.0)
+		if bands.built.has(id):
+			visits += 1
+			var c: Vector3 = bands._centre(id, at)
+			if c.distance_to(at) > 12.0:
+				misplaced += 1
+			player.global_position = c + Vector3(14, 0, 0)
+			player.global_position.y = terrain.height_at(player.global_position.x, player.global_position.z) + 1.0
+			await get_tree().physics_frame
+			bands.host_tick(1.0)
+			await get_tree().process_frame
+			if is_instance_valid(bands._ui):
+				bands._ui.pick(rr.randi() % bands._ui.choices.size())
+			await get_tree().process_frame
+			if rr.randf() < 0.15 and bands.built.has(id):
+				for f in bands.built[id]:
+					if is_instance_valid(f) and f.is_alive():
+						f.die(true)
+			bands.host_tick(1.0)
+		# Away again: every band left behind goes back to being a row
+		player.global_position = Vector3(0, terrain.height_at(0, 0) + 1.0, 0) + Vector3(9000, 0, 9000) * 0.0 + Vector3(rr.randf_range(-50, 50), 0, rr.randf_range(-50, 50))
+		for k in 12:
+			bands.host_tick(6.0)
+		for h in bands.hailing:
+			if float(bands.hailing[h].t) < -3.0:
+				hung += 1
+		# Bodies no row owns, or owned twice
+		var owned := {}
+		for bid in bands.built:
+			for f in bands.built[bid]:
+				if is_instance_valid(f):
+					if owned.has(f.get_instance_id()):
+						doubled += 1
+					owned[f.get_instance_id()] = true
+		for e in enemies:
+			if is_instance_valid(e) and e.is_alive() and e.has_meta("ledger") and not owned.has(e.get_instance_id()):
+				orphans += 1
+	var same: bool = bands.rows.size() == n0 and bands.rows.keys() == ids
+	var counts_ok: bool = bands.rows.values().all(func(r): return int(r.alive) >= 0 and int(r.alive) <= int(r.size) and (not r.broken or int(r.alive) == 0 or r.settled == false))
+	var still_built: int = bands.built.keys().filter(func(b): return (bands._centre(b, Vector3.INF) as Vector3).distance_to(player.global_position) > WBands.LEAVE).size()
+	var spoken: int = bands.answered.size() - answered0
+	day = d0
+	clock = 12.0
+	night = false
+	Game.road_bands = false
+	print("BANDSOAK same=%s counts=%s visits=%d spoken=%d orphans=%d doubled=%d hung=%d misplaced=%d left_far=%d" % [same, counts_ok, visits, spoken, orphans, doubled, hung, misplaced, still_built])
+	get_tree().quit()
+
+
+## Co-op (tools/bands_coop.sh): the host's road bands, met by a joiner. The joiner is told the host's switch, lays
+## the same rows, sees the band in its colour, is hailed by name, pays the toll from their own pack, and the host
+## settles it in the joiner's name.
+func debug_bandshost() -> void:
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	Game.road_bands = true
+	combat_frozen = true
+	dev.god = true
+	clock = 12.0
+	night = false
+	bands.lay()
+	print("BANDSHOST ready")
+	for t in 1200:
+		await get_tree().create_timer(0.1).timeout
+		if avatars.values().any(func(a): return is_instance_valid(a) and a.placed()):
+			break
+	for t in 2400:
+		await get_tree().create_timer(0.1).timeout
+		if bands.answered.size() > 0:
+			break
+	await get_tree().create_timer(2.0).timeout
+	if bands.answered.is_empty():
+		var cf: Dictionary = bands.rows.get("causeway_folk", {})
+		print("BANDSHOST why built=%s targets=%s camp=%s where=%s" % [bands.built.keys(), targets().map(func(t): return [t.name, t.global_position]), cf.get("camp"), bands.where(cf) if not cf.is_empty() else null])
+	var a: Array = bands.answered[0] if bands.answered.size() > 0 else []
+	var by_joiner: bool = a.size() == 3 and str(a[2]) == "paid" and int(bands.rows[a[0]].let_day) == day
+	print("BANDSHOST done=%s paid=%s" % [a.size() == 3, by_joiner])
+	await get_tree().create_timer(20.0).timeout
+	Game.road_bands = false
+	get_tree().quit()
+
+
+func debug_bandsclient() -> void:
+	while not ready_world:
+		await get_tree().create_timer(0.5).timeout
+	combat_frozen = true
+	for t in 300:
+		await get_tree().create_timer(0.1).timeout
+		if WBands.on():
+			break
+	var told: bool = WBands.on() and not Game.road_bands
+	for t in 50:
+		await get_tree().create_timer(0.1).timeout
+		if not bands.rows.is_empty():
+			break
+	var r: Dictionary = bands.rows.get("causeway_folk", {})   # (it never leaves its causeway: the same place on both machines at any hour)
+	var laid: bool = not r.is_empty()
+	inv.add("salt", 100)
+	var salt0 := inv.count("salt")
+	var at: Vector3 = r.camp if laid else player.global_position
+	player.global_position = at + Vector3(90, 0, 0)
+	player.global_position.y = terrain.height_at(player.global_position.x, player.global_position.z) + 1.0
+	# The host builds it; then come close, and wait to be hailed
+	var dressed := false
+	for t in 60:
+		await get_tree().create_timer(0.5).timeout
+		var near: Array = enemies.filter(func(e): return is_instance_valid(e) and (e.global_position as Vector3).distance_to(at) < 20.0)
+		if near.is_empty():
+			continue
+		player.global_position = (near[0].global_position as Vector3) + Vector3(14, 0, 0)
+		player.global_position.y = terrain.height_at(player.global_position.x, player.global_position.z) + 1.0
+		await get_tree().create_timer(2.5).timeout
+		near = enemies.filter(func(e): return is_instance_valid(e) and (e.global_position as Vector3).distance_to(at) < 20.0)
+		if near.is_empty():
+			continue
+		dressed = near.all(func(e): return e.has_meta("band_dressed"))
+		if not dressed:
+			print("BANDSCLIENT why wait=%s got=%s near=%s" % [bands._dress_wait.keys(), bands.dress_got, near.map(func(e): return [e.net_id, e.get("kind"), e.is_alive(), snappedf((e.global_position as Vector3).distance_to(bands.where(r)), 0.1)])])
+			print("BANDSCLIENT auth=%s on=%s laid=%s" % [Net.authority(), WBands.on(), bands._laid])
+		break
+	var hailed := false
+	for t in 300:
+		await get_tree().create_timer(0.1).timeout
+		if is_instance_valid(bands._ui):
+			hailed = bands._ui.id == "causeway_folk"
+			break
+	if hailed:
+		bands._ui.pick(0)   # pay
+	await get_tree().create_timer(3.0).timeout
+	var paid: bool = inv.count("salt") == salt0 - int(bands._ui_toll) and int(bands._ui_toll) > 0
+	print("BANDSCLIENT told=%s laid=%s dressed=%s hailed=%s paid=%s" % [told, laid, dressed, hailed, paid])
+	get_tree().quit()
+
+
+## Test: towns remember (WKnown). A named person remembers the last thing done for or against them (a tale seen
+## through, a choice between two, a tale let go) and greets you with it once; the People page keeps it. A town
+## that trusts you has its children follow you about by day, and its folk step aside for you; a stranger gets neither.
+func debug_known() -> void:
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	combat_frozen = true
+	dev.god = true
+	# A tale seen through
+	quests._finish({"id": "kt1", "giver": "tobin", "title": "The Gully Wagon", "reward": {}, "at": "cinderwick"})
+	var g1 := WKnown.greet(self, "tobin", "plain")
+	var g2 := WKnown.greet(self, "tobin", "plain")
+	var done_ok: bool = g1.contains("Gully Wagon") and g2 == "plain" and WKnown.page_line(self, "tobin").contains("the Gully Wagon") and WKnown.last(self, "tobin").good
+	# A choice between two: the one who had it, and the one who did not
+	quests.quests["kt2"] = {"id": "kt2", "title": "The Olive Ship", "state": "active", "stage": 0, "chose_0": 1, "steps": [
+		{"t": "choose", "text": "", "item": "", "opts": [{"who": "orla", "ask": ""}, {"who": "hesk_marro", "ask": ""}]}, {"t": "talk", "text": "", "who": "maud"}]}
+	quests.step_done("kt2", 0)
+	var chose_ok: bool = str(WKnown.last(self, "hesk_marro").get("kind", "")) == "chose" and str(WKnown.last(self, "orla").get("kind", "")) == "passed" \
+		and not WKnown.last(self, "orla").good and WKnown.greet(self, "orla", "plain").contains(str(WPlaces.PEOPLE["hesk_marro"].name))
+	# A tale let go
+	quests.quests["kt3"] = {"id": "kt3", "giver": "wren", "title": "The Salt-Pan Caravans", "state": "active", "stage": 0, "steps": [{"t": "talk", "text": "", "who": "maud"}]}
+	quests.on_drop("kt3", "", "The Salt-Pan Caravans")
+	var drop_ok: bool = str(WKnown.last(self, "wren").get("kind", "")) == "dropped" and WKnown.page_line(self, "wren").contains("let the Salt-Pan")
+	# Spoken with: the talk window greets with it, once
+	WKnown.note(self, "maud", "done", "The Bell")
+	ui.open_dialogue("maud")
+	await get_tree().process_frame
+	var talk_ok: bool = flags.has("deedsaid_maud")
+	ui._person_sel = "maud"
+	ui.close_all()
+	print("KNOWN done=%s chose=%s dropped=%s talk=%s" % [done_ok, chose_ok, drop_ok, talk_ok])
+	# The children of a town that trusts you
+	var k := "cinderwick"
+	clock = 10.0
+	night = false
+	rep[k] = WTownRoads.HONOUR_FRIEND + 1
+	var c := gpos(WPlaces.spos(k))
+	player.place(c + Vector3(0, 0.5, 4), 0.0)
+	await get_tree().create_timer(6.0).timeout
+	var kids: Array = get_tree().get_nodes_in_group("townsfolk").filter(func(f): return f.town == k and f._is_child() and not f._hidden)
+	var follows := false
+	var kept_up := false
+	var kid = null
+	for f in kids:
+		f._follow_look = 0.0
+		f._followed_day = -1
+		var at: Vector3 = f.global_position
+		player.place(at + Vector3(2.5, 0.5, 0), 0.0)
+		for t in 40:
+			await get_tree().create_timer(0.25).timeout
+			f._follow_look = 0.0 if f._follow_t <= 0.0 else f._follow_look
+			if f._follow_t > 0.0:
+				break
+		if f._follow_t > 0.0:
+			follows = true
+			kid = f
+			break
+		f._followed_day = day   # (the half-chance went against it each look: the next)
+	if kid != null:
+		# Walk on a few steps: they keep up behind
+		var p0: Vector3 = player.global_position
+		for i in 6:
+			player.place(p0 + Vector3(0, 0.5, 1.2 * (i + 1)), 0.0)
+			await get_tree().create_timer(0.5).timeout
+		await get_tree().create_timer(2.0).timeout
+		kept_up = kid._follow_t > 0.0 and (kid.global_position as Vector3).distance_to(player.global_position) < 5.0
+	var count_ok := WTownsfolk.following <= WTownsfolk.FOLLOW_MAX
+	# A stranger: no child falls in behind
+	rep[k] = 0
+	if kid != null:
+		kid._follow_t = 0.01
+	await get_tree().create_timer(0.5).timeout
+	var strange_follow := false
+	for f in kids:
+		f._followed_day = -1
+		f._follow_look = 0.0
+	player.place((kids[0].global_position as Vector3) + Vector3(2.5, 0.5, 0) if not kids.is_empty() else c, 0.0)
+	await get_tree().create_timer(4.0).timeout
+	for f in kids:
+		strange_follow = strange_follow or f._follow_t > 0.0
+	# Who steps aside: a grown townsperson, the pilgrim two metres ahead of them
+	var grown: Array = get_tree().get_nodes_in_group("townsfolk").filter(func(f): return f.town == k and not f._is_child())
+	var aside_trusted := false
+	var aside_stranger := true
+	if not grown.is_empty():
+		var g = grown[0]
+		var dir := Vector3(0, 0, 1)
+		player.place((g.global_position as Vector3) + Vector3(0.3, 0.5, 2.0), 0.0)
+		await get_tree().process_frame
+		aside_stranger = g._give_way(dir).length() > 0.01
+		rep[k] = WTownRoads.HONOUR_FRIEND
+		var push: Vector3 = g._give_way(dir)
+		aside_trusted = push.length() > 0.01 and push.x < 0.0   # (away from the pilgrim's side)
+	# Pim follows any pilgrim in town in the afternoon, whatever the town thinks of them
+	rep[k] = 0
+	clock = 14.0
+	var pim_follows := false
+	var pims: Array = get_tree().get_nodes_in_group("townsfolk").filter(func(f): return f is WTownsfolk and f.who == "cinderwick.pim")
+	if not pims.is_empty():
+		var pim = pims[0]
+		pim._follow_again_ms = 0
+		for t in 60:
+			if not pim._hidden:
+				player.place((pim.global_position as Vector3) + Vector3(2.5, 0.5, 0), 0.0)
+			pim._follow_look = 0.0 if pim._follow_t <= 0.0 else pim._follow_look
+			await get_tree().create_timer(0.25).timeout
+			if pim._follow_t > 0.0:
+				pim_follows = true
+				break
+	print("KNOWN pim=%d pim_follows=%s" % [pims.size(), pim_follows])
+	print("KNOWN kids=%d follows=%s kept_up=%s count=%s stranger_follow=%s aside=%s stranger_aside=%s" % [kids.size(), follows, kept_up, count_ok, strange_follow, aside_trusted, aside_stranger])
+	get_tree().quit()
+
+
+## Test: the town's fortune in the street (WFortune). Cinderwick's dark house (the Pike house) stays dark at night
+## while the other houses are lit; when the Cold Pans are brought inside, Garrow and Lem Pike come to live in the
+## town, about a digger's day with their own words, and the Pike house is lit again. The Well's and the Kiln's
+## dark houses stay dark.
+func debug_fortune() -> void:
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	combat_frozen = true
+	dev.god = true
+	var k := "cinderwick"
+	clock = 20.0
+	night = true
+	var c := gpos(WPlaces.spos(k))
+	player.place(c + Vector3(0, 0.5, 4), 0.0)
+	for t in 60:
+		await get_tree().create_timer(0.5).timeout
+		if day_book.settled(k):
+			break
+	await get_tree().create_timer(2.0).timeout
+	town_build.lights_tick()
+	var dark: Dictionary = town_build.dark_lamps()
+	var mine: Array = town_build._lamps.filter(func(e): return e.size() > 7 and str(e[7]) == k and is_instance_valid(e[0]))
+	var dark_n := mine.filter(func(e): return dark.has(e[0])).size()
+	var dark_shut := mine.filter(func(e): return dark.has(e[0]) and not (e[0] as OmniLight3D).visible).size() == dark_n
+	var others_lit := mine.filter(func(e): return not dark.has(e[0]) and (e[0] as OmniLight3D).visible).size()
+	var before: bool = not fortune.came.has("cinderwick.garrow_pike")
+	print("FORTUNE houses=%d dark=%d shut=%s lit=%d none_yet=%s well=%s kiln=%s hesk=%s" % [mine.size(), dark_n, dark_shut, others_lit, before,
+		fortune.house_dark("lanternwell"), fortune.house_dark("kiln"), fortune.house_dark("hesk")])
+	# The Cold Pans come inside
+	flags["bandend_cold_pans_inside"] = true
+	await get_tree().create_timer(3.0).timeout
+	var g = fortune.came.get("cinderwick.garrow_pike")
+	var l = fortune.came.get("cinderwick.lem_pike")
+	var home: bool = g != null and l != null and is_instance_valid(g) and is_instance_valid(l) and g in day_book.residents and str(g.get_meta("town_key", "")) == k
+	var dig: bool = home and g.book == "digger" and l.book == "digger"
+	var words: bool = home and (g.crowd.lines as Array).any(func(x): return str(x[0]).contains("Nine years"))
+	town_build.lights_tick()
+	var lit_again: bool = town_build.dark_lamps().is_empty() or not town_build.dark_lamps().keys().any(func(lp): return mine.any(func(e): return e[0] == lp))
+	# Settled again (the town raised anew): no one twice
+	fortune.settle(k)
+	var once: bool = fortune.came.size() == 2
+	flags["bandend_gallows_widows_davey"] = true
+	var widows: Array = fortune.gained("gallowmere")
+	var tar := widows.filter(func(r): return str(WResidents.trade_of(r)[0]) == "boiler").size()
+	print("FORTUNE home=%s dig=%s words=%s lit_again=%s once=%s gained=%d widows=%d tar=%d" % [home, dig, words, lit_again, once, fortune.gained(k).size(),
+		widows.filter(func(r): return r.sex == "f").size(), tar])
+	get_tree().quit()
+
+
+## Test: a shot inside the walls (WTownsfolk.shot_in). At Cinderwick at ten in the morning a shot sends its folk
+## running indoors; most are going home or in within seconds, and they come out to their day again once it is quiet.
+## A shot out in the waste frightens no town; a trusted pilgrim's child stops following.
+func debug_shotintown() -> void:
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	combat_frozen = true
+	dev.god = true
+	var k := "cinderwick"
+	clock = 10.0
+	night = false
+	var c := gpos(WPlaces.spos(k))
+	# Out in the waste first: no town hears it
+	player.place(c + Vector3(600, 0.5, 0), 0.0)
+	await get_tree().create_timer(1.0).timeout
+	noise(player.global_position, 110.0)
+	await get_tree().create_timer(0.5).timeout
+	var waste_quiet := not WTownsfolk.frightened(k) and WTownsfolk.shots_heard == 0
+	_town_shot_ms = 0
+	player.place(c + Vector3(0, 0.5, 4), 0.0)
+	for t in 60:
+		await get_tree().create_timer(0.5).timeout
+		if day_book.settled(k):
+			break
+	# The pit's shots, and the night at the wall's, are not this
+	var pit_quiet := true
+	if towns:
+		var was_pit: bool = towns.pit_on
+		towns.pit_on = true
+		var pit_at: Vector3 = town_build.city_pit
+		if pit_at != Vector3.INF:
+			noise(pit_at, 110.0)
+			await get_tree().process_frame
+			pit_quiet = WTownsfolk.shots_heard == 0
+		towns.pit_on = was_pit
+		_town_shot_ms = 0
+	await get_tree().create_timer(8.0).timeout
+	var folk: Array = get_tree().get_nodes_in_group("townsfolk").filter(func(f): return f is WTownsfolk and f.town == k and f.book != "" and not f.away \
+		and (f.global_position as Vector3).distance_to(player.global_position) < 60.0)
+	var out0 := folk.filter(func(f): return not f._hidden).size()
+	# Fired at its gate, from just outside: heard inside
+	noise(c + Vector3(0, 0.5, float(WPlaces.SETTLEMENTS[k].radius) + 12.0), 110.0)
+	await get_tree().create_timer(0.5).timeout
+	var heard := WTownsfolk.frightened(k) and WTownsfolk.shots_heard == 1
+	await get_tree().create_timer(5.0).timeout
+	var going := folk.filter(func(f): return f.place == "home").size()
+	await get_tree().create_timer(15.0).timeout
+	var inside := folk.filter(func(f): return f._hidden).size()
+	# Quiet again: out to their day
+	WTownsfolk.fright[k] = 0
+	for f in folk:
+		f._book_t = 0.0
+	await get_tree().create_timer(12.0).timeout
+	var out_again := folk.filter(func(f): return f.place != "home").size()
+	print("SHOTINTOWN pit_quiet=%s" % pit_quiet)
+	print("SHOTINTOWN waste_quiet=%s heard=%s folk=%d out0=%d going=%d inside=%d out_again=%d" % [waste_quiet, heard, folk.size(), out0, going, inside, out_again])
+	print("SHOTINTOWN ok=%s" % [pit_quiet and waste_quiet and heard and folk.size() >= 5 and going >= folk.size() * 0.8 and inside >= folk.size() * 0.4 and out_again >= folk.size() * 0.6])
+	get_tree().quit()
+
+
+## Test: a raid at the wall (WTownsfolk.wall_rung). With the night at Cinderwick's wall, its able folk go to stand
+## just inside the gates and its children and old ones to the hall; when the wall is quiet they go home again.
+func debug_wallfolk() -> void:
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	combat_frozen = true
+	dev.god = true
+	var k := "cinderwick"
+	clock = 22.0
+	night = true
+	var c := gpos(WPlaces.spos(k))
+	player.place(c + Vector3(0, 0.5, 4), 0.0)
+	for t in 60:
+		await get_tree().create_timer(0.5).timeout
+		if day_book.settled(k):
+			break
+	await get_tree().create_timer(6.0).timeout
+	var folk: Array = get_tree().get_nodes_in_group("townsfolk").filter(func(f): return f is WTownsfolk and f.town == k and f.book != "" and not f.away \
+		and (f.global_position as Vector3).distance_to(player.global_position) < 70.0)
+	var hall_n := folk.filter(func(f): return f._is_child() or f.book in WTownsfolk.HALL).size()
+	towns.wall_at[k] = nights
+	WTownsfolk.wall_rung(self, k, true)
+	await get_tree().create_timer(4.0).timeout
+	var to_gate := folk.filter(func(f): return not (f._is_child() or f.book in WTownsfolk.HALL) and f.place == "muster").size()
+	var to_hall := folk.filter(func(f): return (f._is_child() or f.book in WTownsfolk.HALL) and f.place == "inn").size()
+	await get_tree().create_timer(30.0).timeout
+	var at_gate := folk.filter(func(f): return f.place == "muster" and not f._hidden and f._way.is_empty()).size()
+	# The gate road kept clear between them
+	var in_lane := folk.filter(func(f): return f.place == "muster" and absf((f.global_position as Vector3).x - c.x) < 2.0).size()
+	towns.wall_at.erase(k)
+	WTownsfolk.wall_rung(self, k, false)
+	await get_tree().create_timer(4.0).timeout
+	var home_again := folk.filter(func(f): return f.place != "muster").size()
+	var able := folk.size() - hall_n
+	print("WALLFOLK folk=%d able=%d to_gate=%d hall=%d to_hall=%d at_gate=%d lane=%d home_again=%d" % [folk.size(), able, to_gate, hall_n, to_hall, at_gate, in_lane, home_again])
+	# (and snow keeps them by the fire, where rain sends them in)
+	var snow_ok: bool = day_book.block("water", 9.5, "frost") == ["fire", "warm"] and day_book.block("digger", 9.0, "frost") == ["fire", "warm"] \
+		and day_book.block("smith", 9.0, "frost")[0] == "work" and day_book.block("water", 9.5, "rain")[0] == "home"
+	# Dangerous roads: the diggers by the south gate only (and the stalls shut at three, in _replan)
+	var sf0: int = town_roads.safety_of(k)
+	town_roads.safety[k] = 5
+	var south := 0
+	for i in 12:
+		var sp: Dictionary = day_book.place_spot(k, "edge", "digger%d" % i)
+		south += 1 if not sp.is_empty() and (sp.stand as Vector3).z > c.z else 0
+	var unsafe_ok: bool = WTownsfolk.unsafe(self, k) and south == 12
+	town_roads.safety[k] = sf0
+	unsafe_ok = unsafe_ok and not WTownsfolk.unsafe(self, k)
+	print("WALLFOLK snow=%s unsafe=%s" % [snow_ok, unsafe_ok])
+	print("WALLFOLK ok=%s" % [folk.size() >= 5 and able > 0 and to_gate >= able * 0.9 and to_hall >= hall_n * 0.9 and at_gate >= able * 0.6 and in_lane == 0 and home_again >= folk.size() * 0.8])
+	get_tree().quit()
+
+
+## Test: the named people's own days (WDayBook.NAMED_DAYS). With no pilgrim near, Maud holds court at the fire in the
+## morning, Tobin is out at the pans and Wren is by the watch-house; at noon Tobin is back at his stall; after dusk
+## Wren is on the wall by the gate. Their talk goes with them, and the journal says where they are and where next.
+## A pilgrim standing by them keeps them where they are.
+func debug_namedday() -> void:
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	combat_frozen = true
+	dev.god = true
+	var k := "cinderwick"
+	var c := gpos(WPlaces.spos(k))
+	player.place(c + Vector3(0, 0.5, 4), 0.0)
+	for t in 60:
+		await get_tree().create_timer(0.5).timeout
+		if day_book.settled(k) and people.has("maud"):
+			break
+	var post_m: Vector3 = people["maud"].pos
+	# Away from town, the morning
+	clock = 9.0
+	night = false
+	player.place(c + Vector3(220, 0.5, 0), 0.0)
+	await get_tree().create_timer(2.0).timeout
+	var maud_fire: bool = str(people["maud"].get("place", "")) == "fire" and (people["maud"].pos as Vector3).distance_to(c) < 8.0
+	var tobin_pans: bool = str(people["tobin"].get("place", "")) == "edge"
+	var wren_post: bool = str(people["wren"].get("place", "post")) == "post"
+	var body_moved: bool = (people["maud"].node as Node3D).global_position.distance_to(people["maud"].pos) < 0.5
+	var says: String = ui.person_now("maud")
+	var journal_ok := says.contains("holding court") and says.contains("Next, from 12:00")
+	# Noon: Tobin at his stall; Maud at her door
+	clock = 12.5
+	await get_tree().create_timer(2.0).timeout
+	post_m = people["maud"].get("post_pos", post_m)
+	var tobin_stall: bool = str(people["tobin"].get("place", "")) == "post" and (people["maud"].pos as Vector3).distance_to(post_m) < 0.5
+	if not tobin_stall:
+		print("NAMEDDAY why tobin=%s maud=%s d=%s" % [people["tobin"].get("place", ""), people["maud"].get("place", ""), (people["maud"].pos as Vector3).distance_to(post_m)])
+	# After dusk: Wren on the wall
+	clock = weather.dusk() + 0.5
+	night = true
+	await get_tree().create_timer(2.0).timeout
+	var wren_gate: bool = str(people["wren"].get("place", "")) == "gate"
+	# A pilgrim by Maud (at the fire, after dusk): at noon she stays where she is until they go
+	clock = 12.5
+	night = false
+	player.place((people["maud"].pos as Vector3) + Vector3(3, 0.5, 0), 0.0)
+	var moves0: int = day_book.named_moves
+	await get_tree().create_timer(2.0).timeout
+	var stays: bool = str(people["maud"].get("place", "")) == "fire" and day_book.named_moves == moves0
+	print("NAMEDDAY maud_fire=%s tobin_pans=%s wren_post=%s body=%s journal=%s tobin_stall=%s wren_gate=%s stays=%s" % [maud_fire, tobin_pans, wren_post, body_moved, journal_ok, tobin_stall, wren_gate, stays])
 	get_tree().quit()

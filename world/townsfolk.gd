@@ -166,6 +166,9 @@ func _ready() -> void:
 
 func _exit_tree() -> void:
 	_leave_cell()
+	if _follow_t > 0.0:
+		_follow_t = 0.0
+		following = maxi(0, following - 1)
 
 
 func _leave_cell() -> void:
@@ -510,6 +513,8 @@ func _live(delta: float) -> void:
 		_hawk(delta)
 	if _greet_day != int(w.get("day")) and global_position.distance_to(w.player.global_position) < 5.0 and is_friend():
 		_greet()
+	if _follow(delta):
+		return
 	if book != "" and _day(delta):
 		return
 	if fig.sit > 0.0:
@@ -543,13 +548,252 @@ func _live(delta: float) -> void:
 			_wait = _rng.randf_range(0.6, 1.6)
 			_pick()
 			return
-	var step := (to.normalized() + _push * 1.5).limit_length(1.0) * _speed * delta
+	var step := (to.normalized() + _push * 1.5 + _give_way(to.normalized())).limit_length(1.0) * _speed * delta
 	step = _keep_open(step, to.normalized() * _speed * delta)
 	global_position += step
 	global_position.y = _ground_y(global_position)
 	rotation.y = lerp_angle(rotation.y, atan2(to.x, to.z), minf(1.0, delta * 6.0))
 	fig.stride = move_toward(fig.stride, 1.0, delta * 4.0)
 	fig.walk += delta * _speed * 5.5
+
+
+## Towns remember (WKnown): where the town trusts the pilgrim, its children now and then follow them about for a while
+## by day, and its folk step aside for them in the street.
+const FOLLOW_NEAR := 9.0          ## a child this near a trusted pilgrim may fall in behind them
+const FOLLOW_SECS := Vector2(25.0, 45.0)
+const FOLLOW_BEHIND := 2.4        ## how far behind they keep
+const FOLLOW_LOSE := 16.0         ## a pilgrim who runs on further than this has lost them
+const FOLLOW_MAX := 2             ## children following at once
+const FOLLOW_LINES := ["Can I carry something?", "Where are we going? I'm coming too."]   # (bible: Voices, 13)
+const FOLLOW_BYE := ["Bye! I have to go in! Bye!"]
+const ASIDE_LINES := ["Make room. Let them by.", "After you. Always after you."]   # (stepping aside, trusted; keeper)
+var _aside_day := -1
+## Those who follow any pilgrim in town, whatever the town thinks of them, from an hour of the day (the day books:
+## Pim "follows the pilgrim if one is in town" in the afternoon): [from hour, the line of their own they say]
+const FOLLOWS_ANYONE := {"cinderwick.pim": [13.0, "Where are we going? I’m coming."]}
+var _follow_again_ms := 0
+const GIVE_WAY_R := 3.2           ## a trusted pilgrim coming at them this near, from ahead: they step aside
+static var following := 0         ## children following a pilgrim now (this machine's)
+static var followed := 0          ## (for the checks) times a child fell in behind
+var _follow_t := 0.0              ## seconds left following (0: not)
+var _follow_look := 0.0
+var _followed_day := -1
+var _follow_side := 0.0           ## which side of behind they keep
+
+
+func _is_child() -> bool:
+	return size < 0.9 or book == "child"
+
+
+## A child of a town that trusts the pilgrim, out by day and near them, falls in behind them a while, once a day.
+## True while following (their day waits).
+func _follow(delta: float) -> bool:
+	if _follow_t > 0.0:
+		return _follow_on(delta)
+	if not _is_child() or _hidden or at_work or w.player == null or following >= FOLLOW_MAX:
+		return false
+	_follow_look -= delta
+	if _follow_look > 0.0:
+		return false
+	_follow_look = _rng.randf_range(1.5, 2.5)
+	var anyone: bool = FOLLOWS_ANYONE.has(who) and float(w.get("clock")) >= float(FOLLOWS_ANYONE[who][0])
+	if frightened(town) or not _out_by_day():
+		return false
+	if anyone:
+		if Time.get_ticks_msec() < _follow_again_ms:
+			return false
+	elif _followed_day == int(w.get("day")) or not WKnown.trusted_in(w, town):
+		return false
+	var p: Vector3 = w.player.global_position
+	if global_position.distance_to(p) > FOLLOW_NEAR or w.settlement_at(p) != town or _rng.randf() > 0.5:
+		return false
+	_followed_day = int(w.get("day"))
+	_follow_t = _rng.randf_range(FOLLOW_SECS.x, FOLLOW_SECS.y)
+	_follow_side = -1.0 if _rng.randf() < 0.5 else 1.0
+	following += 1
+	followed += 1
+	_way = []
+	_probe_way = []
+	_goal = {}
+	_say(str(FOLLOWS_ANYONE[who][1]) if anyone else FOLLOW_LINES[_rng.randi() % FOLLOW_LINES.size()])
+	return true
+
+
+func _out_by_day() -> bool:
+	var c := float(w.get("clock") if w.get("clock") != null else 12.0)
+	return c >= 7.0 and c < 18.0 and not bool(w.get("night"))
+
+
+func _follow_on(delta: float) -> bool:
+	var p: Vector3 = w.player.global_position if w.player != null else global_position
+	_follow_t -= delta
+	var d := Vector2(p.x - global_position.x, p.z - global_position.z)
+	if _follow_t <= 0.0 or d.length() > FOLLOW_LOSE or w.settlement_at(p) != town or not _out_by_day() or frightened(town) or not (WKnown.trusted_in(w, town) or FOLLOWS_ANYONE.has(who)):
+		_stop_following(d.length() <= FOLLOW_LOSE)
+		return false
+	if fig.sit > 0.0:
+		_sit_to(0.0, delta)
+		return true
+	fig.act = ""
+	# Behind them, a little to one side, from wherever the child is now
+	var back := Vector3(global_position.x - p.x, 0, global_position.z - p.z).normalized()
+	if back.length() < 0.1:
+		back = Vector3(0, 0, 1)
+	var side := back.cross(Vector3.UP) * _follow_side * 0.8
+	var tgt := p + back * FOLLOW_BEHIND + side
+	var to := tgt - global_position
+	to.y = 0.0
+	if to.length() < 0.4:
+		fig.stride = move_toward(fig.stride, 0.0, delta * 4.0)
+		rotation.y = lerp_angle(rotation.y, atan2(d.x, d.y), minf(1.0, delta * 5.0))
+		return true
+	var spd := clampf(to.length() * 1.2, _speed, 4.2)   # (they run to keep up)
+	var step := to.normalized() * minf(spd * delta, to.length())
+	step = _keep_open(step, step)
+	global_position += step
+	global_position.y = _ground_y(global_position)
+	rotation.y = lerp_angle(rotation.y, atan2(step.x, step.z), minf(1.0, delta * 6.0))
+	fig.stride = move_toward(fig.stride, 1.0, delta * 4.0)
+	fig.walk += delta * spd * 5.5
+	return true
+
+
+func _stop_following(near: bool) -> void:
+	_follow_t = 0.0
+	_follow_again_ms = Time.get_ticks_msec() + 120000   # (one who follows anyone picks them up again after a while)
+	following = maxi(0, following - 1)
+	_book_t = 0.0   # (their day, from where they are now)
+	if near and _rng.randf() < 0.6:
+		speak(FOLLOW_BYE[_rng.randi() % FOLLOW_BYE.size()])
+
+
+## A step aside for a trusted pilgrim coming at them in the street: a push to the side away from them, or zero.
+func _give_way(dir: Vector3) -> Vector3:
+	if w.player == null or _is_child() or not WKnown.trusted_in(w, town):
+		return Vector3.ZERO
+	var off: Vector3 = w.player.global_position - global_position
+	off.y = 0.0
+	var d := off.length()
+	if d > GIVE_WAY_R or d < 0.05 or dir.dot(off / d) < 0.4:
+		return Vector3.ZERO
+	var side := dir.cross(Vector3.UP)
+	if side.dot(off) > 0.0:
+		side = -side   # (to the side they are not on)
+	if _aside_day != int(w.get("day")) and _rng.randf() < 0.02:
+		_aside_day = int(w.get("day"))
+		speak(ASIDE_LINES[1 if (keeps() != "" or book in ["stallkeeper", "smith", "innkeeper"]) else 0])
+	return side * (1.0 - d / GIVE_WAY_R) * 1.4
+
+
+## A shot inside the walls (bible: Day books, "What changes their day"; Voices, 13, "Reactions in town"), or at its
+## gates (a pilgrim's gun is carried low within: WWasteland.noise): the town's folk run indoors and keep in a while; one or two near cry out as they go, the watch to the one who fired. After,
+## one near the pilgrim who fired says so, by how the town stands with them.
+const FRIGHT_SECS := 45.0
+const SHOT_NEAR := 70.0          ## the folk this near the shot run in
+const RUN := 2.3                 ## how much faster they go, running in
+const SHOT_CRIES := ["Inside! Get inside!", "Who's shooting? Who's shooting?", "Not in the town! Never in the town!",
+	"The children. Where are the children?"]
+const SHOT_WATCH := ["Drop it. Now.", "That came from here. Stay where you are."]
+const SHOT_CHILD := ["Mum! Mum!"]
+const SHOT_AFTER := {"stranger": "You fire in here again, you're out.", "trusted": "What was that? Was it one of them?"}
+static var fright := {}          ## town -> the msec until which its folk keep indoors
+static var shots_heard := 0      ## (for the checks)
+
+
+static func frightened(k: String) -> bool:
+	return k != "" and fright.has(k) and Time.get_ticks_msec() < int(fright[k])
+
+
+## (Every machine, WWasteland._w_town_shot) A shot was fired in town k at `at`; mine: by this machine's pilgrim.
+static func shot_in(w, k: String, at: Vector3, mine: bool) -> void:
+	var was := frightened(k)
+	fright[k] = Time.get_ticks_msec() + int(FRIGHT_SECS * 1000.0)
+	shots_heard += 1
+	if was:
+		return
+	var cried := 0
+	for f in w.get_tree().get_nodes_in_group("townsfolk"):
+		if not f is WTownsfolk or f.town != k or f.away:
+			continue
+		var dd: float = (f.global_position as Vector3).distance_to(at)
+		if dd > SHOT_NEAR:
+			continue
+		f._book_t = 0.0
+		if f._follow_t > 0.0:
+			f._follow_t = 0.01
+		if cried < 2 and not f._hidden and dd < 30.0 and f._rng.randf() < 0.6:
+			var pool: Array = SHOT_CHILD if f._is_child() else (SHOT_WATCH if f.book in ["watch", "nightwatch"] and mine else SHOT_CRIES)
+			var line: String = pool[f._rng.randi() % pool.size()]
+			f.speak(line)
+			if cried == 0 and w.get("hud") != null:
+				w.hud.notify(line)
+			cried += 1
+	if mine and w.is_inside_tree():
+		w.get_tree().create_timer(FRIGHT_SECS + 2.0, false).timeout.connect(_after_shot.bind(w, k))
+
+
+## The shot's after: the one nearest the pilgrim who fired, out again, says a word, by the town's standing with them.
+static func _after_shot(w, k: String) -> void:
+	if frightened(k) or w.player == null or not is_instance_valid(w.player):
+		return
+	var best: WTownsfolk = null
+	var bd := 15.0
+	for f in w.get_tree().get_nodes_in_group("townsfolk"):
+		if f is WTownsfolk and f.town == k and not f._hidden and not f._is_child():
+			var dd: float = (f.global_position as Vector3).distance_to(w.player.global_position)
+			if dd < bd:
+				bd = dd
+				best = f
+	if best == null:
+		return
+	var line: String = SHOT_AFTER.trusted if WKnown.trusted_in(w, k) else (SHOT_AFTER.stranger if int(w.rep.get(k, 0)) <= 0 else "")
+	if line != "":
+		best._say(line)
+
+
+## A raid at the wall (bible: Day books, "What changes their day"; Voices, 13): while the night is at a town's wall
+## (WTowns.wall_at), its able folk stand just inside the gates, watching out, and its old ones and children go to
+## the hall (the inn). One or two cry out as the bell starts; when the wall is quiet one says so.
+const HALL := ["child", "elder", "cook", "mourner", "innkeeper"]
+const WALL_CRIES := ["To the gate! Bring what you've got!", "Old ones and children to the hall!", "They're at the wall. They're at the wall!",
+	"Lamps! Get the lamps up on the wall!"]
+const WALL_SMITH := "Here, take this one. It's loaded."
+const WALL_ELDER := "Hold the gate. Hold it!"
+const WALL_HELD := "That's all of them. I think that's all."
+
+
+## Where a town's roads are Dangerous (WTownRoads.safety_word), its day closes in (bible: Cinderwick's day book, "The
+## town is Unsafe"): the stalls shut at three, and the diggers work only by the south gate (WDayBook.place_spot).
+const UNSAFE_SHUT := 15.0
+
+static func unsafe(w, k: String) -> bool:
+	return k != "" and w.get("town_roads") != null and WPlaces.SETTLEMENTS.has(k) and WTownRoads.safety_word(w.town_roads.safety_of(k)) == "Dangerous"
+
+
+static func at_wall(w, k: String) -> bool:
+	return k != "" and bool(w.get("night")) and w.get("towns") != null and int(w.towns.wall_at.get(k, -1)) == int(w.nights)
+
+
+## (Every machine) The bell at town k's wall has started (on) or stopped: its folk look at their day again at once.
+static func wall_rung(w, k: String, on: bool) -> void:
+	if Net.dedicated or w.player == null:
+		return
+	var cried := 0
+	for f in w.get_tree().get_nodes_in_group("townsfolk"):
+		if not f is WTownsfolk or f.town != k or f.away:
+			continue
+		f._book_t = 0.0
+		if f._follow_t > 0.0:
+			f._follow_t = 0.01
+		if cried >= (2 if on else 1) or (f.global_position as Vector3).distance_to(w.player.global_position) > 30.0 or f._is_child():
+			continue
+		var line: String = WALL_HELD
+		if on:
+			line = WALL_SMITH if f.book == "smith" else (WALL_ELDER if f.book == "elder" else WALL_CRIES[f._rng.randi() % WALL_CRIES.size()])
+		f.speak(line)
+		if cried == 0:
+			w.hud.notify(line)
+		cried += 1
 
 
 ## Where the feet come down: on a built floor (its slab can stand a metre proud of the land on a slope), or
@@ -700,6 +944,17 @@ func _replan() -> void:
 	var b: Array = w.day_book.block(book, float(w.clock), kind) if hours.x < 0.0 else WCityCrowd.block_of(w, book, float(w.clock), kind, hours)
 	var nplace: String = b[0]
 	_act = b[1]
+	if at_wall(w, town):
+		# The night at the wall: the able to the gate, the old and the children to the hall (the inn)
+		var hall := _is_child() or book in HALL
+		nplace = "inn" if hall else "muster"
+		_act = "" if hall else "watch"
+	elif frightened(town):
+		nplace = "home"   # a shot inside the walls: everyone indoors (WTownsfolk.shot_in)
+		_act = ""
+	elif nplace == "work" and book == "stallkeeper" and float(w.clock) >= UNSAFE_SHUT and unsafe(w, town):
+		nplace = "inn"   # (the stalls shut at three where the roads are Dangerous: the day books' Fortune)
+		_act = "drink"
 	if nplace == place and (not _way.is_empty() or not _goal.is_empty() or nplace == "about" or _hidden):
 		return
 	place = nplace
@@ -858,7 +1113,7 @@ static func _spot_of(w, k: String, who: String, p: String, from: Vector3, post: 
 			if d.is_empty():
 				return fire_spot(w, who, town_c)
 			return {"stand": d[1], "face": 0.0, "way": [d[0]], "home": true}
-	return db.place_spot(k, p, who)   # the places the written residents' days add (gate, edge, craft)
+	return db.place_spot(k, p, who)   # the places the written residents' days add (gate, edge, craft; muster)
 
 
 ## Where they stand about the town's fire: their own place in the ring round it, facing in.
@@ -938,17 +1193,18 @@ func _walk_way(delta: float) -> void:
 		return
 	if not bool(_probe_way[0]):
 		_push = Vector3.ZERO   # (through a doorway, and within: straight on)
-	var push := _push
+	var push := _push + _give_way(dir)
 	if push.dot(dir) < 0.0:
 		push -= dir * push.dot(dir)   # a step aside from someone, never one back the way they came
-	var step := (dir + push * 1.2).limit_length(1.0) * minf(_speed * delta, to.length())   # (never past the point, at a slow frame)
+	var spd := _speed * (RUN if frightened(town) or place == "muster" else 1.0)   # (running in, or to the gate)
+	var step := (dir + push * 1.2).limit_length(1.0) * minf(spd * delta, to.length())   # (never past the point, at a slow frame)
 	if bool(_probe_way[0]) or _leg_routed:
 		step = _keep_open(step, dir * minf(_speed * delta, to.length()))
 	global_position += step
 	global_position.y = _ground_y(global_position)
 	rotation.y = lerp_angle(rotation.y, atan2(step.x, step.z), minf(1.0, delta * 6.0))
 	fig.stride = move_toward(fig.stride, 1.0, delta * 4.0)
-	fig.walk += delta * _speed * 5.5
+	fig.walk += delta * spd * 5.5
 
 
 ## The leg to tgt walked round what stands in the town (WWalkGrid): its turns put before it on the way, each an
