@@ -8135,6 +8135,129 @@ func debug_basepack() -> void:
 	get_tree().quit()
 
 
+## The Cat Wheel: it opens at the second fire and stands as a model; a hungry cat only sits in it; fed, it runs,
+## the drum turns, its breath is spent and grows deeper for good (capped); it rests when winded and runs again; whistled,
+## it steps out; its training is saved, and a cat saved in its wheel is back in it after loading.
+func debug_catwheel() -> void:
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	clock = 12.0
+	var rung := WBuildTiers.rung_of("cat_wheel")
+	var c: Vector3 = player.global_position + Vector3(14, 0, 0)
+	builder._rq_build(1, "campfire", gpos(Vector2(c.x, c.z)), 0.0)
+	builder._rq_build(1, "cat_wheel", gpos(Vector2(c.x + 5.0, c.z)), 0.4)
+	await get_tree().create_timer(0.5).timeout
+	var pid := -1
+	for id in pieces:
+		if pieces[id].kind == "cat_wheel":
+			pid = id
+	var modelled: bool = pid >= 0 and is_instance_valid(pieces[pid].node) and pieces[pid].node.has_meta("wheel") \
+			and pieces[pid].node.find_children("*", "MeshInstance3D", true, false).size() > 40
+	if cat == null:
+		cat = WCat.new().setup(self, WCat.FACES[0], false)
+		cat.cat_name = "Ember"
+		add_child(cat)
+	await get_tree().create_timer(0.3).timeout
+	# Hungry: it sits
+	cat.fed_to = 0.0
+	cat_to_wheel(pid)
+	await get_tree().create_timer(1.5).timeout
+	var sits: bool = cat.wheel_pid == pid and not cat.wheel_run and cat.fit == 0.0
+	# Fed: it runs, the drum turns, breath is spent and the cat gains
+	cat.feed()
+	var drum: Node3D = pieces[pid].node.get_meta("wheel")
+	await get_tree().create_timer(3.0).timeout
+	var runs: bool = cat.wheel_run and cat.breath < WCat.BREATH_MAX and cat._gait == "Cat_Gallop_Run"
+	var r0 := drum.rotation.x
+	await get_tree().create_timer(0.2).timeout
+	var turns: bool = absf(angle_difference(r0, drum.rotation.x)) > 0.3
+	var gained: bool = cat.fit > 0.0
+	var top0: float = cat.breath_top()
+	# Winded, it rests; full again, it runs again
+	cat.breath = 0.5
+	await get_tree().create_timer(1.0).timeout
+	var rests: bool = not cat.wheel_run
+	cat.breath = cat.breath_top()
+	await get_tree().create_timer(1.0).timeout
+	var again: bool = cat.wheel_run
+	# Capped at half again its breath
+	cat.fit = WCat.FIT_MAX - 0.01
+	await get_tree().create_timer(1.0).timeout
+	var capped: bool = cat.fit == WCat.FIT_MAX and cat.breath_top() == WCat.BREATH_MAX * 1.5
+	# Left out of the wheel: kept two days, then fading back to its own breath
+	cat.out_of_wheel()
+	cat.ran_at = world_hours() - WCat.FIT_KEEP_H + 1.0
+	cat._fade()
+	var kept_a_while: bool = cat.fit == WCat.FIT_MAX and cat.fit_keeps() > 0.5
+	cat.ran_at = world_hours() - WCat.FIT_KEEP_H - 4.0
+	cat._fade()
+	var fading: bool = absf(cat.fit - (WCat.FIT_MAX - 4.0 * WCat.FIT_FADE_H)) < 0.1 and cat.breath <= cat.breath_top()
+	cat.ran_at = world_hours() - WCat.FIT_KEEP_H - 100.0
+	cat._fade()
+	var faded: bool = cat.fit == 0.0 and cat.breath_top() == WCat.BREATH_MAX
+	cat.fit = WCat.FIT_MAX
+	cat.fit_ran = WCat.FIT_MAX
+	cat.ran_at = world_hours()
+	cat_to_wheel(pid)
+	await get_tree().create_timer(1.0).timeout
+	# Ridden, the gauge reads its whole breath
+	var hud_k: float = cat.breath / cat.breath_top()
+	# Saved and loaded: trained, and back in its wheel
+	var d: Dictionary = cat.to_data()
+	var c2 := _cat_from(d, 0.0)
+	await get_tree().create_timer(1.5).timeout
+	var kept: bool = c2.fit == WCat.FIT_MAX and c2.fit_ran == WCat.FIT_MAX and absf(c2.ran_at - cat.ran_at) < 1.0 and c2.wheel_pid == pid and c2.breath_top() == WCat.BREATH_MAX * 1.5 and c2.wheel_run   # (it starts running again)
+	c2.queue_free()
+	var old := _cat_from({"face": "_speeb", "name": "Old"}, 3.0)
+	var old_ok: bool = old.fit == 0.0 and old.wheel_pid == -1 and old.breath_top() == WCat.BREATH_MAX
+	old.queue_free()
+	# Whistled, it steps out and comes
+	cat.call_to(player)
+	await get_tree().create_timer(0.5).timeout
+	var out: bool = cat.wheel_pid == -1 and not cat.wheel_run
+	# The wheel taken away: a cat in it steps out
+	cat_to_wheel(pid)
+	await get_tree().create_timer(0.2).timeout
+	pieces.erase(pid)
+	await get_tree().create_timer(1.0).timeout
+	var gone_out: bool = cat.wheel_pid == -1
+	print("CATWHEEL rung=%d modelled=%s sits=%s runs=%s turns=%s gained=%s top0=%.2f rests=%s again=%s capped=%s kept_a_while=%s fading=%s faded=%s hud=%.2f kept=%s old=%s out=%s gone_out=%s" % [
+		rung, modelled, sits, runs, turns, gained, top0, rests, again, capped, kept_a_while, fading, faded, hud_k, kept, old_ok, out, gone_out])
+	get_tree().quit()
+
+
+## Testing aid: your cat running in a Cat Wheel, seen from the side, saved to SHOT_OUT (ANGLE turns the view).
+func debug_catwheelshot() -> void:
+	RenderingServer.render_loop_enabled = false   # (no frames drawn until the picture: much quicker without a GPU)
+	while not ready_world:
+		await get_tree().create_timer(0.5).timeout
+	clock = 11.0
+	var c: Vector3 = player.global_position + Vector3(14, 0, 0)
+	builder._rq_build(1, "cat_wheel", gpos(Vector2(c.x, c.z)), 0.0)
+	await get_tree().create_timer(0.5).timeout
+	var pid := -1
+	for id in pieces:
+		if pieces[id].kind == "cat_wheel":
+			pid = id
+	if cat == null:
+		cat = WCat.new().setup(self, WCat.FACES[3], false)
+		cat.cat_name = "Ember"
+		add_child(cat)
+	cat.feed()
+	cat_to_wheel(pid)
+	var a := float(OS.get_environment("ANGLE")) if OS.get_environment("ANGLE") != "" else 1.2
+	var off := Vector3(6.5, 0, 0).rotated(Vector3.UP, a)
+	var at: Vector3 = pieces[pid].pos + off
+	player.place(gpos(Vector2(at.x, at.z)) + Vector3(0, 0.3, 0), atan2(off.x, off.z))
+	player.pitch = -0.12
+	await get_tree().create_timer(3.0).timeout
+	RenderingServer.render_loop_enabled = true
+	for i in 5:
+		await RenderingServer.frame_post_draw
+	get_viewport().get_texture().get_image().save_png(OS.get_environment("SHOT_OUT"))
+	get_tree().quit()
+
+
 ## Testing aid: the camp pieces stand as real models, and the new ones do their work (tent rests, barrel
 ## keeps, anvil works).
 func debug_campkit() -> void:

@@ -9785,6 +9785,34 @@ func cat_to_basket(pid: int) -> void:
 	autosave_soon(2.0)
 
 
+## The cat wheel: your cat steps into the drum and runs in it while it is fed, and its breath grows deeper
+## (WCat._wheel). It stays in until you whistle for it or ride it.
+func cat_to_wheel(pid: int) -> void:
+	if cat == null or not is_instance_valid(cat) or not pieces.has(pid):
+		hud.notify("You have no cat to set running in it yet.")
+		return
+	if cat.ridden:
+		hud.notify("Get down first.")
+		return
+	if cat.young():
+		hud.notify("%s is too small for the wheel yet." % cat.cat_name)
+		return
+	var pc: Dictionary = pieces[pid]
+	cat.global_position = pc.pos + Vector3(0, WBuilder.WHEEL_AXLE - WBuilder.WHEEL_R + 0.04, 0)
+	cat.rotation.y = float(pc.yaw)
+	cat._call = false
+	cat.wheel_pid = pid
+	cat.wheel_run = false
+	cat._wheel_ok_t = 0.0
+	if cat.fit >= WCat.FIT_MAX:
+		hud.notify("%s runs, but its breath is as deep as running will make it." % cat.cat_name)
+	elif cat.fed_left() <= 0.0:
+		hud.notify("%s sits in the wheel and looks at you. It is hungry: feed it meat and it will run." % cat.cat_name)
+	else:
+		hud.notify("%s steps into the wheel. It will run until it is winded, rest, and run again." % cat.cat_name)
+	autosave_soon(2.0)
+
+
 func _w_settler_paid(id: int, pay: String, n: int, next: Array) -> void:
 	for s in settlers.list:
 		if int(s.id) == id:
@@ -11150,6 +11178,11 @@ func _cat_from(s: Dictionary, off: float) -> WCat:
 	c.fed_to = float(s.get("fed_to", 0.0))   # (older saves: unfed, no dawns at home, grown)
 	c.home = clampi(int(s.get("home", 0)), 0, WCat.KIT_DAWNS)
 	c.born = float(s.get("born", WCat.NOT_KIT))
+	c.fit = clampf(float(s.get("fit", 0.0)), 0.0, WCat.FIT_MAX)   # (older saves: untrained)
+	c.fit_ran = clampf(float(s.get("fit_ran", c.fit)), c.fit, WCat.FIT_MAX)
+	c.ran_at = float(s.get("ran_at", world_hours()))
+	c.breath = c.breath_top()
+	c.wheel_pid = WCat.LOOK_WHEEL if bool(s.get("wheel", false)) else -1   # (back in its wheel, once the camp stands)
 	add_child(c)
 	var pos = s.get("pos", [])
 	var at := Vector2(player.global_position.x + off, player.global_position.z) if not (pos is Array and pos.size() == 2) else Vector2(float(pos[0]), float(pos[1]))
@@ -11291,6 +11324,7 @@ func ride() -> void:
 	player.global_position = cat.global_position + Vector3(0, 0.3, 0)
 	player.yaw = cat.rotation.y - PI
 	player.mount = cat
+	cat.out_of_wheel()
 	cat.ridden = true
 	cat._refresh()
 	sfx("carve", -12, null, 0.8)
