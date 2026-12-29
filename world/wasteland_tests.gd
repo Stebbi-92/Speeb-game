@@ -28481,6 +28481,23 @@ func debug_known() -> void:
 		rep[k] = WTownRoads.HONOUR_FRIEND
 		var push: Vector3 = g._give_way(dir)
 		aside_trusted = push.length() > 0.01 and push.x < 0.0   # (away from the pilgrim's side)
+	# Pim follows any pilgrim in town in the afternoon, whatever the town thinks of them
+	rep[k] = 0
+	clock = 14.0
+	var pim_follows := false
+	var pims: Array = get_tree().get_nodes_in_group("townsfolk").filter(func(f): return f is WTownsfolk and f.who == "cinderwick.pim")
+	if not pims.is_empty():
+		var pim = pims[0]
+		pim._follow_again_ms = 0
+		for t in 60:
+			if not pim._hidden:
+				player.place((pim.global_position as Vector3) + Vector3(2.5, 0.5, 0), 0.0)
+			pim._follow_look = 0.0 if pim._follow_t <= 0.0 else pim._follow_look
+			await get_tree().create_timer(0.25).timeout
+			if pim._follow_t > 0.0:
+				pim_follows = true
+				break
+	print("KNOWN pim=%d pim_follows=%s" % [pims.size(), pim_follows])
 	print("KNOWN kids=%d follows=%s kept_up=%s count=%s stranger_follow=%s aside=%s stranger_aside=%s" % [kids.size(), follows, kept_up, count_ok, strange_follow, aside_trusted, aside_stranger])
 	get_tree().quit()
 
@@ -28526,7 +28543,11 @@ func debug_fortune() -> void:
 	# Settled again (the town raised anew): no one twice
 	fortune.settle(k)
 	var once: bool = fortune.came.size() == 2
-	print("FORTUNE home=%s dig=%s words=%s lit_again=%s once=%s gained=%d" % [home, dig, words, lit_again, once, fortune.gained(k).size()])
+	flags["bandend_gallows_widows_davey"] = true
+	var widows: Array = fortune.gained("gallowmere")
+	var tar := widows.filter(func(r): return str(WResidents.trade_of(r)[0]) == "boiler").size()
+	print("FORTUNE home=%s dig=%s words=%s lit_again=%s once=%s gained=%d widows=%d tar=%d" % [home, dig, words, lit_again, once, fortune.gained(k).size(),
+		widows.filter(func(r): return r.sex == "f").size(), tar])
 	get_tree().quit()
 
 

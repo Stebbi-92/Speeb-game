@@ -27,8 +27,8 @@ check() {   # name, call, then patterns that must all be in the output
 	if [ $ok = 1 ]; then echo "pass  $name  ${dt}s"; pass=$((pass+1)); else echo "FAIL  $name  ${dt}s   (log: $D/$name.log)"; fail=$((fail+1)); fi
 }
 check talkmenu   debug_talkmenu "TALKMENU people=[0-9]+ worst=[1-9] \\(.*\\) over=0" "TALKMENU fake pinned_first=true folded=true inside=5 flat=true group=true back=true"
-check known       debug_known "KNOWN done=true chose=true dropped=true talk=true" "KNOWN kids=[1-9][0-9]* follows=true kept_up=true count=true stranger_follow=false aside=true stranger_aside=false"
-check fortune     debug_fortune "FORTUNE houses=[1-9][0-9]* dark=1 shut=true lit=[1-9][0-9]* none_yet=true well=true kiln=true hesk=false" "FORTUNE home=true dig=true words=true lit_again=true once=true gained=2"
+check known       debug_known "KNOWN done=true chose=true dropped=true talk=true" "KNOWN pim=1 pim_follows=true" "KNOWN kids=[1-9][0-9]* follows=true kept_up=true count=true stranger_follow=false aside=true stranger_aside=false"
+check fortune     debug_fortune "FORTUNE houses=[1-9][0-9]* dark=1 shut=true lit=[1-9][0-9]* none_yet=true well=true kiln=true hesk=false" "FORTUNE home=true dig=true words=true lit_again=true once=true gained=2 widows=7 tar=2"
 check shotintown  debug_shotintown "SHOTINTOWN ok=true"
 check wallfolk    debug_wallfolk "WALLFOLK ok=true"
 check spoken    debug_spoken   "SPOKEN vid=cinderwick.maud head=true spoken=true flat=false facing=[4-6]\\.[0-9] dull=[0-9]+ murmur3d=true off=true pieces=\\[\"One.\", \"Two lines.\"\\]"

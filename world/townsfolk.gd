@@ -568,6 +568,10 @@ const FOLLOW_LINES := ["Can I carry something?", "Where are we going? I'm coming
 const FOLLOW_BYE := ["Bye! I have to go in! Bye!"]
 const ASIDE_LINES := ["Make room. Let them by.", "After you. Always after you."]   # (stepping aside, trusted; keeper)
 var _aside_day := -1
+## Those who follow any pilgrim in town, whatever the town thinks of them, from an hour of the day (the day books:
+## Pim "follows the pilgrim if one is in town" in the afternoon): [from hour, the line of their own they say]
+const FOLLOWS_ANYONE := {"cinderwick.pim": [13.0, "Where are we going? I’m coming."]}
+var _follow_again_ms := 0
 const GIVE_WAY_R := 3.2           ## a trusted pilgrim coming at them this near, from ahead: they step aside
 static var following := 0         ## children following a pilgrim now (this machine's)
 static var followed := 0          ## (for the checks) times a child fell in behind
@@ -592,7 +596,13 @@ func _follow(delta: float) -> bool:
 	if _follow_look > 0.0:
 		return false
 	_follow_look = _rng.randf_range(1.5, 2.5)
-	if _followed_day == int(w.get("day")) or not _out_by_day() or not WKnown.trusted_in(w, town) or frightened(town):
+	var anyone: bool = FOLLOWS_ANYONE.has(who) and float(w.get("clock")) >= float(FOLLOWS_ANYONE[who][0])
+	if frightened(town) or not _out_by_day():
+		return false
+	if anyone:
+		if Time.get_ticks_msec() < _follow_again_ms:
+			return false
+	elif _followed_day == int(w.get("day")) or not WKnown.trusted_in(w, town):
 		return false
 	var p: Vector3 = w.player.global_position
 	if global_position.distance_to(p) > FOLLOW_NEAR or w.settlement_at(p) != town or _rng.randf() > 0.5:
@@ -605,7 +615,7 @@ func _follow(delta: float) -> bool:
 	_way = []
 	_probe_way = []
 	_goal = {}
-	_say(FOLLOW_LINES[_rng.randi() % FOLLOW_LINES.size()])
+	_say(str(FOLLOWS_ANYONE[who][1]) if anyone else FOLLOW_LINES[_rng.randi() % FOLLOW_LINES.size()])
 	return true
 
 
@@ -618,7 +628,7 @@ func _follow_on(delta: float) -> bool:
 	var p: Vector3 = w.player.global_position if w.player != null else global_position
 	_follow_t -= delta
 	var d := Vector2(p.x - global_position.x, p.z - global_position.z)
-	if _follow_t <= 0.0 or d.length() > FOLLOW_LOSE or w.settlement_at(p) != town or not _out_by_day() or frightened(town) or not WKnown.trusted_in(w, town):
+	if _follow_t <= 0.0 or d.length() > FOLLOW_LOSE or w.settlement_at(p) != town or not _out_by_day() or frightened(town) or not (WKnown.trusted_in(w, town) or FOLLOWS_ANYONE.has(who)):
 		_stop_following(d.length() <= FOLLOW_LOSE)
 		return false
 	if fig.sit > 0.0:
@@ -650,6 +660,7 @@ func _follow_on(delta: float) -> bool:
 
 func _stop_following(near: bool) -> void:
 	_follow_t = 0.0
+	_follow_again_ms = Time.get_ticks_msec() + 120000   # (one who follows anyone picks them up again after a while)
 	following = maxi(0, following - 1)
 	_book_t = 0.0   # (their day, from where they are now)
 	if near and _rng.randf() < 0.6:

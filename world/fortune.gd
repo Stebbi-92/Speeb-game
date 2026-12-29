@@ -23,13 +23,24 @@ const HOMECOMINGS := {
 		{"id": "cinderwick.lem_pike", "name": "Lem Pike", "trade": "digger", "sex": "m", "age": 16, "lines": [
 			["I sleep under a roof. A real one.", ""], ["Aunt Jessa sings over the pans. I'd forgotten.", ""],
 			["You brought us in. I won't forget it.", "trusted"]]}]],
+	# (Gallowmere's day book: "Seven women take the empty end of the lane... Two of them work the tar pits." Davey with his mother.)
 	"bandend_gallows_widows_davey": ["gallowmere", [
 		{"id": "gallowmere.brenna_stook", "name": "Brenna Stook", "trade": "carter", "sex": "f", "age": 48, "lines": [
 			["Davey eats at my table again. I watch him do it.", ""], ["This town needed hands. We have hands.", ""]]},
 		{"id": "gallowmere.davey_stook", "name": "Davey Stook", "trade": "digger", "sex": "m", "age": 19, "lines": [
 			["Mum says I'm not to go near the barracks. I don't.", ""], ["I dig now. Nobody shouts.", ""]]},
+		{"id": "gallowmere.gert", "name": "Gert", "trade": "carter", "sex": "f", "age": 52, "lines": [
+			["My man drove this road. Now I do.", ""], ["The mule knows the way better than I do.", ""]]},
+		{"id": "gallowmere.sal", "name": "Sal", "trade": "day watch", "sex": "f", "age": 34, "lines": [
+			["Quickest shot on the gallows road. Now I watch a gate.", ""], ["Quiet out there today. I don't trust it.", ""]]},
+		{"id": "gallowmere.old_wyn", "name": "Old Wyn", "trade": "the old widow", "sex": "f", "age": 71, "lines": [
+			["Six of us came in with me. Six of us stayed.", ""], ["A roof. At my age. Imagine.", ""]]},
+		{"id": "gallowmere.hollis_elder", "name": "Hollis the elder", "trade": "tar-boiler", "sex": "f", "age": 41, "lines": [
+			["Tar's hot work. Better than the road.", ""], ["My sister talks for both of us.", ""]]},
+		{"id": "gallowmere.hollis_younger", "name": "Hollis the younger", "trade": "tar-boiler", "sex": "f", "age": 38, "lines": [
+			["We stir the pits together. We always did everything together.", ""], ["The pits smell like the road did. I don't mind.", ""]]},
 		{"id": "gallowmere.fae", "name": "Fae", "trade": "water-drawer", "sex": "f", "age": 30, "lines": [
-			["I sing at the well. They let me.", ""], ["Six of us came in. Six of us stayed.", ""]]}]],
+			["I sing at the well. They let me.", ""], ["The inn's louder since we came. That's us.", ""]]}]],
 	"bandend_unhearthed_named": ["hearthholm", [
 		{"id": "hearthholm.bjarni", "name": "Bjarni", "trade": "fisher", "sex": "m", "age": 50, "lines": [
 			["Bjarni's hearth, named at the Thing. I say it every morning.", ""], ["A hearth is a name you can warm your hands at.", ""]]},
