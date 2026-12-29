@@ -650,6 +650,8 @@ func _town_house(k: String, c: Vector3, b: Dictionary) -> void:
 	lamp.position = Vector3(0, 2.4, 0)
 	n.add_child(lamp)
 	_keep_lamp(lamp, inn, rr, _window_panes(n), k)
+	if k == "cinderwick" and not inn:
+		_sill_cat(n, rr)
 	if inn:
 		n.set_meta("inn_name", inn_name(k, b))
 		if kit and (WTownKit.inn_kit(k) or WTownKit.two_storey(k)):
@@ -884,6 +886,55 @@ func visitors_in(k: String) -> bool:
 	return WCalendar.market_day(w, k) and h >= VISITOR_HOURS.x and h < VISITOR_HOURS.y
 
 
+## The Blink in Cinderwick (bible: the Calendar, section 3): the children set clay cats on the sills. One on the
+## sill of a house's first window, there only on the year's last day.
+var _cats: Array = []
+static var _clay: StandardMaterial3D
+
+func _sill_cat(n: Node3D, rr: RandomNumberGenerator) -> void:
+	if not n.has_meta("windows") or (n.get_meta("windows") as Array).is_empty():
+		return
+	var wv: Array = (n.get_meta("windows") as Array)[0]
+	var wc: Vector3 = wv[0]
+	var sz: Vector2 = wv[1]
+	var b := Basis(Vector3.UP, float(wv[2]))
+	var out := b * Vector3(0, 0, 1)
+	if _clay == null:
+		_clay = StandardMaterial3D.new()
+		_clay.albedo_color = Color(0.62, 0.36, 0.24)   # (fired red clay)
+		_clay.roughness = 0.9
+	var cat := Node3D.new()
+	cat.name = "ClayCat"
+	cat.position = wc - Vector3(0, sz.y * 0.5, 0) + out * 0.09 + b * Vector3(rr.randf_range(-0.25, 0.25) * sz.x, 0, 0)
+	cat.rotation.y = float(wv[2]) + rr.randf_range(-0.6, 0.6)
+	n.add_child(cat)
+	var parts := [[0.075, Vector3(0, 0.07, 0), Vector3(1.0, 1.15, 0.85)], [0.05, Vector3(0, 0.17, 0.03), Vector3.ONE]]
+	for pt in parts:
+		var mi := MeshInstance3D.new()
+		var sm := SphereMesh.new()
+		sm.radius = pt[0]
+		sm.height = pt[0] * 2.0
+		sm.radial_segments = 10
+		sm.rings = 5
+		mi.mesh = sm
+		mi.position = pt[1]
+		mi.scale = pt[2]
+		mi.material_override = _clay
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		cat.add_child(mi)
+	for ex in [-0.028, 0.028]:   # the ears (one of them, as like as not, chipped)
+		var ear := MeshInstance3D.new()
+		var pm := PrismMesh.new()
+		pm.size = Vector3(0.03, 0.04 if rr.randf() < 0.8 else 0.02, 0.015)
+		ear.mesh = pm
+		ear.position = Vector3(ex, 0.225, 0.03)
+		ear.material_override = _clay
+		cat.add_child(ear)
+	cat.set_meta("keep_apart", true)   # (not gathered into the town's still meshes: shown and hidden)
+	cat.visible = WCalendar.blink(w)
+	_cats.append(cat)
+
+
 var _hearths_out := {}   ## the towns whose hearth is out for the Blink, now
 
 ## The Blink (WCalendar.blink_out): a lamp is out from dusk until the light, lit again at the hearth, reaches it.
@@ -918,6 +969,11 @@ func lights_tick() -> void:
 			if pn != null and is_instance_valid(pn):
 				(pn as MeshInstance3D).material_override = _glass_lit if st == 2 else _glass_dark
 		i += 1
+	var cats_on := WCalendar.blink(w)
+	if not _cats.is_empty() and is_instance_valid(_cats[0]) and (_cats[0] as Node3D).visible != cats_on:
+		for ct in _cats:
+			if is_instance_valid(ct):
+				(ct as Node3D).visible = cats_on
 	for k in visitors:
 		var on := visitors_in(str(k))
 		if is_instance_valid(visitors[k][0]) and (visitors[k][0] as Node3D).visible != on:

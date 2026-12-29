@@ -29379,6 +29379,11 @@ func debug_blink() -> void:
 	var dark: Dictionary = town_build.dark_lamps()   # (a house left dark by the town's fortune stays dark)
 	var all_back := mine.filter(func(e): return dark.has(e[0]) or (e[0] as OmniLight3D).visible == (WTownBuild.lamp_state(float(clock), e[2], e[3], e[4]) > 0)).size()
 	var told_after: bool = WCalendar._said.has("20:%s:after" % k)
+	# The coal taken home from the hearth (the pilgrim stands 4 m from it), and the clay cats on the sills
+	await get_tree().create_timer(0.3).timeout
+	var coal_ok: bool = flags.has("blinkcoal_20") and WCalendar.coal(self)
+	var cats_n: int = town_build._cats.filter(func(ct): return is_instance_valid(ct) and (ct as Node3D).visible).size()
+	var cats_all: int = town_build._cats.size()
 	var gallow_ok := not WCalendar.blink_out(self, "gallowmere", 0.0) and WCalendar.blink_out(self, "kiln", 0.0) == false   # (kiln: past the dark)
 	clock = dk + 0.01
 	gallow_ok = gallow_ok and not WCalendar.blink_out(self, "gallowmere", 0.5) and WCalendar.blink_out(self, "kiln", 0.5)
@@ -29415,6 +29420,15 @@ func debug_blink() -> void:
 		vis_ok = shown.call(9, 8, 10.0) and not shown.call(9, 8, 16.0) and not shown.call(10, 9, 10.0) and shown.call(2, 1, 8.0) and lane_clear \
 			and vn.get_children().any(func(ch): return ch is Figure)
 	print("BLINK visitors=%s" % vis_ok)
+	# A year on, the coal is spent; the cats are only out on the Blink
+	day = 39
+	coal_ok = coal_ok and WCalendar.coal(self)
+	day = 40
+	coal_ok = coal_ok and not WCalendar.coal(self)
+	day = 21
+	town_build.lights_tick()
+	var cats_after: int = town_build._cats.filter(func(ct): return is_instance_valid(ct) and (ct as Node3D).visible).size()
+	print("BLINK coal=%s cats=%d/%d after=%d" % [coal_ok, cats_n, cats_all, cats_after])
 	# The Oath's weddings, Gallowmere's Night of the Swallowing, Bone-day at the Rest
 	day = 19
 	nights = 19   # (Iron-day: not a Seventh)
@@ -29446,7 +29460,8 @@ func debug_blink() -> void:
 	print("BLINK year=%s goers=%d at_fire=%d told=%s lamps=%d lit_dark=%d hearth_dark=%s near=%d/%d far=%d/%d hearth_back=%s all_back=%d told_after=%s gallow=%s feast=%s" % [
 		year_ok, goers.size(), at_fire, told, mine.size(), lit_dark, hearth_dark, near_lit, near_n, far_lit, far_n, hearth_back, all_back, told_after, gallow_ok, feast_ok])
 	var ok: bool = year_ok and goers.size() >= 3 and at_fire >= goers.size() * 0.9 and told and mine.size() >= 5 and lit_dark == 0 and hearth_dark \
-		and near_n > 0 and near_lit == near_n and far_n > 0 and far_lit == 0 and hearth_back and all_back == mine.size() and told_after and gallow_ok and feast_ok and vis_ok and wed_ok and sw_ok and bone_ok
+		and near_n > 0 and near_lit == near_n and far_n > 0 and far_lit == 0 and hearth_back and all_back == mine.size() and told_after and gallow_ok and feast_ok and vis_ok and wed_ok and sw_ok and bone_ok \
+		and coal_ok and cats_all >= 5 and cats_n == cats_all and cats_after == 0
 	print("BLINK ok=%s" % ok)
 	get_tree().quit()
 

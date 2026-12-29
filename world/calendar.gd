@@ -143,7 +143,9 @@ static func tick(w) -> void:
 	elif h >= dk - BLINK_GATHER and h < dk:
 		when = "before"
 		line = "The last night of the year. The town is at the hearth: \"Don't be scared when it goes dark. It comes back.\""
-	elif h >= dk + BLINK_DARK + BLINK_WAVE and h < dk + 1.0:
+	elif h >= dk + BLINK_DARK and h < dk + 1.0:
+		_take_coal(w, k)
+	if when == "" and h >= dk + BLINK_DARK + BLINK_WAVE and h < dk + 1.0 and not k in NO_BLINK:
 		when = "after"
 		line = "The hearth is lit again from the coal. \"It caught. It always catches.\""
 	var key := "%d:%s:%s" % [int(w.day), k, when]
@@ -151,6 +153,32 @@ static func tick(w) -> void:
 		return
 	_said[key] = true
 	w.hud.notify(line)
+
+
+## The coal (section 3): a pilgrim at a town hearth once it is lit again at the Blink takes a coal home, and the
+## fellowship's own fires burn a little warmer for a year (they keep off the cold, and light a smoke, from further).
+const COAL_NEAR := 5.0       ## how near the hearth (m)
+const COAL_DAYS := 20        ## a year of play
+const COAL_REACH := 4.0      ## how much further a base fire reaches
+
+static func coal(w) -> bool:
+	var f = w.get("flags")
+	if f == null:
+		return false
+	for d in range(maxi(1, int(w.day) - COAL_DAYS + 1), int(w.day) + 1):
+		if f.has("blinkcoal_%d" % d):
+			return true
+	return false
+
+
+static func _take_coal(w, k: String) -> void:
+	if not w.settle_nodes.has(k) or w.flags.has("blinkcoal_%d" % int(w.day)):
+		return
+	var c: Vector3 = w.settle_nodes[k].center
+	if w.player.global_position.distance_to(c) > COAL_NEAR:
+		return
+	w.shared("_w_flag", ["blinkcoal_%d" % int(w.day)])
+	w.hud.notify("You take a coal from the hearth, home in a clay cat. Your own fires will burn a little warmer for a year.")
 
 
 ## The day after one of the town's people died (WNews "dead"): its dusk is the funeral's.
