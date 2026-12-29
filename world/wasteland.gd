@@ -837,6 +837,7 @@ func _process_ticks(delta: float) -> void:
 				towns.grow_tick()
 			_part("w.grow")
 			town_build.lights_tick()
+			WCalendar.tick(self)   # (the Blink's words, to a pilgrim in a town that keeps it)
 			_part("w.lights")
 			WTownKit.stream(Vector2(player.global_position.x, player.global_position.z))
 			_part("w.townkit")

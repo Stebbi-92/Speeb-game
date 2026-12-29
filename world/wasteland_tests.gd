@@ -29317,3 +29317,91 @@ func debug_calendar() -> void:
 		and there >= mourners * 0.6 and after == 0
 	print("CALENDAR ok=%s" % ok)
 	get_tree().quit()
+
+
+## Test: the Blink and the feasts (WCalendar). On the year's last day the town gathers at the hearth before dusk;
+## at dusk the hearth and every lamp go out, then the hearth is lit again and the lamps from it, the nearest first;
+## Gallowmere keeps none of it. A vision's feast puts the evening at the fire; the Seventh wins.
+func debug_blink() -> void:
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	combat_frozen = true
+	dev.god = true
+	var k := "cinderwick"
+	weather.kind = "clear"
+	var c := gpos(WPlaces.spos(k))
+	player.place(c + Vector3(0, 0.5, 4), 0.0)
+	for t in 60:
+		await get_tree().create_timer(0.5).timeout
+		if day_book.settled(k):
+			break
+	day = 20
+	nights = 19
+	var dk: float = weather.dusk()
+	var year_ok: bool = WCalendar.blink(self) and WCalendar.feast(self) == "The Blink" and WCalendar.year_day(self) == 20
+	var folk: Array = get_tree().get_nodes_in_group("townsfolk").filter(func(f): return f is WTownsfolk and f.town == k and f.book != "" and not f.away \
+		and (f.global_position as Vector3).distance_to(player.global_position) < 70.0)
+	var goers := folk.filter(func(f): return not f.book in WCalendar.KEEP_POST)
+	# Before dusk: the town at the hearth, and the pilgrim told
+	clock = dk - 0.3
+	for f in folk:
+		f._book_t = 0.0
+	WCalendar.tick(self)
+	await get_tree().create_timer(1.5).timeout
+	var at_fire := goers.filter(func(f): return f.place == "fire").size()
+	var told: bool = WCalendar._said.has("20:%s:before" % k)
+	# The breath of dark
+	var mine: Array = town_build._lamps.filter(func(e): return e.size() > 8 and str(e[8]) == k and is_instance_valid(e[0]))
+	var hearth: Node3D = settle_nodes[k].fire
+	clock = dk + 0.02
+	town_build.lights_tick()
+	var lit_dark := mine.filter(func(e): return (e[0] as OmniLight3D).visible).size()
+	var hearth_dark := not hearth.visible and not (settle_nodes[k].light as Node3D).visible
+	# Lit again: the hearth, then the nearest lamps before those by the wall
+	clock = dk + WCalendar.BLINK_DARK + WCalendar.BLINK_WAVE * 0.5
+	town_build.lights_tick()
+	var near_lit := 0
+	var far_lit := 0
+	var near_n := 0
+	var far_n := 0
+	for e in mine:
+		var l: OmniLight3D = e[0]
+		var o := Vector2(l.global_position.x - c.x, l.global_position.z - c.z).length() / ward_r(k)
+		var want_on := WTownBuild.lamp_state(float(clock), e[2], e[3], e[4]) > 0
+		if not want_on:
+			continue
+		if o < 0.45:
+			near_n += 1
+			near_lit += int(l.visible)
+		elif o > 0.55:
+			far_n += 1
+			far_lit += int(l.visible)
+	var hearth_back: bool = hearth.visible
+	clock = dk + 0.6
+	town_build.lights_tick()
+	WCalendar.tick(self)
+	var dark: Dictionary = town_build.dark_lamps()   # (a house left dark by the town's fortune stays dark)
+	var all_back := mine.filter(func(e): return dark.has(e[0]) or (e[0] as OmniLight3D).visible == (WTownBuild.lamp_state(float(clock), e[2], e[3], e[4]) > 0)).size()
+	var told_after: bool = WCalendar._said.has("20:%s:after" % k)
+	var gallow_ok := not WCalendar.blink_out(self, "gallowmere", 0.0) and WCalendar.blink_out(self, "kiln", 0.0) == false   # (kiln: past the dark)
+	clock = dk + 0.01
+	gallow_ok = gallow_ok and not WCalendar.blink_out(self, "gallowmere", 0.5) and WCalendar.blink_out(self, "kiln", 0.5)
+	# A feast (Restraint, the second day): the evening at the fire; not on a Seventh, nor any other day
+	day = 2
+	nights = 1
+	clock = weather.dusk() + 0.5
+	var feast_ok: bool = WCalendar.feast(self) == "Restraint" and WCalendar.change(self, k, "water", "home", false) == ["fire", "warm"] \
+		and WCalendar.change(self, k, "watch", "home", false).is_empty()
+	day = 3
+	nights = 2
+	feast_ok = feast_ok and WCalendar.change(self, k, "water", "home", false).is_empty()
+	day = 7
+	nights = 6
+	clock = weather.dusk() + 0.5
+	feast_ok = feast_ok and WCalendar.feast(self) == "Bounty" and WCalendar.seventh(self) and WCalendar.change(self, k, "water", "home", false).is_empty()
+	print("BLINK year=%s goers=%d at_fire=%d told=%s lamps=%d lit_dark=%d hearth_dark=%s near=%d/%d far=%d/%d hearth_back=%s all_back=%d told_after=%s gallow=%s feast=%s" % [
+		year_ok, goers.size(), at_fire, told, mine.size(), lit_dark, hearth_dark, near_lit, near_n, far_lit, far_n, hearth_back, all_back, told_after, gallow_ok, feast_ok])
+	var ok: bool = year_ok and goers.size() >= 3 and at_fire >= goers.size() * 0.9 and told and mine.size() >= 5 and lit_dark == 0 and hearth_dark \
+		and near_n > 0 and near_lit == near_n and far_n > 0 and far_lit == 0 and hearth_back and all_back == mine.size() and told_after and gallow_ok and feast_ok
+	print("BLINK ok=%s" % ok)
+	get_tree().quit()
