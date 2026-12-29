@@ -27975,6 +27975,16 @@ func debug_bandends() -> void:
 		bands._ui.pick(0)
 	await get_tree().process_frame
 	var shared_gilt: bool = asked_gilt and inv.count("t_basalt") == 0 and bands.ended.has(["gilt_hands", "share"]) and bool(gr.settled)
+	# The journal's Bands page: the bands met, how each stands, and who might hear of them
+	ui.open_journal()
+	ui._jtab = "bands"
+	ui._band_sel = "seventh_gate"
+	ui._redraw()
+	await get_tree().process_frame
+	var page: bool = ui._jtab == "bands" and ui.met_bands().has("cold_pans") and ui.met_bands().has("seventh_gate") \
+		and ui.band_stands("cold_pans").begins_with("The Cold Pans came in") and ui.band_stands("ford_lot").begins_with("The Road Wardens") \
+		and ui.band_stands("seventh_gate").begins_with("Wary") and ui._body.find_children("*", "Label", true, false).any(func(l): return str(l.text) == "Who might hear of them")
+	ui.close_all()
 	var saved: Dictionary = bands.to_data()
 	bands.from_data(saved)
 	bands.lay()
@@ -27982,5 +27992,86 @@ func debug_bandends() -> void:
 	Game.road_bands = false
 	var off: bool = bands.talk_options("varro").is_empty()
 	print("BANDENDS none=%s untrusted=%s pinned=%s inside=%s both=%s marro=%s" % [none, untrusted, pinned, inside, both, marro])
-	print("BANDENDS kin_wanted=%s kin_heard=%s foe_kept=%s wardens=%s kept=%s off=%s gilt=%s" % [kin_wanted, kin_heard, foe_kept, wardens, kept, off, shared_gilt])
+	print("BANDENDS kin_wanted=%s kin_heard=%s foe_kept=%s wardens=%s kept=%s off=%s gilt=%s page=%s" % [kin_wanted, kin_heard, foe_kept, wardens, kept, off, shared_gilt, page])
+	get_tree().quit()
+
+
+## The road ledger's soak (overhaul plan, New tests): thirty world days of a pilgrim going from band to band at
+## all hours, answering some hails and fighting some bands, with the ledger ticked between. No band is lost or
+## doubled, no body is left standing that no row owns, none is built twice, no hail hangs, and every band is
+## where its row says.
+func debug_bandsoak() -> void:
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	Game.road_bands = true
+	bands.lay()
+	var n0: int = bands.rows.size()
+	var ids: Array = bands.rows.keys()
+	var rr := RandomNumberGenerator.new()
+	rr.seed = 3030
+	inv.add("salt", 2000)
+	inv.add("roast", 40)
+	var d0 := day
+	var visits := 0
+	var orphans := 0
+	var doubled := 0
+	var hung := 0
+	var misplaced := 0
+	var answered0 := bands.answered.size()
+	for step in 30 * 4:
+		day = d0 + step / 4
+		clock = float((step % 4) * 6 + rr.randi_range(0, 5)) + 0.5
+		night = clock < weather.dawn() or clock >= weather.dusk()
+		var id: String = ids[rr.randi() % ids.size()]
+		var r: Dictionary = bands.rows[id]
+		var at: Vector3 = bands.where(r)
+		player.global_position = at + Vector3(90, 0, 0)
+		player.global_position.y = terrain.height_at(player.global_position.x, player.global_position.z) + 1.0
+		await get_tree().physics_frame
+		bands.host_tick(1.0)
+		if bands.built.has(id):
+			visits += 1
+			var c: Vector3 = bands._centre(id, at)
+			if c.distance_to(at) > 12.0:
+				misplaced += 1
+			player.global_position = c + Vector3(14, 0, 0)
+			player.global_position.y = terrain.height_at(player.global_position.x, player.global_position.z) + 1.0
+			await get_tree().physics_frame
+			bands.host_tick(1.0)
+			await get_tree().process_frame
+			if is_instance_valid(bands._ui):
+				bands._ui.pick(rr.randi() % bands._ui.choices.size())
+			await get_tree().process_frame
+			if rr.randf() < 0.15 and bands.built.has(id):
+				for f in bands.built[id]:
+					if is_instance_valid(f) and f.is_alive():
+						f.die(true)
+			bands.host_tick(1.0)
+		# Away again: every band left behind goes back to being a row
+		player.global_position = Vector3(0, terrain.height_at(0, 0) + 1.0, 0) + Vector3(9000, 0, 9000) * 0.0 + Vector3(rr.randf_range(-50, 50), 0, rr.randf_range(-50, 50))
+		for k in 12:
+			bands.host_tick(6.0)
+		for h in bands.hailing:
+			if float(bands.hailing[h].t) < -3.0:
+				hung += 1
+		# Bodies no row owns, or owned twice
+		var owned := {}
+		for bid in bands.built:
+			for f in bands.built[bid]:
+				if is_instance_valid(f):
+					if owned.has(f.get_instance_id()):
+						doubled += 1
+					owned[f.get_instance_id()] = true
+		for e in enemies:
+			if is_instance_valid(e) and e.is_alive() and e.has_meta("ledger") and not owned.has(e.get_instance_id()):
+				orphans += 1
+	var same: bool = bands.rows.size() == n0 and bands.rows.keys() == ids
+	var counts_ok: bool = bands.rows.values().all(func(r): return int(r.alive) >= 0 and int(r.alive) <= int(r.size) and (not r.broken or int(r.alive) == 0 or r.settled == false))
+	var still_built: int = bands.built.keys().filter(func(b): return (bands._centre(b, Vector3.INF) as Vector3).distance_to(player.global_position) > WBands.LEAVE).size()
+	var spoken: int = bands.answered.size() - answered0
+	day = d0
+	clock = 12.0
+	night = false
+	Game.road_bands = false
+	print("BANDSOAK same=%s counts=%s visits=%d spoken=%d orphans=%d doubled=%d hung=%d misplaced=%d left_far=%d" % [same, counts_ok, visits, spoken, orphans, doubled, hung, misplaced, still_built])
 	get_tree().quit()

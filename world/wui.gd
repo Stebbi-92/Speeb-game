@@ -4400,6 +4400,85 @@ func _draw_people() -> void:
 	side.add_child(_label("%d m %s" % [int(Vector2(at.x - me.x, at.z - me.z).length()), WPlaces.dir_word(Vector2(me.x, me.z), Vector2(at.x, at.z))], 16, DIM))
 
 
+## The road bands met (WBands): who leads them, where they camp, how they stand with the fellowship, and who in town
+## might hear of them.
+var _band_sel := ""
+
+func met_bands() -> Array:
+	if w.get("bands") == null:
+		return []
+	return w.bands.rows.keys().filter(func(id): return w.flags.has("bandmet_" + str(id)))
+
+
+## How a band stands, as far as the fellowship knows it (from the world's flags, the same on every machine).
+func band_stands(id: String) -> String:
+	for e in WBands.ENDS:
+		if w.flags.has("bandend_%s_%s" % [id, str(e.end)]) and str(e.band) == id:
+			return str(e.note)
+	if w.flags.has("bandgone_" + id):
+		return "Broken. They are not on the road any more."
+	if w.flags.has("bandfoe_" + id):
+		return "They want you dead, and will not hail you again."
+	if w.flags.has("bandowed_" + id):
+		return "They owe you. They let you by, and greet you as a friend."
+	return "Wary. They let no one by without a word."
+
+
+func _draw_bands() -> void:
+	var met := met_bands()
+	var split := HBoxContainer.new()
+	split.add_theme_constant_override("separation", 22)
+	split.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_body.add_child(split)
+	var sc := ScrollContainer.new()
+	sc.custom_minimum_size = Vector2(400, 400)
+	sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	var list := VBoxContainer.new()
+	list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	list.add_theme_constant_override("separation", 2)
+	sc.add_child(list)
+	split.add_child(sc)
+	var side := _side_panel(split)
+	if met.is_empty():
+		list.add_child(_wrap("No band met yet. The bands of the road hail before they fire, and once one has, it is written here.", 19, DIM, 380))
+		side.add_child(_label("No bands yet", 22, DIM))
+		return
+	if not _band_sel in met:
+		_band_sel = str(met[0])
+	for id in met:
+		var r: Dictionary = w.bands.rows[id]
+		var key := str(id)
+		var gone: bool = w.flags.has("bandgone_" + key)
+		list.add_child(_action(str(r.name), func(): _band_sel = key; _redraw(), "", GOLD if key == _band_sel else (DIM if gone else PALE)))
+	var b: Dictionary = w.bands.rows[_band_sel]
+	side.add_child(_label(str(b.name), 25, PALE))
+	side.add_child(_label("Led by %s" % str(b.leader), 16, DIM))
+	side.add_child(_gap(6))
+	side.add_child(_wrap(band_stands(_band_sel), 18, PALE, 520))
+	if not w.flags.has("bandgone_" + _band_sel):
+		var me: Vector3 = w.player.global_position
+		var c: Vector3 = b.camp
+		side.add_child(_gap(6))
+		side.add_child(_wrap("Their camp: %s, %d m %s. %s" % [WTerrain.BIOME_NAMES.get(str(w.land_at(c)), "the waste"), int(Vector2(c.x - me.x, c.z - me.z).length()),
+			WPlaces.dir_word(Vector2(me.x, me.z), Vector2(c.x, c.z)), {"dawn": "They are on the road at dawn.", "day": "They are on the road by day.", "never": "They never leave it."}.get(str(b.route), "")], 16, DIM, 520))
+		if w.flags.has("bandnote_" + _band_sel):
+			side.add_child(_gap(6))
+			side.add_child(_label("What you found on one of them", 16, GOLD))
+			side.add_child(_wrap(str(WBands.LETTER_OF.get(_band_sel, "")), 17, PALE, 520))
+		var told: Array = []
+		for e in WBands.ENDS:
+			if str(e.band) == _band_sel and str(e.who) != "" and w.bands.open_end(e):
+				var pd: Dictionary = WPlaces.PEOPLE[str(e.who)]
+				var line := "%s, at %s" % [pd.name, WPlaces.place_name(str(pd.at))]
+				if not line in told:
+					told.append(line)
+		if not told.is_empty():
+			side.add_child(_gap(8))
+			side.add_child(_label("Who might hear of them", 16, GOLD))
+			for t in told:
+				side.add_child(_wrap(t, 17, PALE, 520))
+
+
 func _draw_bestiary() -> void:
 	var keys: Array = w.slain_kinds.keys()
 	for k in w.lore:
@@ -4463,7 +4542,15 @@ func _draw_bestiary() -> void:
 func _draw_journal() -> void:
 	_clear()
 	var st := _label("Day %d    %d of 9 beacons burn    %d nights lived through" % [w.day, w.lit.size(), w.nights], 17, DIM)
-	_header("Journal", [["tasks", "Tasks"], ["ahead", "Ahead"], ["character", "Character"], ["people", "People"], ["bestiary", "Bestiary"]], _jtab, func(t): _jtab = t; _redraw(), st)
+	var tabs := [["tasks", "Tasks"], ["ahead", "Ahead"], ["character", "Character"], ["people", "People"], ["bestiary", "Bestiary"]]
+	if WBands.on():
+		tabs.insert(4, ["bands", "Bands"])
+	elif _jtab == "bands":
+		_jtab = "tasks"
+	_header("Journal", tabs, _jtab, func(t): _jtab = t; _redraw(), st)
+	if _jtab == "bands":
+		_draw_bands()
+		return
 	if _jtab == "ahead":
 		_draw_ahead()
 		return

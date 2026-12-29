@@ -514,6 +514,8 @@ func answer(id: String, by: int, said: String) -> void:
 		"food":
 			r.mood = "owed"
 			out = "fed"
+			if not w.flags.has("bandowed_" + id):
+				w.shared("_w_flag", ["bandowed_" + id])
 			if int(r.fed_day) != int(w.day):
 				r.fed_day = int(w.day)
 				r.fed = int(r.fed) + 1
