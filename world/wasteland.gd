@@ -5232,6 +5232,10 @@ func spawn_at(kind: String, p: Vector3) -> LesserSpeeb:
 		e.max_hp *= m
 		# Plate thickens with the land too, so piercing rounds and the Sledge stay worth carrying
 		e.plate *= land
+		# On the isles the armour is thicker: every fleshly foe there wears plate, once the fires have opened the
+		# loads that answer it (a great one keeps its own)
+		if e.boss == "" and isle_armed(p) and not kind in ISLE_NO_PLATE and not LesserSpeeb.MATTER_OF.get(kind, "") in ["ghost"]:
+			e.plate = maxf(e.plate, minf(e.max_hp * ISLE_PLATE, ISLE_PLATE_MOST))   # (a plated form keeps its own, if thicker)
 		# In the harder lands (every land past the first ring, after the turn), one in fifteen or so stands out
 		if not _own_champion and tier_at(p) >= (2 if turned() else 3) and e.boss == "" and not kind in ["saucer", "unseen", "elite", "box_cat"] and randf() < CHAMPION_CHANCE * (2.0 if tier_at(p) >= 5 else 1.0):
 			e.become_champion(LesserSpeeb.CHAMPION.keys()[randi() % LesserSpeeb.CHAMPION.size()])
@@ -8476,14 +8480,22 @@ const BIOME_TEXT := {
 	"basalt": "Black stone, high and broken. The quarries of the waste, and the hardest walking.",
 	"marsh": "Black tar under a skin of water. It drags at your boots, and things live in it.",
 }
-## What the night sends, by land.
+## What the night sends, by land (0.52). The six commons (Ash Stalker, Bile Choir, Cinder Mote, Tar Crawler, the
+## Hollowed, Howler) walk every land from the first night; each other form has a home land of its own (two at most),
+## and comes in one danger at a time there (LesserSpeeb.FORM_TIER). A form twice in a list is met twice as often.
 const BIOME_FORMS := {
-	"ash": ["harrow", "rusher", "rusher", "spitter", "spider", "swarm", "idol", "bloater", "howler", "hollow", "hollow", "vigil", "deacon", "cinder_hound", "bile_elder", "dirge_howler"],
-	"dunes": ["gaunt", "gaunt", "spitter", "spitter", "rusher", "swarm", "spider", "lurker", "lurker", "saltbone", "saltrifle", "wisp", "rust_stalker", "rust_stalker", "sand_maw"],
-	"salt": ["rusher", "spitter", "swarm", "swarm", "rusher", "howler", "bloater", "saltbone", "saltbone", "vigil", "saltrifle", "saltrifle", "rime_bones", "rime_bones", "iron_idol"],
-	"forest": ["ash_weaver", "harrow", "rusher", "rusher", "spider", "spider", "idol", "brute", "howler", "hollow", "hollow", "deacon", "colossus", "mourner", "mourner", "dirge_howler"],
-	"basalt": ["gaunt", "idol", "idol", "rusher", "spitter", "spider", "brute", "bloater", "saltbone", "vigil", "wisp", "wisp", "knight", "glass_crawler", "pyre_sack", "cinder_hauler", "cinder_hound"],
-	"marsh": ["ash_weaver", "spider", "spider", "swarm", "swarm", "swarm", "rusher", "bloater", "lurker", "hollow", "drowned", "drowned", "colossus", "bog_crawler", "bog_crawler", "tar_giant"],
+	"ash": ["rusher", "rusher", "spitter", "swarm", "spider", "howler", "hollow", "hollow",
+		"bloater", "cinder_hound", "cinder_hound", "idol", "bile_elder", "vigil", "dirge_howler"],
+	"dunes": ["rusher", "rusher", "spitter", "spitter", "swarm",
+		"lurker", "lurker", "rust_stalker", "rust_stalker", "wisp", "gaunt", "gaunt", "sand_maw", "wagon_back"],
+	"salt": ["rusher", "swarm", "swarm", "howler",
+		"saltbone", "saltbone", "saltrifle", "saltrifle", "vigil", "rime_bones", "rime_bones", "iron_idol", "salt_hauler"],
+	"forest": ["rusher", "spider", "spider", "howler", "hollow", "hollow",
+		"mourner", "mourner", "deacon", "brute", "ash_weaver", "harrow", "colossus"],
+	"basalt": ["rusher", "spitter", "spider",
+		"wisp", "wisp", "idol", "idol", "brute", "pyre_sack", "glass_crawler", "knight", "cinder_hauler", "cinder_hauler"],
+	"marsh": ["swarm", "swarm", "spider", "spider", "hollow",
+		"drowned", "drowned", "bog_crawler", "bog_crawler", "tar_giant", "ash_weaver", "colossus"],
 }
 
 
@@ -8500,7 +8512,12 @@ func forms_at(p: Vector3) -> Array:
 	var il := terrain.isle_at(p.x, p.z, 1.3)
 	var all: Array = WIsles.THEMES[il.key].forms if not il.is_empty() else BIOME_FORMS[terrain.biome_name(p.x, p.z)]
 	var t := tier_at(p)
-	var out: Array = all.filter(func(k): return int(LesserSpeeb.FORM_TIER.get(k, 1)) <= t)
+	# (0.52) The waste grows teeth as the fires come back: the mainland sends no form of a danger beyond what the
+	# fires lit so far allow (FIRE_TIER), and nowhere do the plated forms rise before the fires have opened the loads
+	# that answer plate (piercing rounds). Distance still sets how strong each form is (spawn_at).
+	var cap := t if not il.is_empty() else mini(t, form_cap())
+	var plated_ok := most_lit() >= PLATE_FIRES
+	var out: Array = all.filter(func(k): return int(LesserSpeeb.FORM_TIER.get(k, 1)) <= cap and (plated_ok or not plated_form(k)))
 	# The Second Vow: the Far Shores' forms walk the waste too (never in the gentle ground, or a town)
 	if flags.has("second_vow") and il.is_empty() and t >= 2 and settlement_at(p, 40.0) == "":
 		out += far_forms().filter(func(k): return int(LesserSpeeb.FORM_TIER.get(k, 1)) <= t + 1)
@@ -8509,6 +8526,38 @@ func forms_at(p: Vector3) -> Array:
 		# When a bowl burns, its shore's forms go home.
 		out += stir_forms().filter(func(k): return int(LesserSpeeb.FORM_TIER.get(k, 1)) <= t + 1)
 	return out if not out.is_empty() else GENTLE_FORMS
+
+
+## (0.52) The highest danger of form the mainland sends, by the most fires ever lit (0, 1, 2, 3, 4 and more): new
+## kinds come with the road, a land at a time, not all in the first hours (debug_foecurve keeps the pace).
+const FIRE_TIER := [2, 2, 3, 3, 4]
+## Plated forms rise only once this many fires have opened piercing rounds at the armoury (WArms.OPENS).
+static var PLATE_FIRES: int = WArms.opens_at("piercing_rounds")
+const PLATED := 100.0   ## a form with this much plate of its own counts as plated
+## On the isles, once plated forms rise, every fleshly foe wears plate of this share of its health: the isles are
+## where the armour is (debug_foecurve).
+const ISLE_PLATE := 0.4
+const ISLE_PLATE_MOST := 240.0   ## (at most: a Hollow Colossus is not made a wall)
+const ISLE_HARM := 1.2   ## and strikes this much harder: the isles are where the danger is (debug_foecurve)
+## ...from the fires that open rockets, the Battle Axe and the Glaive (WArms.OPENS): a raft trip before then meets the
+## isles' own forms at the isles' danger, but not the extra plate.
+static var ISLE_PLATE_FIRES: int = WArms.opens_at("rocket")
+const ISLE_NO_PLATE := ["swarm", "mite", "wisp", "vigil", "flicker", "bog_light", "saucer", "bloater", "herd_ghost", "unseen", "box_cat"]
+
+
+## The isles wear their armour here: an isle (near or far, or a Far Shore), once the fires have opened rockets.
+func isle_armed(p: Vector3) -> bool:
+	return terrain != null and most_lit() >= ISLE_PLATE_FIRES and not terrain.isle_at(p.x, p.z, 1.3).is_empty()
+
+
+func form_cap() -> int:
+	return int(FIRE_TIER[mini(most_lit(), FIRE_TIER.size() - 1)])
+
+
+static func plated_form(k: String) -> bool:
+	var sp := _form_spec(k)
+	var pl := float(sp.get("plate", LesserSpeeb.KINDS.get(str(sp.get("base", "")), {}).get("plate", 0.0)))
+	return pl >= PLATED
 
 
 ## From this many fires the waste stirs by night (forms_at), and a great one may walk abroad at dawn (_roam_great).
@@ -10794,7 +10843,15 @@ func _bestiary(e: LesserSpeeb) -> void:
 	# What it fears and shrugs off is the pilgrim's to find out, or to read on the page: the card only tells what it is
 	hud.revelation("Bestiary: %s (%d of %d known)" % [str(e.spec.name), slain_kinds.size(), bestiary_total()], str(e.spec.get("text", "")))
 	_completion_check()
-	WPlaylog.note("First %s slain" % str(e.spec.name))
+	WPlaylog.note("First %s slain (%d of %d known) %s" % [str(e.spec.name), slain_kinds.size(), bestiary_total(), _pace_where(e.global_position)])
+
+
+## Where a thing happened, for the playtest log's pace (tools/playlog_pace.py reads it): the land, its danger, and
+## the fires lit, as "[land=salt danger=3 fires=2]".
+func _pace_where(p: Vector3) -> String:
+	var il := terrain.isle_at(p.x, p.z, 1.3) if terrain else {}
+	var where := str(il.key) if not il.is_empty() else land_at(p)
+	return "[land=%s danger=%d fires=%d]" % [where, tier_at(p), most_lit()]
 
 
 ## What a form's page says of it: what it is, what it fears and what it shrugs off.
@@ -11480,7 +11537,7 @@ func damage_player(amount: float, from: Vector3, how := "") -> void:
 	amount *= Game.difficulty_scale("damage") * skills.harm_mult() * (1.0 - WArms.worn(arms).guard) * alchemy.harm_mult()
 	if WRules.sworn("vow_glass"):
 		amount *= 1.5
-	amount *= TIER_HARM[tier_at(from) - 1] * vow_mult(from, 1.25)
+	amount *= TIER_HARM[tier_at(from) - 1] * vow_mult(from, 1.25) * (ISLE_HARM if isle_armed(from) else 1.0)
 	amount *= 1.0 - 0.2 * power_k("gilt")
 	if night:
 		amount *= 1.0 - 0.15 * power_k("still")   # the Keeper's Lamp (the Voice Below's trophy)
@@ -11737,7 +11794,7 @@ func _perish(message: String) -> void:
 	if night:
 		_fell_tonight = true   # a named night gives nothing at dawn to one who fell in it
 	shared("_w_fell", [Net.me()])
-	WPlaylog.note("Fell: " + message.replace("\n", " "))
+	WPlaylog.note("Fell: %s %s" % [message.replace("\n", " "), _pace_where(player.global_position)])
 	player.input_locked = true
 	if ui:
 		ui.close_all()

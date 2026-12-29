@@ -699,6 +699,173 @@ FAMILIES.update({
 })
 
 
+# ================================================================= the armoured forms (0.52)
+# Each is a common form's body under something it carries or wears, so each gets the sound of that thing (an iron
+# wagon-bed, a crust of salt, boiled horn, a gravestone, a warden's plate and a roll call, a furnace shovel) over a
+# throat of its own.
+
+def iron_creak(d, f0, g):
+	"""Old iron flexing: a slow, rough grind through a few rusted partials, swelling and letting go."""
+	n = N(d)
+	t = np.arange(n) / SR
+	stick = (0.5 + 0.5 * np.sin(2 * np.pi * g.uniform(9, 15) * t + 3 * np.sin(2 * np.pi * 0.7 * t))) ** 6
+	src = bp(noise(n), f0 * 0.8, f0 * 6) * stick
+	body = K.modes(d, [(f0, 0.5, d * 0.5), (f0 * 2.31, 0.35, d * 0.35), (f0 * 3.9, 0.2, d * 0.2)])
+	return mix((src, 1.0, 0), (body[:n] * 0.6, 0.6, 0)) * env_shape(n, d * 0.3, d * 0.3)
+
+
+def wagonback_cry(i):
+	"""The Wagon-Back: a driver's groan under the iron bed it carries, the bed grinding as it heaves."""
+	g = jitter_take(i + 900)
+	v = cut(*pick(M_SHORT + M_LONG, i, 1), r=0.15)
+	v = upto(v, g.uniform(0.6, 0.85))
+	v = bend(v, [(0, 0.62), (0.6, 0.58), (1, 0.5)])
+	n = len(v)
+	cr = iron_creak(n / SR, g.uniform(180, 260), g)
+	x = mix((lp(v, 2400), 1.0, 0), (cr, 0.55, 0))
+	x = ring(x, g.uniform(60, 90), 0.2)
+	return finish(x * env_shape(len(x), 0.04, 0.3), 0.7, 0.18, drive=2.2, lo=60, hi=6000)
+
+
+def wagonback_idle(i):
+	"""The Wagon-Back crawling: its wagon creaks and its chains knock as it goes, and its legs click under it."""
+	g = jitter_take(i + 920)
+	d = g.uniform(1.2, 1.7)
+	cr = iron_creak(d, g.uniform(140, 220), g)
+	ch = K.crackle(N(d), 9, 0.004, 900, 4000)
+	c = cracks(d, int(g.integers(5, 9)), 1500, 4000)
+	x = mix((cr, 1.0, 0), (ch, 0.35, 0), (c, 0.35, 0))
+	return finish(x, 0.5, 0.15, drive=1.6, lo=80, hi=7000)
+
+
+def salthauler_cry(i):
+	"""The Salt-Crusted Hauler: a carter's strain, slowed under a load it cannot set down, the crust cracking off."""
+	g = jitter_take(i + 940)
+	v = cut(*pick(M_LONG, i, 2), r=0.2)
+	v = upto(v, g.uniform(0.8, 1.0))
+	v = bend(v, [(0, 0.42), (0.5, 0.46), (1, 0.36)])
+	d = len(v) / SR
+	th = throat(d, g.uniform(48, 58), 40, [(0, "a"), (0.6, "o"), (1, "u")], scale=0.6, rough=0.8, tilt=-6)
+	c = cracks(d, int(g.integers(8, 13)), 2500, 7000, 0.002)
+	x = mix((v, 1.0, 0), (th, 0.7, 0), (c, 0.5, d * 0.25))
+	return finish(x * env_shape(len(x), 0.12, 0.4), 1.4, 0.24, drive=2.0, lo=35, hi=7000, size=0.6)
+
+
+def salthauler_idle(i):
+	"""The Salt-Crusted Hauler dragging its blocks: salt grinding on salt, and the crust ticking as it shifts."""
+	g = jitter_take(i + 960)
+	d = g.uniform(1.4, 2.0)
+	n = N(d)
+	t = np.arange(n) / SR
+	drag = bp(noise(n), 300, 2500) * (0.4 + 0.6 * np.abs(np.sin(2 * np.pi * g.uniform(0.8, 1.2) * t)) ** 2)
+	tick = cracks(d, int(g.integers(6, 11)), 3000, 8000, 0.0015)
+	x = mix((drag, 1.0, 0), (tick, 0.5, 0))
+	return finish(x, 0.6, 0.15, drive=1.4, lo=120, hi=8000)
+
+
+def scalded_cry(i):
+	"""The Scalded Penitent: a voice the Lesser Silence took, forced out through a boiled throat; steam behind it."""
+	g = jitter_take(i + 980)
+	v = cut(*pick(F_SHORT + M_SHORT, i, 1), r=0.12)
+	v = upto(v, g.uniform(0.55, 0.8))
+	v = bend(v, [(0, 0.9), (0.4, 0.8), (1, 0.7)])
+	n = len(v)
+	v = bp(v, 500, 3500) * (0.6 + 0.4 * noise(n).clip(-1, 1) ** 2)   # a voice with no voice in it: a rasp
+	steam = bp(noise(n), 3000, 11000) * env_shape(n, 0.02, 0.5)
+	x = mix((v, 1.0, 0), (steam, 0.6, 0))
+	return finish(x * env_shape(len(x), 0.01, 0.3), 0.9, 0.2, drive=2.4, lo=200, hi=11000)
+
+
+def scalded_idle(i):
+	"""The Scalded Penitent washing: water hissing off hot skin, its hands wringing, a small breath."""
+	g = jitter_take(i + 1000)
+	d = g.uniform(1.3, 1.8)
+	n = N(d)
+	t = np.arange(n) / SR
+	hiss = bp(noise(n), 2500, 10000) * (0.3 + 0.7 * (0.5 + 0.5 * np.sin(2 * np.pi * g.uniform(0.6, 1.0) * t)) ** 3)
+	wet = bubbles(d, 25, 400, 1600)
+	x = mix((hiss, 1.0, 0), (wet, 0.5, 0))
+	return finish(x, 0.5, 0.15, drive=1.3, lo=300, hi=12000)
+
+
+def stonecarrier_cry(i):
+	"""The Stone-Carrier: a fen voice, low and patient, sounding from behind the stone it holds up."""
+	g = jitter_take(i + 1020)
+	v = cut(*pick(M_LONG + M_SHORT, i, 2), r=0.2)
+	v = upto(v, g.uniform(0.8, 1.1))
+	v = bend(v, [(0, 0.5), (1, 0.42)])
+	n = len(v)
+	v = lp(v, 900, order=4)   # behind the stone
+	knock = K.modes(0.4, [(g.uniform(90, 130), 0.8, 0.15), (g.uniform(260, 340), 0.4, 0.08)])
+	x = mix((v, 1.0, 0), (knock, 0.6, 0), (bubbles(n / SR, 10, 150, 500), 0.25, 0))
+	return finish(x * env_shape(len(x), 0.1, 0.5), 1.3, 0.25, drive=1.7, lo=40, hi=4000, size=0.6)
+
+
+def stonecarrier_idle(i):
+	"""The Stone-Carrier setting its stone down facing uphill: stone grinding into wet ground, then a deep knock."""
+	g = jitter_take(i + 1040)
+	d = g.uniform(1.0, 1.4)
+	n = N(d)
+	grind = lp(bp(noise(n), 150, 1800), 1200) * env_shape(n, 0.2, 0.25)
+	knock = K.modes(0.6, [(g.uniform(70, 100), 1.0, 0.25), (g.uniform(190, 240), 0.5, 0.12)])
+	x = mix((grind, 0.8, 0), (knock, 1.0, d * 0.7), (bubbles(d, 20, 120, 400), 0.3, 0))
+	return finish(x, 0.8, 0.2, drive=1.4, lo=40, hi=5000)
+
+
+def sergeant_call(i):
+	"""The Muster Sergeant calling the roll: a parade-ground bark from a skull of salt, flat and hollow in a helm,
+	and the rattle of the bones in the plate after it."""
+	g = jitter_take(i + 1060)
+	v = cut(*pick(M_SHORT, i, 2), r=0.08)
+	v = upto(v, g.uniform(0.35, 0.5))
+	v = bend(v, [(0, 0.78), (1, 0.72)])
+	dly = int(SR / g.uniform(320, 420))
+	y = v.copy()
+	y[dly:] += 0.65 * v[:-dly]   # inside the helm
+	y = bp(y, 300, 3200)
+	rat = K.crackle(N(0.5), 35, 0.0015, 1500, 6000)
+	x = mix((y, 1.0, 0), (rat, 0.35, len(y) / SR * 0.9))
+	return finish(x, 1.6, 0.28, drive=2.6, lo=150, hi=6000, size=0.7)
+
+
+def sergeant_cry(i):
+	"""The Muster Sergeant struck: plate ringing over a dry, clipped shout."""
+	g = jitter_take(i + 1080)
+	v = cut(*pick(M_SHORT, i, 1), r=0.06)
+	v = upto(v, g.uniform(0.3, 0.45))
+	v = bend(v, [(0, 0.7), (1, 0.6)])
+	clang = K.metal(g.uniform(380, 520), 0.9, decay=0.6, bright=0.5)
+	x = mix((bp(v, 300, 3000), 1.0, 0), (clang, 0.45, 0))
+	return finish(x * env_shape(len(x), 0.005, 0.4), 1.0, 0.2, drive=2.4, lo=150, hi=7000)
+
+
+def stoker_idle(i):
+	"""The Unlit Stoker: a red-hot shovel dragged on stone, embers ticking off it, and its slow breath in the mask."""
+	g = jitter_take(i + 1100)
+	d = g.uniform(1.3, 1.8)
+	n = N(d)
+	scrape = bp(noise(n), 900, 5000) * env_shape(n, 0.15, 0.3) * (0.5 + 0.5 * K.wobble(n, 6, 0.6))
+	emb = K.crackle(n, 30, 0.0008, 2000, 9000)
+	t = np.arange(n) / SR
+	breath = lp(noise(n), 900) * (0.5 + 0.5 * np.sin(2 * np.pi * 0.6 * t)) ** 4
+	x = mix((scrape, 1.0, 0), (emb, 0.5, 0), (breath, 0.35, 0))
+	return finish(x, 0.5, 0.15, drive=1.5, lo=100, hi=10000)
+
+
+FAMILIES.update({
+	"wagonback_cry": (wagonback_cry, ["wagonback_cry"], 3, -11.0),
+	"wagonback_idle": (wagonback_idle, ["wagonback_idle"], 3, -16.0),
+	"salthauler_cry": (salthauler_cry, ["salthauler_cry"], 3, -10.5),
+	"salthauler_idle": (salthauler_idle, ["salthauler_idle"], 3, -17.0),
+	"scalded_cry": (scalded_cry, ["scalded_cry"], 3, -12.0),
+	"scalded_idle": (scalded_idle, ["scalded_idle"], 3, -18.0),
+	"stonecarrier_cry": (stonecarrier_cry, ["stonecarrier_cry"], 3, -11.5),
+	"stonecarrier_idle": (stonecarrier_idle, ["stonecarrier_idle"], 3, -15.0),
+	"sergeant_call": (sergeant_call, ["sergeant_call"], 4, -11.0),
+	"sergeant_cry": (sergeant_cry, ["sergeant_cry"], 3, -12.0),
+	"stoker_idle": (stoker_idle, ["stoker_idle"], 3, -17.0),
+})
+
 def main():
 	only = set(sys.argv[2:])
 	for fam, (fn, names, takes, level) in FAMILIES.items():
