@@ -29890,3 +29890,39 @@ func debug_folkask() -> void:
 		f.book, three, one_box, doing, doing_ok, where, where_ok, gave, not_twice, curt])
 	print("FOLKASK ok=%s" % [three and one_box and doing_ok and where_ok and gave and not_twice and curt])
 	get_tree().quit()
+
+
+## Check: a figure put by is taken back by the same look (Figure.put_by, Figure.reused), stood as it was made and
+## far quicker than making it anew; another look gets one of its own; past POOL_MAX the oldest are let go.
+func debug_figpool() -> void:
+	var la := Figure.townsman(4242, "gallowmere")
+	var lb := Figure.townsman(97, "hearthholm")
+	var t0 := Time.get_ticks_usec()
+	var a := Figure.reused(la)
+	add_child(a)
+	var made_us := Time.get_ticks_usec() - t0
+	a.act = "hammer"
+	a.stride = 1.0
+	a.rotation.y = 1.0
+	await get_tree().process_frame
+	Figure.put_by(a)
+	var off: bool = a.get_parent() == null
+	t0 = Time.get_ticks_usec()
+	var a2 := Figure.reused(la)
+	add_child(a2)
+	var again_us := Time.get_ticks_usec() - t0
+	var same: bool = is_same(a, a2)
+	var fresh: bool = a2.act == "" and a2.stride == 0.0 and a2.rotation.y == 0.0 and a2.visible
+	var b := Figure.reused(lb)
+	var other: bool = not is_same(b, a2)
+	b.free()
+	await get_tree().process_frame
+	var posed: bool = a2._legs.size() == 2 and a2.is_inside_tree()
+	for i in Figure.POOL_MAX + 5:
+		var f := Figure.new().setup(Figure.townsman(9000 + i, "cinderwick"))
+		add_child(f)
+		Figure.put_by(f)
+	var capped: bool = Figure._pool_order.size() <= Figure.POOL_MAX
+	print("FIGPOOL off=%s same=%s fresh=%s other=%s posed=%s capped=%s quick=%s (made %.1f ms, again %.2f ms)" % [off, same, fresh,
+		other, posed, capped, again_us * 5 < made_us, made_us / 1000.0, again_us / 1000.0])
+	get_tree().quit()

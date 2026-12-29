@@ -1555,6 +1555,8 @@ func _warm_tick(delta: float) -> void:
 	for e in enemies:
 		if is_instance_valid(e) and e.is_alive() and e.global_position.distance_to(me) < WARM_CLEAR:
 			return
+	if settlement_at(me) != "":
+		return   # (not in a town: its frames are the dearest already, and no foe is met there; out on the road instead)
 	for k in LesserSpeeb.KINDS.keys() + LesserSpeeb.VARIANTS.keys():
 		if not _warmed.has(k) and not k in ["saucer", "unseen", "box_cat"]:
 			warm_foes([k])
