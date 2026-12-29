@@ -4208,15 +4208,18 @@ func _in_rain() -> bool:
 ## A loud thing happened: the Dead Forest swallows sound, so there it carries only so far (WLands.hush_at).
 func noise(at: Vector3, radius: float) -> void:
 	super(at, radius * (lands.hush_at(at) if lands else 1.0))
-	# A shot inside a town's walls sends its folk running indoors (WTownsfolk.shot_in), on every machine
+	# A shot inside a town's walls, or close outside them (in a town a pilgrim's gun is carried low, so most are
+	# fired at its gates), sends its folk running indoors (WTownsfolk.shot_in), on every machine. Not the pit's,
+	# nor the night at the wall's: those have folk of their own to see to them.
 	if radius >= 30.0 and Time.get_ticks_msec() >= _town_shot_ms:
-		var k := settlement_at(at)
-		if k != "":
+		var k := settlement_at(at, SHOT_HEARD)
+		if k != "" and not (towns and towns.fight_at(at)):
 			_town_shot_ms = Time.get_ticks_msec() + 5000
 			shared("_w_town_shot", [k, at, Net.me()])
 
 
 var _town_shot_ms := 0
+const SHOT_HEARD := 30.0   ## a shot this far outside a town's edge is heard in it as a shot at its gates
 
 func _w_town_shot(k: String, at: Vector3, by: int) -> void:
 	WTownsfolk.shot_in(self, k, at, by == Net.me())

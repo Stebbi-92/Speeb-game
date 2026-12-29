@@ -674,8 +674,8 @@ func _give_way(dir: Vector3) -> Vector3:
 	return side * (1.0 - d / GIVE_WAY_R) * 1.4
 
 
-## A shot inside the walls (bible: Day books, "What changes their day"; Voices, 13, "Reactions in town"): the town's
-## folk run indoors and keep in a while; one or two near cry out as they go, the watch to the one who fired. After,
+## A shot inside the walls (bible: Day books, "What changes their day"; Voices, 13, "Reactions in town"), or at its
+## gates (a pilgrim's gun is carried low within: WWasteland.noise): the town's folk run indoors and keep in a while; one or two near cry out as they go, the watch to the one who fired. After,
 ## one near the pilgrim who fired says so, by how the town stands with them.
 const FRIGHT_SECS := 45.0
 const SHOT_NEAR := 70.0          ## the folk this near the shot run in

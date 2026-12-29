@@ -28425,11 +28425,24 @@ func debug_shotintown() -> void:
 		await get_tree().create_timer(0.5).timeout
 		if day_book.settled(k):
 			break
+	# The pit's shots, and the night at the wall's, are not this
+	var pit_quiet := true
+	if towns:
+		var was_pit: bool = towns.pit_on
+		towns.pit_on = true
+		var pit_at: Vector3 = town_build.city_pit
+		if pit_at != Vector3.INF:
+			noise(pit_at, 110.0)
+			await get_tree().process_frame
+			pit_quiet = WTownsfolk.shots_heard == 0
+		towns.pit_on = was_pit
+		_town_shot_ms = 0
 	await get_tree().create_timer(8.0).timeout
 	var folk: Array = get_tree().get_nodes_in_group("townsfolk").filter(func(f): return f is WTownsfolk and f.town == k and f.book != "" and not f.away \
 		and (f.global_position as Vector3).distance_to(player.global_position) < 60.0)
 	var out0 := folk.filter(func(f): return not f._hidden).size()
-	noise(player.global_position, 110.0)
+	# Fired at its gate, from just outside: heard inside
+	noise(c + Vector3(0, 0.5, float(WPlaces.SETTLEMENTS[k].radius) + 12.0), 110.0)
 	await get_tree().create_timer(0.5).timeout
 	var heard := WTownsfolk.frightened(k) and WTownsfolk.shots_heard == 1
 	await get_tree().create_timer(5.0).timeout
@@ -28442,8 +28455,9 @@ func debug_shotintown() -> void:
 		f._book_t = 0.0
 	await get_tree().create_timer(12.0).timeout
 	var out_again := folk.filter(func(f): return f.place != "home").size()
+	print("SHOTINTOWN pit_quiet=%s" % pit_quiet)
 	print("SHOTINTOWN waste_quiet=%s heard=%s folk=%d out0=%d going=%d inside=%d out_again=%d" % [waste_quiet, heard, folk.size(), out0, going, inside, out_again])
-	print("SHOTINTOWN ok=%s" % [waste_quiet and heard and folk.size() >= 5 and going >= folk.size() * 0.8 and inside >= folk.size() * 0.4 and out_again >= folk.size() * 0.6])
+	print("SHOTINTOWN ok=%s" % [pit_quiet and waste_quiet and heard and folk.size() >= 5 and going >= folk.size() * 0.8 and inside >= folk.size() * 0.4 and out_again >= folk.size() * 0.6])
 	get_tree().quit()
 
 
