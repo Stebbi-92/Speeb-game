@@ -56,7 +56,7 @@ When two sources disagree, the higher one stands and the lower one is corrected 
 | The year | The people’s year is four seasons; the Order’s long year is nine months of forty days and the Blink. In-game text never says a season is five days | Play time is compressed |
 | The Road Wardens | The Crossing’s patrols, raised two years ago by Captain Varro under the Order’s old Wardens’ charter, found by Brother Pell | The overhaul names “the Order’s patrols”; the Order itself is gone |
 | The plan’s example band | The overhaul plan’s “Salt Widows led by Ysolde Marr” is written as the Widows of the Gallows Road, led by Brenna Stook | Ysolde (the potter) and Marr (the Order’s founder) were taken |
-| Bible-only people | Dagny, Thessaly, Fenwick, Brother Quill, Ivar, the Hollow Man, Old Kolbeinn, Cook Marisol, Edda Mor, Sander and Sister Wend are canon but not yet in the game | They are named in the bible only |
+| Bible-only people | Thessaly, Fenwick, Brother Quill, Ivar, the Hollow Man, Old Kolbeinn, Cook Marisol, Edda Mor, Sander and Sister Wend are canon but not yet in the game | They are named in the bible only |
 | Brelm’s last line | Journal 9.III ends mid-sentence: “There is nothing to do here and I am not”. It is the last thing he wrote | Settles Deep lore’s “he stopped” |
 | The Book of Speeb | The Church’s own eight chapters are its First Book, quoted never rewritten. The Order added Lanterns, Salt, The Road, Hearths, Ash and The Blink | The bible already quoted those books |
 
@@ -68,7 +68,7 @@ Who is where, and whether they are in the game today. New names from this expans
 | --- | --- | --- | --- |
 | Cinderwick | Maud, Tobin, Wren | Pim | Jessa Coldpan, Abram |
 | The Lantern Well | Benedek, Sister Agna | Thessaly | Imke, Old Dov, Mara Tull |
-| Saint Hesk’s Crossing | Marro, Orla, Odile, Iska, Brother Pell, Captain Varro, Sule, Margery | Dagny | Corrigan, Hedda Vane, Brother Tull, Wynn and Ada, Old Mag |
+| Saint Hesk’s Crossing | Marro, Orla, Odile, Iska, Brother Pell, Captain Varro, Sule, Margery, Dagny, Crispin, Percival, Corrigan, Old Mag (0.52) | | Hedda Vane, Brother Tull, Wynn and Ada |
 | The Quiet Kiln | Old Hal, Ysolde | — | Nessa, Ottar, Brisa |
 | Mourner’s Rest | Ione | Brother Quill (once brought) | Dunstan, Widow Carrow, Little Moth |
 | Gallowmere | Corvin, Lena | — | Saul Kross, Hester, Tib and Rosa |
@@ -118,6 +118,8 @@ The overhaul plan says Stefan approves canon before a phase builds on it. These 
 **The Guild Post (27 December).** Stefan approved delivery riders on lamp-horses: Orla's Guild Post at Saint Hesk's Crossing, whose riders carry bundles of market goods to a pilgrim's camp in cube-shaped dune-blue bags. The engines are spare blocks cast by Tibbe the Stoker in the Engine Vault (in the game, crated in the vault's iron chest until his tale is built), brought to Orla in her tale *The Guild Post* after Lena's *What the Ferryman Saw*. The entry is in the Gameplay bible, after the Rag-Bag.
 
 **The Guild Post between camps (28 December).** Stefan asked that the post riders can also be hired to carry supplies from one player base to another: a post box built at camp sends its goods to another of the fellowship's camps. The bullet is in the Guild Post entry in the Gameplay bible.
+
+**The city’s attractions (30 December).** Stefan approved six reasons to come to Saint Hesk’s Crossing and the new canon in them: the Guild Exchange’s weekly slate (prices set by the world and the week, moved a little by what the fellowship sells), the pit’s ten-rung ladder and Crispin’s book, Dagny’s bounty board, standing in the city and the Pilgrims’ House (a chest, a bed, trophies and an armoury, nothing else), Cloth-day’s great market with far goods and Percival’s grille, and the Sluice: a water-race from the citadel cistern to a river pool, 2 salt a ride, with the river and Corrigan’s toll bridge outside the wall. Dagny, Crispin, Percival, Corrigan and Old Mag come into the game. The rules and numbers are in the repository’s day book for the Crossing (docs/bible/day-books/02-saint-hesks-crossing.md, “The city’s attractions”).
 
 **Wounds and anatomy (26 December).** Stefan approved the anatomies of the forms (Foes tab), the wound and anatomy rules (Gameplay bible, section 16), and the names *ash-moss* and *wax patch*. Foes lose their health bars, except the great ones. He approved the tone of the wounded’s lines and asked for more, spoken with anxiety and fear (Voices and barks, section 20; Road lines, section 12).
 

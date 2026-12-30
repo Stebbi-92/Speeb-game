@@ -102,6 +102,8 @@ func talk_options(pid: String) -> Array:
 		out.append_array(w.post.talk_options())   # the Guild Post (0.50)
 	if role == "elder" and stable_here(k):
 		out.append(["Stable my cat.", func(): return stable(k)])
+	if w.city_life:
+		out.append_array(w.city_life.talk_options(pid))   # the city's attractions (0.52)
 	out.append_array(word.talk_options(pid))
 	return out
 
@@ -180,10 +182,14 @@ var _pit := {}   ## the host's: {"round", "foes", "by"} while a fight is on
 func pit_ask() -> String:
 	if w.night:
 		return "\"The pit is shut after the bell. Come back by day.\""
-	if not _pit.is_empty():
+	if WCalendar.seventh(w):
+		return "\"Not on the Seventh. That is my one rule, and I have kept it longer than the wall has stood.\""
+	if not _pit.is_empty() or pit_on:
 		return "\"There is a fight on. Wait your turn.\""
-	w.shared("_w_town", ["pit_start", [Net.me()]])
-	return "\"Three rounds. Walk in when you hear the gate in the floor. If you walk out, you have lost.\" (The pit is in the south-west quarter.)"
+	var rg: int = w.city_life.next_rung() if w.city_life else 0
+	w.shared("_w_town", ["pit_start", [Net.me(), rg]])
+	var line: String = w.city_life.pit_line() if w.city_life else "Three rounds."
+	return "\"%s Walk in when you hear the gate in the floor. Bring friends if you like; the crowd likes a crowd. If you walk out, you have lost.\" (The pit is in the south-west quarter.)" % line
 
 
 ## The host, each second: the pit's rounds, one after another, while the fighter stays in it.
@@ -199,7 +205,7 @@ func host_pit(_delta: float) -> void:
 		for e in _pit.foes:
 			if is_instance_valid(e):
 				e.die(false)
-		w.shared("_w_town", ["pit_over", [int(_pit.by), false]])
+		w.shared("_w_town", ["pit_over", [int(_pit.by), false, int(_pit.get("rung", 0)), _in_pit()]])
 		_pit = {}
 		return
 	if float(_pit.t) < 20.0 or who.global_position.distance_to(w.town_build.city_pit) > 12.0 and int(_pit.round) == 0:
@@ -208,21 +214,48 @@ func host_pit(_delta: float) -> void:
 	if not live.is_empty():
 		return
 	if int(_pit.round) >= PIT_ROUNDS:
-		w.shared("_w_town", ["pit_over", [int(_pit.by), true]])
+		var rg := int(_pit.get("rung", 0))
+		if w.city_life:
+			w.city_life.pit_won(rg)
+		w.shared("_w_town", ["pit_over", [int(_pit.by), true, rg, _in_pit()]])
 		_pit = {}
 		return
 	_pit.round = int(_pit.round) + 1
 	var roster: Array = w.forms_at(w.town_build.city_pit)
 	var foes: Array = []
-	for i in 2 + int(_pit.round) * 2:
+	var rg := int(_pit.get("rung", 0))
+	for i in WCityLife.pit_foes(int(_pit.round), rg):
 		var e = w._spawn_near(roster[randi() % roster.size()], w.town_build.city_pit, 3.0, 7.0, true, false, 0.0)   # (in the pit with its fighter)
 		if e:
 			e.set_meta("raid", true)
 			if e.has_method("seek"):
 				e.seek(who.global_position, 30.0)
 			foes.append(e)
+	# The ladder's fifth and tenth rungs: a named one out of the deep cages, last of all
+	if int(_pit.round) == PIT_ROUNDS and WCityLife.CHAMP_RUNGS.has(rg):
+		var ce = w._spawn_near(roster[randi() % roster.size()], w.town_build.city_pit, 3.0, 6.0, true, false, 0.0)
+		if ce:
+			ce.set_meta("raid", true)
+			if ce.champion == "":
+				ce.become_champion("plated" if rg >= 9 else "swift")
+			ce.max_hp *= 1.5 if rg >= 9 else 1.2
+			ce.hp = ce.max_hp
+			if ce._name_l:
+				ce._name_l.text = WCityLife.CHAMP_RUNGS[rg]
+			if ce.has_method("seek"):
+				ce.seek(who.global_position, 30.0)
+			foes.append(ce)
 	_pit.foes = foes
 	w.shared("_w_town", ["pit_round", [int(_pit.round)]])
+
+
+## (Host) everyone in the pit's ring just now.
+func _in_pit() -> Array:
+	var out: Array = []
+	for t in w.targets():
+		if t.global_position.distance_to(w.town_build.city_pit) < 12.0:
+			out.append(w.pid_of(t))
+	return out
 
 
 func _has_any(k: String, roles: Array) -> bool:
@@ -561,20 +594,20 @@ func on_shared(op: String, args: Array) -> void:
 		"pit_start":
 			pit_on = true
 			if Net.authority() and _pit.is_empty():
-				_pit = {"round": 0, "foes": [], "by": int(args[0]), "t": 0.0}
+				_pit = {"round": 0, "foes": [], "by": int(args[0]), "t": 0.0, "rung": int(args[1]) if args.size() > 1 else 0}
 		"pit_round":
 			if not Net.dedicated and w.player and w.player.global_position.distance_to(w.town_build.city_pit) < 40.0:
 				w.hud.notify("Round %d. The crowd stamps on the boards." % int(args[0]))
 				w.sfx("thud", -2, null, 0.6)
 		"pit_over":
 			pit_on = false
-			if int(args[0]) == Net.me() and not Net.dedicated:
-				if bool(args[1]):
-					w.give([["coin", PIT_COIN], ["fittings_fine", 1]])
-					w.hud.notify("You walk out of the pit on your own feet. Sule pays you %d coin and a fine fitting." % PIT_COIN)
-					w.shared("_w_town_rep", [Net.my_name(), w.town_build.city_key(), 1])
-				else:
-					w.hud.notify("You left the pit. The crowd boos, and Sule keeps the purse.")
+			var in_pit: Array = args[3] if args.size() > 3 and args[3] is Array else [int(args[0])]
+			if not in_pit.has(int(args[0])):
+				in_pit.append(int(args[0]))
+			if w.city_life:
+				w.city_life.pit_over(bool(args[1]), int(args[2]) if args.size() > 2 else 0, in_pit)
+			elif int(args[0]) == Net.me() and not Net.dedicated and bool(args[1]):
+				w.give([["coin", PIT_COIN], ["fittings_fine", 1]])
 		"wall":
 			wall_at[str(args[0])] = w.nights
 			WNews.note(w, "raid", str(args[0]))   # the day the raid is talked of as last night's is the next one

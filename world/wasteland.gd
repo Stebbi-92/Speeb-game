@@ -50,6 +50,7 @@ var wanted: WWanted      ## the towns' wanted notices: named champions with a pr
 var festivals: WFestivals  ## a town's festival on the first day of each season
 var towns: WTowns          ## what a town is for: its smith, healer, coffer, needs, caravans and wall (0.41)
 var post: WPost           ## the Guild Post: Orla's riders, who bring bundles of goods to a camp (0.50)
+var city_life: WCityLife  ## the city's attractions: the Exchange, the pit ladder, Dagny's board, the house (0.52)
 var roadshow: WRoadshow   ## the Sweetwater Mariachi, who walk from town to town and play at its fire each evening
 var chart: WChart         ## the fellowship's chart, kept at every cartography table
 var town_build := WTownBuild.new(self)     ## how a settlement is built: its wall, gates, houses and inn
@@ -180,6 +181,7 @@ func build() -> void:
 	festivals = WFestivals.new(self)
 	towns = WTowns.new(self)
 	post = WPost.new(self)
+	city_life = WCityLife.new(self)
 	roadshow = WRoadshow.new(self)
 	chart = WChart.new(self)
 	kraken = WKraken.new(self)
@@ -5519,6 +5521,8 @@ func comfort(at: Vector3) -> int:
 		for ib in town_build.inn_beds:
 			if (ib as Vector3).distance_to(at) < 4.0:
 				return 8
+		if city_life and city_life.house_owned() and city_life.house_bed().distance_to(at) < 4.0:
+			return 8   # the fellowship's own house in the city rests as the inn does
 		if skills and skills.has_reward("hearth_right") and town_roads.far_town(settlement_at(at)):
 			return 8   # hearth-right: every far town's hearth is an inn to you
 		return 5
@@ -7689,6 +7693,18 @@ func _rq_coffer(by: int, k: String) -> void:
 func _w_town(op: String, args: Array) -> void:
 	if towns:
 		towns.on_shared(op, args)
+
+
+## The city's attractions (WCityLife, WSluice): something told to all (a lot sold, a rung climbed, a ride run).
+func _w_city(op: String, args: Array) -> void:
+	if city_life:
+		city_life.on_shared(op, args)
+
+
+## (Host) something asked of the city by a pilgrim (the house bought).
+func _rq_city(op: String, args: Array) -> void:
+	if city_life and Net.authority():
+		city_life.on_rq(op, args)
 
 
 ## The Guild Post (WPost): a ride told to the fellowship, set upon, held, paid, or in.
@@ -12510,7 +12526,7 @@ func char_data() -> Dictionary:
 		"v": SAVE_FORMAT, "made_by": game_version(), "inv": _pack_kept(), "pouch": inv.pouch_data(), "smokes": smoke_stats, "shells": player.weapon.shells, "reserve": player.weapon.reserve, "arms": player.weapon.ammo_state(), "hp": player.health,
 		"pos": safe_keep_pos(), "yaw": player.yaw, "revealed": Marshalls.raw_to_base64(revealed),
 		"visited": visited, "known": known_ruins, "skills": skills.to_data(), "biomes": seen_biomes, "bedroll": bedroll, "warms": arms, "food": food, "rest": rest, "kindled": my_kindled() if ready_world else (kindled if kindled != null else []), "traces": traces_seen, "surveys": surveys, "slain": slain_kinds, "lore": lore, "completed": rewards_had, "paid": steps_paid,
-		"guide": guide.step if guide else -1, "cat": cat.to_data() if cat else _cat_saved, "kit": kit.to_data() if kit else _kit_saved, "horse": horse.to_data() if horse else _horse_saved, "post": post.to_data() if post else {},
+		"guide": guide.step if guide else -1, "cat": cat.to_data() if cat else _cat_saved, "kit": kit.to_data() if kit else _kit_saved, "horse": horse.to_data() if horse else _horse_saved, "post": post.to_data() if post else {}, "city_life": city_life.to_char() if city_life else {},
 		"meals": meals, "rested": rested, "faith": player.relics.faith if player.relics else 0.0, "power": power, "power_left": power_left, "brews": alchemy.to_data(), "spirits": spirits.to_data(), "trade": trades.to_data(), "falls": scars.to_data(), "wounds": wounds.to_data(), "aid_kit": inv.kit_data(), "cotton": true,
 	}
 
@@ -12538,6 +12554,8 @@ func apply_char(d: Dictionary) -> void:
 	_horse_saved = d.get("horse", {}) if d.get("horse") is Dictionary else {}   # (older saves: none)
 	if post:
 		post.from_data(d.get("post", {}))   # (older saves: none)
+	if city_life:
+		city_life.from_char(d.get("city_life", {}))   # (older saves: none)
 	if horse:
 		dismount()
 		horse.queue_free()

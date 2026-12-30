@@ -105,7 +105,7 @@ Every townsperson has a home, a trade and a haunt. Their day has six blocks. Eac
 | Captain Varro, Captain of the Wall | The citadel | Inspects the gate | The barracks | Rides out with the Road Wardens twice a week | **Walks the wall at dusk** | The only red crest in the waste |
 | Sule, Master of the Pit | Behind the pit | Sleeps | Trains fighters | Pit bouts from 15:00 | Pit bouts until midnight | Bets against his own fighters |
 | Margery, Keeper of the Lamplit Inn | The inn | Cooks from 4:00 | Serves | Cleans | **Serves until the last drinker** | Lights the inn’s lamp at dusk, never before |
-| Dagny the Bonecutter (bible; not yet in the game) | Over the butcher’s | Butchers | Sells meat | Posts bounties and buys trophies | The pit, cheering | A trophy wall in her shop |
+| Dagny the Bonecutter (in the game from 0.52: her board by the pit) | Over the butcher’s | Butchers | Sells meat | Posts bounties and buys trophies | The pit, cheering | A trophy wall in her shop |
 | Corrigan, Toll-keeper (new) | The toll house on the bridge | Takes the toll from dawn | Takes the toll | Takes the toll | Locks the bridge gate at dusk | Writes every name in the toll book |
 | Hedda Vane, Guild clerk (new) | The clerks’ row | The Guild house | Market, checking weights | The Guild house | Home, sewing | Marro’s go-between, without knowing for whom |
 | Brother Tull, Chaplain (new) | The chapel | Keeps the chapel | Feeds the cast-out at the gate | The chapel | **Evening office, spoken, not sung** | The only cleric in the waste who preaches |

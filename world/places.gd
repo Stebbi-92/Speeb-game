@@ -221,6 +221,52 @@ const PEOPLE := {
 			"The cast-out are not welcome in the quarters, not at first. Do something for the little towns, and word gets here before you do.",
 		],
 	},
+	# The city's attractions (0.52): the bookmaker, the butcher's bounty board, the pawnbroker, the toll bridge, the river steps
+	"crispin": {
+		"name": "Crispin", "title": "Sule's Bookmaker", "at": "hesk", "off": Vector2(-50.5, 49.5), "no_quests": true, "role": "bookmaker", "robe": Color(0.34, 0.3, 0.22), "city": true,
+		"greet": "Odds on anything. On the pit, on the weather, on you. Mostly on you.",
+		"about": "I take every bet in the city and I know what every factor owes. Sule fights them; I count them. Between us the Crossing never has a dull afternoon.",
+		"rumors": [
+			"Red Anneka fights for Cinderwick's doors with a red rag on her fist. She wants Sule's Best. So do I: the book on that bout would keep me a year.",
+			"Young Saltash owes me more than his father knows. His mother pays it. Don't tell either of them I said so.",
+		],
+	},
+	"dagny": {
+		"name": "Dagny", "title": "the Bonecutter", "at": "hesk", "off": Vector2(-32.5, 63.1), "no_quests": true, "role": "butcher", "robe": Color(0.46, 0.2, 0.18), "city": true,
+		"greet": "If it walked in the dark and it's dead, I'll buy it. If it's still walking, I'll pay you to change that.",
+		"about": "My shop's on the craft row, over the meat. My wall's the best in the city: every great one the fellowships ever brought down, chalked with who did it. I post the bounties. Rufus cuts what comes in, even the things that are not meat.",
+		"rumors": [
+			"A great one goes back to its lair and gets up again in three days. I pay for one a week. You'd be surprised how few collect.",
+			"Pelts from the far side of the waste fetch double on Cloth-day. Not from me. From people with more money than sense.",
+		],
+	},
+	"percival": {
+		"name": "Percival", "title": "Pawnbroker", "at": "hesk", "off": Vector2(60.5, 9.0), "no_quests": true, "role": "pawnbroker", "robe": Color(0.3, 0.28, 0.34), "city": true,
+		"greet": "Everything here was somebody's. Now it's for sale.",
+		"about": "I hold what the city cannot pay for: rings, guns, once a beacon plaque. Most who pledge come back. Some do not. What they leave turns over on Cloth-day, when the carts bring new debts.",
+		"rumors": [
+			"There is a box behind the grille that I do not sell. The man who pledged it went out on the north road and the road kept him. Marro has asked to see it twice.",
+			"Vincent the locksmith made my grille's lock. He says he keeps no copies. I keep my own key on a string round my neck.",
+		],
+	},
+	"corrigan": {
+		"name": "Corrigan", "title": "Toll-keeper", "at": "hesk", "off": Vector2(3.6, -119.2), "no_quests": true, "role": "tollkeeper", "robe": Color(0.36, 0.34, 0.3),
+		"greet": "Name, and where from. It goes in the book. Everything goes in the book.",
+		"about": "The toll began on the Hesk, the sixth day of the year, and on that day I take none. I sit on the bridge with nothing to do. I take the toll from dawn and lock the bar at dusk, and I write every name that crosses.",
+		"rumors": [
+			"The water under my bridge comes down the Sluice from the citadel's cistern. The Order cut that race. The Guild charges to ride it. That is the Crossing in one sentence.",
+			"Desmond binds my toll books. He reads them first. Everybody in this city reads everything first.",
+		],
+	},
+	"old_mag": {
+		"name": "Old Mag", "title": "Washerwoman", "at": "hesk", "off": Vector2(27.3, -83.2), "no_quests": true, "role": "washer", "robe": Color(0.56, 0.52, 0.46), "city": true,
+		"greet": "Mind the lines. Mind the steps. Mind your mouth near the water; it carries.",
+		"about": "Fifty years on these steps. I've washed the Guild's linen and the Wall's and the wall lane's when they can pay. You hear everything said over a wall, washing. I repeat none of it. Nearly none.",
+		"rumors": [
+			"The children ride the Sluice when the clerk's at his dinner. Wynn holds the best time and tells everyone. Beat it, and he'll sulk a week.",
+			"The Guild house lamp burns late most nights. Hedda Vane carries packets she does not open. That's all I'll say, and I've said it to nobody.",
+		],
+	},
 	"hal": {
 		"name": "Old Hal", "title": "Smith of the Kiln", "at": "kiln", "off": Vector2(0, -6), "role": "smith", "robe": Color(0.3, 0.26, 0.24),
 		"greet": "Close the door. The heat is the only thing we own.",

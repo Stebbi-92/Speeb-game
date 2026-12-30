@@ -506,6 +506,7 @@ func _town_house(k: String, c: Vector3, b: Dictionary) -> void:
 	var D: float = float(b.d) * G
 	var n := Node3D.new()
 	w.add_child(n)
+	b["node"] = n
 	var at := c + Vector3(b.off.x, 0, b.off.y)
 	# The floor sits on the highest ground under the house, so no corner of the land pokes through it
 	var hi := w.terrain.height_at(at.x, at.z)
@@ -658,6 +659,8 @@ func _town_house(k: String, c: Vector3, b: Dictionary) -> void:
 			n.set_meta("inn_sign", WTownKit.inn_sign(self, k, n, fb, W, D, door_x, rr, str(n.get_meta("inn_name"))))
 		_inn_inside(k, n, W, D)
 		WTownDoors.mark_inn(n)
+	elif b.get("empty", false):
+		pass   # (the fellowship's house in the city: its pieces are theirs, WCityLife)
 	elif kit and WTownKit.inside(self, k, n, fb, W, D, rr, b):
 		pass
 	else:
