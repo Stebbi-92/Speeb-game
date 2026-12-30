@@ -4215,7 +4215,7 @@ func _in_rain() -> bool:
 
 ## A loud thing happened: the Dead Forest swallows sound, so there it carries only so far (WLands.hush_at).
 func noise(at: Vector3, radius: float) -> void:
-	super(at, radius * (lands.hush_at(at) if lands else 1.0))
+	super(at, radius * (lands.hush_at(at) * lands.carry_at(at) if lands else 1.0))   # (and the Salt Flats carry it)
 	# A shot inside a town's walls, or close outside them (in a town a pilgrim's gun is carried low, so most are
 	# fired at its gates), sends its folk running indoors (WTownsfolk.shot_in), on every machine. Not the pit's,
 	# nor the night at the wall's: those have folk of their own to see to them.
