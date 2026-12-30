@@ -31297,3 +31297,52 @@ func debug_quickslot() -> void:
 	print("QUICKSLOT put=%s topped=%s thrown=%s ate=%s empty_key=%s kept=%s back=%s row=%s" % [put, topped, thrown, ate, empty_key, kept, back, row])
 	print("QUICKSLOT ok=%s" % [put and topped and thrown and ate and empty_key and kept and back and row])
 	get_tree().quit()
+
+
+## Test: the Salt Flats', the Tar Marsh's and the Basalt Heights' own sights (WLands: the mirage, the marsh lights,
+## the embers), each in its land and hour only, and the salt's way: a shot carries half again as far for the foes.
+func debug_landsights() -> void:
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	combat_frozen = true
+	dev.god = true
+	weather.kind = "clear"
+	var spot := {}
+	var r := RandomNumberGenerator.new()
+	r.seed = 11
+	for i in 8000:
+		var p := Vector3(r.randf_range(-1800, 1800), 0, r.randf_range(-1800, 1800))
+		var bn := land_at(p)
+		if bn in ["salt", "marsh", "basalt", "ash"] and not spot.has(bn) and settlement_at(p, 40.0) == "" and base_at(p, 0.0, true) < 0 \
+				and terrain.weights(p.x, p.z)[WTerrain.BIOMES.find(bn)] > 0.95 and not terrain.is_water(p.x, p.z, 1.0):
+			spot[bn] = gpos(Vector2(p.x, p.z))
+	var got := {}
+	for bn in ["salt", "marsh", "basalt", "ash"]:
+		if not spot.has(bn):
+			continue
+		clock = 12.5 if bn in ["salt", "ash"] else 23.0
+		player.place(spot[bn] + Vector3(0, 0.5, 0), 0.0)
+		await get_tree().create_timer(4.5).timeout
+		got[bn] = [lands.land, snappedf(float(lands._sight_a.mirage), 0.01), snappedf(float(lands._sight_a.wisps), 0.01), snappedf(float(lands._sight_a.embers), 0.01)]
+		if bn == "marsh" and lands._wisp_at.size() == WLands.WISPS:
+			# Walk up to the nearest light: it drifts off
+			var near: Vector3 = lands._wisp_at[0][1]
+			for e in lands._wisp_at:
+				if (e[1] as Vector3).distance_to(player.global_position) < near.distance_to(player.global_position):
+					near = e[1]
+			var to := near + (player.global_position - near).normalized() * 6.0
+			player.place(Vector3(to.x, terrain.height_at(to.x, to.z) + 0.5, to.z), 0.0)
+			await get_tree().create_timer(3.0).timeout
+			var best := INF
+			for e in lands._wisp_at:
+				best = minf(best, (e[1] as Vector3).distance_to(player.global_position))
+			got["drift"] = best > 9.0
+	var salt_ok: bool = got.has("salt") and got.salt[0] == "salt" and got.salt[1] > 0.5 and got.salt[2] == 0.0 and got.salt[3] == 0.0
+	var marsh_ok: bool = got.has("marsh") and got.marsh[0] == "marsh" and got.marsh[2] > 0.5 and got.marsh[1] == 0.0 and bool(got.get("drift", false))
+	var basalt_ok: bool = got.has("basalt") and got.basalt[0] == "basalt" and got.basalt[3] > 0.5 and got.basalt[1] == 0.0
+	var ash_ok: bool = got.has("ash") and got.ash[1] == 0.0 and got.ash[2] == 0.0 and got.ash[3] == 0.0
+	var carry_ok: bool = spot.has("salt") and lands.carry_at(spot.salt) > 1.45 and is_equal_approx(lands.carry_at(spot.ash), 1.0)
+	print("LANDSIGHTS ", got)
+	print("LANDSIGHTS salt=%s marsh=%s basalt=%s ash=%s carry=%s" % [salt_ok, marsh_ok, basalt_ok, ash_ok, carry_ok])
+	print("LANDSIGHTS ok=%s" % [salt_ok and marsh_ok and basalt_ok and ash_ok and carry_ok])
+	get_tree().quit()
