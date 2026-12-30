@@ -4227,7 +4227,15 @@ func _in_rain() -> bool:
 
 ## A loud thing happened: the Dead Forest swallows sound, so there it carries only so far (WLands.hush_at).
 func noise(at: Vector3, radius: float) -> void:
-	super(at, radius * (lands.hush_at(at) * lands.carry_at(at) if lands else 1.0))   # (and the Salt Flats carry it)
+	var heard := radius * (lands.hush_at(at) * lands.carry_at(at) if lands else 1.0)   # (and the Salt Flats carry it)
+	super(at, heard)
+	if Net.authority():
+		_startle(at, heard)
+	elif Net.online and radius >= SHOT_SHARED and Time.get_ticks_msec() >= _shot_heard_ms:
+		# A joiner's shot: the foes and the beasts are the host's, so the host is told where it was heard from
+		# (a few times a second at most), and they hear it there as they would the host's own (Phase 3)
+		_shot_heard_ms = Time.get_ticks_msec() + 400
+		shared("_w_shot_heard", [at, heard])
 	# A shot inside a town's walls, or close outside them (in a town a pilgrim's gun is carried low, so most are
 	# fired at its gates), sends its folk running indoors (WTownsfolk.shot_in), on every machine. Not the pit's,
 	# nor the night at the wall's: those have folk of their own to see to them.
@@ -4236,6 +4244,27 @@ func noise(at: Vector3, radius: float) -> void:
 		if k != "" and not (towns and towns.fight_at(at)):
 			_town_shot_ms = Time.get_ticks_msec() + 5000
 			shared("_w_town_shot", [k, at, Net.me()])
+
+
+var _shot_heard_ms := 0
+const SHOT_SHARED := 30.0   ## a joiner's loud thing this far heard is told to the host (a suppressed shot is not)
+
+## A joiner's shot, heard on the host by its foes and its beasts. (Every machine is told; only the host acts.)
+func _w_shot_heard(at: Vector3, heard: float) -> void:
+	if not Net.authority() or not at.is_finite() or not is_finite(heard):
+		return
+	heard = clampf(heard, 0.0, 200.0)
+	for e in enemies:
+		if is_instance_valid(e) and e.has_method("hear"):
+			e.hear(at, heard)
+	_startle(at, heard)
+
+
+## A loud thing heard: the grazers near it bolt (WBeast.startle).
+func _startle(at: Vector3, heard: float) -> void:
+	for b in beasts.values():
+		if is_instance_valid(b):
+			b.startle(at, heard)
 
 
 var _town_shot_ms := 0

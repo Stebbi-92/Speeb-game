@@ -4394,6 +4394,101 @@ func debug_hunt() -> void:
 		get_tree().quit()
 
 
+## Testing aid: beasts by their nature, Phase 3. A herd of goats bolts at a shot heard from far off (and not a
+## suppressed one's short reach), fast at first; a saiga herd bolts from a steppe wolf with no pilgrim near; and three
+## steppe wolves hunt a pilgrim as one pack: they come from all round, take turns to spring (one holds off while
+## another is in), and still bite.
+func debug_beastpack() -> void:
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	_debug_open()
+	await get_tree().create_timer(0.5).timeout
+	player.set_physics_process(false)
+	var c: Vector3 = player.global_position
+	var fwd := Vector3(0, 0, -1)
+	var put := func(k: String, id: int, at: Vector3) -> WBeast:
+		var b := WBeast.new().setup(self, id, k)
+		b.position = Vector3(at.x, terrain.height_at(at.x, at.z) + 0.3, at.z)
+		add_child(b)
+		beasts[id] = b
+		return b
+	var gone := func(list: Array) -> void:
+		for b in list:
+			if is_instance_valid(b):
+				beasts.erase(b.id)
+				b.queue_free()
+	# A shot far off: the goats 45 m away bolt from it, all of them, faster than they run
+	var herd := []
+	for i in 3:
+		herd.append(put.call("goat", 992000 + i, c + fwd * 45.0 + Vector3(i * 2.0, 0, 0)))
+	await get_tree().create_timer(0.5).timeout
+	var calm := herd.all(func(b): return b._flee <= 0.0)
+	noise(c, 30.0)   # a suppressed shot's reach: too far to hear
+	await get_tree().create_timer(0.1).timeout
+	var quiet_ok := herd.all(func(b): return b._flee <= 0.0)
+	noise(c, 110.0)   # a bare one
+	await get_tree().create_timer(0.1).timeout
+	var bolted := herd.all(func(b): return b._flee > 0.0 and b._bolt > 0.0)
+	var d0: float = herd[0].global_position.distance_to(c)
+	await get_tree().create_timer(1.0).timeout
+	var away: bool = herd[0].global_position.distance_to(c) > d0 + 5.0
+	gone.call(herd)
+	# A wolf near a saiga herd, with the pilgrim far off: the saiga bolt from the wolf
+	var far := c + Vector3(80, 0, 0)
+	var saiga := []
+	for i in 3:
+		saiga.append(put.call("saiga", 992010 + i, far + Vector3(i * 2.0, 0, 0)))
+	var wolf: WBeast = put.call("steppe_wolf", 992019, far + Vector3(-12, 0, 0))
+	var fled := false
+	for i in 20:
+		await get_tree().create_timer(0.1).timeout
+		if saiga.all(func(b): return b._flee > 0.0 and b._away_from.distance_to(wolf.global_position) < 6.0):
+			fled = true
+			break
+	gone.call(saiga + [wolf])
+	# Three wolves hunt the pilgrim as a pack
+	var pack := []
+	for i in 3:
+		pack.append(put.call("steppe_wolf", 992020 + i, c + fwd * 26.0 + Vector3(i * 1.5, 0, 0)))
+	var held := false
+	var both_in := 0
+	var samples := 0
+	var bitten := 0.0
+	var gap_sum := 0.0
+	var gaps := 0
+	for i in 120:
+		await get_tree().create_timer(0.1).timeout
+		bitten += player.max_health - player.health
+		player.health = player.max_health
+		var springing := 0
+		for b in pack:
+			if is_instance_valid(b) and b.is_alive():
+				held = held or b.holding
+				springing += 1 if b.springing else 0
+		samples += 1
+		if springing > 1:
+			both_in += 1
+		if i >= 40:
+			var angs := []
+			for b in pack:
+				var off: Vector3 = b.global_position - c
+				if Vector2(off.x, off.z).length() < 16.0:
+					angs.append(atan2(off.z, off.x))
+			if angs.size() == 3:
+				angs.sort()
+				var most: float = angs[0] + TAU - angs[2]
+				most = maxf(most, maxf(angs[1] - angs[0], angs[2] - angs[1]))
+				gap_sum += rad_to_deg(most)
+				gaps += 1
+	var gap := gap_sum / maxf(gaps, 1.0)
+	gone.call(pack)
+	var turns := float(both_in) / maxf(samples, 1.0) < 0.25
+	print("BEASTPACK calm=%s quiet=%s bolted=%s away=%s fled=%s held=%s turns=%s (%d of %d) gap=%.0f (%d) bitten=%.0f" % [calm, quiet_ok, bolted, away, fled, held, turns, both_in, samples, gap, gaps, bitten])
+	print("BEASTPACK right=%s" % [calm and quiet_ok and bolted and away and fled and held and turns and gaps > 10 and gap < 190.0 and bitten > 0.0])
+	if DisplayServer.get_name() == "headless":
+		get_tree().quit()
+
+
 func debug_beastshot() -> void:
 	while not ready_world:
 		await get_tree().create_timer(1.0).timeout
