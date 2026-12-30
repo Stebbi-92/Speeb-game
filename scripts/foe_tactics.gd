@@ -6,6 +6,9 @@ extends RefCounted
 ##     outmatched (badly hurt, or alone and hit hard), it falls back from the gunfire instead (gun_want);
 ##   - one that fights close comes at its prey from behind and the sides, each to its own place about it, and
 ##     jinks aside from a gun held on it as it comes (close_want);
+##   - those that fight close and go for the same prey share the ring about it out between them, each its own place,
+##     spaced evenly and kept in the order they stand in, so a pack surrounds its prey instead of queueing in
+##     front of it; the forms as well as the people (ring_want, ring_place);
 ##   - one of a band that fights close but carries only a knife or a spear (the Hearthless, "hold back") keeps back
 ##     near the band's guns until they are down, then rushes in (hold_back).
 ## Cheap by design (the raid's frame budget): nothing here looks at the world every frame. A foe looks ahead a few
@@ -31,6 +34,10 @@ const RAYS_A_FRAME := 24     ## all foes together
 const GROUND_UP := 0.7       ## a face this upturned is ground, not a wall
 const WANT_FOR := 0.12       ## seconds a chosen way is kept before it is chosen again (nearer than WANT_NEAR, every step)
 const WANT_NEAR := 4.0
+const RING_NEAR := 14.0      ## within this of its prey one that fights close goes to its own place in the ring
+const RING_EVERY := 250      ## (msec) between sharing the places out again
+const RING_IN := 2.5         ## each look, it aims this much nearer its prey than it stands, along its own place
+const RING_SWING := 0.7      ## (radians) the most it swings round its prey toward its place in one look
 
 static var _frame := -1
 static var _rays := 0
@@ -54,7 +61,7 @@ var _allies_t := 0.0
 var _fall_t := 0.0
 var _want := Vector3.ZERO    ## the way it last chose, kept for WANT_FOR (the way is chosen a few times a second)
 var _want_t := 0.0
-var state := ""              ## what it is doing now: "", "cover", "peek", "fall", "hold", "rush" (for tests, and looks)
+var state := ""              ## what it is doing now: "", "cover", "peek", "fall", "hold", "rush", "ring" (for tests, and looks)
 
 
 ## The tactics of one foe, made the first time they are asked for.
@@ -361,6 +368,105 @@ static func _count_allies(foe: Node3D, reach: float) -> int:
 	return n
 
 
+# ---------------------------------------------------------------- a pack about its prey
+
+static var _ring_at := -100000
+static var _ring_lv: Object = null
+static var _ring := {}       ## a foe's instance id -> the angle about its prey of its own place (atan2 of z over x)
+
+## The angle about its prey (atan2(z, x) of the way out from the prey) of this foe's own place in the ring, or NAN
+## when it has none (it goes alone at its prey, or it is not one that fights close).
+static func ring_place(foe: Node) -> float:
+	_share_ring(foe.level)
+	return float(_ring.get(foe.get_instance_id(), NAN))
+
+
+## Shares the ring about each prey out between those that go for it close (LesserSpeeb.rings), a few times a
+## second for all foes together: each its own place, evenly spaced, in the order they already stand about the prey
+## (so none crosses another's way to its place), the whole ring turned to sit as near as it can to where they stand.
+static func _share_ring(lv: Object) -> void:
+	var now := Time.get_ticks_msec()
+	if lv == _ring_lv and now - _ring_at < RING_EVERY:
+		return
+	_ring_at = now
+	_ring_lv = lv
+	_ring.clear()
+	if lv == null:
+		return
+	var by := {}
+	var far := (RING_NEAR + 4.0) * (RING_NEAR + 4.0)
+	for e in lv.enemies:
+		if not is_instance_valid(e) or not e.has_method("rings") or not e.rings():
+			continue
+		var p = e.get("_prey")
+		if p == null or not is_instance_valid(p):
+			p = lv.player
+		if p == null:
+			continue
+		var off: Vector3 = (e as Node3D).global_position - (p as Node3D).global_position
+		off.y = 0.0
+		if off.length_squared() > far:
+			continue
+		if not by.has(p):
+			by[p] = []
+		by[p].append([atan2(off.z, off.x), e.get_instance_id()])
+	for p in by:
+		var ring_of: Array = by[p]
+		var n := ring_of.size()
+		if n < 2:
+			continue
+		ring_of.sort_custom(func(a, b): return a[0] < b[0])
+		var step := TAU / n
+		# The ring's turn: the mean of each one's angle less its place's share of the ring
+		var sx := 0.0
+		var sz := 0.0
+		for i in n:
+			var a: float = ring_of[i][0] - i * step
+			sx += cos(a)
+			sz += sin(a)
+		var base := atan2(sz, sx)
+		for i in n:
+			_ring[ring_of[i][1]] = wrapf(base + i * step, -PI, PI)
+		_tally("ring")
+
+
+## Whether it stands at (or near enough to) its own place in the ring about its prey, or has none: a pack's
+## stalkers and crawlers spring only from their own places, so they come at you from all round, not all from in front.
+static func in_place(foe: Node3D, p: Node3D) -> bool:
+	if _rule() < 1:
+		return true
+	var a := ring_place(foe)
+	if is_nan(a):
+		return true
+	var off := foe.global_position - p.global_position
+	return absf(angle_difference(atan2(off.z, off.x), a)) < RING_SWING
+
+
+## Where one that fights close goes when it has a place in the ring about its prey: round to its own place as it
+## closes, aiming each look a little nearer than it stands, so it comes in on a curve from its own side, and bites
+## from there. Null when it has no place, or is too far off for one (it goes as it would).
+func ring_want(foe: Node3D, p: Node3D, fd: float, fdir: Vector3, speed: float) -> Variant:
+	if _rule() < 1 or fd > RING_NEAR:
+		return null
+	var a := ring_place(foe)
+	if is_nan(a):
+		return null
+	# It swings round the prey toward its place a step at a time, keeping its distance while its place is far round,
+	# and closes once it is nearly there (straight at a place across the ring would take it past the prey's nose)
+	var off := foe.global_position - p.global_position
+	var cur := atan2(off.z, off.x)
+	var diff := angle_difference(cur, a)
+	var ang := cur + clampf(diff, -RING_SWING, RING_SWING)
+	var r := fd - RING_IN if absf(diff) < RING_SWING else maxf(fd - 0.6, 3.0)
+	var at := p.global_position + Vector3(cos(ang), 0.0, sin(ang)) * maxf(1.1, r)   # (in at the bite, on its own side)
+	var to := at - foe.global_position
+	to.y = 0.0
+	state = "ring"
+	if to.length() < 0.3:
+		return fdir * speed * 0.6
+	return to.normalized() * speed
+
+
 # ---------------------------------------------------------------- one that fights close
 
 ## Where one that fights close goes: straight on from far off; nearer, to its own place about its prey, behind
@@ -384,6 +490,15 @@ func _close_want(foe: Node3D, p: Node3D, fd: float, fdir: Vector3, speed: float,
 		var spread := 1.0 if rule >= 2 else 1.4   # (a ruthless crowd keeps nearer behind its prey)
 		var slot_dir := back.rotated(Vector3.UP, flank * spread * PI * 0.5) if rule >= 1 else Vector3(cos(flank * PI), 0, sin(flank * PI))
 		var slot := p.global_position + slot_dir * (1.6 if fd < 4.0 else 4.5)
+		var placed := ring_place(foe) if rule >= 1 else NAN
+		if not is_nan(placed):
+			# One of several on the same prey: its own place in the ring, come to on a curve
+			var off := foe.global_position - p.global_position
+			var cur := atan2(off.z, off.x)
+			var diff := angle_difference(cur, placed)
+			var ang := cur + clampf(diff, -RING_SWING, RING_SWING)
+			var r := (1.6 if fd < 4.0 else maxf(1.6, fd - RING_IN)) if absf(diff) < RING_SWING else maxf(fd - 0.6, 3.0)
+			slot = p.global_position + Vector3(cos(ang), 0.0, sin(ang)) * r
 		var to_slot := slot - foe.global_position
 		to_slot.y = 0.0
 		want = to_slot.normalized() * speed * (1.0 if fd > 3.0 else 0.6)
