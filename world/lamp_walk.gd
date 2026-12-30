@@ -6,8 +6,8 @@ extends RefCounted
 ## Old Galt dies.
 ##
 ## Met: "Speeb sees you. So do we. Walk with us a while?" The turn: once met, a lamp of their ring goes out every night
-## they camp, and one of them stands by it in the dark, apart from the rest: the Unlit among them (who, of the six, is
-## the world's own). The ends, at Hanne: name the one, and send them away (the walk goes on, and Hanne's blessing
+## they camp, and one of them stands by it in the dark, apart from the rest: the Unlit among them (Seth, though
+## Hanne does not know it). The ends, at Hanne: name the one, and send them away (the walk goes on, and Hanne's blessing
 ## takes the first blow of that night); or take them to Sister Agna, who sits with them until dawn and talks them out
 ## (the walk goes on whole); or let them be (the lamps keep going out, and one of the pilgrims is lost).
 ##
@@ -45,9 +45,9 @@ func _init(world) -> void:
 	w = world
 
 
-## The Unlit among them, by the world: an index into MEMBERS.
+## The Unlit among them (the ledger: Seth): an index into MEMBERS.
 func unlit() -> int:
-	return posmod(hash("lampwalk:%d" % int(w.world_seed)), MEMBERS.size())
+	return MEMBERS.find("Seth")
 
 
 func ended() -> String:
