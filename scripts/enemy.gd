@@ -6502,6 +6502,25 @@ func _gun_tick(delta: float, p: Node3D, dist: float) -> void:
 			level.shared("_w_glint", [net_id])
 
 
+## (0.52, the systems review F2) A gunman's fire as the danger curve weighs it, from the same figures _gun_tick and
+## _shoot_at use: rounds a second over a whole fight (the draw, the burst, the pause, the reload), and the share of
+## them that strike a pilgrim stood at `dist` m (a body 0.35 m round and 1.8 m tall, the aim at 1.2 m).
+static func fire_rate(sp: Dictionary) -> float:
+	var burst := float(sp.get("burst", 3))
+	var cycle := float(sp.get("aim", 0.75)) + 0.16 * (burst - 1.0) + 1.9
+	var mag := float(sp.get("mag", 9))
+	return burst / (cycle + 2.6 * burst / maxf(mag, 1.0)) * (1.0 - float(sp.get("jam", 0.0)))
+
+
+static func shot_odds(sp: Dictionary, dist: float) -> float:
+	var s := (0.25 + dist * 0.006) * float(sp.get("aimed", 1.0))
+	if int(sp.get("pellets", 1)) > 1:
+		s = 0.15 + dist * 0.06
+	var side := minf(1.0, 0.35 / s)
+	var up := (minf(0.6, 0.6 * s) + minf(1.2, 0.6 * s)) / (1.2 * s)
+	return side * up * float(sp.get("pellets", 1))
+
+
 ## (0.50.1) How far a gunman with no figures of its own (the Unlit gunman, the Salt Rifleman) opens fire, and the
 ## range it keeps: a rifle's, so a fight with one is a fight at range (it was 45 and 18 m, inside a pistol's reach)
 const SIGHT := 100.0
@@ -6514,7 +6533,10 @@ static func round_speed(g: String, old: float) -> float:
 	return Calibres.speed(g, []) if Calibres.has(g) else old
 
 
+static var rounds_fired := 0   ## (testing aid) every gunman's round, of every foe, since the start
+
 func _shoot_at(p: Node3D, dist: float) -> void:
+	rounds_fired += 1
 	var from: Vector3 = _fb.muzzle.global_position if _fb and _fb.muzzle else global_position + Vector3(0, 0.6, 0)
 	var at := p.global_position + Vector3(0, 1.2 - _low(p), 0)
 	var moving := 0.0

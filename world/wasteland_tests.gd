@@ -29498,7 +29498,25 @@ const CURVE_STAGES := [
 	["the Sunward Reach", 5, 7, 4, 0.45, 180.0, true, ["sun"]],
 	["the Pale Steppe", 5, 7, 4, 0.45, 180.0, true, ["steppe"]],
 ]
-const CURVE_HIT := 0.6      ## the share of a gun's rounds that land, in a fight
+## (0.52, the systems review F2) The share of a gun's rounds that land is no longer a flat 0.6: it is the Marksman
+## cone of the hand the road has given by then (CURVE_HOURS of play at Skills' 300 points an hour, half of it with the
+## kind in hand, never under the starting hand), stood up, nerves up (a foe close: L 1) and a little of the sway not
+## caught, at the range the form is fought at (CURVE_CLOSE for one that comes in, its keep for one that keeps off).
+const CURVE_HOURS := {0: 1.0, 1: 8.0, 2: 18.0, 3: 28.0, 4: 40.0, 5: 50.0, 6: 62.0, 7: 75.0}
+const CURVE_SHARE := 0.5     ## of that practice, the share with the kind of gun used
+const CURVE_CLOSE := 12.0    ## m: where a form that comes in is mostly shot, from first sight to the last step
+const CURVE_FAR := 25.0      ## and one that strikes from off (a spitter, a sack shot far off)
+const CURVE_SWAY := 0.5      ## the share of the sway a hand does not catch before the shot
+const CURVE_HIT_MOST := 0.95 ## a moving thing is missed now and then however good the hand
+## A gunman's rounds: the share of the fight a pilgrim who moves and takes cover stands in its line (its harm is
+## counted from its own fire, LesserSpeeb.fire_rate and shot_odds, not from a bite), and the share of packs with one.
+const CURVE_EXPOSED := 0.5
+const CURVE_FAR_SHARE := 0.35
+const CURVE_STRING := 0.7   ## of a long string's scatter (Marksman.scatter), the mean over a string of fire
+const CURVE_BAND_TRIES := 200
+const CURVE_BAND_RISK_MAX := 1.6     ## a written band, fought: a fight to think twice about (it can be talked to)
+const CURVE_BAND_WORST_MAX := 2.4    ## and the one band in ten that comes out worst
+const CURVE_RUN := 6.0       ## m/s: a pilgrim running in on one that keeps off, to use a blade
 const CURVE_SWING := 0.75   ## and of a blade's swings
 ## Forms that strike in passing and are stepped aside from, not stood against: the share of their reach that lands
 const CURVE_PASSING := {"herd_ghost": 0.35, "canyon_strider": 0.6, "nykur": 0.8, "lurker": 0.6, "sand_maw": 0.6, "gaunt": 0.7}
@@ -29539,6 +29557,7 @@ func _curve_answer(k: String, st: Array, plate_extra: float) -> Array:
 	var plate := maxf(float(full.get("plate", 0.0)) * land, plate_extra)
 	var step := WArms.tier_mult(int(st[3]))
 	var best := [INF, "", 0.0]
+	var best_gun := [INF, ""]
 	var arms: Array = []
 	for id in ArmsDB.GUNS:
 		var g: Dictionary = ArmsDB.GUNS[id]
@@ -29552,8 +29571,9 @@ func _curve_answer(k: String, st: Array, plate_extra: float) -> Array:
 		elif g.mode == "flame":
 			kind = "fire"
 		var per_mag := float(g.mag) * float(g.rate) + float(g.reload_t) * (float(g.mag) if str(g.reload) == "shell" else 1.0)
-		var dps := float(g.dmg) * int(g.pellets) * float(g.mag) / per_mag * (CURVE_HIT if kind != "blast" else CURVE_BLAST_HIT)
-		arms.append([id, kind, dps, 1.0])
+		var land_k := CURVE_BLAST_HIT if kind == "blast" else (1.0 if kind == "fire" else _curve_odds(id, _curve_rank(id, int(st[2])), _curve_range(full, k), _curve_size(full), str(full.get("role", "")) == "gun"))
+		var dps := float(g.dmg) * int(g.pellets) * float(g.mag) / per_mag * land_k
+		arms.append([id, kind, dps, 1.0, float(g.dmg)])
 	# Piercing rounds once the armoury makes them: a rifle's round that goes through plate
 	var pierce_rounds := WArms.opens_at("piercing_rounds") <= int(st[2])
 	for id in ArmsDB.MELEE:
@@ -29562,7 +29582,7 @@ func _curve_answer(k: String, st: Array, plate_extra: float) -> Array:
 			continue
 		if WArms.opens_at(id) > int(st[2]):
 			continue
-		arms.append([id, str(m.get("harm", "blade")), float(m.dmg) / float(m.rate) * CURVE_SWING, float(m.get("pierce", 1.0))])
+		arms.append([id, str(m.get("harm", "blade")), float(m.dmg) / float(m.rate) * CURVE_SWING, float(m.get("pierce", 1.0)), float(m.dmg)])
 	for a in arms:
 		var kind: String = a[1]
 		var mult := float(full.get("weak", {}).get(kind, 1.0)) * float(full.get("tough", {}).get(kind, 1.0))
@@ -29575,12 +29595,83 @@ func _curve_answer(k: String, st: Array, plate_extra: float) -> Array:
 			var pierce := float(a[3]) if kind in ["blade", "blunt"] else (1.6 if pierce_rounds and kind == "bullet" else 1.0)
 			var through := clampf(0.35 * pierce * pierce, 0.1, 1.0) if kind != "blade" else clampf(0.5 * pierce, 0.1, 1.0)
 			raw = hp + plate * (1.0 - through)
+		if float(full.get("vest", 0.0)) > 0.0 and kind in ["bullet", "shot", "blade", "blunt"]:
+			# The Hearthless' weave (FoeArmour): until it is worn through (vest / WEAR rounds stopped) the rounds that
+			# meet it are stopped but for a bruise; a rifle's go through with most of their harm
+			var rifle := kind == "bullet" and ArmsDB.GUNS.has(a[0]) and Calibres.has(a[0]) and Calibres.speed(a[0], []) > FoeArmour.RIFLE_V
+			var through := FoeArmour.RIFLE_THROUGH if rifle else (FoeArmour.BLADE_THROUGH if kind == "blade" else (FoeArmour.BLUNT_THROUGH if kind == "blunt" else FoeArmour.TRAUMA))
+			var per := float(a[4]) * step * mult
+			raw += float(full.vest) / FoeArmour.WEAR * per * (1.0 - through)
 		var t := raw / dps
+		var ranged := str(full.get("role", "")) == "gun" or _curve_range(full, k) >= CURVE_FAR
+		if not ArmsDB.GUNS.has(a[0]) and ranged:
+			t += maxf(0.0, _curve_range(full, k) - 2.0) / CURVE_RUN   # a blade must first cross the ground to it
+		if ArmsDB.GUNS.has(a[0]) and t < float(best_gun[0]):
+			best_gun = [t, a[0]]
 		if t < float(best[0]):
 			var reach := CURVE_REACH * clampf(float(full.get("speed", 4.5)) / 4.5, 0.4, 1.2) * float(CURVE_PASSING.get(k, 1.0))
 			var isle_k := ISLE_HARM if bool(st[6]) and int(st[2]) >= ISLE_PLATE_FIRES else 1.0
-			best = [t, a[0], float(full.get("bite", 0.0)) * TIER_HARM[d - 1] * isle_k * (1.0 - float(st[4])) / CURVE_GAP * reach / CURVE_REACH, reach]
+			var bite := float(full.get("bite", 0.0)) / CURVE_GAP
+			if str(full.get("role", "")) == "gun":
+				# a gunman strikes with its rounds, from where it keeps, for the share of the fight it has a line
+				reach = CURVE_REACH   # (its harm a second below is all of it already)
+				bite = float(full.get("bite", 0.0)) * LesserSpeeb.fire_rate(full) * LesserSpeeb.shot_odds(full, _curve_range(full, k)) * CURVE_EXPOSED / CURVE_REACH
+			best = [t, a[0], bite * TIER_HARM[d - 1] * isle_k * (1.0 - float(st[4])) * reach / CURVE_REACH, reach]
+	best.append(best_gun)
 	return best
+
+
+func _curve_full(k: String) -> Dictionary:
+	var sp := _form_spec(k)
+	var full: Dictionary = LesserSpeeb.KINDS.get(str(sp.get("base", k)), {}).duplicate(true)
+	for key in sp:
+		full[key] = sp[key]
+	return full
+
+
+## The rank the road has given a pilgrim with this gun's kind by the fires lit (see CURVE_HOURS).
+func _curve_rank(gun: String, fires: int) -> int:
+	var kind := WSkills.kind_of(gun)
+	if kind == "":
+		return WSkills.SHOT_MAX
+	var pts := maxi(int(float(CURVE_HOURS.get(fires, 75.0)) * 300.0 * CURVE_SHARE), WSkills.shot_need(int(WSkills.START_HANDS.get(kind, 0))))
+	var lv := 0
+	while lv < WSkills.SHOT_MAX and pts >= WSkills.shot_need(lv + 1):
+		lv += 1
+	return lv
+
+
+## Where a form is fought (m): a gunman at the range it keeps; one that strikes from off at CURVE_FAR; the rest
+## as they come in.
+func _curve_range(full: Dictionary, k: String) -> float:
+	if str(full.get("role", "")) == "gun":
+		return float(full.get("keep", LesserSpeeb.KEEP))
+	if float(full.get("bite", 0.0)) <= 0.0 or k in ["spitter", "bile_elder"]:
+		return CURVE_FAR
+	return CURVE_CLOSE
+
+
+## The half width of what is aimed at (m): a man's chest, or a form's own body.
+func _curve_size(full: Dictionary) -> float:
+	if str(full.get("body", "")) == "model":
+		return 0.25 * float(full.get("size", 1.0))
+	return clampf(float(full.get("radius", 0.45)) * 0.8, 0.15, 1.2)
+
+
+## The share of a gun's rounds (of its pellets, for buckshot) that land at d m on a mark `size` m across, in the
+## hand of this rank: the Marksman cone (weapon.shot_cone stood up, aimed) and the sway not caught.
+func _curve_odds(gun: String, rank: int, d: float, size: float, shot_at := false) -> float:
+	var mech := float(Marksman.MECH.get(ArmsDB.look(gun), 0.5))
+	var nv := 1.0 + (1.5 if shot_at else 1.0) * Marksman.nerves_k(rank)
+	var trig := Marksman.trigger_sigma(gun, rank) * nv
+	var sway := Marksman.sway_sigma(gun, rank) * CURVE_SWAY
+	var sig := sqrt(mech * mech + trig * trig + sway * sway)
+	if int(ArmsDB.GUNS[gun].pellets) > 1:
+		var pel := float(Marksman.PELLETS.get(ArmsDB.look(gun), 0.0))
+		sig = sqrt(sig * sig + pel * pel)
+	if str(ArmsDB.GUNS[gun].mode) in ["auto", "spin"]:
+		sig *= 1.0 + Marksman.scatter(rank) * CURVE_STRING   # a string of automatic fire scatters past the climb
+	return minf(Marksman.hit_chance(sig, d, size), CURVE_HIT_MOST)
 
 
 ## A pack's fight for debug_foecurve: [seconds to clear it, harm it does]. Each member: [form, [ttk, arm, harm/s]].
@@ -29593,6 +29684,32 @@ func _curve_pack(pack: Array) -> Array:
 		clock += float(order[i][1][0])
 		# every one still standing strikes through this kill
 		for j in range(i, order.size()):
+			harm += float(order[j][1][2]) * float(order[i][1][0]) * CURVE_REACH
+	return [clock, harm]
+
+
+## A band's fight for debug_foecurve: [seconds to clear it, harm it does]. Its guns are shot first, cheapest first,
+## and all of them fire while they stand; its knives and spears hang back (FoeTactics.hold_back) and strike only once
+## the last gun is down.
+func _curve_band(kinds: Array, st: Array) -> Array:
+	var guns: Array = []
+	var close: Array = []
+	for k in kinds:
+		var a := _curve_answer(k, st, 0.0)
+		if str(_form_spec(k).get("role", "")) == "gun":
+			guns.append([k, a])
+		else:
+			close.append([k, a])
+	guns.sort_custom(func(x, y): return float(x[1][0]) < float(y[1][0]))
+	close.sort_custom(func(x, y): return float(x[1][0]) < float(y[1][0]))
+	var order: Array = guns + close
+	var clock := 0.0
+	var harm := 0.0
+	for i in order.size():
+		clock += float(order[i][1][0])
+		for j in range(i, order.size()):
+			if j >= guns.size() and i < guns.size():
+				continue   # (held back)
 			harm += float(order[j][1][2]) * float(order[i][1][0]) * CURVE_REACH
 	return [clock, harm]
 
@@ -29732,6 +29849,18 @@ func debug_foecurve() -> void:
 			fill_h += float(x[1][2]) * wn
 			fill_n += wn
 		var mid: Array = ["fill", [fill_t / fill_n, "", fill_h / fill_n]]
+		# and now and then one that strikes from afar (pack_at: a gunman, a spitter), weighted as the roster names them
+		var far_t := 0.0
+		var far_h := 0.0
+		var far_n := 0.0
+		for x in answers:
+			var sp2 := _form_spec(x[0])
+			if str(sp2.get("role", "")) == "gun" or x[0] in ["spitter", "saltrifle", "unlit_mark"]:
+				var wn2 := float(pool[x[0]].get("n", 1))
+				far_t += float(x[1][0]) * wn2
+				far_h += float(x[1][2]) * wn2
+				far_n += wn2
+		var farm: Array = ["far", [far_t / far_n, "", far_h / far_n]] if far_n > 0.0 else []
 		# (pack_at picks its lead at random: the typical pack is the mean over the leads)
 		var clock := 0.0
 		var harm := 0.0
@@ -29742,11 +29871,13 @@ func debug_foecurve() -> void:
 			lead_n += float(pool[ld[0]].get("n", 1))
 		for ld in leads:
 			var wp := _curve_pack([ld, mid, mid, mid])
+			var wf := wp if farm.is_empty() else _curve_pack([ld, mid, mid, mid, farm])
+			var sh := 0.0 if farm.is_empty() else CURVE_FAR_SHARE
 			var wt := float(pool[ld[0]].get("n", 1)) / lead_n
-			clock += float(wp[0]) * wt
-			harm += float(wp[1]) * wt
-			if float(wp[1]) / float(st[5]) > worst_risk:
-				worst_risk = float(wp[1]) / float(st[5])
+			clock += lerpf(float(wp[0]), float(wf[0]), sh) * wt
+			harm += lerpf(float(wp[1]), float(wf[1]), sh) * wt
+			if float(wf[1]) / float(st[5]) > worst_risk:
+				worst_risk = float(wf[1]) / float(st[5])
 				worst_lead = ld[0]
 		var risk := harm / float(st[5])
 		var mean_ttk := ehp_sum / answers.size()
@@ -29765,9 +29896,45 @@ func debug_foecurve() -> void:
 				basalt_risk = risk
 		print("FOECURVE stage \"%s\" danger=%d fires=%d forms=%d mean_ttk=%.1fs worst=%s %.1fs (%s) pack=%.1fs risk=%.2f worst_pack=%.2f (%s) good=%s" % [st[0], d, fires, answers.size(), mean_ttk, worst[1], worst[0], worst[2], clock, risk, worst_risk, worst_lead, good])
 		for x in answers:
-			print("FOECURVE   %-18s %5.1fs with %-12s harm %.0f/s%s" % [x[0], x[1][0], x[1][1], x[1][2], " (lead)" if x in leads else ""])
+			print("FOECURVE   %-18s %5.1fs with %-12s harm %.0f/s%s  gun %s %.1fs at %.0f m" % [x[0], x[1][0], x[1][1], x[1][2], " (lead)" if x in leads else "", x[1][4][1], x[1][4][0], _curve_range(_curve_full(x[0]), x[0])])
+	# (0.52, the systems review F2) The Hearthless: each written band of the home lands, as many as it is, met with the
+	# kit of its land's stage. Its guns stand off and shoot; its knives and spears hang back till the guns are down.
+	var bands_ok := true
+	var band_risks := []
+	for id in WBands.WRITTEN:
+		var b: Dictionary = WBands.WRITTEN[id]
+		if bool(b.get("far", false)):
+			continue
+		var st: Array = []
+		for s2 in CURVE_STAGES:
+			if str(b.land) in s2[7] and not bool(s2[6]):
+				st = s2
+				break
+		if st.is_empty():
+			continue
+		var rr := RandomNumberGenerator.new()
+		rr.seed = hash(id)
+		var risk_sum := 0.0
+		var clock_sum := 0.0
+		var all: Array = []
+		for i in CURVE_BAND_TRIES:
+			var kinds: Array = WHearthless.roster(rr, int(b.size), int(st[2]) < 1)
+			var fight := _curve_band(kinds, st)
+			clock_sum += float(fight[0])
+			all.append(float(fight[1]) / float(st[5]))
+			risk_sum += float(fight[1]) / float(st[5])
+		all.sort()
+		var risk := risk_sum / CURVE_BAND_TRIES
+		var bad: float = all[int(CURVE_BAND_TRIES * 0.9)]
+		var good := risk <= CURVE_BAND_RISK_MAX and bad <= CURVE_BAND_WORST_MAX
+		bands_ok = bands_ok and good
+		band_risks.append("%s:%.2f" % [id, risk])
+		print("FOECURVE band %s (%s, %d strong, fires=%d) fight=%.1fs risk=%.2f one_in_ten=%.2f good=%s" % [id, b.land, int(b.size), int(st[2]), clock_sum / CURVE_BAND_TRIES, risk, bad, good])
+		for k in ["hl_pistol", "hl_shot", "hl_bow", "hl_rifle", "hl_knife", "hl_spear"]:
+			var a := _curve_answer(k, st, 0.0)
+			print("FOECURVE   %-18s %5.1fs with %-12s harm %.0f/s  gun %s %.1fs at %.0f m" % [k, a[0], a[1], a[2], a[4][1], a[4][0], _curve_range(_curve_full(k), k)])
 	print("FOECURVE pace=%s spread=%s" % [shares, spread_ok])
-	print("FOECURVE ok=%s pace=%s spread=%s curve=%s ramp=%s risks=%s total=%d" % [pace_ok and spread_ok and curve_ok and ramp_ok, pace_ok, spread_ok, curve_ok, ramp_ok, risks, total])
+	print("FOECURVE ok=%s pace=%s spread=%s curve=%s ramp=%s bands=%s risks=%s band_risks=%s total=%d" % [pace_ok and spread_ok and curve_ok and ramp_ok and bands_ok, pace_ok, spread_ok, curve_ok, ramp_ok, bands_ok, risks, band_risks, total])
 	get_tree().quit()
 
 
@@ -30176,4 +30343,113 @@ func debug_firstfight() -> void:
 	var s4: int = stage.call()
 	print("FIRSTFIGHT drill offered=%s stages=%d,%d,%d,%d" % [offered, s1, s2, s3, s4])
 	print("FIRSTFIGHT ok=%s" % [early_ok and late_ok and hands_ok and offered and s1 == 1 and s2 == 2 and s3 == 3 and s4 == 4])
+	get_tree().quit()
+
+
+## Testing aid (0.52, the systems review G2): a gunfight fought by a bot, with the real cone, the real rounds coming
+## back, and the start kit at the start hand (rank 3). The bot kneels where it stands, takes the sights to the
+## nearest foe's chest, and fires at a pace a person keeps (not faster than the gun, and not before the kick has
+## settled); it does not move or take cover, so it is the plain case. Two fights of the first land: the pump gun
+## against the lone pair at the ford (a pistol and two sawn-offs, 18 m off), and the pistol against two Hearthless
+## gunmen at 22 m. Health is kept topped up and what is lost is counted. Prints, per fight: won, seconds, harm taken
+## against the pilgrim's 100, rounds fired and hits. ok: both fights won, in under 40 s, and the harm taken under
+## 100 in each (a careful pilgrim lives through the first fight of the road, but not by much).
+const GUNFIGHT_LIMIT := 40.0
+const GUNFIGHT_TRIES := 1
+func debug_gunfight() -> void:
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	_debug_open()
+	await get_tree().create_timer(0.5).timeout
+	flags["most_lit"] = 0
+	lit.clear()
+	var wpn = player.weapon
+	var fights := []
+	var tries := int(OS.get_environment("TRIES")) if OS.get_environment("TRIES") != "" else GUNFIGHT_TRIES
+	var seen := {}   # (TRIES set: what each foe was doing, frame by frame)
+	for k in tries:
+		fights.append(["shotgun", ["hl_pistol", "hl_shot", "hl_shot"], 18.0])
+		fights.append(["pistol", ["hl_pistol", "hl_pistol"], 22.0])
+	var out := []
+	var all_ok := true
+	for fi in fights.size():
+		var g: String = fights[fi][0]
+		var idx: int = wpn.guns.find(g)
+		if idx < 0:
+			print("GUNFIGHT no %s in %s" % [g, wpn.guns])
+			all_ok = false
+			continue
+		wpn.draw_gun(idx)
+		await get_tree().create_timer(0.8).timeout
+		wpn.reserve = 999
+		var c: Vector3 = player.global_position
+		var foes: Array = []
+		for j in fights[fi][1].size():
+			var a: float = -0.35 + 0.35 * j
+			var at := c + Vector3(sin(a), 0, -cos(a)) * float(fights[fi][2])
+			var f = _spawn_one(fights[fi][1][j], at, 0.1, 0.3, true)
+			if f == null:
+				continue
+			f.set_meta("band", 4242 + fi)
+			foes.append(f)
+		await get_tree().create_timer(0.3).timeout
+		for f in foes:
+			f.mind = "hunt"
+		player.max_health = 100.0
+		player.health = 100.0
+		player.crouch_k = 1.0
+		var taken := 0.0
+		var shots := 0
+		var hits0: int = int(hits)
+		var back0: int = LesserSpeeb.rounds_fired
+		var t := 0.0
+		var next := 0.0
+		var won := false
+		var aim_err := -1.0
+		while t < GUNFIGHT_LIMIT:
+			await get_tree().physics_frame
+			var dt := get_physics_process_delta_time()
+			t += dt
+			if player.health < 100.0:
+				taken += 100.0 - player.health
+				player.health = 100.0
+			var live: Array = foes.filter(func(f): return is_instance_valid(f) and f.is_alive())
+			if live.is_empty():
+				won = true
+				break
+			live.sort_custom(func(x, y): return x.global_position.distance_to(c) < y.global_position.distance_to(c))
+			if tries > 1 or OS.get_environment("TRIES") != "":
+				for f in live:
+					var key := "%d %s %s/%s/%s" % [fi, f.kind, f.mind, f._tac.state if f._tac else "-", "aim" if f._aim > 0.0 else ("burst" if f._burst > 0 else ("cd" if f._attack_cd > 0.0 else "ready"))]
+					seen[key] = int(seen.get(key, 0)) + 1
+			var e: Node3D = live[0]
+			var aim_at: Vector3 = e.global_position + Vector3(0, 1.15 * float(e.spec.get("size", 1.0)), 0)
+			var dir: Vector3 = aim_at - player.cam.global_position
+			player.yaw = atan2(-dir.x, -dir.z)
+			player.pitch = atan2(dir.y, Vector2(dir.x, dir.z).length())
+			player.crouch_k = 1.0
+			wpn._aim = 1.0
+			if aim_err < 0.0 and t > 0.3:
+				aim_err = (-player.cam.global_transform.basis.z).angle_to(dir.normalized())
+			if t >= next and wpn._cool <= 0.0 and wpn._rec.length() < 0.01:
+				var before: int = wpn.shells
+				wpn._try_fire()
+				if wpn.shells < before:
+					shots += 1
+					next = t + maxf(float(wpn.spec().rate), 0.45)
+		for f in foes:
+			if is_instance_valid(f) and f.is_alive():
+				f.die(false)
+		var ok: bool = won and t < GUNFIGHT_LIMIT and taken < 100.0
+		all_ok = all_ok and ok
+		print("GUNFIGHT fight %d done at %.0f s" % [fi, Time.get_ticks_msec() / 1000.0])
+		out.append("%s rank=%d won=%s t=%.1fs taken=%.0f shots=%d hits=%d back=%d aim_err=%.3f" % [g, wpn.rank(), won, t, taken, shots, int(hits) - hits0, LesserSpeeb.rounds_fired - back0, aim_err])
+		await get_tree().create_timer(0.3).timeout
+	for o in out:
+		print("GUNFIGHT ", o)
+	var keys := seen.keys()
+	keys.sort()
+	for key in keys:
+		print("GUNFIGHT seen %s %d" % [key, seen[key]])
+	print("GUNFIGHT ok=%s" % all_ok)
 	get_tree().quit()
