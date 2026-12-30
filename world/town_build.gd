@@ -948,7 +948,8 @@ var _hearths_out := {}   ## the towns whose hearth is out for the Blink, now
 ## The Blink (WCalendar.blink_out): a lamp is out from dusk until the light, lit again at the hearth, reaches it.
 func _blink_out(e: Array) -> bool:
 	var k := str(e[8]) if e.size() > 8 else ""
-	if k == "" or not (WCalendar.blink(w) or (k == "gallowmere" and WCalendar.year_day(w) in [WCalendar.SWALLOWING_DAY, WCalendar.SWALLOWING_DAY + 1])) \
+	if k == "" or not (WCalendar.blink(w) or (k == "gallowmere" and WCalendar.year_day(w) in [WCalendar.SWALLOWING_DAY, WCalendar.SWALLOWING_DAY + 1]) \
+			or (k == "stillwater" and (WCalendar.year_day(w) - 1) % 10 < 2)) \
 			or not WPlaces.SETTLEMENTS.has(k):
 		return false
 	var l: Node3D = e[0]

@@ -31660,3 +31660,55 @@ func debug_citymap_shots() -> void:
 		ui.close_all()
 	get_tree().quit()
 
+
+
+## Test: Stillwater's moving days (WCalendar.moving_out; bible: the Calendar, section 5): on the first days of the
+## Thaw and of Ashfall the town moves at night, and the lamps go first. From dusk they go out from the outside in
+## through an hour, and the town stays dark until dawn; its folk are at the water; a line, the journal and the panel.
+func debug_moving() -> void:
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	combat_frozen = true
+	dev.god = true
+	weather.kind = "clear"
+	nights = 0
+	var k := "stillwater"
+	player.place(gpos(WPlaces.spos(k)) + Vector3(0, 0.5, 4), 0.0)
+	for t in 60:
+		await get_tree().create_timer(0.5).timeout
+		if day_book.settled(k):
+			break
+	var dk: float = weather.dusk()
+	var mine := func(): return town_build._lamps.filter(func(e): return e.size() > 8 and str(e[8]) == k and is_instance_valid(e[0]))
+	var lit := func(): return (mine.call() as Array).filter(func(e): return int(e[5]) > 0).size()
+	day = 3
+	clock = dk + 0.5
+	town_build.lights_tick()
+	var usual: int = lit.call()
+	day = 1
+	town_build.lights_tick()
+	var half: int = lit.call()
+	clock = dk + 1.2
+	town_build.lights_tick()
+	var gone: int = lit.call()
+	day = 2
+	clock = 3.0
+	town_build.lights_tick()
+	var still_dark: int = lit.call()
+	day = 11
+	clock = dk + 0.5
+	var folk_ok: bool = WCalendar.change(self, k, "digger", "about", false) == ["edge", "talk"] and WCalendar.change(self, k, "digger", "about", true).is_empty() \
+		and WCalendar.change(self, "hornring", "digger", "home", false) != ["edge", "talk"]
+	WCalendar.tick(self)
+	var said_ok: bool = WCalendar._said.has("11:%s:holy" % k)
+	day = 10
+	var panel_ok: bool = str(WCalendar.panel_lines(self, k)[0][0]).begins_with("Tomorrow is a moving day")
+	day = 12
+	clock = dk + 0.5
+	town_build.lights_tick()
+	var back: int = lit.call()
+	var n: int = (mine.call() as Array).size()
+	var lamps_ok: bool = n > 0 and usual > 0 and half > 0 and half < usual and gone == 0 and still_dark == 0 and back == usual
+	print("MOVING lamps=%d usual=%d half=%d gone=%d dawn=%d back=%d folk=%s said=%s panel=%s" % [n, usual, half, gone, still_dark, back, folk_ok, said_ok, panel_ok])
+	print("MOVING ok=%s" % [lamps_ok and folk_ok and said_ok and panel_ok])
+	get_tree().quit()

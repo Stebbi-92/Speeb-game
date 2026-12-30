@@ -98,7 +98,19 @@ static func swallowing(w, k: String) -> bool:
 ## Whether a lamp of town k, this far from its hearth (0 to 1), is out now by the calendar: the Blink, or the
 ## Night of the Swallowing.
 static func lamp_out(w, k: String, out: float) -> bool:
-	return blink_out(w, k, out) or swallowing(w, k)
+	return blink_out(w, k, out) or swallowing(w, k) or moving_out(w, k, out)
+
+
+## Stillwater's moving night: from dusk its lamps go first, carried off to the water one by one from the outside in,
+## and the town stays dark until dawn.
+static func moving_out(w, k: String, out: float) -> bool:
+	if k != "stillwater" or w.get("weather") == null:
+		return false
+	var h := float(w.clock)
+	var yd := year_day(w)
+	if yd in MOVING_DAYS:
+		return h >= float(w.weather.dusk()) + (1.0 - clampf(out, 0.0, 1.0)) * MOVING_CARRY
+	return (posmod(yd - 2, YEAR_DAYS) + 1) in MOVING_DAYS and h < float(w.weather.dawn())
 
 
 static func blink(w) -> bool:
@@ -246,7 +258,11 @@ const HOLY := {
 	"shadewell": [SUN_DAYS, "the noon of the Sun Clock", "water shared free at noon"],
 	"hornring": [[11], "the herd's return", "the bell posts all rung at dusk"],
 	"hatchpost": [PAY_DAYS, "pay-day", "Brann Hatch pays out, and the inn is loud"],
+	"stillwater": [MOVING_DAYS, "a moving day", "the town moves at night, and the lamps go first"],
 }
+const MOVING_DAYS := [1, 11]   ## Stillwater's: the first days of the Thaw and of Ashfall
+const MOVING_CARRY := 1.0      ## the hour after dusk in which its lamps are carried off, the far ones first
+const MOVING_HOURS := 3.0      ## from dusk, its folk at the water's edge, readying the boats
 const THING_HOURS := Vector2(10.0, 13.0)
 const SUN_HOURS := Vector2(11.5, 12.5)
 const PAY_HOURS := 3.0     ## the inn's loud evening, from dusk
@@ -312,6 +328,9 @@ static func holy_change(w, k: String, trade: String, place: String, child: bool)
 		"emberhollow":
 			if place in ["edge", "craft"] and h < dk:
 				return ["fire", "talk"]   # the pits shut
+		"stillwater":
+			if not child and place in ["about", "fire", "well", "yard", "home", "inn"] and h >= dk and h < dk + MOVING_HOURS:
+				return ["edge", "talk"]   # down at the water, readying the boats
 	return []
 
 
@@ -370,6 +389,9 @@ static func holy_tick(w, k: String) -> void:
 				line = "First salt. Brannoch is digging the first sack himself."
 		"lastlight":
 			line = "The Rift. Aud won't sleep today. The lamp is trimmed every hour."
+		"stillwater":
+			if h >= dk and h < dk + MOVING_HOURS:
+				line = "A moving night at Stillwater. The lamps go first, carried down to the water ahead of the boats."
 		"hesk":
 			if w.night:
 				line = "The Hesk, the day the toll began. No toll at the night gate."
