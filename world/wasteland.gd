@@ -9510,6 +9510,8 @@ func _sea_tick(delta: float) -> void:
 				festivals.host_tick(1.0)
 			if towns:
 				towns.host_caravan(1.0)
+			if wardens:
+				wardens.host_tick(1.0)   # Varro's Second Patrol and its ambush
 			if post:
 				post.host_tick(1.0)
 				towns.host_wall(1.0)
