@@ -7142,7 +7142,7 @@ func debug_armour() -> void:
 	WArms.mend(arms, "body")
 	var back := WArms.clean(JSON.parse_string(JSON.stringify(arms)))
 	arms.plate = {"scrap_plate": 7.0}
-	var kept := WArms.clean(JSON.parse_string(JSON.stringify(arms)))
+	var kept: Dictionary = WArms.clean(JSON.parse_string(JSON.stringify(arms)))
 	print("ARMOUR worn left=%d took=%d mend=%s whole=%d kept=%d" % [int(left), int(hp0 - player.health), cost, int(WArms.plate_left(back, "body")), int(WArms.plate_left(kept, "body"))])
 	get_tree().quit()
 
@@ -30554,4 +30554,44 @@ func debug_roundplace() -> void:
 	var ok: bool = places_ok and guard_ok and open_harm > 0.0 and dodge_harm > 0.0 and plank_harm > 0.0 and plank_harm < open_harm and stone_harm == 0.0
 	print("ROUNDPLACE places=%s guard_trunk=%.2f open=%.1f dodged=%.1f plank=%.1f stone=%.1f" % [places, WArms.guard_at(a, "trunk"), open_harm, dodge_harm, plank_harm, stone_harm])
 	print("ROUNDPLACE ok=%s" % ok)
+	get_tree().quit()
+
+
+## Testing aid (review step 7): a dodge does not step out of what is underfoot (R7); a called-in strike's foe_k
+## tells on foes only (R3, R5); a worked frag's step is kept in a save (R5).
+func debug_reviewfix() -> void:
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	_debug_open()
+	await get_tree().create_timer(0.5).timeout
+	player.set_physics_process(false)
+	var p: Vector3 = player.global_position
+	player.max_health = 1000.0
+	player.health = 1000.0
+	player.dodge_t = 5.0
+	damage_player(10.0, p + Vector3(1, 0, 0), "blade")
+	var dodged: float = 1000.0 - player.health
+	harm_underfoot(10.0, p + Vector3(1, 0, 0))
+	var under: float = 1000.0 - player.health - dodged
+	player.dodge_t = 0.0
+	player.health = 1000.0
+	var e := _spawn_one("rusher", p + Vector3(0, 0, -30), 1.0, 2.0, true)
+	await get_tree().create_timer(0.3).timeout
+	var harms := []
+	for k in [1.0, 2.0]:
+		e.max_hp = 100000.0
+		e.hp = 100000.0
+		var at: Vector3 = e.global_position + Vector3(0, 0.6, 2.0)
+		Arms.blast(self, at, 6.0, 150.0, null, "blast", "frag", null, k)
+		await get_tree().process_frame
+		harms.append(100000.0 - e.hp)
+	var ratio: float = harms[1] / maxf(harms[0], 0.01)
+	var kept: Dictionary = WArms.clean({"tier": {"frag": 2, "mine": 4, "pistol": 1}}).tier
+	var kept_ok: bool = int(kept.get("frag", 0)) == 2 and int(kept.get("mine", 0)) == 4
+	# Crafting R3: a stone wall gives back half its stone; an iron one half its iron and the stone's half as well
+	var stone_back := str(WBuilder.tier_back(1))
+	var iron_back: Array = WBuilder.tier_back(2)
+	var back_ok: bool = stone_back == str([["stone", 6], ["wood", 1]]) and ["bar_iron", 2] in iron_back and ["stone", 7] in iron_back and WBuilder.tier_back(0).is_empty()
+	var ok: bool = dodged == 0.0 and under > 5.0 and ratio > 1.8 and ratio < 2.2 and kept_ok and back_ok
+	print("REVIEWFIX ok=%s dodged=%.1f underfoot=%.1f foe_k_ratio=%.2f kept=%s back=%s %s" % [ok, dodged, under, ratio, kept_ok, back_ok, iron_back])
 	get_tree().quit()

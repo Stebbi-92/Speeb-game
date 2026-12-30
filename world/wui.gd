@@ -1910,16 +1910,18 @@ func _arms_side(side: VBoxContainer, a: Dictionary, bench: bool) -> void:
 		return
 	side.add_child(_label(info.name, 23, PALE))
 	var bt: int = int(a.tier.get(id, 0))
-	if ArmsDB.MELEE.has(id):
+	var works: bool = (ArmsDB.MELEE.has(id) and id in a.blades) or (id in WArms.WORKED_BURSTS and (id in a.thrown or id in a.kits))   # (R5)
+	if ArmsDB.MELEE.has(id) or works:
 		side.add_child(_label(WArms.TIERS[bt], 15, GOLD))
+	if ArmsDB.MELEE.has(id):
 		side.add_child(_practice_line("blade"))
 	if info.has("dmg"):
-		var hd := float(info.dmg) * (WArms.tier_mult(bt) if ArmsDB.MELEE.has(id) else 1.0)
+		var hd := float(info.dmg) * (WArms.tier_mult(bt) if ArmsDB.MELEE.has(id) or works else 1.0)
 		_stat(side, "Harm", str(int(round(hd))), clampf(hd / 150.0, 0.05, 1.0))
-	# A blade one owns can be worked up at a bench like a gun
-	if ArmsDB.MELEE.has(id) and id in a.blades and bt < WArms.TIERS.size() - 1 and not _tier_known(bt + 1):
+	# A blade one owns can be worked up at a bench like a gun (and a frag or salt mine: its fill and casing, R5)
+	if works and bt < WArms.TIERS.size() - 1 and not _tier_known(bt + 1):
 		side.add_child(_label("%s needs %s." % [WArms.TIERS[bt + 1], Items.iname(WArms.TIER_NEEDS[bt + 1])], 14, DIM))
-	elif ArmsDB.MELEE.has(id) and id in a.blades and bt < WArms.TIERS.size() - 1:
+	elif works and bt < WArms.TIERS.size() - 1:
 		var tc: Dictionary = _acost(WArms.tier_cost(bt + 1, id))
 		side.add_child(_secondary("Work on it: %s" % WArms.TIERS[bt + 1], func(): _arms_pay(WArms.tier_cost(bt + 1, id), func(): a.tier[id] = bt + 1), bench and _anvil_ok(bt + 1) and w.stock_has_all(tc)))
 		side.add_child(_cost_line(tc))

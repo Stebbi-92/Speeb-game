@@ -11524,7 +11524,7 @@ func damage_player(amount: float, from: Vector3, how := "") -> void:
 	if failing or downed or _pfail or Net.dedicated or (dev and dev.god):
 		return
 	var lethal := amount >= 9000.0   # drowned or fallen: no armour, guard, mount or boat takes any of that
-	if not lethal and player.dodge_t > 0.0 and from.distance_to(player.global_position) < 6.0 and round_at == Vector3.INF:
+	if not lethal and player.dodge_t > 0.0 and from.distance_to(player.global_position) < 6.0 and round_at == Vector3.INF and not underfoot:
 		# Stepped aside in time
 		hud.hitmarker(false, true)
 		return

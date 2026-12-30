@@ -11,6 +11,8 @@ var hud
 var _body: VBoxContainer
 
 
+const HANDS := [["Green (3)", 3], ["Practised (8)", 8], ["Trained (12)", 12], ["Master (18)", 18]]   ## (P2) Marksman ranks
+
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -75,6 +77,13 @@ func _main_page() -> void:
 	row.add_child(_btn("Arms and parts", func(): page = "arms"; _rebuild(), 20, hud.PALE))
 	row.add_child(_btn("Hit history (%d)" % site.history.size(), func(): page = "history"; _rebuild(), 20, hud.PALE))
 	_card()
+
+	_head("Hand")
+	row = _row()
+	for h in HANDS:
+		var r: int = h[1]
+		row.add_child(_pick(h[0], site.hand == r, func(): site.set_hand(r); _rebuild()))
+	_body.add_child(_note("How steady the shooter is: a new pilgrim starts green with pistols and shotguns (rank 3)."))
 
 	_head("Hearing")
 	row = _row()

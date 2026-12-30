@@ -310,7 +310,7 @@ func _vents_tick(delta: float) -> void:
 			if pl.global_position.distance_to(p) < 60.0:
 				w.sfx("hiss", -4, p, 0.6)
 			if pl.global_position.distance_to(p) < 2.6 and not w.downed:
-				w.damage_player(18.0, p - Vector3(0, 1, 0))
+				w.harm_underfoot(18.0, p - Vector3(0, 1, 0))
 				pl.velocity.y = 9.0
 				w.hud.notify("The ground bursts and scalds you.")
 	for s in springs:

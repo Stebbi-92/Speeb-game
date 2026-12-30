@@ -5786,7 +5786,7 @@ class BilePool extends Node3D:
 			var off := p.global_position - global_position
 			if absf(off.y) < 1.6 and Vector2(off.x, off.z).length() < RADIUS:
 				_tick = 0.5
-				level.damage_player(HARM * level.foe_harm(), global_position)
+				level.harm_underfoot(HARM * level.foe_harm(), global_position)
 
 
 # ------------------------------------------------------------------ foes with bodies of their own
@@ -6556,7 +6556,8 @@ func _land_lunge(p: Node3D, dir: Vector3, reach: float) -> void:
 				_parried(dir, p)
 			else:
 				level.sfx("chop", -2, global_position)
-				level.hurt_target(p, spec.bite * 1.3 * FoeTraits.bite_mult(self), global_position))
+				level.hurt_target(p, spec.bite * 1.3 * FoeTraits.bite_mult(self), global_position)
+				_afflict(p))   # (R6) a Firebrand's lunge burns, a Deacon's drinks (the sweep leaves none, as before)
 
 
 ## Close in, both arms: held fast a moment (the legs locked), and hurt less than a blow.

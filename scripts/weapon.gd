@@ -256,6 +256,8 @@ func spec() -> Dictionary:
 		# At the shooting range a round flies until the air or the ground stops it (its targets stand to 1000 m)
 		var lv = player.get_parent() if is_instance_valid(player) else null
 		var reach = lv.get("reach") if lv != null else null
+		if sk == null and lv != null and lv.get("hand") is int:
+			sp["rank"] = int(lv.get("hand"))   # (P2) the range desk's hand
 		if reach is float and reach > float(sp.range) and not str(sp.mode) in ["flame", "rocket"]:
 			sp.range = reach
 		_spec_cache[g] = sp
@@ -3075,7 +3077,8 @@ static func blast_harm(b: Dictionary, k: float, d: float, open: float) -> float:
 
 ## Harms everything near a point: the blast inside its radius, less at the edge and behind cover, and its fragments
 ## beyond it, which cover stops (BURSTS). The thrower is hurt too if they stand in it. struck: what a rocket met.
-static func blast(lvl: Node, at: Vector3, radius: float, dmg: float, thrower: Node = null, harm := "blast", kind := "", struck: Object = null) -> Dictionary:
+## foe_k: what it does to foes only (LesserSpeeb) is multiplied by this (R3: a called-in strike grows with the land).
+static func blast(lvl: Node, at: Vector3, radius: float, dmg: float, thrower: Node = null, harm := "blast", kind := "", struck: Object = null, foe_k := 1.0) -> Dictionary:
 	if lvl.has_method("noise"):
 		lvl.noise(at, 130.0 if kind == "" else 160.0)
 	var space: PhysicsDirectSpaceState3D = lvl.get_world_3d().direct_space_state
@@ -3101,7 +3104,7 @@ static func blast(lvl: Node, at: Vector3, radius: float, dmg: float, thrower: No
 				continue
 			var h := burst_harm(kind, dmg, radius, d, open_to(space, at, c))
 			if h > 0.0:
-				hits[c] = h
+				hits[c] = h * (foe_k if c is LesserSpeeb else 1.0)
 				if BURSTS.get(kind, BURSTS[""]).has("kg"):
 					# For the body's own wounds to read, in hurt(): the wave's peak, and each fragment that met it
 					c.set_meta("blast_kpa", overpressure_kpa(kind, d))
@@ -3358,7 +3361,7 @@ func throw_grenade() -> void:
 			Thrown.burn(lv, hit, float(g.radius), float(g.dmg) * damage_mult, float(g.burn), true)
 			Net.fx("firepool", hit, Vector3(float(g.radius), float(g.burn), 0))
 		else:
-			Arms.blast(player.get_parent(), p + Vector3(0, 0.12, 0), float(g.radius), float(g.dmg) * damage_mult, player, "blast", "frag")
+			Arms.blast(player.get_parent(), p + Vector3(0, 0.12, 0), float(g.radius), float(g.dmg) * damage_mult, player, "blast", "frag", null, WArms.tier_mult(Game.tier_of(kind)))   # (R5) its work
 	Net.fx("throw:%s" % ("grenade" if grenade == "frag" else "fire"), at, vel)
 	player.get_parent().sfx("swing", -10, null, 1.4)
 
@@ -3389,7 +3392,8 @@ func use_gadget() -> void:
 			b.thrower = player
 			b.fuse = 600.0
 			b.armed_after = 1.5
-			b.on_burst = func(at: Vector3): Arms.blast(lvl, at + Vector3(0, 0.12, 0), 4.5, 140.0 * damage_mult, null, "blast", "mine")
+			var work := WArms.tier_mult(Game.tier_of("mine"))   # (R5) its work
+			b.on_burst = func(at: Vector3): Arms.blast(lvl, at + Vector3(0, 0.12, 0), 4.5, 140.0 * damage_mult, null, "blast", "mine", null, work)
 			Net.fx("throw:mine", p + Vector3(0, 0.5, 0), Vector3.ZERO)
 	charges -= 1
 	_ui()

@@ -774,6 +774,9 @@ Every gun in the waste is fired by the same rules, the pilgrim's and the foes'. 
 - **Nobody steps out of a bullet's way.** A dodge lets a bite, a blade, a thrown spear, an arrow or a gob go by; a round it can only take the body out of the line of, if it is not there yet.
 - **Cover is cover for both sides.** A foe's round goes through planks, tin and straw as a pilgrim's does, and stops in stone and earth.
 - **A round strikes a place.** Head, trunk, arm or leg, by where it struck; only what is worn over that place guards it. Blows that carry no point (a bite, a blast) land by the dice, on all one wears.
+- **A dodge steps out of the air, not the ground.** What a pilgrim stands in (a fire, a bile pool, a scalding vent) burns through a dodge.
+- **What is called in grows with the land; what is thrown grows with the work.** An airstrike, the Gun Run, the gunship and the Hellfire do as much more to foes as the land's foes have more health. A frag and a salt mine take the five steps of work as guns do. Both tell on foes only: what reaches a pilgrim is the burst as it is.
+- **The range is honest.** The range desk sets the hand the guns are tried in, from Green (a new pilgrim's 3) to Master (18).
 
 ### The pilgrim
 

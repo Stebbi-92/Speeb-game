@@ -1147,6 +1147,22 @@ func _refund(cost: Dictionary, paid) -> Array:
 	return out
 
 
+## (Crafting R3) What a piece built up to step t gives back when it comes down: half of each step's stuff, as its
+## first cost gives back half. An ice-iron wall gives back its ice iron, horn and stone, not only 3 wood.
+static func tier_back(t: int) -> Array:
+	var sums := {}
+	var mats: Array = WBuildTiers.MATERIALS
+	for i in range(1, clampi(t, 0, mats.size() - 1) + 1):
+		for it in mats[i].cost:
+			sums[it] = int(sums.get(it, 0)) + int(mats[i].cost[it])
+	var out: Array = []
+	for it in sums:
+		var n := int(floor(float(sums[it]) * 0.5))
+		if n > 0:
+			out.append([it, n])
+	return out
+
+
 func _cost_items(k: String, frac: float) -> Array:
 	var out: Array = []
 	var cost: Dictionary = Items.PIECES[k].cost
@@ -1213,6 +1229,7 @@ func _rq_unbuild(by: int, pid: int) -> void:
 		return
 	var k: String = w.pieces[pid].kind
 	var back := _cost_items(k, 0.5)
+	back.append_array(tier_back(int(w.pieces[pid].get("tier", 0))))
 	# A doorway's door comes down with it, and gives back its own half
 	for other in w.pieces.keys():
 		if w.pieces[other].key == "door:%d" % pid and Items.PIECES.has(w.pieces[other].kind):

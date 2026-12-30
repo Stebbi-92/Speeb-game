@@ -480,6 +480,9 @@ static func mods_text(md: Dictionary) -> String:
 	return ", ".join(parts)
 
 const TIERS := ["Worn", "Cleaned", "Tempered", "Master-worked", "Far-forged"]
+## (R5) Bursts that take steps of work as guns and blades do: a better fill and a notched casing. As with a gun's work it
+## tells only on foes (Arms.blast foe_k): what reaches a pilgrim is the burst as it is.
+const WORKED_BURSTS := ["frag", "mine"]
 ## The stuff of the far lands. Far-forged work, far plate and the far arms want it; none of it is ever cheapened.
 const FAR_STUFF := ["ice_iron", "sunglass", "steppe_horn", "lens_glass", "dome_steel"]
 const KINDS := [["blades", "melee", "Blade"], ["thrown", "grenade", "Thrown"], ["kits", "gadget", "Kit"]]
@@ -614,7 +617,7 @@ static func clean(d) -> Dictionary:
 	var t = d.get("tier", {})
 	if t is Dictionary:
 		for g in t:
-			if ArmsDB.GUNS.has(g) or ArmsDB.MELEE.has(g):
+			if ArmsDB.GUNS.has(g) or ArmsDB.MELEE.has(g) or g in WORKED_BURSTS:
 				a.tier[g] = clampi(int(t[g]), 0, TIERS.size() - 1)
 	# Before 0.6 the sniper carried its glass built in; a rifle from then keeps it, now as a fitted scope
 	if not d.has("glass") and "sniper" in a.owned:

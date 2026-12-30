@@ -986,6 +986,16 @@ func _exit_tree() -> void:
 	Game.set_room_ring(false)   # the next place begins out of doors
 
 
+var underfoot := false   ## (R7) while set, the harm is from what the pilgrim stands in (bile, fire, steam): no dodge beats it
+
+
+## Harm from what the pilgrim stands in: bile, a fire, a scalding vent. A dodge does not step out of it.
+func harm_underfoot(amount: float, from: Vector3, how := "") -> void:
+	underfoot = true
+	damage_player(amount, from, how)
+	underfoot = false
+
+
 func damage_player(amount: float, from: Vector3, _how := "") -> void:
 	if failing or completed or not combat or downed or _pfail or Net.dedicated:
 		return
