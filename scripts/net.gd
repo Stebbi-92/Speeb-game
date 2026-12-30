@@ -808,7 +808,7 @@ const JOINER_W := [
 	"_w_event_start", "_w_fell", "_w_flag", "_w_gallow_shot", "_w_glint", "_w_guard_up", "_w_kraken_down",
 	"_w_land_step", "_w_lean", "_w_lookout", "_w_mark", "_w_mouth_down", "_w_mouth_rise", "_w_note", "_w_note_ring",
 	"_w_pass", "_w_piece_gone", "_w_post", "_w_qbot_probe", "_w_quest", "_w_rally", "_w_renown", "_w_road_sign", "_w_safety",
-	"_w_satchel_gone", "_w_signal", "_w_slain", "_w_slam_fx", "_w_smoke_shared", "_w_smother", "_w_spirit",
+	"_w_satchel_gone", "_w_shot_heard", "_w_signal", "_w_slain", "_w_slam_fx", "_w_smoke_shared", "_w_smother", "_w_spirit",
 	"_w_squad_kill", "_w_stage", "_w_stranger_says", "_w_stub", "_w_tale_rise", "_w_tell", "_w_tended", "_w_town",
 	"_w_town_rep", "_w_town_shot", "_w_trade_of", "_w_vault_build", "_w_warn"]
 ## The world's marks (flags) a joiner may set, by the start of their names: things found, given, met or

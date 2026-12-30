@@ -868,6 +868,27 @@ const STALK_K := 2.2      ## a hunter creeps in from this many times its spring'
 const CIRCLE_FOR := [0.8, 1.7]   ## seconds a hunter keeps off after it bites
 const HERD_CALL := 18.0   ## a beast that bolts sets those of its kind this near running with it
 const STEER_EVERY := 0.3
+## Phase 3 ("smarter foes and beasts"): hunters that come in a pack (the steppe wolves, the shelter dogs) hunt as
+## one, and the hunted bolt at what they fear.
+##   - a pack shares its prey: one that has you in reach calls the others near it on, and each takes its own side of
+##     you as they creep in (the ring, as the forms share theirs: FoeTactics), so they come from all round;
+##   - they take turns: while one springs, the others hold off at the edge of a spring and wait, unless they stand
+##     behind you, where they spring as well; the last of a pack, hurt, gives the hunt up;
+##   - a grazer bolts at a gunshot it hears (WBeast.startle, from Wasteland.noise: the shot's own reach, less by
+##     half), and from a hunter that comes near it, and its herd bolts with it, all one way, fast at first.
+const PACK_NEAR := 28.0      ## those of one kind of hunter this near each other hunt as one pack
+const PACK_EVERY := 0.5      ## seconds between a hunter's looks at its pack
+const HOLD_AT := 0.65        ## a packmate waiting its turn keeps off at this share of its spring's reach
+const BOLT_K := 1.3          ## a grazer bolts this much faster than it runs, for its first BOLT_FOR seconds
+const BOLT_FOR := 1.2
+const HEARD_K := 0.5         ## a grazer bolts at a shot within this share of the reach the foes hear it at
+const FEAR_EVERY := 0.6      ## seconds between a grazer's looks for a hunter near it
+var _pack: Array = []        ## the others of its pack (hunters of its kind near it), looked at now and then
+var _pack_t := 0.0
+var _fear_t := 0.0
+var _bolt := 0.0             ## seconds left of a bolt's first burst
+var springing := false       ## (a hunter) running in to bite just now: its packmates wait their turn
+var holding := false         ## (for the tests) a hunter of a pack waiting its turn at the edge
 var _back_off := 0.0
 var _away_from := Vector3.INF   ## where the herd's fright came from
 var _zig_t := 0.0
@@ -882,27 +903,54 @@ func _think(delta: float) -> float:
 	_rage -= delta
 	_bite_cd -= delta
 	_back_off -= delta
+	_bolt -= delta
 	var p: Node3D = w.nearest_target(global_position)
 	var want := Vector3.ZERO
-	var speed: float = float(spec.speed) * _pace_k
+	var speed: float = float(spec.speed) * _pace_k * (BOLT_K if _bolt > 0.0 else 1.0)
 	stalking = false
+	springing = false
+	holding = false
+	var hunter := spec.has("hunt")
+	if hunter:
+		_pack_tick(delta)
+	elif float(spec.flee) > 0.0:
+		_fear_tick(delta)
 	if p:
 		var to := p.global_position - global_position
 		to.y = 0
 		var d := to.length()
 		var tn := to / maxf(d, 0.01)
-		var hunter := spec.has("hunt")
 		var reach := float(spec.get("hunt", 5.0))
-		if hunter and hp < float(spec.hp) * 0.3:
-			# Badly hurt, a hunter gives up the hunt and runs
+		var placed := _pack_place(p) if hunter and not _pack.is_empty() else NAN
+		if hunter and (hp < float(spec.hp) * 0.3 or (_pack_was > 0 and _pack.is_empty() and hp < float(spec.hp) * 0.6)):
+			# Badly hurt, a hunter gives up the hunt and runs; so does the last of a pack, hurt, its pack fallen
 			want = -tn * speed
 			_rage = 0.0
 		elif spec.has("bite") and _back_off > 0.0:
-			# It has bitten: it breaks off and circles out of reach, then comes again
-			want = (-tn * 0.55 + tn.cross(Vector3.UP) * _zig).normalized() * speed * 0.75
+			# It has bitten: it breaks off and circles out of reach, then comes again (one of a pack circles back
+			# round toward its own side of the prey)
+			var round_v := tn.cross(Vector3.UP) * _zig
+			if not is_nan(placed):
+				var off := global_position - p.global_position
+				var cur := atan2(off.z, off.x)
+				round_v = Vector3(-sin(cur), 0, cos(cur)) * signf(angle_difference(cur, placed))
+			want = (-tn * 0.55 + round_v).normalized() * speed * 0.75
+		elif hunter and d < reach and d > 1.6 * spec.size + 1.2 and _rage <= 0.0 and _wait_turn(p, tn):
+			# One of a pack, its turn not come: it keeps off at the edge of a spring, on its own side, and waits
+			holding = true
+			var off := global_position - p.global_position
+			var cur := atan2(off.z, off.x)
+			var ang := cur if is_nan(placed) else cur + clampf(angle_difference(cur, placed), -0.6, 0.6)
+			var at := p.global_position + Vector3(cos(ang), 0, sin(ang)) * reach * HOLD_AT
+			var to_at := at - global_position
+			to_at.y = 0.0
+			want = to_at.limit_length(1.0) * speed * 0.6 if to_at.length() > 0.5 else Vector3.ZERO
 		elif spec.has("bite") and (_rage > 0.0 or d < reach):
 			# A tusker stands its ground, and runs down what wounds it; a hunter springs
 			want = tn * speed * 1.2
+			springing = hunter
+			if hunter and not _pack.is_empty():
+				_call_pack(p)
 			if d < 1.6 * spec.size + 0.4 and _bite_cd <= 0.0:
 				_bite_cd = 1.4
 				_bite_t = 0.6
@@ -910,10 +958,21 @@ func _think(delta: float) -> float:
 				if hunter:
 					_back_off = randf_range(CIRCLE_FOR[0], CIRCLE_FOR[1])
 					_zig = 1.0 if randf() < 0.5 else -1.0
-		elif hunter and d < reach * STALK_K:
-			# It has seen you: it creeps in, low and slow, until it is near enough to spring
+		elif hunter and (d < reach * STALK_K or _called > 0.0):
+			# It has seen you: it creeps in, low and slow, until it is near enough to spring; one of a pack creeps
+			# round to its own side of you as it comes, and calls the others on
 			want = tn * float(spec.walk) * 1.4
+			if not is_nan(placed):
+				var off := global_position - p.global_position
+				var cur := atan2(off.z, off.x)
+				var ang := cur + clampf(angle_difference(cur, placed), -0.5, 0.5)
+				var at := p.global_position + Vector3(cos(ang), 0, sin(ang)) * maxf(reach * 0.8, d - 2.0)
+				var to_at := at - global_position
+				to_at.y = 0.0
+				want = to_at.normalized() * float(spec.walk) * (1.4 if absf(angle_difference(cur, placed)) < 0.5 else 2.6)
 			stalking = true
+			if d < reach * STALK_K and not _pack.is_empty():
+				_call_pack(p)
 		elif float(spec.flee) > 0.0 and (d < (float(spec.wary) if spec.has("wary") and _low(p) else float(spec.flee)) or _flee > 0.0):
 			var from: Vector3 = _away_from if _flee > 0.0 and _away_from != Vector3.INF else p.global_position
 			var off := global_position - from
@@ -929,8 +988,15 @@ func _think(delta: float) -> float:
 			want = away * speed
 			if _flee <= 0.0:
 				_flee = 3.0
+				_bolt = BOLT_FOR
 				_away_from = p.global_position
 				_call_herd(p.global_position)
+	if want == Vector3.ZERO and _flee > 0.0 and _away_from != Vector3.INF and float(spec.flee) > 0.0:
+		# Bolting from a shot or a hunter with no pilgrim near: away from where the fright came from
+		var off := global_position - _away_from
+		off.y = 0.0
+		if off.length() > 0.1:
+			want = off.normalized() * speed
 	if want == Vector3.ZERO and is_instance_valid(mother) and mother.is_alive():
 		# A kid trots after its mother when she strays more than a few steps
 		var tm := mother.global_position - global_position
@@ -964,6 +1030,108 @@ func _think(delta: float) -> float:
 	return flat.length()
 
 
+## A loud thing heard (a shot, a blast): a grazer near enough bolts from it, and its herd with it. A hunter or a
+## tusker pays it no mind. Called on the host for every beast (Wasteland.noise).
+func startle(at: Vector3, radius: float) -> void:
+	if not _alive or spec.has("bite") or float(spec.flee) <= 0.0:
+		return
+	if global_position.distance_to(at) > radius * HEARD_K:
+		return
+	if _flee <= 0.0:
+		_bolt = BOLT_FOR
+		_call_herd(at)
+	_flee = maxf(_flee, 4.0)
+	_away_from = at
+
+
+## A grazer looks about it now and then for a hunter coming near (a wolf, a lynx, a dog: not a pilgrim, which it
+## meets by its own "flee" reach), and bolts from it with its herd.
+func _fear_tick(delta: float) -> void:
+	_fear_t -= delta
+	if _fear_t > 0.0:
+		return
+	_fear_t = FEAR_EVERY * randf_range(0.8, 1.2)
+	var reach := float(spec.flee)
+	for b in w.beasts.values():
+		if b == self or not is_instance_valid(b) or not b.is_alive() or not b.spec.has("hunt"):
+			continue
+		if b.global_position.distance_to(global_position) < reach:
+			if _flee <= 0.0:
+				_bolt = BOLT_FOR
+				_call_herd(b.global_position)
+			_flee = maxf(_flee, 3.0)
+			_away_from = b.global_position
+			return
+
+
+var _called := 0.0     ## seconds left of a packmate's call to the hunt
+var _pack_was := 0     ## how many its pack was at most (so the last of one knows it)
+
+## Its pack: the living hunters of its own kind near it, looked at now and then.
+func _pack_tick(delta: float) -> void:
+	_called -= delta
+	_pack_t -= delta
+	if _pack_t > 0.0:
+		_pack = _pack.filter(func(b): return is_instance_valid(b) and b.is_alive())
+		return
+	_pack_t = PACK_EVERY * randf_range(0.8, 1.2)
+	_pack.clear()
+	for b in w.beasts.values():
+		if b != self and is_instance_valid(b) and b.is_alive() and b.kind == kind and b.global_position.distance_to(global_position) < PACK_NEAR:
+			_pack.append(b)
+	_pack_was = maxi(_pack_was, _pack.size())
+
+
+## One of a pack has its prey in reach: those near it that are not yet on the hunt come on.
+func _call_pack(p: Node3D) -> void:
+	for b in _pack:
+		if is_instance_valid(b) and b._called <= 0.0 and b.global_position.distance_to(p.global_position) > float(b.spec.get("hunt", 5.0)) * STALK_K:
+			b._called = 6.0
+
+
+## Its own side of its prey: its pack and itself, in the order they stand about the prey, evenly round (as the forms
+## share their ring, FoeTactics._share_ring), the ring turned to sit nearest where they stand. NAN when alone.
+func _pack_place(p: Node3D) -> float:
+	var all := [self]
+	all.append_array(_pack)
+	var angs := []
+	for b in all:
+		if not is_instance_valid(b):
+			continue
+		var off: Vector3 = b.global_position - p.global_position
+		angs.append([atan2(off.z, off.x), b])
+	var n := angs.size()
+	if n < 2:
+		return NAN
+	angs.sort_custom(func(a, b): return a[0] < b[0])
+	var step := TAU / n
+	var sx := 0.0
+	var sz := 0.0
+	var mine := 0
+	for i in n:
+		var a: float = angs[i][0] - i * step
+		sx += cos(a)
+		sz += sin(a)
+		if angs[i][1] == self:
+			mine = i
+	return wrapf(atan2(sz, sx) + mine * step, -PI, PI)
+
+
+## Whether one of a pack, in reach of a spring, waits its turn: another of its pack is springing just now, and this
+## one stands where its prey can see it (a packmate behind its prey springs as well).
+func _wait_turn(p: Node3D, tn: Vector3) -> bool:
+	if _pack.is_empty():
+		return false
+	var other := false
+	for b in _pack:
+		if is_instance_valid(b) and b.springing and b.global_position.distance_to(p.global_position) < float(b.spec.get("hunt", 5.0)):
+			other = true
+			break
+	if not other:
+		return false
+	return FoeTactics.facing(p).dot(-tn) > -0.2
+
+
 ## Its herd bolts with it: those of its own kind (or its kind's like) near it run from the same fright.
 func _call_herd(from: Vector3) -> void:
 	var mine: String = str(spec.get("like", kind))
@@ -974,6 +1142,7 @@ func _call_herd(from: Vector3) -> void:
 			continue
 		if b.global_position.distance_to(global_position) < HERD_CALL and b._flee <= 0.0:
 			b._flee = 3.0
+			b._bolt = BOLT_FOR
 			b._away_from = from
 
 
