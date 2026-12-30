@@ -5,7 +5,9 @@ extends Area3D
 ## workbench. The frame is set down from the pack, and the machine grows as each part goes on. Fast on hard
 ## ground, slow in sand, marsh and forest, where it can bog down and must be pushed out. A flask of lamp oil lasts
 ## a few kilometres; the tank holds three. It is loud: foes hear it from far off. It never goes on boats, through
-## waystones or into deep water. Each pilgrim keeps their own (a rider behind, in co-op, is for later).
+## waystones or into deep water. Each pilgrim keeps their own, with their own engine block from Wendel's strongbox.
+## (0.52) Its hide tyres wear down over some six hours of riding, and only a great one's blows can wreck it; a little
+## scrap and hide mend both, where it stands (tend).
 
 ## The five parts, in the order they go on, each with the item it is made as and how many it takes.
 const PARTS := ["frame", "wheels", "tank", "engine", "seat"]
@@ -22,12 +24,19 @@ const THROTTLE := 1.25     ## the run key opens the throttle: this much faster, 
 const BOG_CHANCE := 0.05   ## a second at speed on soft ground: the chance it bogs down
 const HEARD := 75.0        ## how far foes hear its engine (half again by night)
 const HP_MAX := 300.0
+const TYRE_HOURS := 6.0    ## (0.52) hours of riding a set of hide tyres lasts (with the throttle open, a fifth less)
+const RIMS := 0.6          ## worn through, it rolls on its rims: this much of its pace
+const MEND_SCRAP := 8      ## scrap to mend it from a wreck (less for less harm)
+const MEND_HIDE := 1       ## and hide, besides
+const TYRE_HIDE := 2       ## hide for a new pair of tyres (less for tyres part worn)
+const BLOW_K := 0.6        ## of a great one's blow on its rider, what lands on the machine
 const BREATH_MAX := 100.0  ## (the rider's gauge shows the tank, as it shows a cat's breath)
 
 var w                      ## the wasteland
 var parts: Array = []      ## the parts on it so far, of PARTS
 var fuel := 0.0            ## flasks in the tank
 var hp := HP_MAX
+var tyres := 1.0           ## (0.52) what is left of the hide tyres, 1 new to 0 worn through
 var bogged := false
 var ridden := false
 var face := ""             ## (as a cat has: friends are shown no cat under a rider of this)
@@ -110,7 +119,15 @@ func _refresh() -> void:
 	set_meta("prompt", "" if ridden else _prompt())
 	set_meta("hold", 0.0)
 	set_meta("on_interact", func(): used())
-	set_meta("hold_prompt", "Fill the tank" if complete() and not ridden and fuel < TANK - 0.05 else "")
+	var hold := ""
+	if complete() and not ridden:
+		if fuel < TANK - 0.05 and w.inv.count("oil") > 0:
+			hold = "Fill the tank"
+		elif needs_tending():
+			hold = "Mend it and re-tyre the wheels (%s)" % Items.cost_text(tend_cost())
+		elif fuel < TANK - 0.05:
+			hold = "Fill the tank"
+	set_meta("hold_prompt", hold)
 	if complete() and not ridden:
 		set_meta("on_hold", func(): fill())
 	elif has_meta("on_hold"):
@@ -120,7 +137,11 @@ func _refresh() -> void:
 func _label_text() -> String:
 	if not complete():
 		return "The Lamp-Horse (%d of %d parts)" % [parts.size(), PARTS.size()]
-	return "The Lamp-Horse (tank %s)" % ("dry" if fuel <= 0.01 else "%.1f of %d flasks" % [fuel, int(TANK)])
+	var tank := "dry" if fuel <= 0.01 else "%.1f of %d flasks" % [fuel, int(TANK)]
+	if wrecked():
+		return "The Lamp-Horse (wrecked)"
+	var tyre := "tyres worn through" if tyres <= 0.0 else "tyres %d%%" % int(round(tyres * 100.0))
+	return "The Lamp-Horse (tank %s, %s%s)" % [tank, tyre, ", battered" if hp < HP_MAX * 0.7 else ""]
 
 
 func _prompt() -> String:
@@ -129,6 +150,8 @@ func _prompt() -> String:
 	if not complete():
 		var next := missing()
 		return "Fit %s" % PART_NAME[next] if w.inv.count(PART_ITEM[next]) >= int(PART_N[next]) else "The Lamp-Horse: needs %s" % PART_NAME[next]
+	if wrecked():
+		return "Mend the wrecked Lamp-Horse (%s)" % Items.cost_text(tend_cost())
 	return "Ride the Lamp-Horse" if fuel > 0.01 else "The Lamp-Horse: the tank is dry"
 
 
@@ -172,9 +195,14 @@ func used() -> void:
 		_refresh()
 		w.autosave_soon(2.0)
 		return
+	if wrecked():
+		tend()
+		return
 	if fuel <= 0.01:
 		w.hud.notify("The tank is dry. Hold [%s] to fill it with lamp oil." % Game.key_text("interact"))
 		return
+	if tyres <= 0.0:
+		w.hud.notify("The tyres are worn through: it rolls on its rims, slowly. Hold [%s] with %d hide to re-tyre it." % [Game.key_text("interact"), TYRE_HIDE])
 	w.ride_horse()
 
 
@@ -186,6 +214,9 @@ func fill() -> void:
 		fuel = minf(TANK, fuel + 1.0)
 		n += 1
 	if n == 0:
+		if needs_tending():
+			tend()
+			return
 		w.hud.notify("You have no lamp oil to pour in." if fuel < TANK - 0.05 else "The tank is full.")
 		return
 	w.sfx("drink", -10, global_position, 0.7)
@@ -201,7 +232,7 @@ func pace(sprint: bool, _delta: float) -> float:
 	var base: float = w.player.walk_speed
 	if bogged:
 		return base * 0.12
-	return base * ground_k(global_position) * (THROTTLE if sprint else 1.0)
+	return base * ground_k(global_position) * (THROTTLE if sprint else 1.0) * (RIMS if tyres <= 0.0 else 1.0)
 
 
 ## How fast it goes on the ground here: hard on roads, salt and ash; slow in sand, marsh and forest.
@@ -263,6 +294,10 @@ func _ride_tick(delta: float) -> void:
 	if moved > 0.0 and moved < 30.0:
 		var thr := 1.0 if _speed <= w.player.walk_speed * HARD * 1.05 else THROTTLE
 		fuel = maxf(0.0, fuel - moved / (KM_A_FLASK * 1000.0) * thr)
+		if _speed > 0.5 and tyres > 0.0:
+			tyres = maxf(0.0, tyres - delta / (TYRE_HOURS * 3600.0) * thr)
+			if tyres <= 0.0:
+				w.hud.notify("The hide tyres are worn through. It rolls on its rims now, slowly: %d hide re-tyres it." % TYRE_HIDE)
 		if fuel <= 0.0:
 			w.hud.notify("The engine coughs and dies. The Lamp-Horse is dry; it stands where it stopped.")
 			w.dismount()
@@ -292,7 +327,7 @@ func _ride_tick(delta: float) -> void:
 ## What is kept of it: [parts, fuel, hp, x, z, turn, bogged].
 func to_data() -> Dictionary:
 	var at: Vector3 = Game.world_pos(self)
-	return {"parts": parts.duplicate(), "fuel": fuel, "hp": hp, "pos": [at.x, at.z], "yaw": rotation.y, "bogged": bogged}
+	return {"parts": parts.duplicate(), "fuel": fuel, "hp": hp, "tyres": tyres, "pos": [at.x, at.z], "yaw": rotation.y, "bogged": bogged}
 
 
 func from_data(d: Dictionary) -> void:
@@ -301,9 +336,67 @@ func from_data(d: Dictionary) -> void:
 		if str(p) in PARTS and not str(p) in parts:
 			parts.append(str(p))
 	fuel = clampf(float(d.get("fuel", 0.0)), 0.0, TANK)
-	hp = clampf(float(d.get("hp", HP_MAX)), 1.0, HP_MAX)
+	hp = clampf(float(d.get("hp", HP_MAX)), 0.0, HP_MAX)
+	tyres = clampf(float(d.get("tyres", 1.0)), 0.0, 1.0)   # (older saves: new tyres)
 	bogged = bool(d.get("bogged", false))
 	rotation.y = float(d.get("yaw", 0.0))
+
+
+# ------------------------------------------------------------------ wear and mending (0.52)
+
+func wrecked() -> bool:
+	return hp <= 0.0
+
+
+func needs_tending() -> bool:
+	return complete() and (hp < HP_MAX - 0.5 or tyres < 0.999)
+
+
+## What mending it and re-tyring the wheels costs now: scrap and hide for the harm, hide for the tyres' wear.
+func tend_cost() -> Dictionary:
+	var lost := clampf(1.0 - hp / HP_MAX, 0.0, 1.0)
+	var c := {}
+	var scrap := int(ceil(MEND_SCRAP * lost - 0.001))
+	var hide := (int(ceil(MEND_HIDE * lost - 0.001)) if lost > 0.0 else 0) + int(ceil(TYRE_HIDE * (1.0 - tyres) - 0.001))
+	if scrap > 0:
+		c["scrap"] = scrap
+	if hide > 0:
+		c["hide"] = hide
+	return c
+
+
+## Mends it and re-tyres it where it stands, from the pack.
+func tend() -> bool:
+	var c := tend_cost()
+	if c.is_empty():
+		return false
+	for k in c:
+		if w.inv.count(k) < int(c[k]):
+			w.hud.notify("To mend the Lamp-Horse you need %s." % Items.cost_text(c))
+			w.sfx("deny", -10)
+			return false
+	for k in c:
+		w.inv.take(k, int(c[k]))
+	var was_wreck := wrecked()
+	hp = HP_MAX
+	tyres = 1.0
+	w.sfx("carve", -6, global_position, 0.6)
+	w.hud.notify("You beat the frame straight and stitch new hide on the wheels. It will carry you again." if was_wreck else "You mend the Lamp-Horse and stitch new hide on its wheels.")
+	_refresh()
+	w.autosave_soon(2.0)
+	return true
+
+
+## A blow on its rider. Only a great one's lands on the machine: lesser forms cannot hurt the iron.
+## Returns true when it is wrecked by it.
+func struck(amount: float, great: bool) -> bool:
+	if not great or wrecked() or amount <= 0.0:
+		return false
+	hp = maxf(0.0, hp - amount * BLOW_K)
+	if wrecked():
+		_refresh()
+		return true
+	return false
 
 
 # ------------------------------------------------------------------ how it looks
@@ -508,14 +601,15 @@ static func set_down(w, item: String) -> bool:
 	return true
 
 
-## Wendel's strongbox, opened for the first time once four fires burn: his ledger and his engine block.
+## Wendel's strongbox, opened for the first time once four fires burn: his ledger. (0.52) The engine blocks are given
+## to each pilgrim who opens it, one each (Wasteland._w_shed_block), so a fellowship can build one Lamp-Horse apiece.
 static func shed_finds(w, crate_id: String) -> Array:
 	var rd: Dictionary = WRares.of(crate_id.trim_suffix("_0"))
 	if not crate_id.ends_with("_0") or not rd.get("shed", false):
 		return []
 	if w.flags.has("rarefind_" + crate_id.trim_suffix("_0")) or not w.has_verb(WRares.SHED_FIRES):
 		return []
-	return [str(rd.find), "wendel_block"]
+	return [str(rd.find)]
 
 
 static var _lens: StandardMaterial3D
