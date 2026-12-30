@@ -238,11 +238,6 @@ Licence column for Sketchfab rows: each .glb's embedded Sketchfab metadata says 
 | models/beasts/rabbit_rigged.glb | hares | FourthGreen | CC-BY 4.0 | OK-CC-BY | |
 | models/beasts/boar_male.glb | Ash Tusker | "Wild Boar - Male", Dakta.Grower.Nzl | CC-BY 4.0 | OK-CC-BY | |
 | models/boats/raft.glb | raft | Le Moustick | CC-BY 4.0 | OK-CC-BY | |
-| models/buildings/abandoned_barn.glb | barn | Arsen Ismailov | CC-BY 4.0 | OK-CC-BY | |
-| models/buildings/belarusian_village.glb | farmhouses | credited to "Liminal Bifrost", https://skfb.ly/oRrpD | CC-BY 4.0 | OK-CC-BY | FIX CREDIT: embedded author "Nikita Vitik" (sketchfab.com/vitik), source https://sketchfab.com/3d-models/belarusian-village-f44bdb106b9447c2a29c03840f88b917 |
-| models/buildings/medieval_log_buildings.glb | log houses | KIFIR | CC-BY 4.0 | OK-CC-BY | |
-| models/buildings/russian_izba.glb | izba | SergeyLubivui | CC-BY 4.0 | OK-CC-BY | |
-| models/buildings/western_bar.glb, western_house.glb | roadhouse, frame houses | Ali haghshenas | CC-BY 4.0 | OK-CC-BY | |
 | models/ruins/ruins_falk.glb | rubble | "City Ruins Environment", falk lochmann | CC-BY 4.0 | OK-CC-BY | |
 | models/isles/ruin/gargoyle.glb | stone watchers | "Gargoyle (8.5K Tris)", adamvfc | CC-BY 4.0 | OK-CC-BY | |
 | models/trees/mountain_trees.glb | trees | Jagobo | CC-BY 4.0 | OK-CC-BY | |
@@ -303,7 +298,6 @@ If any is CC-BY, CREDITS.md also needs the author name (most rows say only "via 
 |---|---|---|
 | models/arms/accessories/accessories.glb | Rotten Design | LQC (sketchfab.com/LowestQualityContent) |
 | models/arms/rpg/rpg.glb | Shivansh Singh | DoobiDooba |
-| models/buildings/belarusian_village.glb | Liminal Bifrost | Nikita Vitik |
 | models/foes/folk/zombie_mud.glb | MUD | RINONO |
 | models/foes/sandworm/sandworm.glb | sixonetwo | EFX |
 | models/arms/ammo/ammo.glb | Rotten Design | (no metadata, re-exported by Godot) |
