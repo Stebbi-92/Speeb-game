@@ -32333,3 +32333,62 @@ func debug_unlitroad() -> void:
 	print("UNLITROAD off_day=%s drawn=%s away=%s taken=%s sent=%s gone=%s snuffed=%s back=%s" % [off_day, drawn, away, taken_ok, sent, gone, snuffed, back])
 	print("UNLITROAD ok=%s" % ok)
 	get_tree().quit()
+
+
+## Test: take a job, the hail's fifth answer (Peoples and factions; the road ledger's fill, "A lost member held in a
+## town"). A drawn band that wants one of theirs back offers it in the hail; given, the pilgrim's word lets them by and
+## the town's elder hears it; spoken there short of Kin it is not yet heard, and at Kin the lost one walks and the band
+## is owed, still on the road.
+func debug_bandjob() -> void:
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	combat_frozen = true
+	dev.god = true
+	if not bands._laid:
+		bands.lay()
+	var held_n := 0
+	var pick := ""
+	var town := ""
+	var who := ""
+	for id in bands.rows:
+		var r: Dictionary = bands.rows[id]
+		if r.written:
+			continue
+		if str(r.want) == "held":
+			held_n += 1
+		var tk: String = bands._town_of(r)
+		for pid in WPlaces.PEOPLE:
+			if str(WPlaces.PEOPLE[pid].get("at", "")) == tk and str(WPlaces.PEOPLE[pid].get("role", "")) in ["elder", "captain", "warden"] and pick == "" \
+					and not towns.refuses(pid):
+				pick = id
+				town = tk
+				who = pid
+	if pick != "":
+		bands.rows[pick].want = "held"   # (any drawn band whose town has someone to hear it, made to want it)
+	var offered := false
+	var answered := false
+	var asked := false
+	var not_yet := false
+	var walked := false
+	if pick != "":
+		var off: Array = bands.want_offer(pick, "held")
+		offered = str(off[0]) == "job" and str(off[2]) == "" and str(off[1]).contains(WPlaces.place_name(town))
+		bands.hailing[pick] = {"by": Net.me(), "t": 0.0}
+		bands.answer(pick, Net.me(), "job")
+		await get_tree().process_frame
+		answered = flags.has(WBands.job_flag(pick, town)) and int(bands.rows[pick].let_day) == day and str(bands.want_offer(pick, "held")[2]) != ""
+		var opts: Array = towns.talk_options(who)
+		var sp: Array = opts.filter(func(o): return str(o[0]) == WBands.speak_label(str(bands.rows[pick].name)))
+		asked = sp.size() == 1
+		rep[town] = WTownRoads.HONOUR_WARDEN - 1
+		if asked:
+			not_yet = str((sp[0][1] as Callable).call()) == WBands.SPOKEN[1] and not flags.has("bandgone_" + pick)
+			rep[town] = WTownRoads.HONOUR_WARDEN
+			walked = str((sp[0][1] as Callable).call()) == WBands.SPOKEN[0]
+			await get_tree().process_frame
+			walked = walked and flags.has("bandjobdone_" + pick) and flags.has("bandowed_" + pick) and not flags.has("bandgone_" + pick) \
+				and str(bands.rows[pick].mood) == "owed" and bands.jobs_at(town).is_empty()
+	var ok := held_n > 0 and offered and answered and asked and not_yet and walked
+	print("BANDJOB held=%d band=%s town=%s offered=%s answered=%s asked=%s not_yet=%s walked=%s" % [held_n, pick, town, offered, answered, asked, not_yet, walked])
+	print("BANDJOB ok=%s" % ok)
+	get_tree().quit()
