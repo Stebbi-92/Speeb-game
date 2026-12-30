@@ -112,6 +112,20 @@ static func speed_after(g: String, v0: float, dist: float) -> float:
 	return v0 * exp(-k2 * dist)
 
 
+## (0.52, the systems review W1) A round's harm comes from the round, not the gun: HARM_K times the square root
+## of its energy as it leaves a stock barrel (the wound a round makes grows with its energy, but less than in step:
+## a rifle round, six and a half times a 9 mm's energy, makes about two and a half times its wound). One round hurts
+## alike from any gun; ArmsDB's "dmg" is this, and debug_roundharm holds it to it. The guns that fire many are paid
+## for as real ones are: weight, kick, spin-up and the ammunition they eat.
+const HARM_K := 0.791
+static func harm(g: String) -> float:
+	var r := row(g)
+	if r.is_empty():
+		return 0.0
+	var e := 0.5 * float(r.mass_g) * 0.001 * pow(float(r.v_ref_ms), 2.0)
+	return HARM_K * sqrt(e)
+
+
 ## Steps a round's velocity on by dt: the air against it, and the earth's pull
 static func step(g: String, vel: Vector3, dt: float) -> Vector3:
 	var v := vel.length()

@@ -30460,3 +30460,32 @@ func debug_gunfight() -> void:
 		print("GUNFIGHT seen %s %d" % [key, seen[key]])
 	print("GUNFIGHT ok=%s" % all_ok)
 	get_tree().quit()
+
+
+## Testing aid (0.52, the systems review W1): every gun's harm a round is its round's (Calibres.harm), so one
+## round hurts alike from any gun. Prints each gun's figure against the round's.
+## Guns held apart from the rule for now, and why
+const ROUNDHARM_APART := {"minigun": "at 46 a round it clears every late land in a second (debug_foecurve goes flat); its real cost (belts of its own, or weight) is Stefan's choice"}
+func debug_roundharm() -> void:
+	var bad := []
+	var same := {}
+	for g in ArmsDB.GUNS:
+		if not Calibres.has(g):
+			continue
+		var want := Calibres.harm(g)
+		var got := float(ArmsDB.GUNS[g].dmg)
+		print("ROUNDHARM %-12s %s dmg=%.1f round=%.1f" % [g, Calibres.row(g).round, got, want])
+		if absf(got - want) > 0.15 and not ROUNDHARM_APART.has(g):
+			bad.append(g)
+		var key := "%s@%s" % [Calibres.row(g).mass_g, Calibres.row(g).v_ref_ms]   # the same round from the same length of barrel
+		if ROUNDHARM_APART.has(g):
+			continue
+		if not same.has(key):
+			same[key] = []
+		same[key].append(got)
+	var alike := true
+	for key in same:
+		for v in same[key]:
+			alike = alike and absf(float(v) - float(same[key][0])) < 0.01
+	print("ROUNDHARM ok=%s bad=%s alike=%s" % [bad.is_empty() and alike, bad, alike])
+	get_tree().quit()

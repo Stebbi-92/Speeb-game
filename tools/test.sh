@@ -301,6 +301,7 @@ check basemap   debug_basemap  "BASEMAP merged=true named=true camp=true cold=tr
 check kin       debug_kin      "KIN made=46/46 copies=46 in_lands=18 bad=\[\] kinds=8[0-9]"
 check foecurve  debug_foecurve "FOECURVE ok=true pace=true spread=true curve=true ramp=true bands=true"
 check gunfight debug_gunfight "GUNFIGHT ok=true"
+check roundharm debug_roundharm "ROUNDHARM ok=true"
 check kraken    debug_kraken   "KRAKEN found=true pulled=true rose=true hp=[0-9]+ chest=true trophy=1 stays_down=true"
 check spirit    debug_spirit   "SPIRIT came=true again_refused=true bitten=true left=[0-9]+ faded=true cold=true warm=true town_refused=true"
 check trades    debug_trades   "TRADES untrained=1 first=true smithed=2 sword=8/9 away_refused=true changed=true paid=25 tinker_rounds=22 alch_brews=2 kept=alchemist"
