@@ -23190,7 +23190,8 @@ func debug_cigphys() -> void:
 
 
 ## Testing aid: the Lamp-Horse (WHorse). Wendel's Shed is planned on the salt; its strongbox is shut before four
-## fires and gives the ledger and the block after. The frame is set down, the parts go on in order, the tank takes
+## fires and gives the ledger after, and each pilgrim who opens it an engine block of their own (0.52). Its tyres
+## wear, a great one can wreck it and scrap and hide mend it (LAMPWEAR). The frame is set down, the parts go on in order, the tank takes
 ## lamp oil, it carries its rider fast on hard ground and slowly on soft, burns oil by the ground it covers, foes
 ## hear it, it stops dry, and it is kept in the save.
 func debug_lamphorse() -> void:
@@ -23206,7 +23207,22 @@ func debug_lamphorse() -> void:
 	var shut: bool = WHorse.shed_finds(self, "rare_shed_0").is_empty() and WRares.chest_find("rare_shed_0") == ""
 	flags["most_lit"] = 4
 	var opened: Array = WHorse.shed_finds(self, "rare_shed_0")
-	var finds: bool = opened == ["book_ironhorse", "wendel_block"]
+	var finds: bool = opened == ["book_ironhorse"]
+	# (0.52) Each pilgrim opening it takes a block of their own, once; one who has a block or an engine takes none
+	var got0 := wendel_got
+	wendel_got = false
+	var blocks0: int = inv.count("wendel_block")
+	_w_shed_block()
+	var mine: bool = inv.count("wendel_block") == blocks0 + 1
+	_w_shed_block()
+	var once: bool = inv.count("wendel_block") == blocks0 + 1
+	inv.take("wendel_block", 1)
+	wendel_got = false
+	inv.add("horse_engine", 1)
+	_w_shed_block()
+	var none_twice: bool = inv.count("wendel_block") == blocks0 and wendel_got
+	inv.take("horse_engine", 1)
+	wendel_got = got0
 	if keep_most == null:
 		flags.erase("most_lit")
 	else:
@@ -23279,16 +23295,34 @@ func debug_lamphorse() -> void:
 	await get_tree().process_frame
 	await get_tree().process_frame
 	var stopped: bool = player.mount == null and not h.ridden and h.fuel == 0.0
+	# (0.52) Wear: the tyres last some hours of riding; worn through it rolls on its rims; a lesser form's blow does
+	# not hurt the iron, a great one's can wreck it; scrap and hide mend both, cheaply
+	var tyres_h: float = WHorse.TYRE_HOURS
+	h.fuel = WHorse.TANK
+	h.tyres = 0.0
+	var rims: bool = h.pace(false, 0.1) < player.walk_speed * h.ground_k(h.global_position) * 0.7 and h.pace(false, 0.1) > 0.0
+	var lesser_none: bool = not h.struck(500.0, false) and h.hp == WHorse.HP_MAX
+	var wrecks: bool = not h.struck(100.0, true) and h.struck(500.0, true) and h.wrecked()
+	ride_horse()
+	var no_ride: bool = player.mount == null
+	var cost: Dictionary = h.tend_cost()
+	var cheap: bool = int(cost.get("scrap", 0)) <= 8 and int(cost.get("hide", 0)) <= 3 and not cost.is_empty()
+	for k in cost:
+		inv.add(k, int(cost[k]))
+	var mended: bool = h.tend() and h.hp == WHorse.HP_MAX and h.tyres == 1.0 and not h.wrecked()
+	var wear_ok: bool = tyres_h >= 4.0 and rims and lesser_none and wrecks and no_ride and cheap and mended
+	print("LAMPWEAR mine=%s once=%s none_twice=%s hours=%.1f rims=%s lesser=%s wrecks=%s no_ride=%s cost=%s mended=%s ok=%s" % [mine, once, none_twice, tyres_h, rims, lesser_none, wrecks, no_ride, cost, mended, wear_ok and mine and once and none_twice])
 	# Kept in the save, and placed again
+	h.tyres = 0.4
 	h.fuel = 1.5
 	var d: Dictionary = char_data()
-	var kept: bool = d.has("horse") and d.horse.parts == WHorse.PARTS and is_equal_approx(float(d.horse.fuel), 1.5)
+	var kept: bool = d.has("horse") and d.horse.parts == WHorse.PARTS and is_equal_approx(float(d.horse.fuel), 1.5) and is_equal_approx(float(d.horse.tyres), 0.4) and d.has("wendel_got")
 	horse.queue_free()
 	horse = null
 	await get_tree().process_frame
 	_horse_saved = d.horse
 	await get_tree().create_timer(0.3).timeout
-	var back: bool = horse != null and horse.complete() and is_equal_approx(horse.fuel, 1.5)
+	var back: bool = horse != null and horse.complete() and is_equal_approx(horse.fuel, 1.5) and is_equal_approx(horse.tyres, 0.4)
 	if horse:
 		horse.queue_free()
 		horse = null

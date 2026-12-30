@@ -5144,6 +5144,20 @@ func _w_heap_found(key: String) -> void:
 
 
 ## Told to the one who found a rare place's find.
+## (0.52) Wendel's strongbox, opened by this pilgrim: their own engine block, once (wendel_got, kept with the pilgrim).
+## A pilgrim who already has one, in the pack, made into an engine or fitted to their Lamp-Horse, takes none.
+var wendel_got := false
+func _w_shed_block() -> void:
+	if wendel_got:
+		return
+	wendel_got = true
+	if inv.count("wendel_block") > 0 or inv.count("horse_engine") > 0 or (horse != null and "engine" in horse.parts) \
+			or (_horse_saved.get("parts", []) is Array and "engine" in _horse_saved.get("parts", [])):
+		return
+	_w_give([["wendel_block", 1]])
+	hud.notify("Among Wendel's spares is a finned engine block bored like the first. It is yours.")
+
+
 func _w_rare_find(item: String) -> void:
 	if not Items.DB.has(item):
 		return
@@ -7494,6 +7508,9 @@ func _rq_open(by: int, id: String) -> void:
 					Net.call_peer(by, "_w_give", [over])
 				shared("_w_flag", ["rarefind_" + id.trim_suffix("_0")])
 				Net.call_peer(by, "_w_rare_find", [str(shed[0])])
+		# (0.52) Each pilgrim takes an engine block of their own from it, the first time they open it once four fires burn
+		if WRares.of(id.trim_suffix("_0")).get("shed", false) and id.ends_with("_0") and has_verb(WRares.SHED_FIRES):
+			Net.call_peer(by, "_w_shed_block", [])
 		# A sea rare place kept by a guard (WOpenSea): its named find, once the guard is down, the first time
 		var osfind: String = open_sea.chest_find(id) if open_sea else ""
 		if osfind != "" and containers.has(id):
@@ -11538,7 +11555,7 @@ func ride() -> void:
 
 ## Up onto the Lamp-Horse (WHorse), as onto a cat.
 func ride_horse() -> void:
-	if horse == null or player.mount or player.vessel != null:
+	if horse == null or player.mount or player.vessel != null or horse.wrecked():
 		return
 	player.global_position = horse.global_position + Vector3(0, 0.3, 0)
 	player.yaw = horse.rotation.y - PI
@@ -11560,6 +11577,14 @@ func dismount() -> void:
 	m.global_position = gpos(Vector2(player.global_position.x, player.global_position.z))
 	player.global_position += side
 	m._refresh()
+
+
+## (0.52) Whether a great one stands where a blow came from (WHorse.struck: only theirs hurt the Lamp-Horse).
+func great_near(from: Vector3, reach := 8.0) -> bool:
+	for e in enemies:
+		if is_instance_valid(e) and e is LesserSpeeb and e.boss != "" and e.is_alive() and e.global_position.distance_to(from) < reach + float(e.spec.get("radius", 1.0)):
+			return true
+	return false
 
 
 ## What the pilgrim rides, as a message names it: "your cat" or "the Lamp-Horse".
@@ -11641,6 +11666,11 @@ func damage_player(amount: float, from: Vector3, how := "") -> void:
 			cat.call_to(player)
 			cat._call = false
 		amount *= 0.5
+	# (0.52) Riding the Lamp-Horse, a great one's blow lands on the machine as well, and can wreck it
+	if player.mount == horse and horse and not lethal and horse.struck(amount, great_near(from)):
+		dismount()
+		sfx("hit_metal", 0)
+		hud.say("The blow buckles the Lamp-Horse under you. Mend it with scrap and hide before it will carry you again.", 4.0)
 	# Plate worn on the body (or the helm, now and then) soaks part of the blow and wears down
 	var pt := WArms.plate_take(arms, amount, randf() < 0.25 if place == "" else place == "head", how, round_gun, -1.0, place) if not lethal else [amount, false, ""]
 	if pt[0] < amount:
@@ -12545,7 +12575,7 @@ func char_data() -> Dictionary:
 		"v": SAVE_FORMAT, "made_by": game_version(), "inv": _pack_kept(), "pouch": inv.pouch_data(), "smokes": smoke_stats, "shells": player.weapon.shells, "reserve": player.weapon.reserve, "arms": player.weapon.ammo_state(), "hp": player.health,
 		"pos": safe_keep_pos(), "yaw": player.yaw, "revealed": Marshalls.raw_to_base64(revealed),
 		"visited": visited, "known": known_ruins, "skills": skills.to_data(), "biomes": seen_biomes, "bedroll": bedroll, "warms": arms, "food": food, "rest": rest, "kindled": my_kindled() if ready_world else (kindled if kindled != null else []), "traces": traces_seen, "surveys": surveys, "slain": slain_kinds, "lore": lore, "completed": rewards_had, "paid": steps_paid,
-		"guide": guide.step if guide else -1, "cat": cat.to_data() if cat else _cat_saved, "kit": kit.to_data() if kit else _kit_saved, "horse": horse.to_data() if horse else _horse_saved, "post": post.to_data() if post else {},
+		"guide": guide.step if guide else -1, "cat": cat.to_data() if cat else _cat_saved, "kit": kit.to_data() if kit else _kit_saved, "horse": horse.to_data() if horse else _horse_saved, "wendel_got": wendel_got, "post": post.to_data() if post else {},
 		"meals": meals, "rested": rested, "faith": player.relics.faith if player.relics else 0.0, "power": power, "power_left": power_left, "brews": alchemy.to_data(), "spirits": spirits.to_data(), "trade": trades.to_data(), "falls": scars.to_data(), "wounds": wounds.to_data(), "aid_kit": inv.kit_data(), "quick": inv.quick_data(), "cotton": true,
 	}
 
@@ -12572,6 +12602,7 @@ func apply_char(d: Dictionary) -> void:
 	_cat_saved = d.get("cat", {}) if d.get("cat") is Dictionary else {}
 	_kit_saved = d.get("kit", {}) if d.get("kit") is Dictionary else {}   # (older saves: none)
 	_horse_saved = d.get("horse", {}) if d.get("horse") is Dictionary else {}   # (older saves: none)
+	wendel_got = bool(d.get("wendel_got", false))
 	if post:
 		post.from_data(d.get("post", {}))   # (older saves: none)
 	if horse:
