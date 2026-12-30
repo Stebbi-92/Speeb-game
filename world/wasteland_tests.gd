@@ -8312,8 +8312,21 @@ func debug_basepack() -> void:
 	cat_to_basket(ids.cat_basket)
 	await get_tree().create_timer(3.0).timeout
 	var mends: bool = cat.at_basket and cat.hp > 62.0
-	print("BASEPACK rungs=%s modelled=%d/5 drank=%s snug_well=%s hung=%s smoked=%s longer=%s refused=%s shown=%s tallied=%s board=%s saved=%s mends=%s" % [
-		rungs, modelled, drank, snug_well, hung, smoked, longer, refused, shown, tallied, board, saved, mends])
+	# Room for one: with another cat curled up in it, yours is not sent there
+	var other := WCat.new().setup(self, WCat.FACES[1], false)
+	other.cat_name = "Moth"
+	add_child(other)
+	other.global_position = pieces[ids.cat_basket].pos + Vector3(0.3, 0.1, 0.2)
+	var kit0 := kit
+	kit = other
+	var away: Vector3 = pieces[ids.cat_basket].pos + Vector3(8, 0, 0)
+	cat.global_position = gpos(Vector2(away.x, away.z))
+	cat_to_basket(ids.cat_basket)
+	var one_basket: bool = cat.global_position.distance_to(pieces[ids.cat_basket].pos) > 5.0
+	kit = kit0
+	other.queue_free()
+	print("BASEPACK rungs=%s modelled=%d/5 drank=%s snug_well=%s hung=%s smoked=%s longer=%s refused=%s shown=%s tallied=%s board=%s saved=%s mends=%s one=%s" % [
+		rungs, modelled, drank, snug_well, hung, smoked, longer, refused, shown, tallied, board, saved, mends, one_basket])
 	get_tree().quit()
 
 
@@ -8393,18 +8406,76 @@ func debug_catwheel() -> void:
 	var old := _cat_from({"face": "_speeb", "name": "Old"}, 3.0)
 	var old_ok: bool = old.fit == 0.0 and old.wheel_pid == -1 and old.breath_top() == WCat.BREATH_MAX
 	old.queue_free()
+	# Friends see it run: its pace goes out with its pose, and their copy of it gallops and turns the drum there
+	cat.breath = cat.breath_top()   # (rested: running again)
+	await get_tree().create_timer(1.5).timeout
+	var pose := _cat_pose()
+	var bits := pose.split("|")
+	var told: bool = bits.size() == 8 and float(bits[7]) > 1.0
+	var fc := WCat.new().setup(null, WCat.FACES[1], false)
+	fc.puppet = true
+	add_child(fc)
+	fc.global_position = Vector3(float(bits[3]), float(bits[4]), float(bits[5]))
+	var comp := Companion.new()
+	comp._in_wheel(fc, bits, 7)
+	await get_tree().create_timer(2.0).timeout
+	var seen: bool = fc.puppet_drum == drum and fc.puppet_wheel > 1.0 and fc._gait == "Cat_Gallop_Run"
+	comp._in_wheel(fc, PackedStringArray(bits.slice(0, 7)), 7)   # out of the wheel: it stands again
+	var seen_out: bool = fc.puppet_wheel < 0.0 and fc.puppet_drum == null
+	comp.free()
 	# Whistled, it steps out and comes
 	cat.call_to(player)
 	await get_tree().create_timer(0.5).timeout
 	var out: bool = cat.wheel_pid == -1 and not cat.wheel_run
+	# Room for one: with another cat in the wheel, yours is not set running in it
+	var kit0 := kit
+	kit = fc
+	cat_to_wheel(pid)
+	var one_wheel: bool = cat.wheel_pid == -1
+	kit = kit0
+	fc.queue_free()
 	# The wheel taken away: a cat in it steps out
 	cat_to_wheel(pid)
 	await get_tree().create_timer(0.2).timeout
 	pieces.erase(pid)
 	await get_tree().create_timer(1.0).timeout
 	var gone_out: bool = cat.wheel_pid == -1
-	print("CATWHEEL rung=%d modelled=%s sits=%s runs=%s turns=%s gained=%s top0=%.2f rests=%s again=%s capped=%s kept_a_while=%s fading=%s faded=%s hud=%.2f kept=%s old=%s out=%s gone_out=%s" % [
-		rung, modelled, sits, runs, turns, gained, top0, rests, again, capped, kept_a_while, fading, faded, hud_k, kept, old_ok, out, gone_out])
+	print("CATWHEEL rung=%d modelled=%s sits=%s runs=%s turns=%s gained=%s top0=%.2f rests=%s again=%s capped=%s kept_a_while=%s fading=%s faded=%s hud=%.2f kept=%s old=%s out=%s gone_out=%s told=%s seen=%s seen_out=%s one=%s" % [
+		rung, modelled, sits, runs, turns, gained, top0, rests, again, capped, kept_a_while, fading, faded, hud_k, kept, old_ok, out, gone_out, told, seen, seen_out, one_wheel])
+	get_tree().quit()
+
+
+## Cats as friends see them: a stray about you (its meals so far, where it wanders), your cat waiting where you left
+## it and your kit, each with its name over it; won over, the stray is gone from their world and is your cat there.
+func debug_catsync() -> void:
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	clock = 12.0
+	var fc := Companion.new().setup(1)
+	add_child(fc)
+	var send := func(): fc.pose([player.global_position + Vector3(0, 0, 3), 0.0, 0.0, false, 1.0, "", false, false, "shotgun", [], _cat_pose(), false, false, _kit_pose(), 0.0, false, [], "", _stray_pose(), _cat_names()])
+	_stray = WCat.new().setup(self, "floofspeeb", true)
+	add_child(_stray)
+	_stray.global_position = gpos(Vector2(player.global_position.x + 3.0, player.global_position.z))
+	inv.add("raw_meat", 4)
+	cat_used(_stray)
+	send.call()
+	var stray_seen: bool = fc._stray != null and fc._stray.wild and fc._stray.fed == 1 and fc._stray.face == "floofspeeb" \
+			and fc._stray.global_position.distance_to(_stray.global_position) < 0.1
+	_stray.global_position = gpos(Vector2(player.global_position.x + 5.0, player.global_position.z + 1.0))
+	send.call()
+	var stray_moves: bool = fc._stray != null and fc._stray.global_position.distance_to(_stray.global_position) < 3.0
+	var s0 := fc._stray
+	cat_used(_stray)
+	cat_used(_stray)   # (won over: your cat now)
+	await get_tree().process_frame
+	send.call()
+	await get_tree().process_frame
+	var tamed_seen: bool = (fc._stray == null or not is_instance_valid(fc._stray)) and not is_instance_valid(s0) \
+			and fc._cat != null and fc._cat.cat_name == cat.cat_name and cat.cat_name != "" and fc._cat._label.text == cat.cat_name
+	var at_cat: bool = fc._cat != null and fc._cat.global_position.distance_to(cat.global_position) < 0.1
+	fc.queue_free()
+	print("CATSYNC stray_seen=%s stray_moves=%s tamed_seen=%s at_cat=%s" % [stray_seen, stray_moves, tamed_seen, at_cat])
 	get_tree().quit()
 
 

@@ -9845,6 +9845,38 @@ func drink_well() -> void:
 	hud.notify("Cold water from deep down. Your breath comes back.")
 
 
+## A cat already lying in a Cat Basket is within this of it: there is room for one
+const BASKET_ONE := 1.2
+
+## Another tame cat standing at a place (within r of it, on the ground): your other cat, or a friend's left
+## waiting there (a cat under its rider and a stray do not count). Null when there is none. A Cat Wheel and a
+## Cat Basket hold one cat each.
+func cat_in(at: Vector3, r: float, but: WCat = null) -> WCat:
+	var cats: Array = [cat, kit]
+	for id in avatars:
+		var a = avatars[id]
+		if is_instance_valid(a):
+			cats.append(a.get("_cat"))
+			cats.append(a.get("_kit"))
+	for c in cats:
+		if c == null or not is_instance_valid(c) or c == but or c.wild or c.ridden or not c.is_inside_tree():
+			continue
+		if Vector2(c.global_position.x - at.x, c.global_position.z - at.z).length() < r:
+			return c
+	return null
+
+
+## A cat by its name, or a friend's by theirs.
+func _cat_called(c: WCat) -> String:
+	if c == cat or c == kit:
+		return c.cat_name
+	for id in avatars:
+		var a = avatars[id]
+		if is_instance_valid(a) and (a.get("_cat") == c or a.get("_kit") == c):
+			return "%s's cat" % Net.name_of(int(id))
+	return "Another cat"
+
+
 ## The cat basket: your cat goes and lies in it, and mends there (WCat._process).
 func cat_to_basket(pid: int) -> void:
 	if cat == null or not is_instance_valid(cat) or not pieces.has(pid):
@@ -9852,6 +9884,10 @@ func cat_to_basket(pid: int) -> void:
 		return
 	if cat.ridden:
 		hud.notify("Get down first.")
+		return
+	var other := cat_in(pieces[pid].pos, BASKET_ONE, cat)
+	if other != null:
+		hud.notify("%s is already curled up in that basket. There is room for one cat." % _cat_called(other))
 		return
 	cat.global_position = pieces[pid].pos + Vector3(0, 0.1, 0)
 	cat._call = false   # (it stays where it is put, as a cat does)
@@ -9872,6 +9908,10 @@ func cat_to_wheel(pid: int) -> void:
 		hud.notify("%s is too small for the wheel yet." % cat.cat_name)
 		return
 	var pc: Dictionary = pieces[pid]
+	var other := cat_in(pc.pos, WBuilder.WHEEL_NEAR, cat)
+	if other != null:
+		hud.notify("%s is already in that wheel. There is room for one cat." % _cat_called(other))
+		return
 	cat.global_position = pc.pos + Vector3(0, WBuilder.WHEEL_AXLE - WBuilder.WHEEL_R + 0.04, 0)
 	cat.rotation.y = float(pc.yaw)
 	cat._call = false
