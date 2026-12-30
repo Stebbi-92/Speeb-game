@@ -185,14 +185,17 @@ func build() -> void:
 				blk.box(Transform3D(Basis(Vector3.UP, X.basis.get_euler().y), Vector3(mid.x, (gy + mid.y - 0.4) * 0.5, mid.z)), Vector3(0.9, mid.y - 0.4 - gy, 0.9), stone, true)
 	# Where it passes over a ring street: an arch's face either side, so it reads as a bridge
 	for rs in WCity.RINGS:
-		var k := (float(rs) - R0) / (R1 - R0)
-		var at: Vector3 = path[clampi(int(round(k * (path.size() - 1))), 0, path.size() - 1)]
-		var off := Vector2(at.x - c.x, at.z - c.z)
-		var gy := _g(off)
 		for sx in [-1.0, 1.0]:
-			var side: Vector2 = axis_v() * sx * (WCity.RING_HALF + 0.6)
-			var X2 := Transform3D(Basis(Vector3.UP, atan2(axis_v().x, axis_v().y)), _wp(off + side, gy))
-			blk.box(X2 * Transform3D(Basis(), Vector3(0, (at.y - 0.4 - gy) * 0.5, 0)), Vector3(1.2, at.y - 0.4 - gy, 1.0), stone, true)
+			# (the race's own point on the street's edge, either side: the face stands under the race, not beside it)
+			var want: float = float(rs) + sx * (WCity.RING_HALF + 0.6)
+			var at: Vector3 = path[0]
+			for q in path:
+				if absf(Vector2(q.x - c.x, q.z - c.z).length() - want) < absf(Vector2(at.x - c.x, at.z - c.z).length() - want):
+					at = q
+			var off := Vector2(at.x - c.x, at.z - c.z)
+			var gy := _g(off)
+			var X2 := Transform3D(Basis(Vector3.UP, atan2(off.x, off.y)), _wp(off, gy))
+			blk.box(X2 * Transform3D(Basis(), Vector3(0, (at.y - 0.4 - gy) * 0.5, 0)), Vector3(HALF * 2.0 + 0.5, at.y - 0.4 - gy, 1.0), stone, true)
 	# The cistern tower: dressed stone, its door toward the citadel side of the race, the tank on top
 	var tw := axis_u() * TOWER_R
 	var T := Transform3D(Basis(Vector3.UP, atan2(axis_u().x, axis_u().y)), _wp(tw, base))
