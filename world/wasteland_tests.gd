@@ -4489,6 +4489,66 @@ func debug_beastpack() -> void:
 		get_tree().quit()
 
 
+## Testing aid: the people run clear of a grenade and step out of fire (Phase 3, "dodge"). A grenade comes to rest
+## at an Unlit gunman's feet: he runs out past its burst before it would go off. A fire burns where a Hearthless
+## knifeman stands: he steps out of it. An Ash Stalker, a form, pays a grenade no mind and keeps coming.
+func debug_dodge() -> void:
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	_debug_open()
+	await get_tree().create_timer(0.5).timeout
+	player.set_physics_process(false)
+	FoeTactics.counts.clear()
+	var c: Vector3 = player.global_position
+	var fwd := Vector3(0, 0, -1)
+	var spawn := func(k: String, at: Vector3) -> LesserSpeeb:
+		for i in 10:
+			var e := _spawn_one(k, at + Vector3(cos(i * 1.7), 0, sin(i * 1.7)) * (i * 1.6), 0.1, 0.3, true)
+			if e:
+				return e
+		return null
+	var g: LesserSpeeb = spawn.call("unlit_gun", c + fwd * 20.0)
+	await get_tree().create_timer(0.8).timeout
+	g.mind = "hunt"
+	await get_tree().create_timer(0.3).timeout
+	var nade := Arms.Thrown.make(self, "grenade", g.global_position + Vector3(0.6, 0.4, 0.3), Vector3.ZERO, true)
+	nade.fuse = 2.2
+	var at: Vector3 = nade.global_position
+	await get_tree().create_timer(2.0).timeout
+	var dg := Vector2(g.global_position.x - at.x, g.global_position.z - at.z).length()
+	var ran := dg > 6.0
+	g.queue_free()
+	# Fire under a knifeman's feet
+	var k: LesserSpeeb = spawn.call("hl_knife", c + fwd * 14.0)
+	await get_tree().create_timer(0.8).timeout
+	k.mind = "hunt"
+	var fp := FirePool.make(self, Vector3(k.global_position.x, terrain.height_at(k.global_position.x, k.global_position.z), k.global_position.z), 3.0, 4.0, false, false)
+	var fat: Vector3 = fp.global_position
+	await get_tree().create_timer(1.6).timeout
+	var df := Vector2(k.global_position.x - fat.x, k.global_position.z - fat.z).length()
+	var stepped := df > 3.0
+	k.queue_free()
+	# A form keeps coming through it
+	var s: LesserSpeeb = spawn.call("rusher", c + fwd * 12.0)
+	await get_tree().create_timer(0.8).timeout
+	s.mind = "hunt"
+	s.remove_meta("unaware")
+	s._stalk_go = true
+	var d0: float = s.global_position.distance_to(c)
+	var n2 := Arms.Thrown.make(self, "grenade", s.global_position + Vector3(0.5, 0.4, 0.0), Vector3.ZERO, true)
+	n2.fuse = 2.2
+	await get_tree().create_timer(1.2).timeout
+	player.health = player.max_health
+	var came: bool = is_instance_valid(s) and s.global_position.distance_to(c) < d0 - 3.0 and (s._tac == null or s._tac.state != "clear")
+	if is_instance_valid(s):
+		s.queue_free()
+	var tallied := int(FoeTactics.counts.get("clear", 0))
+	print("DODGE ran=%s (%.1f m) stepped=%s (%.1f m) form_came=%s cleared=%d" % [ran, dg, stepped, df, came, tallied])
+	print("DODGE right=%s" % [ran and stepped and came and tallied >= 2])
+	if DisplayServer.get_name() == "headless":
+		get_tree().quit()
+
+
 func debug_beastshot() -> void:
 	while not ready_world:
 		await get_tree().create_timer(1.0).timeout

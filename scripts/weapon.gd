@@ -5948,6 +5948,8 @@ class Slug extends Node3D:
 ## A grenade, a flare or a mine: a small body that bounces and settles, and bursts when its time
 ## comes (or, for a mine, when a form steps near).
 class Thrown extends RigidBody3D:
+	## The grenades in the air or on the ground just now, a friend's shown ones too (the foes see them: FoeTactics.clear_want)
+	static var live: Array = []
 	var kind := "grenade"
 	var fuse := 2.0
 	var thrower: Node = null
@@ -5984,6 +5986,8 @@ class Thrown extends RigidBody3D:
 		return t
 
 	func _ready() -> void:
+		if kind == "grenade":
+			live.append(self)
 		var cs := CollisionShape3D.new()
 		var sh := SphereShape3D.new()
 		sh.radius = 0.08 if kind != "mine" else 0.14
@@ -6048,6 +6052,13 @@ class Thrown extends RigidBody3D:
 					add_child(tipm)
 				return
 		add_child(mi)
+
+	func _exit_tree() -> void:
+		live.erase(self)
+
+	## Seconds it has flown (the foes see one that has come down, or nearly).
+	func flown() -> float:
+		return _flown
 
 	func _struck(b: Node) -> void:
 		if _flown > 0.06 and not b is CharacterBody3D:

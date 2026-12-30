@@ -12,6 +12,7 @@ const CHAR_HOLD := 22.0     ## how long a charred patch stays after the fire, in
 const GLOW := Color(1.0, 0.5, 0.18)
 
 static var live := 0        ## fires burning now (for the tests and the caps)
+static var burning: Array = []   ## the fires burning now, for the people who step out of them (FoeTactics.clear_want)
 static var made := 0        ## fires made in all (for the tests)
 static var _scorches: Array = []
 static var _claims: Array = []
@@ -169,6 +170,7 @@ static func ignite(e: Node3D, s := 1.4) -> void:
 
 func _build(splash: bool, loud: bool) -> void:
 	live += 1
+	burning.append(self)
 	made += 1
 	var space := get_world_3d().direct_space_state
 	var cam := get_viewport().get_camera_3d()
@@ -506,6 +508,7 @@ func _process(delta: float) -> void:
 func _go_out() -> void:
 	_out = true
 	live -= 1
+	burning.erase(self)
 	for p in _burning:
 		if is_instance_valid(p):
 			p.emitting = false
