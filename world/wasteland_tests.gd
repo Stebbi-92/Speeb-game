@@ -4219,7 +4219,7 @@ func debug_prayergreat() -> void:
 	await get_tree().physics_frame
 	combat_frozen = true
 	var listed := float(LesserSpeeb.BOSSES.boss_ash.hp) * LesserSpeeb.HP_K * Game.difficulty_scale("hp") * WCrowd.boss(self)
-	var health_ok: bool = b.max_hp > listed * 4.9
+	var health_ok: bool = b.max_hp > listed * (LesserSpeeb.GREAT_HP_K - 0.1)
 	var h0: float = b.hp
 	player.relics._pray(self)
 	await get_tree().create_timer(1.3).timeout
