@@ -31382,6 +31382,50 @@ func debug_landsights() -> void:
 	get_tree().quit()
 
 
+## The Tar Marsh's and the Basalt Heights' ways (WLands.tar_at, hide_at): fire on the marsh burns wider and longer,
+## and at night foes on the heights make a pilgrim out from less far off. Ash is the yardstick for both.
+func debug_landways2() -> void:
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	combat_frozen = true
+	dev.god = true
+	var spot := {}
+	var r := RandomNumberGenerator.new()
+	r.seed = 11
+	for i in 8000:
+		var p := Vector3(r.randf_range(-1800, 1800), 0, r.randf_range(-1800, 1800))
+		var bn := land_at(p)
+		if bn in ["marsh", "basalt", "ash"] and not spot.has(bn) and settlement_at(p, 40.0) == "" and base_at(p, 0.0, true) < 0 \
+				and terrain.weights(p.x, p.z)[WTerrain.BIOMES.find(bn)] > 0.95 and not terrain.is_water(p.x, p.z, 1.0):
+			spot[bn] = gpos(Vector2(p.x, p.z))
+	var have := spot.has("marsh") and spot.has("basalt") and spot.has("ash")
+	var tar_ok := false
+	var pool := 0.0
+	var hide_ok := false
+	var reach := []
+	if have:
+		var tm: Vector2 = lands.tar_at(spot.marsh)
+		var ta: Vector2 = lands.tar_at(spot.ash)
+		tar_ok = tm.x > 1.35 and tm.y > 1.55 and ta.is_equal_approx(Vector2.ONE)
+		# A real fire on the marsh: the pool it leaves is the wider one
+		Arms.Thrown.burn(self, spot.marsh, 3.0, 0.0, 2.0, false, true)
+		await get_tree().process_frame
+		for c in get_children():
+			if c is FirePool and (c as FirePool).global_position.distance_to(spot.marsh) < 3.0:
+				pool = (c as FirePool).radius
+		night = false
+		var day_b: float = lands.hide_at(spot.basalt)
+		night = true
+		var night_b: float = lands.hide_at(spot.basalt)
+		var night_a: float = lands.hide_at(spot.ash)
+		reach = [snappedf(day_b, 0.01), snappedf(night_b, 0.01), snappedf(night_a, 0.01)]
+		hide_ok = is_equal_approx(day_b, 1.0) and night_b < 0.7 and is_equal_approx(night_a, 1.0)
+		night = false
+	var ok := have and tar_ok and pool > 4.0 and hide_ok and WLands.WAY.has("marsh") and WLands.WAY.has("basalt")
+	print("LANDWAYS2 ok=", ok, " have=", have, " tar=", tar_ok, " pool=", snappedf(pool, 0.01), " hide=", reach)
+	get_tree().quit()
+
+
 ## Test: the city's attractions (0.52; WCityLife, WSluice). The new people stand in the city; the Exchange's slate
 ## pays over the odds for a wanted good and less with each lot, never past a stall's price; the pit's ladder climbs
 ## and pays everyone in it; Crispin's card and back bets pay; Dagny's bounty pays once a week; the house is sold at
