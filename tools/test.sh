@@ -217,7 +217,7 @@ check landways  debug_landways "LANDWAYS sky=true dim=true hush=0\.5[0-9] open=1
 check growth    debug_growth   "GROWTH forest=[0-9]+ ash=[0-9]+ thick=true same=true tiles=[0-9]+ kinds=[1-4] trees=[0-9]+ batches=[0-9]+ capped=true"
 check landsounds debug_landsounds "LANDSOUNDS ash_bed=true own_beds=true kinds=true played=true forest=[1-9][0-9]* roar=(true|none) files=true"
 check landsounds2 debug_landsounds2 "LANDSOUNDS2 ok=true"
-check landhours debug_landhours "LANDHOURS own_dawn=true red_dusk=true green_dawn=true mist=true thick=true g_dusk=true g_night=true g_dawn=true g_land=true painted=true mossy=[1-9][0-9]+ stones=[1-9][0-9]+ in_dunes=true clear=true same=true solid=true spared=true"
+check landhours debug_landhours "LANDHOURS own_dawn=true red_dusk=true green_dawn=true mist=true thick=true g_dusk=true g_night=true g_dawn=true g_land=true painted=true mossy=[1-9][0-9]+ stones=[1-9][0-9]+ in_dunes=true clear=true same=true solid=true spared=true outward=true"
 check landweather debug_landweather "LANDWEATHER soaked=true dried=true slow=true mist=true no_mist_in_rain=true mist_gone=true"
 check build     debug_build    "BUILD up=true kept=true bed=true stove=true shelf=true snug=true"
 check basepack  debug_basepack "BASEPACK rungs=\\[0, 1, 1, 2, 3\\] modelled=5/5 drank=true snug_well=true hung=true smoked=true longer=true refused=true shown=true tallied=true board=true saved=true mends=true one=true"
