@@ -250,7 +250,8 @@ func build() -> void:
 	_beds = {"night": ambient("amb_desert_night", -60), "town": ambient("amb_town", -60), "cave": ambient("amb_cave", -60),
 		"forest": ambient("amb_forest", -60), "birds": ambient("amb_birds", -60), "crickets": ambient("amb_crickets", -60),
 		"lake": ambient("amb_lake", -60), "river": ambient("amb_river", -60),
-		"village": ambient("amb_village", -60), "crowd": ambient("amb_crowd", -60), "sand": ambient("amb_sand", -60), "ash": ambient("amb_ash", -60)}
+		"village": ambient("amb_village", -60), "crowd": ambient("amb_crowd", -60), "sand": ambient("amb_sand", -60), "ash": ambient("amb_ash", -60),
+		"salt": ambient("amb_salt", -60), "tar": ambient("amb_marsh", -60), "basalt": ambient("amb_basalt", -60)}
 
 
 var world_seed := 0
@@ -926,7 +927,12 @@ func _place_sounds() -> void:
 		"sand": (smoothstep(0.3, 0.8, lands.dunes_k) if lands and lands.land == "dunes" and isle == "" else 0.0) * open * (0.35 + 0.65 * clampf(float(sea.wind) if sea else 0.5, 0.0, 1.0)),
 		# The Ash Plains' own: an open breath of wind, dry ash whispering in it, a cinder crust ticking; softer at night
 		# under the night's insects (WLands)
-		"ash": (smoothstep(0.3, 0.8, lands.ash_k) if lands and lands.land == "ash" and isle == "" else 0.0) * open * (0.55 + 0.45 * day_k)}
+		"ash": (smoothstep(0.3, 0.8, lands.ash_k) if lands and lands.land == "ash" and isle == "" else 0.0) * open * (0.55 + 0.45 * day_k),
+		# The Salt Flats', the Tar Marsh's and the Basalt Heights' own (WLands): a thin wind and the crust ticking,
+		# fainter at night; the tar's murmur and gulp under the water; the ground's rumble and a far vent's hiss
+		"salt": (smoothstep(0.3, 0.8, lands.salt_k) if lands and lands.land == "salt" and isle == "" else 0.0) * open * (0.6 + 0.4 * day_k),
+		"tar": (smoothstep(0.3, 0.8, lands.marsh_k) if lands and lands.land == "marsh" and isle == "" else 0.0) * open * 0.8,
+		"basalt": (smoothstep(0.3, 0.8, lands.basalt_k) if lands and lands.land == "basalt" and isle == "" else 0.0) * open}
 	set_room(enclosed(p))
 	# The wind rises and falls in gusts, as hard as the weather blows here, and is sheltered by a town's walls
 	if is_instance_valid(_wind_snd):

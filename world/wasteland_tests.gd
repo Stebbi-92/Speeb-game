@@ -31825,3 +31825,75 @@ func debug_jarvigil() -> void:
 	print("JARVIGIL jars=%d before=%s lit=%s dawn=%s after=%s panel=%s said=%s vigil=%s oil=%s well=%s" % [mm, before, lit, dawn_lit, after, panel_ok, said_kiln, vigil_ok, oil_ok, said_well])
 	print("JARVIGIL ok=%s" % [jars_ok and vigil_ok and oil_ok and said_well])
 	get_tree().quit()
+
+
+## Test: the Salt Flats', the Tar Marsh's and the Basalt Heights' own sounds (WLands; tools/make_land_sounds.py).
+## Each land's bed is up in its own land and down in the others; each makes its own spot sounds and no other's; the
+## salt cracks more at night; out on each land some are heard; the files are there.
+func debug_landsounds2() -> void:
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	combat_frozen = true
+	dev.god = true
+	weather.kind = "clear"
+	clock = 12.0
+	night = false
+	var spot := {}
+	var r := RandomNumberGenerator.new()
+	r.seed = 11
+	for i in 8000:
+		var p := Vector3(r.randf_range(-1800, 1800), 0, r.randf_range(-1800, 1800))
+		var bn := land_at(p)
+		if bn in ["salt", "marsh", "basalt", "ash"] and not spot.has(bn) and settlement_at(p, 40.0) == "" and base_at(p, 0.0, true) < 0 \
+				and terrain.weights(p.x, p.z)[WTerrain.BIOMES.find(bn)] > 0.95 and not terrain.is_water(p.x, p.z, 1.0):
+			spot[bn] = gpos(Vector2(p.x, p.z))
+	var lands3 := ["salt", "marsh", "basalt"]
+	var bed_of := {"salt": "salt", "marsh": "tar", "basalt": "basalt"}
+	var beds := {}
+	var heard := {}
+	for bn in lands3 + ["ash"]:
+		if not spot.has(bn):
+			continue
+		player.place(spot[bn] + Vector3(0, 0.5, 0), 0.0)
+		await get_tree().create_timer(4.0).timeout
+		beds[bn] = [snappedf(_beds.salt.volume_db, 0.1), snappedf(_beds.tar.volume_db, 0.1), snappedf(_beds.basalt.volume_db, 0.1)]
+		lands.spots_heard.clear()
+		lands._survey(player.global_position)
+		for i in 40:
+			lands._spot_t = 0.0
+			lands._spot_sounds(player.global_position, 0.5)
+		heard[bn] = lands.spots_heard.duplicate()
+	var beds_ok := true
+	for bn in lands3:
+		if not beds.has(bn):
+			beds_ok = false
+			continue
+		for j in 3:
+			var mine: bool = lands3[j] == bn
+			beds_ok = beds_ok and ((beds[bn][j] > -40.0) if mine else (beds[bn][j] < -50.0))
+	beds_ok = beds_ok and beds.has("ash") and (beds.ash as Array).all(func(v): return v < -50.0)
+	var own := {"salt": ["land_saltcrack"], "marsh": ["land_tarpop"], "basalt": ["land_vent", "land_rockfall"]}
+	var kinds_ok := true
+	var day_salt := 0
+	var night_salt := 0
+	for bn in lands3:
+		var made := {}
+		for i in 400:
+			var nm := WLands.spot_for(bn, 0.6, false, (i + 0.5) / 400.0)
+			if nm != "":
+				made[nm] = true
+			if bn == "salt":
+				day_salt += 1 if nm != "" else 0
+				night_salt += 1 if WLands.spot_for(bn, 0.6, true, (i + 0.5) / 400.0) != "" else 0
+		kinds_ok = kinds_ok and made.keys().size() == own[bn].size() and own[bn].all(func(k): return made.has(k))
+	var played := true
+	for bn in lands3:
+		var hb: Dictionary = heard.get(bn, {})
+		played = played and not hb.is_empty() and hb.keys().all(func(k): return k in own[bn])
+	played = played and (heard.get("ash", {}) as Dictionary).is_empty()
+	var files: bool = Level.takes_of("land_saltcrack").size() == 3 and Level.takes_of("land_tarpop").size() == 3 and Level.takes_of("land_vent").size() == 3 \
+		and Level.takes_of("land_rockfall").size() == 3 and ResourceLoader.exists("res://assets/audio/amb_salt.ogg") \
+		and ResourceLoader.exists("res://assets/audio/amb_marsh.ogg") and ResourceLoader.exists("res://assets/audio/amb_basalt.ogg")
+	print("LANDSOUNDS2 beds=%s heard=%s" % [beds, heard])
+	print("LANDSOUNDS2 ok=%s beds=%s kinds=%s night_more=%s played=%s files=%s" % [beds_ok and kinds_ok and night_salt > day_salt and played and files, beds_ok, kinds_ok, night_salt > day_salt, played, files])
+	get_tree().quit()
