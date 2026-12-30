@@ -4003,7 +4003,7 @@ func _speaker_head(pd: Dictionary) -> void:
 			bl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 			cv.add_child(bl)
 	# The town's wanted notice, and the named ones hunted for it (WWanted); its festival, and those kept (WFestivals)
-	for wl in w.wanted.panel_lines(str(pd.get("at", ""))) + (w.bands.notice_lines(str(pd.get("at", ""))) if w.get("bands") else []) + w.festivals.panel_lines(str(pd.get("at", ""))):
+	for wl in w.wanted.panel_lines(str(pd.get("at", ""))) + (w.bands.notice_lines(str(pd.get("at", ""))) if w.get("bands") else []) + w.festivals.panel_lines(str(pd.get("at", ""))) + WCalendar.panel_lines(w, str(pd.get("at", ""))):
 		var wlab := _label(wl[0], 15, Color(0.95, 0.5, 0.4) if wl[1] == "notice" else PALE)
 		wlab.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 		wlab.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -4746,6 +4746,9 @@ func _draw_journal() -> void:
 	var hunts: String = w.wanted.journal()
 	if surv != "" or finds != "" or hunts != "":
 		_body.add_child(_wrap("    ".join([surv, finds, hunts].filter(func(x): return x != "")), 16, DIM, 1100))
+	var days: String = WCalendar.journal(w)   # today's feast, and the holy days today and tomorrow (the Calendar)
+	if days != "":
+		_body.add_child(_wrap(days, 16, DIM, 1100))
 	var fests: String = w.festivals.journal()
 	if fests != "":
 		_body.add_child(_wrap(fests, 16, DIM, 1100))
@@ -7570,9 +7573,7 @@ class Compass extends Control:
 		if w.post and not w.post.mark().is_empty():
 			var pm: Array = w.post.mark()
 			marks.append([pm[0], Color(0.55, 0.72, 0.89), 6.0, pm[1]])   # a Guild Post rider, near (0.50)
-		if w.get("roadshow") and not w.roadshow.mark().is_empty():
-			var rm: Array = w.roadshow.mark()
-			marks.append([rm[0], Color(0.4, 0.85, 0.82), 6.0, rm[1]])   # the Sweetwater Mariachi, near
+		# (0.51.1) The Sweetwater Mariachi are not marked: the town's folk say where they were last seen (WRoadshow.hint)
 		if w.towns and not w.towns.caravan_mark().is_empty():
 			var cm: Array = w.towns.caravan_mark()
 			marks.append([cm[0], Color(0.85, 0.9, 0.55), 6.0, cm[1]])   # the day's caravan, near (0.41)

@@ -109,7 +109,7 @@ func setup(lvl, at: Vector3, r: float, seed: int) -> WTownsfolk:
 func _ready() -> void:
 	var drawn: Dictionary = Figure.townsman(who.hash(), w.settlement_at(home) if w.has_method("settlement_at") else "")
 	drawn.merge(look_fix, true)
-	fig = Figure.new().setup(drawn)
+	fig = Figure.reused(drawn)   # (theirs again, if they were near before: Figure.put_by)
 	fig.arms_forward = bundle
 	fig.scale = Vector3.ONE * size
 	add_child(fig)
@@ -224,9 +224,10 @@ func _chat() -> void:
 
 # ------------------------------------------------------------------ a few words more (the roadmap's light prompt)
 
-## Stopped, a townsperson waits a moment for a word more: up to three choices in the hail's box low on the screen
-## (WHail; keys 1 to 3, or the d-pad and interact), no panel and nothing stopped. Ask what they are doing (their
-## day book), ask the way to one of the town's named people (theirs), or give them something to eat. What they
+## Stopped, a townsperson waits a moment for a word more: up to four choices in the hail's box low on the screen
+## (WHail; keys 1 to 4, or the d-pad and interact), no panel and nothing stopped. Ask what they are doing (their
+## day book), ask the way to one of the town's named people (theirs), ask after the Sweetwater Mariachi (WRoadshow.hint),
+## or give them something to eat. What they
 ## answer follows the town's standing: a town that does not trust the pilgrim says little.
 const ASK_SECS := 7.0
 static var _ask_ui: WHail
@@ -241,6 +242,8 @@ func ask(said: String) -> void:
 	var pid := ask_about()
 	if pid != "":
 		ch.append(["where:" + pid, "Where's %s?" % str(WPlaces.PEOPLE[pid].name).split(" ")[0], ""])
+	if w.get("roadshow") != null and w.roadshow.town_on(int(w.get("day"))) != "":
+		ch.append(["band", "Seen the band?", ""])   # (0.51.1: the mariachi are not on the compass; folk say where they are)
 	var food: Array = _food_in_pack()
 	var why := ""
 	if food.is_empty():
@@ -309,6 +312,8 @@ func _answer(key: String) -> String:
 		said = CURT[_rng.randi() % CURT.size()] if cold else answer_doing()
 	elif key.begins_with("where:"):
 		said = CURT[_rng.randi() % CURT.size()] if cold else answer_where(key.substr(6))
+	elif key == "band":
+		said = CURT[_rng.randi() % CURT.size()] if cold else w.roadshow.hint(town)
 	elif key == "give":
 		said = _give()
 	if said != "":
@@ -639,6 +644,8 @@ func _set_far(on: bool) -> void:
 
 
 func _live(delta: float) -> void:
+	if _clap_to > 0 and _clapping(delta):
+		return
 	if not calls.is_empty():
 		_hawk(delta)
 	if _greet_day != int(w.get("day")) and global_position.distance_to(w.player.global_position) < 5.0 and is_friend():
@@ -709,6 +716,47 @@ var _follow_t := 0.0              ## seconds left following (0: not)
 var _follow_look := 0.0
 var _followed_day := -1
 var _follow_side := 0.0           ## which side of behind they keep
+
+
+## Clapping when the Sweetwater Mariachi finish a song (WRoadshow): after a moment, for a few seconds, where they
+## stand or sit. False if they cannot: indoors, away, frightened, following a pilgrim, or their hands already busy.
+var _clap_from := 0
+var _clap_to := 0
+var _clap_rate := 4.0
+var _clap_ph := 0.0
+static var clapped := 0   ## (for the checks) times anyone began to clap
+
+func clap(delay: float, secs: float) -> bool:
+	if away or _hidden or not is_inside_tree() or fig == null or not fig.hands_at.is_empty() or _follow_t > 0.0 \
+			or (town != "" and frightened(town)):
+		return false
+	var now := Time.get_ticks_msec()
+	_clap_from = now + int(delay * 1000.0)
+	_clap_to = _clap_from + int(secs * 1000.0)
+	_clap_rate = _rng.randf_range(3.4, 4.6)
+	_clap_ph = _rng.randf() * TAU
+	clapped += 1
+	return true
+
+
+func clapping() -> bool:
+	var now := Time.get_ticks_msec()
+	return _clap_to > 0 and now >= _clap_from and now < _clap_to
+
+
+func _clapping(delta: float) -> bool:
+	var now := Time.get_ticks_msec()
+	if now < _clap_from:
+		return false
+	if now >= _clap_to:
+		_clap_to = 0
+		fig.hands_at = []
+		return false
+	fig.stride = move_toward(fig.stride, 0.0, delta * 4.0)
+	_clap_ph += delta * _clap_rate * TAU
+	var gap := 0.025 + 0.11 * (0.5 + 0.5 * cos(_clap_ph))   # (the hands meet as the phase comes round)
+	fig.hands_at = [Vector3(-gap, 1.22, 0.3), Vector3(gap, 1.24, 0.3)]
+	return true
 
 
 func _is_child() -> bool:

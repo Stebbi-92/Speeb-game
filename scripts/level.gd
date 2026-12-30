@@ -2626,25 +2626,50 @@ func _ghost_tick() -> void:
 			return
 
 
-## Your cat as friends see it: under you while you ride ("face|barding"), or where it waits ("face|barding|@|x|y|z|turn").
+## Your cat as friends see it: under you while you ride ("face|barding"), or where it waits ("face|barding|@|x|y|z|turn"),
+## with its pace on the end while it is in a Cat Wheel ("...|turn|pace").
 func _cat_pose() -> String:
 	if player.mount is WCat:
 		return "%s|%s" % [player.mount.face, player.mount.barding]
 	var c = get("cat")
 	if c != null and is_instance_valid(c) and c.is_inside_tree():
 		var p: Vector3 = c.global_position
-		return "%s|%s|@|%.2f|%.2f|%.2f|%.2f" % [c.face, c.barding, p.x, p.y, p.z, c.rotation.y]
+		return "%s|%s|@|%.2f|%.2f|%.2f|%.2f" % [c.face, c.barding, p.x, p.y, p.z, c.rotation.y] + _wheel_tail(c)
 	return ""
 
 
+## A cat's pace in its wheel, on the end of its pose ("|pace"), or "" when it is not in one.
+func _wheel_tail(c) -> String:
+	var pace: float = c.wheel_pace() if c is WCat else -1.0
+	return "|%.1f" % pace if pace >= 0.0 else ""
+
+
+## The stray cat about you (not yet won over), for friends to see too: "face|fed|x|y|z|yaw", or "".
+func _stray_pose() -> String:
+	var c = get("_stray")
+	if c == null or not is_instance_valid(c) or not c.is_inside_tree() or not c.wild:
+		return ""
+	var p: Vector3 = c.global_position
+	return "%s|%d|%.2f|%.2f|%.2f|%.2f" % [c.face, c.fed, p.x, p.y, p.z, c.rotation.y]
+
+
+## Your cats' names, for the labels friends see over them: [your cat's, your kit's].
+func _cat_names() -> Array:
+	var out := []
+	for k in ["cat", "kit"]:
+		var c = get(k)
+		out.append(str(c.cat_name) if c != null and is_instance_valid(c) else "")
+	return out
+
+
 ## Your second cat (a kit following you, or the cat waiting while you ride its grown kit), for friends to see:
-## "face|barding|size|x|y|z|yaw", or "".
+## "face|barding|size|x|y|z|yaw" (and "|pace" in a Cat Wheel), or "".
 func _kit_pose() -> String:
 	var k = get("kit")
 	if k == null or not is_instance_valid(k) or not k.is_inside_tree():
 		return ""
 	var p: Vector3 = k.global_position
-	return "%s|%s|%.2f|%.2f|%.2f|%.2f|%.2f" % [k.face, "" if k.young() else k.barding, lerpf(WCat.KIT_SMALL, 1.0, k.grown_k()), p.x, p.y, p.z, k.rotation.y]
+	return "%s|%s|%.2f|%.2f|%.2f|%.2f|%.2f" % [k.face, "" if k.young() else k.barding, lerpf(WCat.KIT_SMALL, 1.0, k.grown_k()), p.x, p.y, p.z, k.rotation.y] + _wheel_tail(k)
 
 
 var _beat_t := 1.0
@@ -2682,7 +2707,7 @@ func _net_tick(delta: float) -> void:
 			r.current() if r and player.armed and not r.holstered else "", player.armed and not (r and r.holstered), r.lantern_lit if r else false,
 			player.weapon.gun() if player.weapon else "shotgun",
 			Game.mounts_of(player.weapon.gun()) if player.weapon else [],
-			_cat_pose(), _smoking_now(), player.crouched, _kit_pose(), _smoke_left(), bool(player.get("on_break")), _wound_codes(), _tending()])
+			_cat_pose(), _smoking_now(), player.crouched, _kit_pose(), _smoke_left(), bool(player.get("on_break")), _wound_codes(), _tending(), _stray_pose(), _cat_names()])
 	if Net.is_host():
 		_foes_t -= delta
 		if _foes_t <= 0.0:

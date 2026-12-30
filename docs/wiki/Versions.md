@@ -4,6 +4,13 @@ Brelm is in alpha. Each version is on the [Releases page](https://github.com/Ste
 
 ## Next version
 
+- **Saint Hesk's passers-by come back quicker:** someone who walks out of reach and back keeps their figure, instead of being made anew each time, so walking the city stutters less.
+- **No foe warm-up in towns:** the game's quiet making of each kind of foe (so its first meeting does not stall) now waits until you are out of town, where a frame has more room.
+- **No siege of your base:** a foe never keeps its place inside a base, nor about its edge. A ruin's guards by a ruin you built over, and a foe that gives up a chase in or by your base, keep their ground at least 30 m past the base's edge, and go about their business there, so stepping out to gather is not stepping into a ring of rifles.
+- **Gunmen aim:** a gunman stands to take aim, turns to face you and raises its gun wherever it may open fire (before, one keeping its 40 m off held its gun lowered and fired from the hip). Its rounds go wider (about half land on a pilgrim standing still at 45 m, a quarter or fewer on one running, hardly any when it has not yet turned to you), where before nearly every round struck.
+- **Buckshot flies on:** a shotgun's pellets no longer vanish at its listed range (45 m); each flies on until the air has spent it, striking less hard the further it has gone.
+- **The caravan stops for you:** a pilgrim standing in the cart's road stops it until they step aside; it no longer rolls through them.
+- **Find the band by asking:** the Sweetwater Mariachi are no longer on the compass. Stop a townsperson and ask "Seen the band?": they say where the band is (playing here, on the road from or to a town, or waiting at another), and which way that town lies.
 - **A fair first gunfight:** until the first fire is lit, the Hearthless carry pistols, sawn-off shotguns and bows, not rifles, and no gunman of the Unlit or the Hearthless opens fire from further than 55 m or keeps further off than 22 m. The riflemen, and the Unlit Marksman's long shots, come with the first fire, when the armoury opens the long guns and their sights.
 - **You have fired your own guns before:** Pistols and Shotguns, the kinds of the gun you set out with, begin at rank 3 (Learning) instead of Unsteady. Every other kind starts at Unsteady as before, and the climb to Unerring is as long.
 - **Notches on the Step:** a new tale from Wren at Cinderwick, open from the start. She teaches the gun by doing it: three hits from 25 paces standing still down the sights, three kneeling, three with the gun rested on a wall and the breath held, and getting behind cover when a gunman's muzzle glints. Reward: 25 salt, 24 pistol rounds and 12 shells.

@@ -4500,10 +4500,31 @@ func may_give_up() -> bool:
 	return true
 
 
+## (0.51.1) No foe keeps its place, nor goes about its business, inside a pilgrim's base: a place there (a ruin's
+## guard by a ruin built over, one that gave a chase up there) is moved out past the base's edge (out_of_base).
+## Before, foes that gave up a chase walked home into the base, or stood about its edge, and fired on the pilgrim
+## whenever they stepped out. It may still come in hunting.
+const HOME_CLEAR := 30.0   ## and this far on past the edge, so it does not stand about the edge of the base
+func keep_out(p: Vector3) -> Vector3:
+	if not (Game.wasteland and level and level.has_method("out_of_base")):
+		return p
+	var q: Vector3 = level.out_of_base(p)
+	var d := Vector2(q.x - p.x, q.z - p.z)
+	if d.length() < 0.1:
+		return q
+	var on: Vector3 = level.out_of_base(q + Vector3(d.x, 0, d.y).normalized() * HOME_CLEAR)
+	if level.get("terrain") and level.terrain.is_water(on.x, on.z, 0.3) != level.terrain.is_water(q.x, q.z, 0.3):
+		return q   # (the sea beyond: just past the edge, then)
+	if level.get("terrain"):
+		on.y = level.terrain.height_at(on.x, on.z) + clampf(p.y - level.terrain.height_at(p.x, p.z), 0.0, 10.0)
+	return on
+
+
 ## Gives up the chase: back to its place it goes.
 func go_home() -> void:
 	if not _home_set or _home == Vector3.ZERO or (level.has_method("sheltered_at") and level.sheltered_at(_home)):
 		_home = global_position   # (no place of its own, or it lies in a town's watch: it settles where it is)
+	_home = keep_out(_home)
 	_home_set = true
 	homing = true
 	_homing_t = 0.0
@@ -4531,11 +4552,11 @@ func _settle_home() -> void:
 	if _fb == null:
 		var at := _home
 		unaware()
-		_home = at if global_position.distance_to(at) < HOME_AT * 2.0 else global_position
+		_home = keep_out(at if global_position.distance_to(at) < HOME_AT * 2.0 else global_position)
 	else:
 		mind = "calm"
 		aware = 0.0
-		_home = global_position if global_position.distance_to(_home) > HOME_AT * 2.0 else _home
+		_home = keep_out(global_position if global_position.distance_to(_home) > HOME_AT * 2.0 else _home)
 		_wander = _home
 
 
@@ -4547,6 +4568,7 @@ func _homeward(delta: float, prey: Node3D) -> bool:
 		_home_set = true
 		if _home == Vector3.ZERO:
 			_home = global_position   # (sent out without a place of its own: where it rose)
+		_home = keep_out(_home)
 	if not may_give_up():
 		homing = false
 		return false
@@ -5859,7 +5881,7 @@ func _unaware_tick(delta: float, p: Node3D):
 			_ambient = "walk"
 			_ambient_t = 25.0   # (it gives up on a place it cannot reach)
 			var a := randf() * TAU
-			_wander = _home + Vector3(cos(a), 0, sin(a)) * randf_range(4.0, AMBLE_R)
+			_wander = keep_out(_home + Vector3(cos(a), 0, sin(a)) * randf_range(4.0, AMBLE_R))
 			if level.get("terrain") and level.terrain.is_water(_wander.x, _wander.z, 0.3):
 				_wander = _home
 		elif r < 0.75:
@@ -6186,7 +6208,7 @@ func _think(delta: float, p: Node3D, fd: float, speed: float):
 			to.y = 0.0
 			if to.length() < 1.0:
 				if randf() < delta * 0.25:
-					_wander = _home + Vector3(randf_range(-8, 8), 0, randf_range(-8, 8))
+					_wander = keep_out(_home + Vector3(randf_range(-8, 8), 0, randf_range(-8, 8)))
 				return Vector3.ZERO
 			return to.normalized() * speed * 0.3
 
@@ -6282,6 +6304,8 @@ func _foe_move(delta: float, p: Node3D, dist: float, dir: Vector3, frozen: bool)
 				var keep := maxf(30.0, float(spec.get("keep", KEEP))) if hurt_bad else float(spec.get("keep", KEEP))
 				var side := fdir.cross(Vector3.UP) * _strafe
 				want = FoeTactics.of(self).gun_want(self, p, fd, fdir, speed, keep, side, delta)
+				if (_aim > 0.0 or _burst > 0) and not hurt_bad and FoeTactics.of(self)._cover == Vector3.INF:
+					want = Vector3.ZERO   # (0.51.1) in the open it stands to take aim and fire, its gun up and on them, not from the hip
 				if randf() < delta * 0.3:
 					_strafe = -_strafe
 			"float":
@@ -6314,7 +6338,8 @@ func _foe_move(delta: float, p: Node3D, dist: float, dir: Vector3, frozen: bool)
 		var face_y := atan2(fdir.x, fdir.z)
 		var wv := Vector2(want.x, want.z)
 		_back_step = false
-		if wv.length() > 0.8:
+		var firing := role == "gun" and (_aim > 0.0 or _burst > 0)   # (0.51.1) a gunman turns to face what it shoots at
+		if wv.length() > 0.8 and not firing:
 			var off := absf(angle_difference(face_y, atan2(want.x, want.z)))
 			if off > PI * 0.65:
 				_back_step = true
@@ -6339,7 +6364,8 @@ func _foe_move(delta: float, p: Node3D, dist: float, dir: Vector3, frozen: bool)
 	if is_on_wall() and not frozen and role != "float" and may_climb():
 		velocity.y = 3.5
 	var pace := Vector2(velocity.x, velocity.z).length()
-	if pace <= 0.4 and role == "gun" and fd < 40.0:
+	if pace <= 0.4 and role == "gun" and fd < maxf(40.0, float(spec.get("sight", SIGHT))):
+		# (0.51.1) Its gun up wherever it may open fire: the old 40 m left a gunman keeping 40 m off with it lowered
 		_fb.play("holding-both")
 	else:
 		_fb.pace_play(pace, _back_step)
@@ -6680,6 +6706,9 @@ func _shoot_at(p: Node3D, dist: float) -> void:
 	rounds_fired += 1
 	var from: Vector3 = _fb.muzzle.global_position if _fb and _fb.muzzle else global_position + Vector3(0, 0.6, 0)
 	var at := p.global_position + Vector3(0, 1.2 - _low(p), 0)
+	var moving := 0.0
+	if p is CharacterBody3D:
+		moving = Vector2(p.velocity.x, p.velocity.z).length()
 	# A real round: it goes where the gunman aimed, at its calibre's speed (round_speed), so being hard to aim at,
 	# or stepping aside as it fires, is how it is beaten. A marksman's flies truer.
 	var aimed := float(spec.get("aimed", 1.0))
@@ -6695,6 +6724,11 @@ func _shoot_at(p: Node3D, dist: float) -> void:
 	var moving_self := Vector2(velocity.x, velocity.z).length() > 0.4
 	var sig := aim_sigma(gid, shot_rank if shot_rank >= 0 else 4, foe_nerves(), moving_self) * 0.001 * maxf(at.distance_to(from), 1.0) \
 		* (1.0 + 2.0 * float(_carry[2]) + float(_carry[3]))
+	# (0.51.1) A target on the move is hard to hold (up to twice as hard at a run), and one fired at before the gun
+	# has come round to it is harder still
+	var to_p := Vector2(at.x - global_position.x, at.z - global_position.z)
+	var off_face := absf(angle_difference(rotation.y, atan2(to_p.x, to_p.y)))
+	sig *= (1.0 + clampf(moving / 6.0, 0.0, 1.0)) * (1.0 + clampf((off_face - 0.25) * 3.0, 0.0, 3.0))
 	var line := (at - from).normalized()
 	var side := line.cross(Vector3.UP).normalized() if absf(line.y) < 0.99 else Vector3.RIGHT
 	at += side * randfn(0.0, sig) + side.cross(line).normalized() * randfn(0.0, sig)

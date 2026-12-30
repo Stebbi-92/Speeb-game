@@ -20,6 +20,8 @@ var _gun_id := ""
 var _cat: WCat = null       ## the cat a friend rides, under them
 var _kit: WCat = null       ## their second cat: a kit at their heel, or the one left waiting
 var _kit_key := ""
+var _stray: WCat = null     ## a stray cat about them, not yet won over
+var _stray_key := ""
 var _ride_key := ""
 var _tip := Vector3(0, -0.2, 1.2)
 var _label: Label3D
@@ -171,6 +173,7 @@ func pose(data: Array) -> void:
 			_cat.barding = bits[1] if bits.size() > 1 else ""
 			_cat.ridden = not parked
 			_cat.puppet = true
+			_cat.cat_name = _name_of(data, 0)
 			if parked:
 				get_parent().add_child(_cat)
 			else:
@@ -179,6 +182,7 @@ func pose(data: Array) -> void:
 		var at := Vector3(float(bits[3]), float(bits[4]), float(bits[5]))
 		_cat.global_position = _cat.global_position.lerp(at, 0.5) if _cat.global_position.distance_to(at) < 6.0 else at
 		_cat.rotation.y = float(bits[6])
+		_in_wheel(_cat, bits, 7)
 	if _cat and not parked:
 		_body.position.y = 0.38
 	elif _body.position.y != 0.0 and not sitting and _sit <= 0.0:
@@ -198,12 +202,15 @@ func pose(data: Array) -> void:
 			_kit.barding = kb[1]
 			_kit.puppet = true
 			_kit.bare = float(kb[2]) < 0.99
+			_kit.cat_name = _name_of(data, 1)
 			get_parent().add_child(_kit)
 	if _kit and is_instance_valid(_kit):
 		var kat := Vector3(float(kb[3]), float(kb[4]), float(kb[5]))
 		_kit.scale = Vector3.ONE * clampf(float(kb[2]), 0.2, 1.0)
 		_kit.global_position = _kit.global_position.lerp(kat, 0.5) if _kit.global_position.distance_to(kat) < 6.0 else kat
 		_kit.rotation.y = float(kb[6])
+		_in_wheel(_kit, kb, 7)
+	_strays(str(data[18]) if data.size() > 18 and data[18] is String else "")
 	# A cigarette at their mouth, smoke and all, while they have one lit
 	var smoking := data.size() > 11 and bool(data[11])
 	if _cig != null and not is_instance_valid(_cig):
@@ -238,6 +245,55 @@ func pose(data: Array) -> void:
 	var word := "\nfallen" if downed else ("\nbleeding badly" if hurts.any(func(c): return str(c).contains("heavy")) else ("\nwounded" if not hurts.is_empty() else ""))
 	if _label.text != Net.name_of(peer_id) + word:
 		_label.text = Net.name_of(peer_id) + word
+
+
+## A name for one of their cats from their pose (0: their cat, 1: their kit), or "" (an older game sends none).
+static func _name_of(data: Array, i: int) -> String:
+	if data.size() > 19 and data[19] is Array and (data[19] as Array).size() > i:
+		return str(data[19][i]).left(20)
+	return ""
+
+
+## The stray about them, as their pose says ("face|fed|x|y|z|yaw", or ""): it wanders here as it does there.
+func _strays(st: String) -> void:
+	var sb := st.split("|")
+	var skey := (sb[0] + "|" + sb[1]) if sb.size() >= 6 and sb[0] in WCat.FACES else ""
+	if skey != _stray_key:
+		_stray_key = skey
+		if _stray and is_instance_valid(_stray):
+			_stray.queue_free()
+		_stray = null
+		if skey != "":
+			_stray = WCat.new().setup(null, sb[0], true)
+			_stray.puppet = true
+			_stray.fed = clampi(int(sb[1]), 0, 3)
+			get_parent().add_child(_stray)
+	if _stray and is_instance_valid(_stray):
+		var at := Vector3(float(sb[2]), float(sb[3]), float(sb[4]))
+		if not at.is_finite():
+			return
+		_stray.global_position = _stray.global_position.lerp(at, 0.5) if _stray.global_position.distance_to(at) < 6.0 else at
+		_stray.rotation.y = float(sb[5])
+
+
+## Their cat in a Cat Wheel, as their pose says (its pace at bits[at]): it runs, and the drum it stands in turns.
+func _in_wheel(c: WCat, bits: PackedStringArray, at: int) -> void:
+	if bits.size() <= at or bits[at] == "":
+		c.puppet_wheel = -1.0
+		c.puppet_drum = null
+		return
+	c.puppet_wheel = clampf(float(bits[at]), 0.0, 30.0)
+	if is_instance_valid(c.puppet_drum):
+		return
+	var lvl = Game.main.level if Game.main else null
+	if lvl == null or not "pieces" in lvl:
+		return
+	for id in lvl.pieces:
+		var q: Dictionary = lvl.pieces[id]
+		if q.kind == "cat_wheel" and is_instance_valid(q.get("node")) and q.node.has_meta("wheel") \
+				and Vector2(q.pos.x - c.global_position.x, q.pos.z - c.global_position.z).length() < WBuilder.WHEEL_NEAR:
+			c.puppet_drum = q.node.get_meta("wheel")
+			return
 
 
 ## Builds the gun they hold, the same shape the holder sees, turned to face the way they face.
@@ -362,6 +418,8 @@ func _exit_tree() -> void:
 		_cat.queue_free()
 	if _kit and is_instance_valid(_kit):
 		_kit.queue_free()
+	if _stray and is_instance_valid(_stray):
+		_stray.queue_free()
 
 
 ## Whether a word sent by another machine is a finite number.
