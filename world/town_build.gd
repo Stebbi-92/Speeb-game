@@ -805,8 +805,16 @@ func _window_panes(n: Node3D) -> MeshInstance3D:
 
 ## The lamps of the towns' dark houses (WFortune) that are dark now: lamp -> true. A town's dark house is one of its
 ## ordinary houses, picked from its key among them in the order they were built, the same on every machine.
+var snuffed := {}   ## lamps the Unlit put out (WUnlitRoad): light -> the day of the dawn they burn again
+
 func dark_lamps() -> Dictionary:
 	var out := {}
+	for l in snuffed.keys():
+		var back := int(snuffed[l])
+		if not is_instance_valid(l) or int(w.day) > back or (int(w.day) == back and float(w.clock) >= float(w.weather.dawn())):
+			snuffed.erase(l)
+		else:
+			out[l] = true
 	if w.get("fortune") == null:
 		return out
 	var by_town := {}
@@ -970,7 +978,7 @@ func lights_tick() -> void:
 		if not is_instance_valid(l):
 			_lamps.remove_at(i)
 			continue
-		var st := 0 if _blink_out(e) else (2 if e.size() > 7 and str(e[7]) != "" and WCalendar.lantern_windows(w, str(e[7])) \
+		var st := 0 if (_blink_out(e) or snuffed.has(l)) else (2 if e.size() > 7 and str(e[7]) != "" and WCalendar.lantern_windows(w, str(e[7])) \
 			else (0 if dark.has(l) else lamp_state(h, e[2], e[3], e[4])))   # Lantern Night: every window lit, the dark ones too
 		if st != int(e[5]):
 			e[5] = st
