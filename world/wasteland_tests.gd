@@ -32450,6 +32450,7 @@ func debug_gateshot() -> void:
 		get_viewport().get_texture().get_image().save_png("%s_%s_%s%s.png" % [out, k, view, "_shut" if shut else ""])
 		RenderingServer.render_loop_enabled = false
 		print("GATESHOT %s %s saved" % [k, view])
+	get_tree().quit()
 
 
 ## Test: the Unlit by the road (WUnlitRoad; bible: Peoples and factions, "The Unlit"). On their day they stand by a
