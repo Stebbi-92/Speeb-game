@@ -4423,6 +4423,8 @@ func _trade() -> void:
 					side.add_child(b)
 			if can > 5:
 				side.add_child(_action("Buy %d  (%d salt)" % [can * lot, can * price], func(): _buy(id, lot * can, price * can)))
+			if can > 1:
+				_amount_row(side, id, lot, can * lot, price, func(n: int): _buy(id, n, n / lot * price))
 		else:
 			var each := sell_price(id)
 			var lot := _lot(id)
@@ -4431,7 +4433,64 @@ func _trade() -> void:
 			side.add_child(_action("Sell one" if lot == 1 else "Sell %d" % lot, func(): _sell(id, lot)))
 			if have > lot:
 				side.add_child(_action("Sell all %d  (+%d salt)" % [have, have / lot * each], func(): _sell(id, have)))
+				_amount_row(side, id, lot, have, each, func(n: int): _sell(id, n))
 	_body.add_child(_btn("Back", func(): _draw_meet() if not _shop.is_empty() else _talk(pd.greet), 20))
+
+
+var _tamt := {}   ## the amount typed for each thing in trade, by "side:id", kept while the screen redraws
+
+
+## Trade: type how many to buy or sell, with − and + to step by the lot, and a button that does it. The amount is
+## counted in single things and comes down to whole lots and to what can be had (most). Enter does it too.
+func _amount_row(side: VBoxContainer, id: String, lot: int, most: int, price: int, go: Callable) -> void:
+	var key := _tside + ":" + id
+	var buying := _tside == "buy"
+	side.add_child(_gap(8))
+	side.add_child(_label("Or choose how many:", 16, DIM))
+	var hb := HBoxContainer.new()
+	hb.add_theme_constant_override("separation", 6)
+	var field := LineEdit.new()
+	field.text = str(clampi(int(_tamt.get(key, lot)), lot, most))
+	field.max_length = 5
+	field.custom_minimum_size = Vector2(84, 0)
+	field.alignment = HORIZONTAL_ALIGNMENT_CENTER
+	field.add_theme_font_size_override("font_size", 18)
+	field.select_all_on_focus = true
+	var ok := _action("", func(): field.text_submitted.emit(field.text), "", GOLD)
+	var amount := func() -> int:
+		var t := field.text.strip_edges()
+		var n: int = int(t) if t.is_valid_int() else 0
+		return clampi(n, 0, most) / lot * lot
+	var show := func():
+		var n: int = amount.call()
+		var salt: int = n / lot * price
+		ok.text = ("Buy %d  (%d salt)" if buying else "Sell %d  (+%d salt)") % [n, salt]
+		ok.disabled = n < lot
+	var step := func(d: int):
+		var n: int = clampi(int(amount.call()) + d * lot, lot, most)
+		field.text = str(n)
+		_tamt[key] = n
+		show.call()
+	var do := func():
+		var n: int = amount.call()
+		if n < lot:
+			w.sfx("deny", -8)
+			return
+		_tamt[key] = n
+		field.release_focus()
+		go.call(n)
+	field.text_changed.connect(func(t: String):
+		if t.is_valid_int():
+			_tamt[key] = int(t)
+		show.call())
+	field.text_submitted.connect(func(_t): do.call())
+	hb.add_child(_chip("−", false, func(): step.call(-1)))
+	hb.add_child(field)
+	hb.add_child(_chip("+", false, func(): step.call(1)))
+	hb.add_child(_chip("Most", false, func(): field.text = str(most / lot * lot); _tamt[key] = most; show.call()))
+	side.add_child(hb)
+	show.call()
+	side.add_child(ok)
 
 
 ## Rounds come by the ten, fuel by the twenty.

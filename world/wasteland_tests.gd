@@ -32333,3 +32333,53 @@ func debug_unlitroad() -> void:
 	print("UNLITROAD off_day=%s drawn=%s away=%s taken=%s sent=%s gone=%s snuffed=%s back=%s" % [off_day, drawn, away, taken_ok, sent, gone, snuffed, back])
 	print("UNLITROAD ok=%s" % ok)
 	get_tree().quit()
+
+
+## Testing aid: in trade, an amount typed in the box is bought or sold, and comes down to what can be had.
+func debug_tradeamount() -> void:
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	var pid: String = WPlaces.PEOPLE.keys()[0]
+	for k in WPlaces.PEOPLE:
+		if Items.STOCK.has(WPlaces.PEOPLE[k].role) and "bandage" in town_roads.stock_at(WPlaces.PEOPLE[k].role, WPlaces.PEOPLE[k].at):
+			pid = k
+			break
+	inv.take("bandage", inv.count("bandage"))
+	inv.take("salt", inv.count("salt"))
+	inv.add("salt", 400)
+	ui.open_dialogue(pid)
+	await get_tree().process_frame
+	var field_of := func() -> LineEdit:
+		for n in ui._body.find_children("*", "LineEdit", true, false):
+			return n
+		return null
+	ui._tsel = "bandage"
+	ui._tside = "buy"
+	ui._trade()
+	var price: int = ui.buy_price("bandage", WPlaces.PEOPLE[pid].at)
+	var f: LineEdit = field_of.call()
+	var shown := f != null
+	f.text = "7"
+	f.text_changed.emit("7")
+	f.text_submitted.emit("7")
+	var bought := inv.count("bandage") == 7 and inv.count("salt") == 400 - 7 * price
+	# Too many comes down to what the salt pays for
+	var salt_left := inv.count("salt")
+	f = field_of.call()
+	f.text = "99999"
+	f.text_submitted.emit(f.text)
+	var capped := inv.count("bandage") == 7 + salt_left / price and inv.count("salt") == salt_left % price
+	ui._tside = "sell"
+	ui._trade()
+	var had := inv.count("bandage")
+	var s0 := inv.count("salt")
+	f = field_of.call()
+	f.text = "3"
+	f.text_submitted.emit("3")
+	var sold := inv.count("bandage") == had - 3 and inv.count("salt") == s0 + 3 * ui.sell_price("bandage")
+	f = field_of.call()
+	f.text = "abc"
+	f.text_submitted.emit("abc")
+	var junk := inv.count("bandage") == had - 3
+	print("TRADEAMOUNT shown=%s bought=%s capped=%s sold=%s junk=%s price=%d" % [shown, bought, capped, sold, junk, price])
+	get_tree().quit()
