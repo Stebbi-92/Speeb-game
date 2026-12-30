@@ -523,6 +523,44 @@ static func _well_house(w, k: String, n: Node3D, fb: StaticBody3D, m: WTownKit.M
 
 # ------------------------------------------------------------------ the Quiet Kiln
 
+## Lantern Night at the Kiln (bible: the Calendar, section 5): a small flame at every jar's mouth in the drying
+## yard, and a soft light over each rack. Hidden until the night (WTownBuild.lights_tick).
+static func _jar_lamps(w, k: String, n: Node3D, tops: Array, side: float) -> void:
+	if tops.is_empty() or w.get("jar_lamps") == null:
+		return   # (w is the WTownBuild, or a stand-in without the lamps)
+	var g := Node3D.new()
+	g.name = "JarLamps"
+	g.visible = false
+	n.add_child(g)
+	var sm := SphereMesh.new()
+	sm.radius = 0.035
+	sm.height = 0.07
+	sm.radial_segments = 6
+	sm.rings = 3
+	var mat := StandardMaterial3D.new()
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.albedo_color = Color(1.0, 0.72, 0.35)
+	sm.material = mat
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.mesh = sm
+	mm.instance_count = tops.size()
+	for i in tops.size():
+		mm.set_instance_transform(i, Transform3D(Basis(), tops[i]))
+	var mi := MultiMeshInstance3D.new()
+	mi.multimesh = mm
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	g.add_child(mi)
+	for ri in 2:
+		var l := OmniLight3D.new()
+		l.light_color = Color(1.0, 0.7, 0.4)
+		l.light_energy = 0.6
+		l.omni_range = 4.0
+		l.position = Vector3(side * (5.0 + ri * 1.5), 1.1, 0.6 - ri * 0.3)
+		g.add_child(l)
+	w.jar_lamps[k] = g
+
+
 ## The bottle kiln: the brick hovel curving in from a wide foot to a narrow neck ten metres up, smoke always
 ## rising from it, a door toward the hearth. Within, the walk round the oven: the round firing chamber under
 ## its dome, its mouth glowing, saggars and finished jars stacked against the hovel wall. Beside it the drying
@@ -589,8 +627,9 @@ static func _bottle_kiln(w, k: String, n: Node3D, fb: StaticBody3D, m: WTownKit.
 		for j in nh:
 			m.cbox(Transform3D(Basis(Vector3.UP, rr.randf()), at + Vector3(0, 0.13 + j * 0.25, 0)), Vector3(0.42, 0.24, 0.42), 0.04, "quoin" if j % 2 else "quoin2", rr.randf())
 		WTownKit.fb_box(fb, Vector3(0.45, nh * 0.25, 0.45), at + Vector3(0, nh * 0.125, 0))
-	# the drying yard, to one hand: two racks of jars
+	# the drying yard, to one hand: two racks of jars (a small lamp in each, lit on Lantern Night)
 	var side := 1.0 if rr.randf() < 0.5 else -1.0
+	var jar_tops: Array = []
 	for ri in 2:
 		var rx := side * (5.0 + ri * 1.5)
 		var rz := 0.6 - ri * 0.3
@@ -610,8 +649,11 @@ static func _bottle_kiln(w, k: String, n: Node3D, fb: StaticBody3D, m: WTownKit.
 				var jw := jh * rr.randf_range(0.55, 0.8)
 				var jz := rz - 1.1 + (j + 0.5) * 2.2 / nj
 				m.col = Color(1, 1, 1).darkened(rr.randf_range(0.0, 0.35)).lerp(Color(0.75, 0.9, 0.7), rr.randf() * 0.4)
-				m.cbox(Transform3D(Basis(Vector3.UP, rr.randf()), Vector3(rx + rr.randf_range(-0.12, 0.12), sy + 0.02 + jh * 0.5, jz)), Vector3(jw, jh, jw), jw * 0.3, "iron", rr.randf())
+				var jx := rx + rr.randf_range(-0.12, 0.12)
+				m.cbox(Transform3D(Basis(Vector3.UP, rr.randf()), Vector3(jx, sy + 0.02 + jh * 0.5, jz)), Vector3(jw, jh, jw), jw * 0.3, "iron", rr.randf())
 				m.col = Color.WHITE
+				jar_tops.append(Vector3(jx, sy + 0.04 + jh, jz))
+	_jar_lamps(w, k, n, jar_tops, side)
 
 
 # ------------------------------------------------------------------ Mourner's Rest

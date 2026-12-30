@@ -31756,3 +31756,72 @@ func debug_earmark() -> void:
 	var kept: bool = ears.ring <= 0.0 and ears.dose < WEars.RING_AT * 0.1
 	print("EARMARK bare_shown=%s told=%s worn_shown=%s kept=%s dose=%.2f" % [bare_shown, told, worn_shown, kept, ears.dose])
 	get_tree().quit()
+
+
+## Test: the Quiet Kiln's Lantern Night and the Lantern Well's feasts (bible: the Calendar, section 5). On Lantern
+## Night every jar in the Kiln's drying yard is lit, dusk to dawn, and the Kiln's panel names it. On a vision's feast
+## Sister Agna keeps her chapel open all night and Benedek draws no oil.
+func debug_jarvigil() -> void:
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	combat_frozen = true
+	dev.god = true
+	weather.kind = "clear"
+	nights = 0
+	var k := "kiln"
+	player.place(gpos(WPlaces.spos(k)) + Vector3(0, 0.5, 4), 0.0)
+	for t in 60:
+		await get_tree().create_timer(0.5).timeout
+		if day_book.settled(k) and town_build.jar_lamps.has(k):
+			break
+	var dk: float = weather.dusk()
+	var jl = town_build.jar_lamps.get(k)
+	var mm: int = 0
+	if is_instance_valid(jl):
+		for c in (jl as Node3D).get_children():
+			if c is MultiMeshInstance3D:
+				mm = (c as MultiMeshInstance3D).multimesh.instance_count
+	var keep := festivals.cur.duplicate(true)
+	day = 13
+	festivals.cur = {"day": day, "town": "mourners", "kind": 2, "done": [], "runs": {}, "paid": false, "over": false, "lanterns": 0}
+	clock = dk - 1.0
+	town_build.lights_tick()
+	var before: bool = is_instance_valid(jl) and (jl as Node3D).visible
+	clock = dk + 0.5
+	town_build.lights_tick()
+	var lit: bool = is_instance_valid(jl) and (jl as Node3D).visible
+	var panel_ok: bool = not WCalendar.panel_lines(self, k).is_empty() and str(WCalendar.panel_lines(self, k)[0][0]).begins_with("Today is Lantern Night")
+	WCalendar.tick(self)
+	var said_kiln: bool = WCalendar._said.has("13:kiln:holy")
+	day = 14
+	clock = 3.0
+	town_build.lights_tick()
+	var dawn_lit: bool = is_instance_valid(jl) and (jl as Node3D).visible
+	clock = dk + 0.5
+	town_build.lights_tick()
+	var after: bool = is_instance_valid(jl) and (jl as Node3D).visible
+	festivals.cur = keep
+	var jars_ok: bool = mm >= 8 and not before and lit and dawn_lit and not after and panel_ok and said_kiln
+	# The Lantern Well: day 2 is Restraint's feast
+	day = 2
+	clock = dk + 0.5
+	var agna_n: Array = day_book.named_block("sister_agna", clock)
+	day = 3
+	clock = 3.0
+	var agna_late: Array = day_book.named_block("sister_agna", clock)
+	clock = dk + 0.5
+	var agna_plain: Array = day_book.named_block("sister_agna", clock)
+	var vigil_ok: bool = str(agna_n[2]).contains("chapel open all night") and str(agna_late[2]).contains("chapel open all night") and not str(agna_plain[2]).contains("chapel")
+	day = 2
+	var ben_feast: Array = day_book.named_block("benedek", 6.5)
+	day = 3
+	var ben_plain: Array = day_book.named_block("benedek", 6.5)
+	var oil_ok: bool = str(ben_feast[2]).contains("no oil is drawn") and str(ben_plain[1]) == "draw"
+	day = 2
+	clock = dk + 0.5
+	player.place(gpos(WPlaces.spos("lanternwell")) + Vector3(0, 0.5, 4), 0.0)
+	WCalendar.tick(self)
+	var said_well: bool = WCalendar._said.has("2:lanternwell:holy")
+	print("JARVIGIL jars=%d before=%s lit=%s dawn=%s after=%s panel=%s said=%s vigil=%s oil=%s well=%s" % [mm, before, lit, dawn_lit, after, panel_ok, said_kiln, vigil_ok, oil_ok, said_well])
+	print("JARVIGIL ok=%s" % [jars_ok and vigil_ok and oil_ok and said_well])
+	get_tree().quit()

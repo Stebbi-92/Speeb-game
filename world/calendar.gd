@@ -258,8 +258,11 @@ const HOLY := {
 	"shadewell": [SUN_DAYS, "the noon of the Sun Clock", "water shared free at noon"],
 	"hornring": [[11], "the herd's return", "the bell posts all rung at dusk"],
 	"hatchpost": [PAY_DAYS, "pay-day", "Brann Hatch pays out, and the inn is loud"],
+	"lanternwell": [FEAST_DAYS, "a vision's feast", "Agna's chapel is open all night, and no oil is drawn"],
+	"kiln": [[], "Lantern Night", "every jar in the yard is lit with a small lamp"],
 	"stillwater": [MOVING_DAYS, "a moving day", "the town moves at night, and the lamps go first"],
 }
+const FEAST_DAYS := [2, 4, 7, 9, 12, 14, 17, 19, 20]   ## FEASTS' days: the Lantern Well's (every vision's feast)
 const MOVING_DAYS := [1, 11]   ## Stillwater's: the first days of the Thaw and of Ashfall
 const MOVING_CARRY := 1.0      ## the hour after dusk in which its lamps are carried off, the far ones first
 const MOVING_HOURS := 3.0      ## from dusk, its folk at the water's edge, readying the boats
@@ -272,6 +275,10 @@ static func holy(w, k: String, yd := -1) -> Array:
 	var e: Array = HOLY.get(k, [])
 	if e.is_empty():
 		return []
+	if k == "kiln":   # the Quiet Kiln's is Lantern Night, wherever it is kept this year
+		var f = w.get("festivals")
+		var fd := -1 if f == null or (f.cur as Dictionary).is_empty() or int(f.cur.kind) != 2 else int(f.cur.day)
+		return e if fd > 0 and (year_day(w) if yd < 0 else yd) == posmod(fd - 1, YEAR_DAYS) + 1 else []
 	return e if (year_day(w) if yd < 0 else yd) in e[0] else []
 
 
@@ -350,6 +357,12 @@ static func holy_block(w, pid: String, h: float) -> Array:
 		"aud":
 			if holy_today(w, "lastlight"):
 				return ["mark", "tend", "up the tower all day, trimming the lamp every hour"]
+		"sister_agna":
+			if vigil(w):
+				return ["post", "pray", "her chapel open all night, keeping the vigil"]
+		"benedek":
+			if holy_today(w, "lanternwell") and h >= 5.5 and h < dk:
+				return ["post", "tend", "at the vats; no oil is drawn on a feast"]
 		"sigrun":
 			if holy_today(w, "hearthholm") and h >= THING_HOURS.x and h < THING_HOURS.y:
 				return ["fire", "talk", "speaking the law at the fire"]
@@ -389,6 +402,12 @@ static func holy_tick(w, k: String) -> void:
 				line = "First salt. Brannoch is digging the first sack himself."
 		"lastlight":
 			line = "The Rift. Aud won't sleep today. The lamp is trimmed every hour."
+		"lanternwell":
+			if h >= dk and h < dk + FEAST_HOURS:
+				line = "A vision's feast. Sister Agna's chapel stays open all night, and no oil is drawn today."
+		"kiln":
+			if lantern_night(w) and h >= dk:
+				line = "Lantern Night at the Quiet Kiln. Every jar in the drying yard has a small lamp lit in it."
 		"stillwater":
 			if h >= dk and h < dk + MOVING_HOURS:
 				line = "A moving night at Stillwater. The lamps go first, carried down to the water ahead of the boats."
@@ -417,6 +436,29 @@ static func festival(w) -> Array:
 	if f == null or (f.cur as Dictionary).is_empty() or int(f.cur.day) != int(w.day):
 		return [-1, ""]
 	return [int(f.cur.kind), str(f.cur.town)]
+
+
+## Whether it is Lantern Night now, from dusk until the next dawn, wherever it is kept.
+static func lantern_night(w) -> bool:
+	var f = w.get("festivals")
+	if f == null or (f.cur as Dictionary).is_empty() or int(f.cur.kind) != 2 or w.get("weather") == null:
+		return false
+	var h := float(w.clock)
+	return (int(f.cur.day) == int(w.day) and h >= float(w.weather.dusk())) or (int(f.cur.day) == int(w.day) - 1 and h < float(w.weather.dawn()))
+
+
+## The Quiet Kiln on Lantern Night: a small lamp in every jar of the drying yard (WTownMarks, the kiln's racks).
+static func jar_lamps(w) -> bool:
+	return lantern_night(w)
+
+
+## The Lantern Well's feast night: from dusk on a vision's feast until the next dawn, Agna keeps her chapel open.
+static func vigil(w) -> bool:
+	if w.get("weather") == null:
+		return false
+	var h := float(w.clock)
+	var yd := year_day(w)
+	return (yd in FEAST_DAYS and h >= float(w.weather.dusk())) or ((posmod(yd - 2, YEAR_DAYS) + 1) in FEAST_DAYS and h < float(w.weather.dawn()))
 
 
 ## Whether town k's windows are all lit tonight for the year's dead: from dusk on Lantern Night until dawn.
