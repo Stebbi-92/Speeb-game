@@ -26965,7 +26965,23 @@ func debug_landhours() -> void:
 	var fake := {9999: {"pos": (again.stones[0].at as Vector3)}}
 	again.clear_for_pieces(fake)
 	var spared: bool = again.cleared >= 1 and not again.inside(again.stones[0].at + Vector3(0, 1, 0))
-	print("LANDHOURS own_dawn=%s red_dusk=%s green_dawn=%s mist=%s thick=%s g_dusk=%s g_night=%s g_dawn=%s g_land=%s painted=%s mossy=%d stones=%d in_dunes=%s clear=%s same=%s solid=%s spared=%s" % [own_dawn, red_dusk, green_dawn, mist, thick, g_dusk, g_night, g_dawn, g_land, painted, mossy, n, in_dunes, clear, same, solid, spared])
+	# Drawn outside out: every shape's faces look away from its middle, so none is see-through
+	var outward := true
+	for sh in WLandMarks.SHAPES.size():
+		var arr: Array = WLandMarks.mesh(sh).surface_get_arrays(0)
+		var vs: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
+		var ns: PackedVector3Array = arr[Mesh.ARRAY_NORMAL]
+		var out_n := 0
+		var side := 0
+		for vi in vs.size():
+			var flat := Vector2(vs[vi].x, vs[vi].z)
+			if flat.length() < 0.2:
+				continue
+			side += 1
+			if Vector2(ns[vi].x, ns[vi].z).dot(flat) > 0.0:
+				out_n += 1
+		outward = outward and side > 0 and out_n > side * 0.9
+	print("LANDHOURS own_dawn=%s red_dusk=%s green_dawn=%s mist=%s thick=%s g_dusk=%s g_night=%s g_dawn=%s g_land=%s painted=%s mossy=%d stones=%d in_dunes=%s clear=%s same=%s solid=%s spared=%s outward=%s" % [own_dawn, red_dusk, green_dawn, mist, thick, g_dusk, g_night, g_dawn, g_land, painted, mossy, n, in_dunes, clear, same, solid, spared, outward])
 	get_tree().quit()
 
 

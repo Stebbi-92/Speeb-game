@@ -227,7 +227,9 @@ static func _make(sh: int) -> Mesh:
 			var b: Array = rows[j][i + 1]
 			var c: Array = rows[j + 1][i + 1]
 			var d: Array = rows[j + 1][i]
-			for v in [a, c, b, a, d, c]:
+			# Clockwise from outside, which Godot draws as the front: wound the other way the stones were drawn
+			# inside out, their near side missing and their light on the wrong faces (see-through, like ghosts)
+			for v in [a, b, c, a, c, d]:
 				st.set_uv(v[1])
 				st.add_vertex(v[0])
 	st.generate_normals()
