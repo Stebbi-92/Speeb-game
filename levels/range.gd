@@ -25,6 +25,7 @@ var ears_kept := true     ## (WEars.kept)
 var foes_kept := true     ## (LesserSpeeb) a foe set out far off is not unmade for straying, nor brought nearer
 var foes_hurt := false    ## whether a foe set out can harm the pilgrim
 var foe_dist := 50.0      ## where the next foe is set out
+var hand: int = 12                ## (P2) the hand the guns are tried in (Marksman rank, 0 to 20): set at the desk (12: Arms.TRIAL_RANK)
 var targets_all: Array = []
 var history: Array = []   ## the hits, newest first: what the board draws and the desk lists
 var hits_n := 0           ## shots that struck something (a load of shot counts once)
@@ -425,6 +426,14 @@ func open_desk(page := "main") -> void:
 		board.queue_redraw()
 
 
+## The hand to try the guns in (Marksman rank): green as a new pilgrim, up to a master's.
+func set_hand(r: int) -> void:
+	hand = clampi(r, 0, 20)
+	if player and player.weapon:
+		player.weapon._spec_cache.clear()
+		player.weapon._ui()
+
+
 ## Takes up the arms as the desk left them, full.
 func arm_up() -> void:
 	player.weapon.equip_loadout()
@@ -508,6 +517,11 @@ func debug_range() -> void:
 		player.global_position.distance_to(far.global_position) if is_instance_valid(far) else -1.0,
 		player.global_position.distance_to(far2.global_position) if is_instance_valid(far2) else -1.0])
 	clear_foes()
+	# (P2) The desk's hand: the gun in hand is held at the rank chosen
+	set_hand(3)
+	var green: int = player.weapon.rank()
+	set_hand(12)
+	print("RANGE hand green=%d trained=%d" % [green, player.weapon.rank()])
 	combat_frozen = true
 	# Every foe that can be set out, set out and struck
 	combat_frozen = true

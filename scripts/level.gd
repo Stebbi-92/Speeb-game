@@ -10,6 +10,7 @@ var spawn_pos := Vector3.ZERO
 ## Whose gun the round now striking a pilgrim came from (LesserSpeeb.Bolt sets it for its hit), so worn weave knows
 ## a pistol's from a rifle's (WArms.weave_soak); "" otherwise
 var round_gun := ""
+var round_at := Vector3.INF   ## (B1) where a foe's round now landing struck, or INF for a blow with no point
 var spawn_yaw := 0.0
 var kill_y := -40.0
 var numeral := ""
@@ -983,6 +984,16 @@ func slow_motion(scale: float, real_secs: float) -> void:
 func _exit_tree() -> void:
 	Engine.time_scale = 1.0
 	Game.set_room_ring(false)   # the next place begins out of doors
+
+
+var underfoot := false   ## (R7) while set, the harm is from what the pilgrim stands in (bile, fire, steam): no dodge beats it
+
+
+## Harm from what the pilgrim stands in: bile, a fire, a scalding vent. A dodge does not step out of it.
+func harm_underfoot(amount: float, from: Vector3, how := "") -> void:
+	underfoot = true
+	damage_player(amount, from, how)
+	underfoot = false
 
 
 func damage_player(amount: float, from: Vector3, _how := "") -> void:

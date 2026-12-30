@@ -17,6 +17,8 @@ extends RefCounted
 ##   mire     lies under the water and creeps after you, then rises at your feet and holds your legs fast
 ##   lure     while you look at it, your feet walk you toward it; look away, or shoot it
 
+const CHOIR_HEAL := 0.015   ## (R4) a second, of each form's full health, for each singer near it
+
 const PHASE_ON := 4.0
 const PHASE_OFF := 2.2
 const LIFE_STAMPEDE := 26.0
@@ -179,7 +181,7 @@ static func tick(e, delta: float, p: Node3D, dist: float) -> bool:
 					_tell(e, "choir", e.global_position + Vector3(0, 1.2, 0))   # heard singing: find it and silence it
 				for o in e.level.enemies:
 					if o != e and is_instance_valid(o) and o.is_alive() and o.global_position.distance_to(e.global_position) < 12.0:
-						o.hp = minf(o.max_hp, o.hp + 4.0)
+						o.hp = minf(o.max_hp, o.hp + CHOIR_HEAL * o.max_hp)   # (R4) as much at danger 5 as at 1
 		"stealth":
 			# Unseen in the grass, but heard: a rustle where it moves
 			if t <= 0.0 and dist < 18.0:

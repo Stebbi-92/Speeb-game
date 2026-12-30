@@ -3027,6 +3027,13 @@ func debug_gunskill() -> void:
 		await get_tree().create_timer(1.0).timeout
 	skills.use = {}
 	var w: Arms = player.weapon
+	# (0.52) a kind the starting kit does not carry, which begins at rank 0 (WSkills.START_HANDS)
+	if not "machine_gun" in arms.owned:
+		arms.owned.append("machine_gun")
+	arms.primary = "machine_gun"
+	rearm()
+	w.draw_gun(0)
+	await get_tree().create_timer(0.6).timeout
 	var g: String = w.gun()
 	var kind := WSkills.kind_of(g)
 	w._spec_cache.clear()
@@ -4928,11 +4935,9 @@ func debug_townplans() -> void:
 			print("TOWNPLANS few houses at ", k, " ", houses)
 	var outs: int = get_meta("shells_out", 0)
 	var barns: int = get_meta("shells_barns", 0)
-	var kinds := 0
-	for pk in WShells.PACKS:
-		kinds += WShells.kinds(pk).size()
+	var kinds: int = WShells.lone_at.filter(func(e): return WTownKit.use(str(e[0]))).size()   # the lone houses, each from a town's kit
 	var farms: int = WShells.farmsteads.values().reduce(func(a, b): return a + b, 0)
-	print("TOWNPLANS towns=%d styles=%d shells=%d barns=%d kinds=%d farms=%d hesk_farms=%s" % [WPlaces.SETTLEMENTS.size(), shapes.size(), outs, barns, kinds, farms,
+	print("TOWNPLANS towns=%d styles=%d shells=%d barns=%d lone_kit=%d farms=%d hesk_farms=%s" % [WPlaces.SETTLEMENTS.size(), shapes.size(), outs, barns, kinds, farms,
 		str(int(WShells.farmsteads.get(town_build.city_key(), 0)) > 0 or int(WShells.farmsteads.get("hesk", 0)) > 0)])
 	get_tree().quit()
 
@@ -7135,7 +7140,7 @@ func debug_armour() -> void:
 	WArms.mend(arms, "body")
 	var back := WArms.clean(JSON.parse_string(JSON.stringify(arms)))
 	arms.plate = {"scrap_plate": 7.0}
-	var kept := WArms.clean(JSON.parse_string(JSON.stringify(arms)))
+	var kept: Dictionary = WArms.clean(JSON.parse_string(JSON.stringify(arms)))
 	print("ARMOUR worn left=%d took=%d mend=%s whole=%d kept=%d" % [int(left), int(hp0 - player.health), cost, int(WArms.plate_left(back, "body")), int(WArms.plate_left(kept, "body"))])
 	get_tree().quit()
 
@@ -20069,6 +20074,70 @@ func debug_npcshots() -> void:
 	get_tree().quit()
 
 
+## Cats keep out of walls and built things: your cat called from behind a wall goes round it (never in it) and
+## comes to you, a stray wanders round one too, and a built palisade stands in a cat's way as a wall does.
+func debug_catwalls() -> void:
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	clock = 12.0
+	var c: Vector3 = gpos(WPlaces.spos("cinderwick")) + Vector3(260, 0, 0)
+	c.y = terrain.height_at(c.x, c.z)
+	var wall := StaticBody3D.new()
+	wall.collision_layer = 1
+	var cs := CollisionShape3D.new()
+	var bs := BoxShape3D.new()
+	bs.size = Vector3(8.0, 3.0, 0.4)
+	cs.shape = bs
+	wall.add_child(cs)
+	add_child(wall)
+	wall.global_position = c + Vector3(0, 1.5, 0)
+	player.place(gpos(Vector2(c.x, c.z + 6.0)) + Vector3(0, 0.3, 0), 0.0)
+	await get_tree().physics_frame
+	await get_tree().physics_frame
+	if cat == null:
+		cat = WCat.new().setup(self, WCat.FACES[0], false)
+		cat.cat_name = "Ember"
+		add_child(cat)
+	cat.global_position = gpos(Vector2(c.x, c.z - 5.0))
+	cat.call_to(player)
+	var in_wall := 0
+	var t := 0.0
+	while t < 12.0 and cat._call:
+		await get_tree().process_frame
+		t += get_process_delta_time()
+		var q: Vector3 = cat.global_position - c
+		if absf(q.x) < 4.0 and absf(q.z) < 0.5:
+			in_wall += 1
+	var came: bool = Vector2(cat.global_position.x - player.global_position.x, cat.global_position.z - player.global_position.z).length() < 4.5
+	# A stray sent wandering to the far side goes round too
+	var s := WCat.new().setup(self, WCat.FACES[1], true)
+	add_child(s)
+	s.global_position = gpos(Vector2(c.x + 1.0, c.z - 4.0))
+	player.place(gpos(Vector2(c.x + 30.0, c.z + 30.0)) + Vector3(0, 0.3, 0), 0.0)   # (far off: it is not shy of you)
+	var stray_in := 0
+	t = 0.0
+	while t < 8.0:
+		s._going = c + Vector3(1.0, 0, 4.0)
+		await get_tree().process_frame
+		t += get_process_delta_time()
+		var q: Vector3 = s.global_position - c
+		if absf(q.x) < 4.0 and absf(q.z) < 0.5:
+			stray_in += 1
+	s.queue_free()
+	# A built palisade is in the way as a wall is
+	var pa: Vector3 = player.global_position + Vector3(4, 0, 0)
+	pa = gpos(Vector2(pa.x, pa.z))
+	builder._rq_build(1, "palisade", pa, 0.0)
+	await get_tree().create_timer(0.5).timeout
+	for id in pieces:
+		if pieces[id].kind == "palisade":
+			pa = pieces[id].pos
+	var built_blocks: bool = WSteer.blocked(self, pa + Vector3(0, WSteer.KNEE, -2.0), pa + Vector3(0, WSteer.KNEE, 2.0)) \
+			or WSteer.blocked(self, pa + Vector3(-2.0, WSteer.KNEE, 0), pa + Vector3(2.0, WSteer.KNEE, 0))
+	print("CATWALLS in_wall=%d came=%s stray_in=%d built_blocks=%s" % [in_wall, came, stray_in, built_blocks])
+	get_tree().quit()
+
+
 ## Test: the folk keep out of walls and each other (WSteer). A wall stood up in open ground: the way through it is
 ## shut and the way beside it open; a townsperson sent to the far side never walks into it; two walking at one
 ## another keep apart; the pilgrim cannot walk through one; a lost one walking home goes round it.
@@ -29603,7 +29672,26 @@ const CURVE_STAGES := [
 	["the Sunward Reach", 5, 7, 4, 0.45, 180.0, true, ["sun"]],
 	["the Pale Steppe", 5, 7, 4, 0.45, 180.0, true, ["steppe"]],
 ]
-const CURVE_HIT := 0.6      ## the share of a gun's rounds that land, in a fight
+## (0.52, the systems review F2) The share of a gun's rounds that land is no longer a flat 0.6: it is the Marksman
+## cone of the hand the road has given by then (CURVE_HOURS of play at Skills' 300 points an hour, half of it with the
+## kind in hand, never under the starting hand), stood up, nerves up (a foe close: L 1) and a little of the sway not
+## caught, at the range the form is fought at (CURVE_CLOSE for one that comes in, its keep for one that keeps off).
+const CURVE_HOURS := {0: 1.0, 1: 8.0, 2: 18.0, 3: 28.0, 4: 40.0, 5: 50.0, 6: 62.0, 7: 75.0}
+const CURVE_SHARE := 0.5     ## of that practice, the share with the kind of gun used
+const CURVE_CLOSE := 12.0    ## m: where a form that comes in is mostly shot, from first sight to the last step
+const CURVE_FAR := 25.0      ## and one that strikes from off (a spitter, a sack shot far off)
+const CURVE_SWAY := 0.5      ## the share of the sway a hand does not catch before the shot
+const CURVE_HIT_MOST := 0.95 ## a moving thing is missed now and then however good the hand
+## A gunman's rounds: the share of the fight a pilgrim who moves and takes cover stands in its line (its harm is
+## counted from its own fire, LesserSpeeb.fire_rate and shot_odds, not from a bite), and the share of packs with one.
+const CURVE_EXPOSED := 0.5
+const CURVE_FAR_SHARE := 0.35
+const CURVE_FOE_NERVES := 1.5   ## a gunman's nerves through a fight: shot at, a friend down now and then
+const CURVE_STRING := 0.7   ## of a long string's scatter (Marksman.scatter), the mean over a string of fire
+const CURVE_BAND_TRIES := 200
+const CURVE_BAND_RISK_MAX := 1.6     ## a written band, fought: a fight to think twice about (it can be talked to)
+const CURVE_BAND_WORST_MAX := 2.4    ## and the one band in ten that comes out worst
+const CURVE_RUN := 6.0       ## m/s: a pilgrim running in on one that keeps off, to use a blade
 const CURVE_SWING := 0.75   ## and of a blade's swings
 ## Forms that strike in passing and are stepped aside from, not stood against: the share of their reach that lands
 const CURVE_PASSING := {"herd_ghost": 0.35, "canyon_strider": 0.6, "nykur": 0.8, "lurker": 0.6, "sand_maw": 0.6, "gaunt": 0.7}
@@ -29644,6 +29732,7 @@ func _curve_answer(k: String, st: Array, plate_extra: float) -> Array:
 	var plate := maxf(float(full.get("plate", 0.0)) * land, plate_extra)
 	var step := WArms.tier_mult(int(st[3]))
 	var best := [INF, "", 0.0]
+	var best_gun := [INF, ""]
 	var arms: Array = []
 	for id in ArmsDB.GUNS:
 		var g: Dictionary = ArmsDB.GUNS[id]
@@ -29651,14 +29740,17 @@ func _curve_answer(k: String, st: Array, plate_extra: float) -> Array:
 			continue
 		if WArms.opens_at(id) > int(st[2]):
 			continue
+		if str(Items.AMMO.get(id, "")) == "belt":
+			continue   # (W1) linked belts are dear and made by hand: kept for the great ones, not every pack
 		var kind := "shot" if int(g.pellets) > 1 else "bullet"
 		if g.mode == "rocket":
 			kind = "blast"
 		elif g.mode == "flame":
 			kind = "fire"
 		var per_mag := float(g.mag) * float(g.rate) + float(g.reload_t) * (float(g.mag) if str(g.reload) == "shell" else 1.0)
-		var dps := float(g.dmg) * int(g.pellets) * float(g.mag) / per_mag * (CURVE_HIT if kind != "blast" else CURVE_BLAST_HIT)
-		arms.append([id, kind, dps, 1.0])
+		var land_k := CURVE_BLAST_HIT if kind == "blast" else (1.0 if kind == "fire" else _curve_odds(id, _curve_rank(id, int(st[2])), _curve_range(full, k), _curve_size(full), str(full.get("role", "")) == "gun"))
+		var dps := float(g.dmg) * int(g.pellets) * float(g.mag) / per_mag * land_k
+		arms.append([id, kind, dps, 1.0, float(g.dmg)])
 	# Piercing rounds once the armoury makes them: a rifle's round that goes through plate
 	var pierce_rounds := WArms.opens_at("piercing_rounds") <= int(st[2])
 	for id in ArmsDB.MELEE:
@@ -29667,7 +29759,7 @@ func _curve_answer(k: String, st: Array, plate_extra: float) -> Array:
 			continue
 		if WArms.opens_at(id) > int(st[2]):
 			continue
-		arms.append([id, str(m.get("harm", "blade")), float(m.dmg) / float(m.rate) * CURVE_SWING, float(m.get("pierce", 1.0))])
+		arms.append([id, str(m.get("harm", "blade")), float(m.dmg) / float(m.rate) * CURVE_SWING, float(m.get("pierce", 1.0)), float(m.dmg)])
 	for a in arms:
 		var kind: String = a[1]
 		var mult := float(full.get("weak", {}).get(kind, 1.0)) * float(full.get("tough", {}).get(kind, 1.0))
@@ -29680,12 +29772,89 @@ func _curve_answer(k: String, st: Array, plate_extra: float) -> Array:
 			var pierce := float(a[3]) if kind in ["blade", "blunt"] else (1.6 if pierce_rounds and kind == "bullet" else 1.0)
 			var through := clampf(0.35 * pierce * pierce, 0.1, 1.0) if kind != "blade" else clampf(0.5 * pierce, 0.1, 1.0)
 			raw = hp + plate * (1.0 - through)
+		if float(full.get("vest", 0.0)) > 0.0 and kind in ["bullet", "shot", "blade", "blunt"]:
+			# The Hearthless' weave (FoeArmour): until it is worn through (vest / WEAR rounds stopped) the rounds that
+			# meet it are stopped but for a bruise; a rifle's go through with most of their harm
+			var rifle := kind == "bullet" and ArmsDB.GUNS.has(a[0]) and Calibres.has(a[0]) and Calibres.speed(a[0], []) > FoeArmour.RIFLE_V
+			var through := FoeArmour.RIFLE_THROUGH if rifle else (FoeArmour.BLADE_THROUGH if kind == "blade" else (FoeArmour.BLUNT_THROUGH if kind == "blunt" else FoeArmour.TRAUMA))
+			var per := float(a[4]) * step * mult
+			raw += float(full.vest) / FoeArmour.WEAR * per * (1.0 - through)
 		var t := raw / dps
+		var ranged := str(full.get("role", "")) == "gun" or _curve_range(full, k) >= CURVE_FAR
+		if not ArmsDB.GUNS.has(a[0]) and ranged:
+			t += maxf(0.0, _curve_range(full, k) - 2.0) / CURVE_RUN   # a blade must first cross the ground to it
+		if ArmsDB.GUNS.has(a[0]) and t < float(best_gun[0]):
+			best_gun = [t, a[0]]
 		if t < float(best[0]):
 			var reach := CURVE_REACH * clampf(float(full.get("speed", 4.5)) / 4.5, 0.4, 1.2) * float(CURVE_PASSING.get(k, 1.0))
 			var isle_k := ISLE_HARM if bool(st[6]) and int(st[2]) >= ISLE_PLATE_FIRES else 1.0
-			best = [t, a[0], float(full.get("bite", 0.0)) * TIER_HARM[d - 1] * isle_k * (1.0 - float(st[4])) / CURVE_GAP * reach / CURVE_REACH, reach]
+			var bite := float(full.get("bite", 0.0)) / CURVE_GAP
+			if str(full.get("role", "")) == "gun":
+				# a gunman strikes with its rounds, from where it keeps, for the share of the fight it has a line
+				reach = CURVE_REACH   # (its harm a second below is all of it already)
+				var rr: Array = LesserSpeeb.FOE_RANK
+				for key in LesserSpeeb.FOE_RANKS:
+					if k == key or (str(key).ends_with("_") and k.begins_with(key)):
+						rr = LesserSpeeb.FOE_RANKS[key]
+				var g2 := "carbine" if full.get("bow", false) else str(full.get("gun", "shotgun" if int(full.get("pellets", 1)) > 1 else ("sniper" if float(full.get("aimed", 1.0)) < 0.8 else "lmg")))
+				var per := LesserSpeeb.round_harm(full, g2)
+				bite = per * LesserSpeeb.fire_rate(full) * LesserSpeeb.shot_odds(full, _curve_range(full, k), int(round((float(rr[0]) + float(rr[1])) * 0.5)), CURVE_FOE_NERVES) * CURVE_EXPOSED / CURVE_REACH
+			best = [t, a[0], bite * TIER_HARM[d - 1] * isle_k * (1.0 - float(st[4])) * reach / CURVE_REACH, reach]
+	best.append(best_gun)
 	return best
+
+
+func _curve_full(k: String) -> Dictionary:
+	var sp := _form_spec(k)
+	var full: Dictionary = LesserSpeeb.KINDS.get(str(sp.get("base", k)), {}).duplicate(true)
+	for key in sp:
+		full[key] = sp[key]
+	return full
+
+
+## The rank the road has given a pilgrim with this gun's kind by the fires lit (see CURVE_HOURS).
+func _curve_rank(gun: String, fires: int) -> int:
+	var kind := WSkills.kind_of(gun)
+	if kind == "":
+		return WSkills.SHOT_MAX
+	var pts := maxi(int(float(CURVE_HOURS.get(fires, 75.0)) * 300.0 * CURVE_SHARE), WSkills.shot_need(int(WSkills.START_HANDS.get(kind, 0))))
+	var lv := 0
+	while lv < WSkills.SHOT_MAX and pts >= WSkills.shot_need(lv + 1):
+		lv += 1
+	return lv
+
+
+## Where a form is fought (m): a gunman at the range it keeps; one that strikes from off at CURVE_FAR; the rest
+## as they come in.
+func _curve_range(full: Dictionary, k: String) -> float:
+	if str(full.get("role", "")) == "gun":
+		return float(full.get("keep", LesserSpeeb.KEEP))
+	if float(full.get("bite", 0.0)) <= 0.0 or k in ["spitter", "bile_elder"]:
+		return CURVE_FAR
+	return CURVE_CLOSE
+
+
+## The half width of what is aimed at (m): a man's chest, or a form's own body.
+func _curve_size(full: Dictionary) -> float:
+	if str(full.get("body", "")) == "model":
+		return 0.25 * float(full.get("size", 1.0))
+	return clampf(float(full.get("radius", 0.45)) * 0.8, 0.15, 1.2)
+
+
+## The share of a gun's rounds (of its pellets, for buckshot) that land at d m on a mark `size` m across, in the
+## hand of this rank: the Marksman cone (weapon.shot_cone stood up, aimed) and the sway not caught.
+func _curve_odds(gun: String, rank: int, d: float, size: float, shot_at := false) -> float:
+	var mech := float(Marksman.MECH.get(ArmsDB.look(gun), 0.5))
+	var nv := 1.0 + (1.5 if shot_at else 1.0) * Marksman.nerves_k(rank)
+	var trig := Marksman.trigger_sigma(gun, rank) * nv
+	var sway := Marksman.sway_sigma(gun, rank) * CURVE_SWAY
+	var sig := sqrt(mech * mech + trig * trig + sway * sway)
+	if int(ArmsDB.GUNS[gun].pellets) > 1:
+		var pel := float(Marksman.PELLETS.get(ArmsDB.look(gun), 0.0))
+		sig = sqrt(sig * sig + pel * pel)
+	if str(ArmsDB.GUNS[gun].mode) in ["auto", "spin"]:
+		sig *= 1.0 + Marksman.scatter(rank) * CURVE_STRING   # a string of automatic fire scatters past the climb
+	return minf(Marksman.hit_chance(sig, d, size), CURVE_HIT_MOST)
 
 
 ## A pack's fight for debug_foecurve: [seconds to clear it, harm it does]. Each member: [form, [ttk, arm, harm/s]].
@@ -29698,6 +29867,32 @@ func _curve_pack(pack: Array) -> Array:
 		clock += float(order[i][1][0])
 		# every one still standing strikes through this kill
 		for j in range(i, order.size()):
+			harm += float(order[j][1][2]) * float(order[i][1][0]) * CURVE_REACH
+	return [clock, harm]
+
+
+## A band's fight for debug_foecurve: [seconds to clear it, harm it does]. Its guns are shot first, cheapest first,
+## and all of them fire while they stand; its knives and spears hang back (FoeTactics.hold_back) and strike only once
+## the last gun is down.
+func _curve_band(kinds: Array, st: Array) -> Array:
+	var guns: Array = []
+	var close: Array = []
+	for k in kinds:
+		var a := _curve_answer(k, st, 0.0)
+		if str(_form_spec(k).get("role", "")) == "gun":
+			guns.append([k, a])
+		else:
+			close.append([k, a])
+	guns.sort_custom(func(x, y): return float(x[1][0]) < float(y[1][0]))
+	close.sort_custom(func(x, y): return float(x[1][0]) < float(y[1][0]))
+	var order: Array = guns + close
+	var clock := 0.0
+	var harm := 0.0
+	for i in order.size():
+		clock += float(order[i][1][0])
+		for j in range(i, order.size()):
+			if j >= guns.size() and i < guns.size():
+				continue   # (held back)
 			harm += float(order[j][1][2]) * float(order[i][1][0]) * CURVE_REACH
 	return [clock, harm]
 
@@ -29837,6 +30032,18 @@ func debug_foecurve() -> void:
 			fill_h += float(x[1][2]) * wn
 			fill_n += wn
 		var mid: Array = ["fill", [fill_t / fill_n, "", fill_h / fill_n]]
+		# and now and then one that strikes from afar (pack_at: a gunman, a spitter), weighted as the roster names them
+		var far_t := 0.0
+		var far_h := 0.0
+		var far_n := 0.0
+		for x in answers:
+			var sp2 := _form_spec(x[0])
+			if str(sp2.get("role", "")) == "gun" or x[0] in ["spitter", "saltrifle", "unlit_mark"]:
+				var wn2 := float(pool[x[0]].get("n", 1))
+				far_t += float(x[1][0]) * wn2
+				far_h += float(x[1][2]) * wn2
+				far_n += wn2
+		var farm: Array = ["far", [far_t / far_n, "", far_h / far_n]] if far_n > 0.0 else []
 		# (pack_at picks its lead at random: the typical pack is the mean over the leads)
 		var clock := 0.0
 		var harm := 0.0
@@ -29847,11 +30054,13 @@ func debug_foecurve() -> void:
 			lead_n += float(pool[ld[0]].get("n", 1))
 		for ld in leads:
 			var wp := _curve_pack([ld, mid, mid, mid])
+			var wf := wp if farm.is_empty() else _curve_pack([ld, mid, mid, mid, farm])
+			var sh := 0.0 if farm.is_empty() else CURVE_FAR_SHARE
 			var wt := float(pool[ld[0]].get("n", 1)) / lead_n
-			clock += float(wp[0]) * wt
-			harm += float(wp[1]) * wt
-			if float(wp[1]) / float(st[5]) > worst_risk:
-				worst_risk = float(wp[1]) / float(st[5])
+			clock += lerpf(float(wp[0]), float(wf[0]), sh) * wt
+			harm += lerpf(float(wp[1]), float(wf[1]), sh) * wt
+			if float(wf[1]) / float(st[5]) > worst_risk:
+				worst_risk = float(wf[1]) / float(st[5])
 				worst_lead = ld[0]
 		var risk := harm / float(st[5])
 		var mean_ttk := ehp_sum / answers.size()
@@ -29870,9 +30079,45 @@ func debug_foecurve() -> void:
 				basalt_risk = risk
 		print("FOECURVE stage \"%s\" danger=%d fires=%d forms=%d mean_ttk=%.1fs worst=%s %.1fs (%s) pack=%.1fs risk=%.2f worst_pack=%.2f (%s) good=%s" % [st[0], d, fires, answers.size(), mean_ttk, worst[1], worst[0], worst[2], clock, risk, worst_risk, worst_lead, good])
 		for x in answers:
-			print("FOECURVE   %-18s %5.1fs with %-12s harm %.0f/s%s" % [x[0], x[1][0], x[1][1], x[1][2], " (lead)" if x in leads else ""])
+			print("FOECURVE   %-18s %5.1fs with %-12s harm %.0f/s%s  gun %s %.1fs at %.0f m" % [x[0], x[1][0], x[1][1], x[1][2], " (lead)" if x in leads else "", x[1][4][1], x[1][4][0], _curve_range(_curve_full(x[0]), x[0])])
+	# (0.52, the systems review F2) The Hearthless: each written band of the home lands, as many as it is, met with the
+	# kit of its land's stage. Its guns stand off and shoot; its knives and spears hang back till the guns are down.
+	var bands_ok := true
+	var band_risks := []
+	for id in WBands.WRITTEN:
+		var b: Dictionary = WBands.WRITTEN[id]
+		if bool(b.get("far", false)):
+			continue
+		var st: Array = []
+		for s2 in CURVE_STAGES:
+			if str(b.land) in s2[7] and not bool(s2[6]):
+				st = s2
+				break
+		if st.is_empty():
+			continue
+		var rr := RandomNumberGenerator.new()
+		rr.seed = hash(id)
+		var risk_sum := 0.0
+		var clock_sum := 0.0
+		var all: Array = []
+		for i in CURVE_BAND_TRIES:
+			var kinds: Array = WHearthless.roster(rr, int(b.size), int(st[2]) < 1)
+			var fight := _curve_band(kinds, st)
+			clock_sum += float(fight[0])
+			all.append(float(fight[1]) / float(st[5]))
+			risk_sum += float(fight[1]) / float(st[5])
+		all.sort()
+		var risk := risk_sum / CURVE_BAND_TRIES
+		var bad: float = all[int(CURVE_BAND_TRIES * 0.9)]
+		var good := risk <= CURVE_BAND_RISK_MAX and bad <= CURVE_BAND_WORST_MAX
+		bands_ok = bands_ok and good
+		band_risks.append("%s:%.2f" % [id, risk])
+		print("FOECURVE band %s (%s, %d strong, fires=%d) fight=%.1fs risk=%.2f one_in_ten=%.2f good=%s" % [id, b.land, int(b.size), int(st[2]), clock_sum / CURVE_BAND_TRIES, risk, bad, good])
+		for k in ["hl_pistol", "hl_shot", "hl_bow", "hl_rifle", "hl_knife", "hl_spear"]:
+			var a := _curve_answer(k, st, 0.0)
+			print("FOECURVE   %-18s %5.1fs with %-12s harm %.0f/s  gun %s %.1fs at %.0f m" % [k, a[0], a[1], a[2], a[4][1], a[4][0], _curve_range(_curve_full(k), k)])
 	print("FOECURVE pace=%s spread=%s" % [shares, spread_ok])
-	print("FOECURVE ok=%s pace=%s spread=%s curve=%s ramp=%s risks=%s total=%d" % [pace_ok and spread_ok and curve_ok and ramp_ok, pace_ok, spread_ok, curve_ok, ramp_ok, risks, total])
+	print("FOECURVE ok=%s pace=%s spread=%s curve=%s ramp=%s bands=%s risks=%s band_risks=%s total=%d" % [pace_ok and spread_ok and curve_ok and ramp_ok and bands_ok, pace_ok, spread_ok, curve_ok, ramp_ok, bands_ok, risks, band_risks, total])
 	get_tree().quit()
 
 
@@ -30134,8 +30379,8 @@ func debug_folkask() -> void:
 	inv.add("roast", 2)
 	f._chat()
 	var ui0: WHail = WTownsfolk._ask_ui
-	var three: bool = is_instance_valid(ui0) and ui0.choices.size() == 3 and str(ui0.choices[0][0]) == "doing" \
-		and str(ui0.choices[1][0]).begins_with("where:") and str(ui0.choices[2][0]) == "give" and str(ui0.choices[2][2]) == ""
+	var three: bool = is_instance_valid(ui0) and ui0.choices.size() == 4 and str(ui0.choices[0][0]) == "doing" \
+		and str(ui0.choices[1][0]).begins_with("where:") and str(ui0.choices[2][0]) == "band" and str(ui0.choices[3][0]) == "give" and str(ui0.choices[3][2]) == ""
 	f._chat()
 	var one_box: bool = WTownsfolk._ask_ui == ui0
 	var doing := f.answer_doing()
@@ -30147,13 +30392,13 @@ func debug_folkask() -> void:
 	# Given something to eat: from the pack, a friend after, and not again today
 	var first: String = f._food_in_pack()[0]
 	var r0 := inv.count(first)
-	ui0.pick(2)
+	ui0.pick(3)
 	await get_tree().create_timer(0.3).timeout
 	var gave: bool = inv.count(first) == r0 - 1 and f.is_friend()
 	f._wait = 0.0
 	f._chat()
 	var ui1: WHail = WTownsfolk._ask_ui
-	var not_twice: bool = is_instance_valid(ui1) and ui1 != ui0 and str(ui1.choices[2][2]) != ""
+	var not_twice: bool = is_instance_valid(ui1) and ui1 != ui0 and str(ui1.choices[-1][2]) != ""
 	ui1.pick(-1)
 	# A town that does not trust the pilgrim answers short
 	var r_was := int(rep.get(k, 0))
@@ -30243,6 +30488,322 @@ func debug_inntalk() -> void:
 	ui.close_all()
 	print("INNTALK framed=%s two=%s keys=%s keeper=%s needs=%s meal=%s day=%s" % [framed, two, keys_ok, keeper_ok, needs_named, meal, one_by_day])
 	print("INNTALK ok=%s" % [framed and two and keys_ok and keeper_ok and needs_named and meal and one_by_day])
+	get_tree().quit()
+
+
+## Test (0.52, the systems review F1, P1, G1): a fair first gunfight. With no fire lit the Hearthless carry no rifles
+## and a people's gunman opens fire within 55 m and keeps 22 m; from the first fire the rifles and their reach are back.
+## The starting kit's kinds begin at rank 3, other kinds at 0. Wren's drill counts shots standing, kneeling and rested
+## from 25 m or more, and a round that strikes cover beside the pilgrim, then hands in.
+func debug_firstfight() -> void:
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	player.max_health = 100000.0
+	player.health = 100000.0
+	var rr := RandomNumberGenerator.new()
+	rr.seed = 7
+	flags["most_lit"] = 0
+	lit.clear()
+	var early_rifles := 0
+	for i in 200:
+		early_rifles += WHearthless.roster(rr, 6, WHearthless.early(self)).count("hl_rifle")
+	var c: Vector3 = player.global_position
+	var g = spawn_at("unlit_gun", c + Vector3(60, 0, 0))
+	var m = spawn_at("unlit_mark", c + Vector3(0, 0, 60))
+	var early_ok: bool = early_rifles == 0 and float(g.spec.sight) <= 55.0 and float(g.spec.keep) <= 22.0 and float(m.spec.sight) <= 55.0 \
+		and float(LesserSpeeb.KINDS.unlit_mark.sight) == 220.0
+	g.die(false)
+	m.die(false)
+	flags["most_lit"] = 1
+	var late_rifles := 0
+	for i in 200:
+		late_rifles += WHearthless.roster(rr, 6, WHearthless.early(self)).count("hl_rifle")
+	var g2 = spawn_at("hl_rifle", c + Vector3(60, 0, 0))
+	var late_ok: bool = late_rifles > 0 and float(g2.spec.sight) == 100.0
+	g2.die(false)
+	print("FIRSTFIGHT early=%s late=%s rifles=%d/%d" % [early_ok, late_ok, early_rifles, late_rifles])
+	flags["most_lit"] = 0
+	# The hands the kit gives
+	var fresh := WSkills.new()
+	var hands_ok: bool = fresh.shot_level("pistols") == 3 and fresh.shot_level("shotguns") == 3 and fresh.shot_level("rifles") == 0
+	print("FIRSTFIGHT hands pistols=%d shotguns=%d rifles=%d ok=%s" % [fresh.shot_level("pistols"), fresh.shot_level("shotguns"), fresh.shot_level("rifles"), hands_ok])
+	# Wren's drill
+	quests.quests.erase("story_drill1")
+	flags.erase("done_drill1")
+	quests.offers["cinderwick"] = []
+	quests._offer_stories()
+	var offered: bool = (quests.offers.get("cinderwick", []) as Array).any(func(o): return o.get("story", "") == "drill1")
+	var o: Dictionary = quests._story_offer("drill1")
+	o.state = "active"
+	quests.quests[o.id] = o
+	var wpn: Arms = player.weapon
+	var stage := func() -> int: return int(quests.quests[o.id].stage)
+	var hold := func(knee: float, rest: float, d: float) -> void:
+		wpn._aim = 1.0
+		player.cur_speed = 0.0
+		player.crouch_k = knee
+		wpn.braced = rest
+		wpn.drill_hit(d)
+	hold.call(0.0, 0.0, 10.0)   # too near: nothing
+	for i in 3:
+		hold.call(0.0, 0.0, 30.0)
+		await get_tree().create_timer(0.2).timeout
+	var s1: int = stage.call()
+	for i in 3:
+		hold.call(1.0, 0.0, 30.0)
+		await get_tree().create_timer(0.2).timeout
+	var s2: int = stage.call()
+	for i in 3:
+		hold.call(0.0, 1.0, 30.0)
+		await get_tree().create_timer(0.2).timeout
+	var s3: int = stage.call()
+	quests.home_deed("cover")
+	await get_tree().create_timer(0.3).timeout
+	var s4: int = stage.call()
+	print("FIRSTFIGHT drill offered=%s stages=%d,%d,%d,%d" % [offered, s1, s2, s3, s4])
+	print("FIRSTFIGHT ok=%s" % [early_ok and late_ok and hands_ok and offered and s1 == 1 and s2 == 2 and s3 == 3 and s4 == 4])
+	get_tree().quit()
+
+
+## Testing aid (0.52, the systems review G2): a gunfight fought by a bot, with the real cone, the real rounds coming
+## back, and the start kit at the start hand (rank 3). The bot kneels where it stands, takes the sights to the
+## nearest foe's chest, and fires at a pace a person keeps (not faster than the gun, and not before the kick has
+## settled); it does not move or take cover, so it is the plain case. Two fights of the first land: the pump gun
+## against the lone pair at the ford (a pistol and two sawn-offs, 18 m off), and the pistol against two Hearthless
+## gunmen at 22 m. Health is kept topped up and what is lost is counted. Prints, per fight: won, seconds, harm taken
+## against the pilgrim's 100, rounds fired and hits. ok: both fights won, in under 40 s, and the harm taken under
+## 100 in each (a careful pilgrim lives through the first fight of the road, but not by much).
+const GUNFIGHT_LIMIT := 40.0
+const GUNFIGHT_TRIES := 1
+func debug_gunfight() -> void:
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	_debug_open()
+	await get_tree().create_timer(0.5).timeout
+	flags["most_lit"] = 0
+	lit.clear()
+	var wpn = player.weapon
+	var fights := []
+	var tries := int(OS.get_environment("TRIES")) if OS.get_environment("TRIES") != "" else GUNFIGHT_TRIES
+	var seen := {}   # (TRIES set: what each foe was doing, frame by frame)
+	for k in tries:
+		fights.append(["shotgun", ["hl_pistol", "hl_shot", "hl_shot"], 18.0])
+		fights.append(["pistol", ["hl_pistol", "hl_pistol"], 22.0])
+	var out := []
+	var all_ok := true
+	for fi in fights.size():
+		var g: String = fights[fi][0]
+		var idx: int = wpn.guns.find(g)
+		if idx < 0:
+			print("GUNFIGHT no %s in %s" % [g, wpn.guns])
+			all_ok = false
+			continue
+		wpn.draw_gun(idx)
+		await get_tree().create_timer(0.8).timeout
+		wpn.reserve = 999
+		var c: Vector3 = player.global_position
+		var foes: Array = []
+		for j in fights[fi][1].size():
+			var a: float = -0.35 + 0.35 * j
+			var at := c + Vector3(sin(a), 0, -cos(a)) * float(fights[fi][2])
+			var f = _spawn_one(fights[fi][1][j], at, 0.1, 0.3, true)
+			if f == null:
+				continue
+			f.set_meta("band", 4242 + fi)
+			foes.append(f)
+		await get_tree().create_timer(0.3).timeout
+		for f in foes:
+			f.mind = "hunt"
+		player.max_health = 100.0
+		player.health = 100.0
+		player.crouch_k = 1.0
+		var taken := 0.0
+		var shots := 0
+		var hits0: int = int(hits)
+		var back0: int = LesserSpeeb.rounds_fired
+		var t := 0.0
+		var next := 0.0
+		var won := false
+		var aim_err := -1.0
+		while t < GUNFIGHT_LIMIT:
+			await get_tree().physics_frame
+			var dt := get_physics_process_delta_time()
+			t += dt
+			if player.health < 100.0:
+				taken += 100.0 - player.health
+				player.health = 100.0
+			var live: Array = foes.filter(func(f): return is_instance_valid(f) and f.is_alive())
+			if live.is_empty():
+				won = true
+				break
+			live.sort_custom(func(x, y): return x.global_position.distance_to(c) < y.global_position.distance_to(c))
+			if tries > 1 or OS.get_environment("TRIES") != "":
+				for f in live:
+					var key := "%d %s %s/%s/%s" % [fi, f.kind, f.mind, f._tac.state if f._tac else "-", "aim" if f._aim > 0.0 else ("burst" if f._burst > 0 else ("cd" if f._attack_cd > 0.0 else "ready"))]
+					seen[key] = int(seen.get(key, 0)) + 1
+			var e: Node3D = live[0]
+			var aim_at: Vector3 = e.global_position + Vector3(0, 1.15 * float(e.spec.get("size", 1.0)), 0)
+			var dir: Vector3 = aim_at - player.cam.global_position
+			player.yaw = atan2(-dir.x, -dir.z)
+			player.pitch = atan2(dir.y, Vector2(dir.x, dir.z).length())
+			player.crouch_k = 1.0
+			wpn._aim = 1.0
+			if aim_err < 0.0 and t > 0.3:
+				aim_err = (-player.cam.global_transform.basis.z).angle_to(dir.normalized())
+			if t >= next and wpn._cool <= 0.0 and wpn._rec.length() < 0.01:
+				var before: int = wpn.shells
+				wpn._try_fire()
+				if wpn.shells < before:
+					shots += 1
+					next = t + maxf(float(wpn.spec().rate), 0.45)
+		for f in foes:
+			if is_instance_valid(f) and f.is_alive():
+				f.die(false)
+		var ok: bool = won and t < GUNFIGHT_LIMIT and taken < 100.0
+		all_ok = all_ok and ok
+		print("GUNFIGHT fight %d done at %.0f s" % [fi, Time.get_ticks_msec() / 1000.0])
+		out.append("%s rank=%d won=%s t=%.1fs taken=%.0f shots=%d hits=%d back=%d aim_err=%.3f" % [g, wpn.rank(), won, t, taken, shots, int(hits) - hits0, LesserSpeeb.rounds_fired - back0, aim_err])
+		await get_tree().create_timer(0.3).timeout
+	for o in out:
+		print("GUNFIGHT ", o)
+	var keys := seen.keys()
+	keys.sort()
+	for key in keys:
+		print("GUNFIGHT seen %s %d" % [key, seen[key]])
+	print("GUNFIGHT ok=%s" % all_ok)
+	get_tree().quit()
+
+
+## Testing aid (0.52, the systems review W1): every gun's harm a round is its round's (Calibres.harm), so one
+## round hurts alike from any gun. Prints each gun's figure against the round's.
+## Guns held apart from the rule for now, and why
+const ROUNDHARM_APART := {}
+func debug_roundharm() -> void:
+	var bad := []
+	var same := {}
+	for g in ArmsDB.GUNS:
+		if not Calibres.has(g):
+			continue
+		var want := Calibres.harm(g)
+		var got := float(ArmsDB.GUNS[g].dmg)
+		print("ROUNDHARM %-12s %s dmg=%.1f round=%.1f" % [g, Calibres.row(g).round, got, want])
+		if absf(got - want) > 0.15 and not ROUNDHARM_APART.has(g):
+			bad.append(g)
+		var key := "%s@%s" % [Calibres.row(g).mass_g, Calibres.row(g).v_ref_ms]   # the same round from the same length of barrel
+		if ROUNDHARM_APART.has(g):
+			continue
+		if not same.has(key):
+			same[key] = []
+		same[key].append(got)
+	var alike := true
+	for key in same:
+		for v in same[key]:
+			alike = alike and absf(float(v) - float(same[key][0])) < 0.01
+	print("ROUNDHARM ok=%s bad=%s alike=%s" % [bad.is_empty() and alike, bad, alike])
+	get_tree().quit()
+
+
+## Testing aid (0.52, the systems review W7, W8, B1, B2): a foe's round and the pilgrim. Where it strikes comes from
+## its height on the body (head, trunk, arm, leg); only what is worn over that place guards it; a dodge does not
+## let a round by; and a round goes through a plank fence but not a stone wall.
+func debug_roundplace() -> void:
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	_debug_open()
+	await get_tree().create_timer(0.5).timeout
+	player.set_physics_process(false)
+	var p: Vector3 = player.global_position
+	var right: Vector3 = player.global_transform.basis.x
+	var places := [WArms.place_at(player, p + Vector3(0, 1.7, 0)), WArms.place_at(player, p + Vector3(0, 1.2, 0)),
+		WArms.place_at(player, p + Vector3(0, 1.2, 0) + right * 0.3), WArms.place_at(player, p + Vector3(0, 0.5, 0))]
+	var places_ok := places == ["head", "trunk", "arm", "leg"]
+	var a := {"wear": {"body": "scrap_plate"}}
+	var guard_ok := WArms.guard_at(a, "trunk") > 0.3 and WArms.guard_at(a, "leg") == 0.0 and WArms.guard_at(a, "head") == 0.0
+	var fire := func(from: Vector3) -> float:
+		player.max_health = 1000.0
+		player.health = 1000.0
+		var b := LesserSpeeb.Bolt.new()
+		b.level = self
+		b.look = "round"
+		b.gun = "carbine"
+		b.damage = 20.0
+		b.life = 2.0
+		var at: Vector3 = player.global_position + Vector3(0, 1.2, 0)
+		b.velocity = (at - from).normalized() * 800.0
+		add_child(b)
+		b.global_position = from
+		for i in 30:
+			await get_tree().physics_frame
+		return 1000.0 - player.health
+	var fwd: Vector3 = -player.global_transform.basis.z
+	var src: Vector3 = p + fwd * 15.0 + Vector3(0, 1.2, 0)
+	var open_harm: float = await fire.call(src)
+	player.dodge_t = 5.0
+	var dodge_harm: float = await fire.call(src)
+	player.dodge_t = 0.0
+	var wall := func(mat: String, thick: float, hard: bool) -> StaticBody3D:
+		var sb := StaticBody3D.new()
+		var cs := CollisionShape3D.new()
+		var bx := BoxShape3D.new()
+		bx.size = Vector3(3.0, 3.0, thick)
+		cs.shape = bx
+		sb.add_child(cs)
+		add_child(sb)
+		sb.global_position = p + fwd * 4.0 + Vector3(0, 1.2, 0)
+		sb.look_at(p + Vector3(0, 1.2, 0), Vector3.UP)
+		Calibres.mark_as(sb, mat, hard)
+		return sb
+	var plank: StaticBody3D = wall.call("timber", 0.025, false)
+	await get_tree().physics_frame
+	var plank_harm: float = await fire.call(src)
+	plank.queue_free()
+	var stone: StaticBody3D = wall.call("stone", 0.4, true)
+	await get_tree().physics_frame
+	var stone_harm: float = await fire.call(src)
+	stone.queue_free()
+	var ok: bool = places_ok and guard_ok and open_harm > 0.0 and dodge_harm > 0.0 and plank_harm > 0.0 and plank_harm < open_harm and stone_harm == 0.0
+	print("ROUNDPLACE places=%s guard_trunk=%.2f open=%.1f dodged=%.1f plank=%.1f stone=%.1f" % [places, WArms.guard_at(a, "trunk"), open_harm, dodge_harm, plank_harm, stone_harm])
+	print("ROUNDPLACE ok=%s" % ok)
+	get_tree().quit()
+
+
+## Testing aid (review step 7): a dodge does not step out of what is underfoot (R7); a called-in strike's foe_k
+## tells on foes only (R3, R5); a worked frag's step is kept in a save (R5).
+func debug_reviewfix() -> void:
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	_debug_open()
+	await get_tree().create_timer(0.5).timeout
+	player.set_physics_process(false)
+	var p: Vector3 = player.global_position
+	player.max_health = 1000.0
+	player.health = 1000.0
+	player.dodge_t = 5.0
+	damage_player(10.0, p + Vector3(1, 0, 0), "blade")
+	var dodged: float = 1000.0 - player.health
+	harm_underfoot(10.0, p + Vector3(1, 0, 0))
+	var under: float = 1000.0 - player.health - dodged
+	player.dodge_t = 0.0
+	player.health = 1000.0
+	var e := _spawn_one("rusher", p + Vector3(0, 0, -30), 1.0, 2.0, true)
+	await get_tree().create_timer(0.3).timeout
+	var harms := []
+	for k in [1.0, 2.0]:
+		e.max_hp = 100000.0
+		e.hp = 100000.0
+		var at: Vector3 = e.global_position + Vector3(0, 0.6, 2.0)
+		Arms.blast(self, at, 6.0, 150.0, null, "blast", "frag", null, k)
+		await get_tree().process_frame
+		harms.append(100000.0 - e.hp)
+	var ratio: float = harms[1] / maxf(harms[0], 0.01)
+	var kept: Dictionary = WArms.clean({"tier": {"frag": 2, "mine": 4, "pistol": 1}}).tier
+	var kept_ok: bool = int(kept.get("frag", 0)) == 2 and int(kept.get("mine", 0)) == 4
+	# Crafting R3: a stone wall gives back half its stone; an iron one half its iron and the stone's half as well
+	var stone_back := str(WBuilder.tier_back(1))
+	var iron_back: Array = WBuilder.tier_back(2)
+	var back_ok: bool = stone_back == str([["stone", 6], ["wood", 1]]) and ["bar_iron", 2] in iron_back and ["stone", 7] in iron_back and WBuilder.tier_back(0).is_empty()
+	var ok: bool = dodged == 0.0 and under > 5.0 and ratio > 1.8 and ratio < 2.2 and kept_ok and back_ok
+	print("REVIEWFIX ok=%s dodged=%.1f underfoot=%.1f foe_k_ratio=%.2f kept=%s back=%s %s" % [ok, dodged, under, ratio, kept_ok, back_ok, iron_back])
 	get_tree().quit()
 
 
@@ -30369,6 +30930,372 @@ func debug_fests() -> void:
 	festivals.cur = keep
 	print("FESTS naming=%s games=%s supper=%s fed=%s windows=%s (%d/%d) after=%s" % [naming, games, supper, fed, windows, lit_n, mine.size(), after])
 	print("FESTS ok=%s" % [naming and games and supper and fed and windows and after])
+
+
+## (0.51.1) The caravan stops for a pilgrim who stands in its road and goes on once they step aside; one walking
+## beside it does not stop it.
+func debug_cartway() -> void:
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	for tk in WPlaces.SETTLEMENTS:
+		town_roads.safety[tk] = 100
+	night = false
+	var t := towns
+	var c := t.caravan_today()
+	if c.is_empty():
+		print("CARTWAY none")
+		get_tree().quit()
+		return
+	t._ambushed = day   # (no ambush in this check)
+	clock = float(c.out) + float(c.len) * 0.3 / WTowns.CARAVAN_SPEED / DAY_SECONDS * 24.0
+	var along := t.caravan_along(c)
+	var at := t.caravan_pos(c, along)
+	var ahead := t.caravan_pos(c, along + 3.0)
+	var f := Vector3(ahead.x - at.x, 0, ahead.z - at.z).normalized()
+	var side := Vector3(f.z, 0, -f.x)
+	# Beside it, walking with it: it goes on
+	player.place(at + side * 4.0 + Vector3(0, 1.0, 0), 0.0)
+	await get_tree().physics_frame
+	t.host_caravan(1.0)
+	var beside_ok := t._block_at < 0.0
+	# In front of it: it stops, and stays stopped as the hours go by
+	player.place(ground_below(at + f * 3.5) + Vector3(0, 1.0, 0), 0.0)
+	await get_tree().physics_frame
+	t.host_caravan(1.0)
+	var a0 := t.caravan_along(c)
+	var stopped := t._block_at >= 0.0
+	clock += 20.0 / DAY_SECONDS * 24.0
+	t.host_caravan(1.0)
+	var a1 := t.caravan_along(c)
+	var held_still := absf(a1 - a0) < 0.05
+	# Stepped aside: it goes on from where it stood, not leaping ahead
+	player.place(at + side * 6.0 + Vector3(0, 1.0, 0), 0.0)
+	await get_tree().physics_frame
+	t.host_caravan(1.0)
+	var a2 := t.caravan_along(c)
+	clock += 5.0 / DAY_SECONDS * 24.0
+	t.host_caravan(1.0)
+	var a3 := t.caravan_along(c)
+	var goes := t._block_at < 0.0 and absf(a2 - a1) < 0.05 and a3 > a2 + 5.0 and a3 < a2 + 10.0
+	print("CARTWAY beside=%s stopped=%s held_still=%s goes=%s a=%.1f/%.1f/%.1f/%.1f held=%.1f" % [beside_ok, stopped, held_still, goes, a0, a1, a2, a3, t.held])
+	get_tree().quit()
+
+
+## (0.51.1) No foe keeps its place inside a base, nor about its very edge: a ruin's guard whose ruin is built over,
+## one that gives a chase up inside, and one that goes about its business, all keep out past the edge.
+func debug_basehome() -> void:
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	clock = 12.0
+	combat_frozen = true
+	var fire_at := player.global_position + Vector3(90, 0, 0)
+	fire_at.y = terrain.height_at(fire_at.x, fire_at.z)
+	var made: Array = []
+	for pr in [["campfire", fire_at], ["wall", fire_at + Vector3(4, 0, 4)]]:
+		var pid: int = piece_next
+		builder._w_piece(pid, pr[0], pr[1], 0.0, 300.0, "camp")
+		made.append(pid)
+	await get_tree().process_frame
+	var flat := func(a: Vector3, b: Vector3) -> float: return Vector2(a.x - b.x, a.z - b.z).length()
+	var edge := BASE_SAFE
+	# A ruin's guards, for a ruin at the fire
+	var guards := 0
+	var guard_in := 0
+	for k in 6:
+		var e := _rise_unaware("rusher", fire_at, 6.0, 14.0)
+		if e:
+			guards += 1
+			if in_base(e._home) or flat.call(e._home, fire_at) < edge + 10.0:
+				guard_in += 1
+	# One that gives a chase up deep inside the base
+	var g := spawn_at("unlit_gun", fire_at + Vector3(60, 1.5, 0))
+	await get_tree().physics_frame
+	g.global_position = fire_at + Vector3(3, 1.0, 0)
+	g._home = fire_at + Vector3(2, 0, 2)
+	g._home_set = true
+	g.mind = "hunt"
+	g.go_home()
+	var gave_home_out: bool = not in_base(g._home) and flat.call(g._home, fire_at) > edge + 10.0
+	# Going about its business by a home at the edge: never wanders in
+	var w_in := 0
+	g.homing = false
+	g._home = out_of_base(fire_at + Vector3(10, 0, 0))
+	for k in 40:
+		var a := randf() * TAU
+		var wv: Vector3 = g.keep_out(g._home + Vector3(cos(a), 0, sin(a)) * randf_range(4.0, LesserSpeeb.AMBLE_R))
+		if in_base(wv):
+			w_in += 1
+	# Far from a base, a place is left as it is
+	var far := fire_at + Vector3(-300, 0, -300)
+	var kept: bool = flat.call(g.keep_out(far), far) < 0.01
+	for e in enemies:
+		if is_instance_valid(e):
+			e.queue_free()
+	for pid in made:
+		builder._w_piece_gone(pid)
+	print("BASEHOME guards=%d guard_in=%d gave_home_out=%s wander_in=%d far_kept=%s" % [guards, guard_in, gave_home_out, w_in, kept])
+	get_tree().quit()
+
+
+## (0.51.1) Buckshot flies on past the shotgun's listed range (45 m) until the air spends it, and a foe out past it
+## is struck (less hard); before, every pellet was gone at 45 m.
+func debug_buckreach() -> void:
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	clock = 12.0
+	night = false
+	combat_frozen = true
+	arms.owned.append("shotgun")
+	arms.primary = "shotgun"
+	rearm()
+	await get_tree().create_timer(0.5).timeout
+	var wpn = player.weapon
+	wpn.shells = 99
+	player.pitch = 0.02
+	var origin: Vector3 = player.cam.global_position
+	wpn._cool = 0.0
+	wpn._try_fire()
+	var far := 0.0
+	var n := 0
+	for k in 90:
+		await get_tree().physics_frame
+		for c in get_children():
+			if c is Arms.Slug:
+				n = maxi(n, 1)
+				far = maxf(far, Vector2(c.global_position.x - origin.x, c.global_position.z - origin.z).length())
+	print("BUCKREACH slugs=%s far=%.0f past=%s" % [n > 0, far, far > 60.0])
+	get_tree().quit()
+
+
+## (0.51.1) A gunman standing off with its gun up, turned to what it shoots at, and not a sure shot: from 45 m at a
+## pilgrim standing still about half its rounds would strike, fewer at one on the move.
+func debug_foeaim() -> void:
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	clock = 12.0
+	night = false
+	combat_frozen = true
+	var f := -player.global_transform.basis.z
+	f.y = 0.0
+	f = f.normalized()
+	var q := player.global_position + f * 45.0
+	var g := spawn_at("unlit_gun", Vector3(q.x, terrain.height_at(q.x, q.z) + 1.2, q.z))
+	await get_tree().create_timer(0.5).timeout
+	g.velocity = Vector3.ZERO
+	var to := player.global_position - g.global_position
+	g.rotation.y = atan2(to.x, to.z)
+	var share := func(moving: Vector3) -> float:
+		player.velocity = moving
+		var hit := 0
+		for i in 200:
+			for c in get_children():
+				if c is LesserSpeeb.Bolt:
+					c.queue_free()
+			g._shoot_at(player, g.global_position.distance_to(player.global_position))
+			var bs := get_children().filter(func(n): return n is LesserSpeeb.Bolt and not n.is_queued_for_deletion())
+			if bs.is_empty():
+				continue
+			var b = bs[-1]
+			var from: Vector3 = b.global_position
+			var dv: Vector3 = b.velocity.normalized()
+			var c: Vector3 = player.global_position + Vector3(0, 0.9, 0)
+			var t: float = (c - from).dot(dv)
+			var near: Vector3 = from + dv * t
+			if Vector2(near.x - c.x, near.z - c.z).length() < 0.4 and absf(near.y - c.y) < 0.9:
+				hit += 1
+		player.velocity = Vector3.ZERO
+		return hit / 200.0
+	var still: float = share.call(Vector3.ZERO)
+	var run: float = share.call(f.cross(Vector3.UP) * 6.0)
+	# Turned away from them, it is wilder still
+	g.rotation.y += PI * 0.5
+	var away: float = share.call(Vector3.ZERO)
+	g.rotation.y -= PI * 0.5
+	# Its gun up where it would open fire, though it keeps 40 m off
+	var up := false
+	var pace := 0.0
+	g.remove_meta("unaware")
+	g.mind = "hunt"
+	g.aware = 1.0
+	g._aim = 0.5
+	for k in 30:
+		g._foe_move(0.016, player, 45.0, to.normalized(), false)
+		pace = Vector2(g.velocity.x, g.velocity.z).length()
+		up = up or g._fb == null or g._fb.form == null or g._fb.form.aiming
+		await get_tree().physics_frame
+	print("FOEAIM pace=%.2f form=%s" % [pace, g._fb.form != null if g._fb else false])
+	print("FOEAIM still=%.2f run=%.2f away=%.2f fair=%s up=%s" % [still, run, away, still > 0.2 and still < 0.8 and run < still and away < still, up])
+	for c in get_children():
+		if c is LesserSpeeb.Bolt:
+			c.queue_free()
+	get_tree().quit()
+
+
+## (0.51.1) Asked "Seen the band?", a townsperson says where the Sweetwater Mariachi are, through their day.
+func debug_bandhint() -> void:
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	var rs: WRoadshow = roadshow
+	var said := {}
+	var bad := 0
+	for d in range(2, 6):
+		day = d
+		for h in [3.0, 7.0, 12.0, 17.0, 20.5, 23.9]:
+			clock = h
+			var n := rs.now()
+			for k in WPlaces.SETTLEMENTS:
+				var t := rs.hint(k)
+				if t == "" or "%" in t or t.contains(" of here.") and t.begins_with(" "):
+					bad += 1
+				said[str(n.doing) + ":" + str(k == str(n.get("town", "")))] = t
+	var no_mark := not FileAccess.get_file_as_string("res://world/wui.gd").contains("w.roadshow.mark()")
+	print("BANDHINT kinds=%d bad=%d no_mark=%s" % [said.size(), bad, no_mark])
+	for k in said:
+		print("BANDHINT ", k, " -> ", said[k])
+	get_tree().quit()
+
+
+## Test: rumours that travel (WNews.rumours; bible: the Calendar, section 7): a caravan lost near the Lantern Well
+## and a band broken by the Crossing's road, heard at Cinderwick the next day and for a season, not on the day and
+## not after; a festival kept at the Kiln heard in a town that has kept one; and the folk telling them.
+func debug_rumours() -> void:
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	combat_frozen = true
+	var k := "cinderwick"
+	player.place(gpos(WPlaces.spos(k)) + Vector3(0, 0.5, 4), 0.0)
+	for t in 60:
+		await get_tree().create_timer(0.5).timeout
+		if day_book.settled(k):
+			break
+	day = 10
+	nights = 9
+	var near: Array = WNews.near_towns(k)
+	var near_ok: bool = near.size() == 2 and WPlaces.spos(near[0]).distance_to(WPlaces.spos(k)) <= WPlaces.spos(near[1]).distance_to(WPlaces.spos(k))
+	WNews.note(self, "cvlost", near[1])
+	WNews.note(self, "band", near[0])
+	var far_k := ""
+	for o in WPlaces.SETTLEMENTS:
+		if o != k and not o in near and not WNews.near_towns(o).has(near[0]) and not WNews.near_towns(o).has(near[1]):
+			far_k = o
+			break
+	var same_day: bool = WNews.rumours(self, k).is_empty()
+	day = 11
+	var r1: Array = WNews.rumours(self, k)
+	var next_day: bool = r1.has("No caravan from %s. No salt money." % WNews.mid(WPlaces.place_name(near[1]))) \
+		and r1.has("They say the road by %s is quieter. Someone broke a band out there." % WNews.mid(WPlaces.place_name(near[0])))
+	var far_none: bool = far_k != "" and WNews.rumours(self, far_k).is_empty()
+	print("RUMOURS heard: ", r1, " near ", near, " far ", far_k)
+	day = 16
+	var gone: bool = WNews.rumours(self, k).is_empty()
+	# A festival kept at the Kiln, heard where one has been kept
+	var keep: Array = festivals.hist.duplicate(true)
+	festivals.hist = [{"day": 2, "town": k, "kind": 0, "kept": ["x"]}, {"day": 15, "town": "kiln", "kind": 1, "kept": ["x"]}]
+	var fest: bool = WNews.rumours(self, k).has("Bunting at the Quiet Kiln. First in years.") and not WNews.rumours(self, "lanternwell").any(func(t): return t.begins_with("Bunting"))
+	# Told by the folk
+	day = 12
+	var told := false
+	var chat: WChatter = WChatter.ensure(self)
+	for f in get_tree().get_nodes_in_group("townsfolk"):
+		if f is WTownsfolk and f.town == k and not f.crowd.is_empty():
+			for i in 6:
+				var ln: String = chat.pick_line(f)
+				if ln in WNews.rumours(self, k):
+					told = true
+			if told:
+				break
+	festivals.hist = keep
+	print("RUMOURS near=%s same_day=%s next_day=%s far=%s gone=%s fest=%s told=%s" % [near_ok, same_day, next_day, far_none, gone, fest, told])
+	print("RUMOURS ok=%s" % [near_ok and same_day and next_day and far_none and gone and fest and told])
+	get_tree().quit()
+
+
+## Test: the lone houses in the open waste (WShells.lone_barns, building step 4): each drawn from the nearest town's
+## kit, standing (a body to walk into), with no lamp lit in it and no door the town's folk walk to, and nothing of
+## the old bought shells left to load.
+func debug_lonehouse() -> void:
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	var n: int = WShells.lone_at.size()
+	var kit_ok := true
+	var no_lamp := true
+	var no_door := true
+	var solid := true
+	for e in WShells.lone_at:
+		var k := str(e[0])
+		var at: Vector3 = e[1]
+		kit_ok = kit_ok and WTownKit.use(k) and WShells._nearest_kit(Vector2(at.x, at.z)) == k
+		for l in town_build._lamps:
+			if is_instance_valid(l[0]) and (l[0] as Node3D).global_position.distance_to(at) < 12.0:
+				no_lamp = false
+		for d in town_build.town_doors:
+			if (d[0] as Vector3).distance_to(at) < 12.0:
+				no_door = false
+		var q := PhysicsRayQueryParameters3D.create(at + Vector3(0, 30, 0), at + Vector3(0, -5, 0))
+		var hit := get_world_3d().direct_space_state.intersect_ray(q)
+		solid = solid and not hit.is_empty() and (hit.position as Vector3).y > at.y + 2.0
+	var none_left: bool = not DirAccess.dir_exists_absolute("res://assets/models/buildings") or DirAccess.get_files_at("res://assets/models/buildings").is_empty()
+	print("LONEHOUSE n=%d kit=%s no_lamp=%s no_door=%s solid=%s none_left=%s" % [n, kit_ok, no_lamp, no_door, solid, none_left])
+	print("LONEHOUSE ok=%s" % [n >= 5 and kit_ok and no_lamp and no_door and solid and none_left])
+	get_tree().quit()
+
+
+## Test: the quickslots on 7, 8, 9 and G (Inventory.quick, use_quick): a stack dragged from the pack leaves the
+## pack's place; more of it picked up goes on the slot; G throws a fire grenade from it (the chosen grenade kind is
+## left alone); 7 eats from it; an empty slot leaves the key as it was; one sent back goes into the pack; they are
+## saved; and the bar and the pack screen show them.
+func debug_quickslot() -> void:
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	combat_frozen = true
+	dev.god = true
+	player.place(gpos(WPlaces.spos("cinderwick")) + Vector3(0, 0.5, 140), 0.0)
+	await get_tree().create_timer(1.0).timeout
+	player.weapon.in_town = false
+	inv.take("incendiary", inv.count("incendiary"))
+	inv.add("incendiary", 2)
+	var i := -1
+	for j in inv.slots.size():
+		if inv.slots[j] != null and inv.slots[j].id == "incendiary":
+			i = j
+	var put: bool = inv.quick_put(3, i) and inv.slots[i] == null and inv.count("incendiary") == 2
+	inv.add("incendiary", 1)
+	var topped: bool = int(inv.quick[3].n) == 3 and inv.count("incendiary") == 3
+	var frag0 := inv.count("frag")
+	var chosen: String = player.weapon.grenade
+	var thrown: bool = use_quick(3) and inv.count("incendiary") == 2 and inv.count("frag") == frag0 and player.weapon.grenade == chosen
+	# Food on 7
+	var food := ""
+	for id in Items.DB:
+		if str(Items.DB[id].get("kind", "")) == "food" and float(Items.DB[id].get("food", 0.0)) > 0.0:
+			food = id
+			break
+	inv.add(food, 2)
+	var fi := -1
+	for j in inv.slots.size():
+		if inv.slots[j] != null and inv.slots[j].id == food:
+			fi = j
+	inv.quick_put(0, fi)
+	var n0 := inv.count(food)
+	self.food = 20.0
+	var ate: bool = use_quick(0) and inv.count(food) == n0 - 1
+	var empty_key: bool = not use_quick(1)
+	var saved: Array = inv.quick_data()
+	inv.quick_from(saved)
+	var kept: bool = inv.quick[3] != null and str(inv.quick[3].id) == "incendiary" and int(inv.quick[3].n) == 2
+	var back: bool = inv.quick_back(0) and inv.quick[0] == null and inv.count(food) == n0 - 1
+	# Shown: the bar, and the pack screen's row
+	hud.hotbar.queue_redraw()
+	await get_tree().process_frame
+	ui.open_inventory("pack")
+	await get_tree().process_frame
+	var row := false
+	for l in ui.find_children("*", "Label", true, false):
+		if (l as Label).text == "Quickslots" and l.is_visible_in_tree():
+			row = true
+	ui.close_all()
+	print("QUICKSLOT put=%s topped=%s thrown=%s ate=%s empty_key=%s kept=%s back=%s row=%s" % [put, topped, thrown, ate, empty_key, kept, back, row])
+	print("QUICKSLOT ok=%s" % [put and topped and thrown and ate and empty_key and kept and back and row])
 	get_tree().quit()
 
 

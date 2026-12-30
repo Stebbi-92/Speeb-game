@@ -4848,6 +4848,33 @@ func smoke_journal() -> String:
 
 
 ## Eating fills the belly; the healer's things only close wounds.
+## A quickslot's key (7, 8, 9, G): uses what is on it, as a right click in the pack would, or throws it. False
+## when the slot is empty, so the key does what it did before (the milk, the claw, the censer, the chosen grenade).
+func use_quick(q: int) -> bool:
+	if inv == null or q < 0 or q >= Inventory.QUICK or inv.quick[q] == null or player == null or player.input_locked:
+		return false
+	var id: String = inv.quick[q].id
+	inv.quick_first = q
+	if ArmsDB.GRENADES.has(id):
+		if player.weapon == null or player.weapon.in_town:
+			hud.notify("Not inside the walls.")
+		else:
+			player.weapon.throw_kind(id)
+	else:
+		var kind: String = Items.info(id).kind
+		if kind == "brew":
+			alchemy.drink(id)
+		elif kind == "smoke":
+			smoke(id)
+		else:
+			eat(id)
+	inv.quick_first = -1
+	inv.changed.emit()
+	if player.weapon:
+		player.weapon._ui()
+	return true
+
+
 func eat(id: String) -> bool:
 	var info: Dictionary = Items.info(id)
 	var f := float(info.get("food", 0.0))
@@ -5500,7 +5527,7 @@ func _meals_tick(delta: float) -> void:
 		if rested <= 0.0:
 			hud.notify("You are no longer rested.")
 	if is_instance_valid(ui):
-		ui.set_boons(meals, rested, scars.status_bits())
+		ui.set_boons(meals, rested, scars.status_bits() + (["Ears dulled"] if WEars.mark(self) else []))
 
 
 ## Health and breath from the meals now eaten.
@@ -8556,7 +8583,7 @@ const PLATED := 100.0   ## a form with this much plate of its own counts as plat
 ## where the armour is (debug_foecurve).
 const ISLE_PLATE := 0.4
 const ISLE_PLATE_MOST := 240.0   ## (at most: a Hollow Colossus is not made a wall)
-const ISLE_HARM := 1.2   ## and strikes this much harder: the isles are where the danger is (debug_foecurve)
+const ISLE_HARM := 1.3   ## and strikes this much harder: the isles are where the danger is (debug_foecurve; 1.2 before the guns' harm came from their rounds, 0.52)
 ## ...from the fires that open rockets, the Battle Axe and the Glaive (WArms.OPENS): a raft trip before then meets the
 ## isles' own forms at the isles' danger, but not the extra plate.
 static var ISLE_PLATE_FIRES: int = WArms.opens_at("rocket")
@@ -10524,7 +10551,7 @@ func _rise_unaware(kind: String, at: Vector3, rmin: float, rmax: float) -> Lesse
 	var e := _spawn_near(kind, at, rmin, rmax, true, false, RISE_CLEAR, HIDE_PREFER)
 	if e:
 		e.unaware()
-		e._home = Vector3(at.x, e.global_position.y, at.z).lerp(e.global_position, 0.5)   # (it keeps about the ruin)
+		e._home = e.keep_out(Vector3(at.x, e.global_position.y, at.z).lerp(e.global_position, 0.5))   # (it keeps about the ruin, outside a base)
 	return e
 
 
@@ -11582,7 +11609,7 @@ func damage_player(amount: float, from: Vector3, how := "") -> void:
 	if failing or downed or _pfail or Net.dedicated or (dev and dev.god):
 		return
 	var lethal := amount >= 9000.0   # drowned or fallen: no armour, guard, mount or boat takes any of that
-	if not lethal and player.dodge_t > 0.0 and from.distance_to(player.global_position) < 6.0:
+	if not lethal and player.dodge_t > 0.0 and from.distance_to(player.global_position) < 6.0 and round_at == Vector3.INF and not underfoot:
 		# Stepped aside in time
 		hud.hitmarker(false, true)
 		return
@@ -11593,7 +11620,11 @@ func damage_player(amount: float, from: Vector3, how := "") -> void:
 		hud.hitmarker(false, true)
 		hud.notify("The beacons' blessing takes the blow. It will not again until tomorrow night.")
 		return
-	amount *= Game.difficulty_scale("damage") * skills.harm_mult() * (1.0 - WArms.worn(arms).guard) * alchemy.harm_mult()
+	# (0.52, the systems review B1, B2) A round knows where it struck: head, trunk, arm or leg by its height on the
+	# body, and only the pieces worn over that place guard it. Every other blow lands by the dice, on all one wears.
+	var place: String = WArms.place_at(player, round_at) if round_at != Vector3.INF else ""
+	var guard: float = WArms.guard_at(arms, place) if place != "" else WArms.worn(arms).guard
+	amount *= Game.difficulty_scale("damage") * skills.harm_mult() * (1.0 - guard) * alchemy.harm_mult()
 	if WRules.sworn("vow_glass"):
 		amount *= 1.5
 	amount *= TIER_HARM[tier_at(from) - 1] * vow_mult(from, 1.25) * (ISLE_HARM if isle_armed(from) else 1.0)
@@ -11627,7 +11658,7 @@ func damage_player(amount: float, from: Vector3, how := "") -> void:
 			cat._call = false
 		amount *= 0.5
 	# Plate worn on the body (or the helm, now and then) soaks part of the blow and wears down
-	var pt := WArms.plate_take(arms, amount, randf() < 0.25, how, round_gun) if not lethal else [amount, false, ""]
+	var pt := WArms.plate_take(arms, amount, randf() < 0.25 if place == "" else place == "head", how, round_gun, -1.0, place) if not lethal else [amount, false, ""]
 	if pt[0] < amount:
 		amount = pt[0]
 		sfx("gs_hit_armour_s" if str(pt[2]) == "weave" else "hit_metal", -10)
@@ -11659,7 +11690,7 @@ func damage_player(amount: float, from: Vector3, how := "") -> void:
 	if player.health <= 0.0:
 		health_gone("You fell in the dust, and the forms went on without you.")
 	elif not lethal:
-		wounds.struck(amount, how)
+		wounds.struck(amount, how, place)
 
 
 ## The last of one's health is gone, to a blow or to a deep bleed: down, for a friend to raise, or fallen.
@@ -11866,6 +11897,10 @@ func _perish(message: String) -> void:
 		for id in inv.kit:
 			drop.append([id, int(inv.kit[id])])
 		inv.kit = {}
+		for q in Inventory.QUICK:   # the quickslots fall with the pack
+			if inv.quick[q] != null:
+				drop.append([inv.quick[q].id, int(inv.quick[q].n)])
+				inv.quick[q] = null
 	for i in inv.slots.size():
 		var s = inv.slots[i]
 		if not keep and s != null and Items.info(s.id).kind != "tool" and Items.info(s.id).kind != "quest":
@@ -12527,7 +12562,7 @@ func char_data() -> Dictionary:
 		"pos": safe_keep_pos(), "yaw": player.yaw, "revealed": Marshalls.raw_to_base64(revealed),
 		"visited": visited, "known": known_ruins, "skills": skills.to_data(), "biomes": seen_biomes, "bedroll": bedroll, "warms": arms, "food": food, "rest": rest, "kindled": my_kindled() if ready_world else (kindled if kindled != null else []), "traces": traces_seen, "surveys": surveys, "slain": slain_kinds, "lore": lore, "completed": rewards_had, "paid": steps_paid,
 		"guide": guide.step if guide else -1, "cat": cat.to_data() if cat else _cat_saved, "kit": kit.to_data() if kit else _kit_saved, "horse": horse.to_data() if horse else _horse_saved, "post": post.to_data() if post else {}, "city_life": city_life.to_char() if city_life else {},
-		"meals": meals, "rested": rested, "faith": player.relics.faith if player.relics else 0.0, "power": power, "power_left": power_left, "brews": alchemy.to_data(), "spirits": spirits.to_data(), "trade": trades.to_data(), "falls": scars.to_data(), "wounds": wounds.to_data(), "aid_kit": inv.kit_data(), "cotton": true,
+		"meals": meals, "rested": rested, "faith": player.relics.faith if player.relics else 0.0, "power": power, "power_left": power_left, "brews": alchemy.to_data(), "spirits": spirits.to_data(), "trade": trades.to_data(), "falls": scars.to_data(), "wounds": wounds.to_data(), "aid_kit": inv.kit_data(), "quick": inv.quick_data(), "cotton": true,
 	}
 
 
@@ -12539,6 +12574,7 @@ func apply_char(d: Dictionary) -> void:
 	seen_biomes = d.get("biomes", {}) if d.get("biomes") is Dictionary else {}
 	inv.pouch_from(d.get("pouch", []) if d.get("pouch") is Array else [])
 	inv.kit_from(d.get("aid_kit"))   # (older saves: none)
+	inv.quick_from(d.get("quick"))   # the quickslots (older saves: none)
 	# A Pack-Cat's 8 places count only once the cat is here, and it is placed later than this: without room
 	# for them now, whatever was kept in them was cut off on every load. (The pack never shrinks in play either.)
 	var kept_inv = d.get("inv", [])

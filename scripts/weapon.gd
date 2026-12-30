@@ -256,6 +256,8 @@ func spec() -> Dictionary:
 		# At the shooting range a round flies until the air or the ground stops it (its targets stand to 1000 m)
 		var lv = player.get_parent() if is_instance_valid(player) else null
 		var reach = lv.get("reach") if lv != null else null
+		if sk == null and lv != null and lv.get("hand") is int:
+			sp["rank"] = int(lv.get("hand"))   # (P2) the range desk's hand
 		if reach is float and reach > float(sp.range) and not str(sp.mode) in ["flame", "rocket"]:
 			sp.range = reach
 		_spec_cache[g] = sp
@@ -535,6 +537,8 @@ func _unhandled_input(e: InputEvent) -> void:
 			butt_strike()   # the gun shouldered: the butt, not the blade
 		else:
 			strike()
+	elif e.is_action_pressed("grenade") and _quick(3):
+		pass   # a stack on the G quickslot: used or thrown (WWasteland.use_quick)
 	elif e.is_action_pressed("grenade") and not in_town:
 		throw_grenade()
 	elif e.is_action_pressed("gadget"):
@@ -843,7 +847,15 @@ func shot_cone() -> float:
 
 const TRIAL_RANK := 12   ## out of the waste (the trials) there are no skills: a trained hand
 var _rec := Vector2.ZERO      ## the kick still on the sights (yaw, pitch), coming back as the hand recovers
-var nerves := 0.0             ## Marksman's L: 0 calm, 0.5 foes about, 1 one close, 1.5 hurt just now
+var nerves := 0.0             ## Marksman's L: 0 calm, 0.5 foes about, 1 one close, 1.5 hurt just now, to 3 under fire
+var _fire_at: Array = []      ## (W5) when rounds last came past or struck near (msec)
+
+
+## A foe's round came by within a couple of metres, or struck beside the pilgrim.
+func shot_at_me() -> void:
+	_fire_at.append(Time.get_ticks_msec())
+	if _fire_at.size() > 6:
+		_fire_at.pop_front()
 var _nerve_t := 0.0
 var _hurt_t := 99.0
 var _hp_was := -1.0
@@ -890,7 +902,11 @@ func _nerve_tick(delta: float) -> void:
 		want = 1.0
 	if _hurt_t < 3.0:
 		want += 0.5
-	nerves = clampf(want, 0.0, 1.5)
+	# (0.52, the systems review W5) Rounds coming back: each crack past or strike beside in the last few seconds
+	# adds half a step, up to Marksman's L of 3, a real gunfight's
+	_fire_at = _fire_at.filter(func(t): return Time.get_ticks_msec() - int(t) < 3000)
+	want += 0.5 * _fire_at.size()
+	nerves = clampf(want, 0.0, 3.0)
 
 
 ## The heart: it races with running and fear and slows at rest; and the beat itself.
@@ -2467,6 +2483,22 @@ func _recoil(s: Dictionary, kick: float, steady: float, heft: float) -> void:
 ## jerks the trigger and pulls the shot low and to the left (for a right hand); and now and then the body braces
 ## for the bang and shoves the muzzle down as it breaks (Marksman.FLINCH), the more for a loud, hard gun and the
 ## less behind ear muffs. A flinch is seen: the muzzle dips and the sights with it. Returns (left, up) radians.
+## (0.52, the gun drill, quest drill1) A shot that struck something living this far off, told to the tale as the way it
+## was held: standing still down the sights, kneeling, or rested. Only a tale that wants it hears it (home_deed).
+const DRILL_FAR := 25.0
+
+func drill_hit(dist: float) -> void:
+	var lvl = player.get_parent() if player else null
+	if dist < DRILL_FAR or _aim < 0.8 or player.cur_speed > 0.3 or lvl == null or lvl.get("quests") == null:
+		return
+	var how := "shot_stand"
+	if braced > 0.5:
+		how = "shot_rest"
+	elif float(player.crouch_k) > 0.5:
+		how = "shot_kneel"
+	lvl.quests.home_deed(how)
+
+
 func _hand_error(r: int) -> Vector2:
 	var g := gun()
 	var c := Marksman.cls(g)
@@ -2556,9 +2588,8 @@ func _try_fire() -> void:
 		player.shake(0.05)   # a 12-gauge's boom is felt as much as heard
 	# Foes about hear it: a suppressed shot carries a short way, a bare one far across the waste
 	if lvl.has_method("noise"):
-		var heard := 140.0 if gun() in ["sniper", "revolver", "rocket"] else 110.0
-		if quiet:
-			heard = 45.0 if supp_sound(gun()) == "supp_rifle" else 15.0   # a rifle's bullet still cracks
+		var heard := alert_range(gun(), quiet)
+		LesserSpeeb.shot_past(lvl, player.cam.global_position, -player.cam.global_transform.basis.z, float(s.range))
 		if lvl.has_method("enclosed") and lvl.enclosed(player.global_position):
 			heard *= 0.6   # fired indoors: the walls hold much of it in
 		lvl.noise(player.global_position, heard)
@@ -2633,6 +2664,9 @@ func _try_fire() -> void:
 	_shot_n += 1
 	var ways := {}   # the way each round goes through each body (LesserSpeeb.harm_ways)
 	var deep_k := load_depth(float(s.get("pierce", 1.0)))
+	# (0.51.1) Buckshot is not cut off at the gun's listed range: each pellet flies on until the air has spent it
+	# (Slug: under 40 m/s) or it comes down, its harm falling with the energy it has left (Calibres.energy_k)
+	var fly := float(s.range) if int(s.pellets) <= 1 else maxf(float(s.range), PELLET_FLY)
 	for i in int(s.pellets):
 		var dir := fwd
 		if spread > 0.0:
@@ -2640,7 +2674,7 @@ func _try_fire() -> void:
 		# Close in, a shot lands at once; further out it flies, and a moving foe must be led. On the way it may go
 		# through thin cover (timber, tin, straw) while it has the depth, glance off what it meets at a shallow angle, and go through bodies
 		# while it has the force (Calibres: real rounds through pine and through flesh).
-		var near := minf(float(s.range), NEAR)
+		var near := minf(fly, NEAR)
 		var at := origin
 		var kept := 1.0     # the share of its energy left
 		var pen := pen_depth(gun(), s)
@@ -2649,22 +2683,22 @@ func _try_fire() -> void:
 		var ex: Array[RID] = [player.get_rid()]
 		for leg in 6:
 			var gone := origin.distance_to(at)
-			var v := (v0 - Calibres.drag(gun(), v0) * gone / maxf(v0, 1.0)) * sqrt(kept)
+			var v := Calibres.speed_after(gun(), v0, gone) * sqrt(kept)
 			if gone >= near - 0.01:
 				# Past the near reach already (out of cover or a body at its edge): on it flies
-				if float(s.range) > gone:
-					_loose(s, origin, dir, at, float(s.range) - gone, dmg_m, pen, v, flesh, passed)   # (its speed carries what it lost)
+				if fly > gone:
+					_loose(s, origin, dir, at, fly - gone, dmg_m, pen, v, flesh, passed)   # (its speed carries what it lost)
 				break
 			var q := PhysicsRayQueryParameters3D.create(at, origin + dir * near, 1 | 2 | SculptForm.HIT_LAYER)
 			q.exclude = ex
 			q.collide_with_areas = false
 			var r := _or_leg(lvl, space.intersect_ray(q), at, origin + dir * near, passed)
 			if r.is_empty():
-				if float(s.range) > near:
+				if fly > near:
 					if leg == 0:
-						_loose(s, origin, dir, origin + dir * near, float(s.range) - near, dmg_m, pen)
+						_loose(s, origin, dir, origin + dir * near, fly - near, dmg_m, pen)
 					else:
-						_loose(s, origin, dir, origin + dir * near, float(s.range) - near, dmg_m, pen, v, flesh, passed)
+						_loose(s, origin, dir, origin + dir * near, fly - near, dmg_m, pen, v, flesh, passed)
 				break
 			var target = SculptForm.foe_of(r.collider)   # (a drawn body's hit part is its foe)
 			if not (target and target.has_method("hurt")):
@@ -2682,7 +2716,7 @@ func _try_fire() -> void:
 				if off != Vector3.ZERO:
 					glanced += 1
 					var keep := randf_range(Calibres.GLANCE_KEEP.x, Calibres.GLANCE_KEEP.y)
-					_glance_on(s, origin, off, r.position + r.normal * 0.02, float(s.range) - origin.distance_to(r.position), dmg_m, v * keep, passed)
+					_glance_on(s, origin, off, r.position + r.normal * 0.02, fly - origin.distance_to(r.position), dmg_m, v * keep, passed)
 					break
 				var thr := Arms.through(space, r.position, dir, pen, Calibres.steel_k(gun()), r.collider)
 				if thr.is_empty():
@@ -2701,7 +2735,7 @@ func _try_fire() -> void:
 			if Calibres.has(gun()):
 				# Its harm follows the energy it still has: what the air took on the way (cover and bodies passed
 				# are in kept), against the round as it leaves a stock barrel (a long barrel's faster round more)
-				fall = Calibres.energy_k(gun(), v0 - Calibres.drag(gun(), v0) * dist / maxf(v0, 1.0))
+				fall = Calibres.energy_k(gun(), Calibres.speed_after(gun(), v0, dist))
 			elif float(s.falloff) > 0.0:
 				fall = clampf(1.4 - dist / float(s.falloff), 0.35, 1.0)
 			var dmg := float(s.dmg) * fall * dmg_m * kept
@@ -2730,6 +2764,7 @@ func _try_fire() -> void:
 	if not hits.is_empty():
 		lvl.hits += 1
 		_practised_n = _shot_n   # (pellets of this shot that fly on and land later count no more: see Slug._land)
+		drill_hit(float(hit_info.get("dist", 0.0)))
 	LesserSpeeb.harm_pierce = float(s.get("pierce", 1.0))
 	LesserSpeeb.harm_arm = gun()
 	LesserSpeeb.harm_ways = ways
@@ -2770,8 +2805,38 @@ func _gun_stop(hits: Dictionary) -> void:
 
 const HEAD_MULT := 1.6
 const NEAR := 25.0           ## within this a shot lands at once; beyond it, it takes time to arrive
+const PELLET_FLY := 400.0    ## how far a pellet may fly at most (0.51.1): far past where the air spends it
 ## How fast each gun's rounds fly, in metres a second: slow enough that a far runner must be led
 ## How long each gun's muzzle flame is, in metres.
+## (0.52, the systems review F6) How far off a shot rouses foes: as far as the gun is still heard at ALERT_DB (its
+## level out of doors, side-on, GunSim's acoustic table), within ALERT_NEAR to ALERT_FAR. A can takes what it takes
+## at the ear off the whole way; a rifle's round still cracks past (ALERT_CRACK). Before, every bare gun carried a
+## flat 110 m (140 for the loud ones) and every can 15 or 45. A gun the table has not got keeps the old figures.
+const ALERT_DB := 112.0
+const ALERT_NEAR := 15.0
+const ALERT_FAR := 140.0
+const ALERT_CRACK := 45.0
+static var _alert := {}
+static func alert_range(g: String, quiet: bool) -> float:
+	var key := "%s/%s" % [g, quiet]
+	if _alert.has(key):
+		return float(_alert[key])
+	var out := 140.0 if g in ["sniper", "revolver", "rocket"] else 110.0
+	if quiet:
+		out = 45.0 if g in ["carbine", "sniper", "machine_gun", "lmg", "minigun"] else 15.0
+	if GunSim.GUNS.has(g):
+		var row: Dictionary = GunSim.GUNS[g]
+		var need := ALERT_DB + (float(row.ear) - float(row.supp) if quiet else 0.0)
+		var d := ALERT_NEAR
+		while d < ALERT_FAR and GunSim.at(g, d) > need:
+			d += 1.0
+		out = d
+		if quiet and Calibres.has(g) and Calibres.speed(g, []) > 400.0:
+			out = maxf(out, ALERT_CRACK)
+	_alert[key] = out
+	return out
+
+
 const FLASH_SIZE := {"pistol": 0.1, "pistol9": 0.1, "pistol45": 0.11, "revolver": 0.13, "shotgun": 0.24, "autoshotgun": 0.24, "smg": 0.12, "machine_gun": 0.18, "carbine": 0.21,
 	"rifle": 0.18, "lmg": 0.22, "minigun": 0.2, "sniper": 0.24}
 static var _flash_mats: Array = []
@@ -3018,7 +3083,8 @@ static func blast_harm(b: Dictionary, k: float, d: float, open: float) -> float:
 
 ## Harms everything near a point: the blast inside its radius, less at the edge and behind cover, and its fragments
 ## beyond it, which cover stops (BURSTS). The thrower is hurt too if they stand in it. struck: what a rocket met.
-static func blast(lvl: Node, at: Vector3, radius: float, dmg: float, thrower: Node = null, harm := "blast", kind := "", struck: Object = null) -> Dictionary:
+## foe_k: what it does to foes only (LesserSpeeb) is multiplied by this (R3: a called-in strike grows with the land).
+static func blast(lvl: Node, at: Vector3, radius: float, dmg: float, thrower: Node = null, harm := "blast", kind := "", struck: Object = null, foe_k := 1.0) -> Dictionary:
 	if lvl.has_method("noise"):
 		lvl.noise(at, 130.0 if kind == "" else 160.0)
 	var space: PhysicsDirectSpaceState3D = lvl.get_world_3d().direct_space_state
@@ -3044,7 +3110,7 @@ static func blast(lvl: Node, at: Vector3, radius: float, dmg: float, thrower: No
 				continue
 			var h := burst_harm(kind, dmg, radius, d, open_to(space, at, c))
 			if h > 0.0:
-				hits[c] = h
+				hits[c] = h * (foe_k if c is LesserSpeeb else 1.0)
 				if BURSTS.get(kind, BURSTS[""]).has("kg"):
 					# For the body's own wounds to read, in hurt(): the wave's peak, and each fragment that met it
 					c.set_meta("blast_kpa", overpressure_kpa(kind, d))
@@ -3268,6 +3334,23 @@ func _back_bonus(m: Dictionary, e) -> float:
 	return float(m.back) if facing.dot(to_me.normalized()) < 0.2 else 1.0
 
 
+## Uses quickslot q, if the level has quickslots and something is on it.
+func _quick(q: int) -> bool:
+	var lv = player.get_parent()
+	return pack != null and lv != null and lv.has_method("use_quick") and lv.use_quick(q)
+
+
+## Throws one of this kind (from a quickslot), whatever kind the hand would choose.
+func throw_kind(id: String) -> void:
+	if not ArmsDB.GRENADES.has(id):
+		return
+	var was := grenade
+	grenade = id
+	throw_grenade()
+	grenade = was
+	_ui()
+
+
 func throw_grenade() -> void:
 	if pack and grenades <= 0:
 		# None of the chosen kind left: the hand finds the other kind, if the pack has any
@@ -3301,7 +3384,7 @@ func throw_grenade() -> void:
 			Thrown.burn(lv, hit, float(g.radius), float(g.dmg) * damage_mult, float(g.burn), true)
 			Net.fx("firepool", hit, Vector3(float(g.radius), float(g.burn), 0))
 		else:
-			Arms.blast(player.get_parent(), p + Vector3(0, 0.12, 0), float(g.radius), float(g.dmg) * damage_mult, player, "blast", "frag")
+			Arms.blast(player.get_parent(), p + Vector3(0, 0.12, 0), float(g.radius), float(g.dmg) * damage_mult, player, "blast", "frag", null, WArms.tier_mult(Game.tier_of(kind)))   # (R5) its work
 	Net.fx("throw:%s" % ("grenade" if grenade == "frag" else "fire"), at, vel)
 	player.get_parent().sfx("swing", -10, null, 1.4)
 
@@ -3332,7 +3415,8 @@ func use_gadget() -> void:
 			b.thrower = player
 			b.fuse = 600.0
 			b.armed_after = 1.5
-			b.on_burst = func(at: Vector3): Arms.blast(lvl, at + Vector3(0, 0.12, 0), 4.5, 140.0 * damage_mult, null, "blast", "mine")
+			var work := WArms.tier_mult(Game.tier_of("mine"))   # (R5) its work
+			b.on_burst = func(at: Vector3): Arms.blast(lvl, at + Vector3(0, 0.12, 0), 4.5, 140.0 * damage_mult, null, "blast", "mine", null, work)
 			Net.fx("throw:mine", p + Vector3(0, 0.5, 0), Vector3.ZERO)
 	charges -= 1
 	_ui()
@@ -5706,7 +5790,7 @@ class Slug extends Node3D:
 		# The first NEAR metres were flown at once: count what the air and the earth did to it meanwhile, and the
 		# little the sights tipped it up
 		var t0 := Arms.NEAR / maxf(speed, 1.0)
-		var v := maxf(speed - Calibres.drag(gun_id, speed) * t0, 1.0)
+		var v := maxf(Calibres.speed_after(gun_id, speed, Arms.NEAR), 1.0)
 		vel = dir * v + Vector3.UP * speed * sin(lift) + Vector3.DOWN * grav * t0
 		global_position += Vector3.UP * Arms.NEAR * sin(lift) + Vector3.DOWN * 0.5 * grav * t0 * t0
 		var streak := Arms.light_line(1.6, Color(1.0, 0.8, 0.5, 0.6))
@@ -5832,6 +5916,8 @@ class Slug extends Node3D:
 		var first: bool = not own or harm != "shot" or int(arms.get("_practised_n")) != shot
 		if "hits" in lvl and first:
 			lvl.hits += 1
+			if own and arms.has_method("drill_hit"):
+				arms.drill_hit(origin.distance_to(r.position))
 		LesserSpeeb.harm_pierce = pierce
 		LesserSpeeb.harm_arm = gun_id   # (the hand cannon's stagger, as close in)
 		var was_alive: bool = target.has_method("is_alive") and target.is_alive()

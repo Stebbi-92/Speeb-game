@@ -18,6 +18,12 @@ const KIT_EACH := 4
 var kit := {}   ## id -> how many (only ever in the pilgrim's own pack, the one with a pouch)
 
 var slots: Array = []
+## The quickslots (keys 7, 8, 9 and G): stacks taken out of the pack's places onto the bar, each {id, n} or null.
+## They count as carried (count, take), are saved and fall with the pack. Only the pilgrim's own pack has them.
+const QUICK := 4
+const QUICK_KINDS := ["food", "medicine", "brew", "smoke"]   ## (and the thrown kinds, ArmsDB.GRENADES)
+var quick: Array = [null, null, null, null]
+var quick_first := -1   ## while a quickslot is used, the one take() draws from first
 var pouch := 0   ## how many places at the end are the pouch's
 
 
@@ -69,7 +75,55 @@ func count(id: String) -> int:
 	for s in slots:
 		if s != null and s.id == id:
 			n += int(s.n)
+	for q in quick:
+		if q != null and q.id == id:
+			n += int(q.n)
 	return n + int(kit.get(id, 0))
+
+
+## May this thing go on a quickslot? What is used from the hand: thrown, eaten, drunk, smoked or a treatment.
+static func quick_fits(id: String) -> bool:
+	return ArmsDB.GRENADES.has(id) or str(Items.info(id).get("kind", "")) in QUICK_KINDS
+
+
+## Puts pack place i's stack on quickslot q; what was on it goes back to place i (a swap).
+func quick_put(q: int, i: int) -> bool:
+	if q < 0 or q >= QUICK or i < 0 or i >= slots.size() or slots[i] == null or not quick_fits(slots[i].id):
+		return false
+	var was = quick[q]
+	quick[q] = slots[i]
+	slots[i] = was if was == null or fits(i, was.id) else null
+	if was != null and slots[i] == null:
+		_add_slots(was.id, int(was.n))
+	changed.emit()
+	return true
+
+
+## Sends quickslot q's stack back into the pack, if there is room for it all.
+func quick_back(q: int) -> bool:
+	if q < 0 or q >= QUICK or quick[q] == null:
+		return false
+	var s: Dictionary = quick[q]
+	if not room_for(s.id, int(s.n)):
+		return false
+	quick[q] = null
+	_add_slots(s.id, int(s.n))
+	changed.emit()
+	return true
+
+
+func quick_data() -> Array:
+	return quick.map(func(q): return null if q == null else [q.id, int(q.n)])
+
+
+## (Older saves: none.)
+func quick_from(d) -> void:
+	quick = [null, null, null, null]
+	if d is Array:
+		for q in mini(d.size(), QUICK):
+			if d[q] is Array and d[q].size() == 2 and int(d[q][1]) > 0:
+				quick[q] = {"id": str(d[q][0]), "n": int(d[q][1])}
+	changed.emit()
 
 
 func has_kit() -> bool:
@@ -160,10 +214,20 @@ func add(id: String, n: int) -> int:
 	if aid > 0:
 		kit[id] = int(kit.get(id, 0)) + aid
 		n -= aid
+	n = _quick_top(id, n)   # what goes on a quickslot fills it first (a grenade picked up goes to G)
 	n = _add_slots(id, n)
 	if id == KIT and has_kit():
 		_kit_fill()
 	changed.emit()
+	return n
+
+
+func _quick_top(id: String, n: int) -> int:
+	for q in quick:
+		if n > 0 and q != null and q.id == id:
+			var put := mini(maxi(0, Items.stack_of(id) - int(q.n)), n)
+			q.n += put
+			n -= put
 	return n
 
 
@@ -188,6 +252,9 @@ func _add_slots(id: String, n: int) -> int:
 
 func room_for(id: String, n: int) -> bool:
 	n -= kit_room(id)
+	for q in quick:
+		if q != null and q.id == id:
+			n -= maxi(0, Items.stack_of(id) - int(q.n))
 	if n <= 0:
 		return true
 	var cap := Items.stack_of(id)
@@ -206,6 +273,8 @@ func room_for(id: String, n: int) -> bool:
 ## Takes up to n; returns how many were taken.
 func take(id: String, n: int) -> int:
 	var got := 0
+	if quick_first >= 0 and quick_first < QUICK and quick[quick_first] != null and quick[quick_first].id == id:
+		got = _quick_take(quick_first, n)
 	for i in range(slots.size() - 1, -1, -1):
 		var s = slots[i]
 		if got >= n:
@@ -220,8 +289,19 @@ func take(id: String, n: int) -> int:
 		var k := mini(int(kit[id]), n - got)
 		_kit_set(id, int(kit[id]) - k)
 		got += k
+	for q in QUICK:
+		if got < n and quick[q] != null and quick[q].id == id:
+			got += _quick_take(q, n - got)
 	changed.emit()
 	return got
+
+
+func _quick_take(q: int, n: int) -> int:
+	var t := mini(int(quick[q].n), n)
+	quick[q].n -= t
+	if int(quick[q].n) <= 0:
+		quick[q] = null
+	return t
 
 
 func pay(cost: Dictionary) -> bool:
@@ -262,6 +342,7 @@ func copy() -> Inventory:
 	for i in slots.size():
 		c.slots[i] = null if slots[i] == null else {"id": slots[i].id, "n": int(slots[i].n)}
 	c.kit = kit.duplicate()
+	c.quick = quick.map(func(q): return null if q == null else {"id": q.id, "n": int(q.n)})
 	return c
 
 

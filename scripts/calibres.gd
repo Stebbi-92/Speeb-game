@@ -98,6 +98,34 @@ static func drag(g: String, v: float) -> float:
 	return AIR * v * v * _cd(G7 if seven else G1, v / SOUND) / (2.0 * bc)
 
 
+## (0.52, the systems review W9) Its speed after `dist` metres flown from v0, near level: drag goes with the square
+## of speed, so the speed falls away as an exponential of the distance (v = v0 e^(-k x), k = drag / v^2), taken at
+## the half-way speed so the drag curve's bend with the Mach number is caught. Before, it was a straight line from
+## the muzzle's drag, which ran buckshot down to under half its energy by 25 m and then jumped back as the flying
+## round took over.
+static func speed_after(g: String, v0: float, dist: float) -> float:
+	if v0 <= 0.0 or dist <= 0.0 or not has(g):
+		return v0
+	var k1 := drag(g, v0) / (v0 * v0)
+	var mid := v0 * exp(-k1 * dist * 0.5)
+	var k2 := drag(g, mid) / (mid * mid)
+	return v0 * exp(-k2 * dist)
+
+
+## (0.52, the systems review W1) A round's harm comes from the round, not the gun: HARM_K times the square root
+## of its energy as it leaves a stock barrel (the wound a round makes grows with its energy, but less than in step:
+## a rifle round, six and a half times a 9 mm's energy, makes about two and a half times its wound). One round hurts
+## alike from any gun; ArmsDB's "dmg" is this, and debug_roundharm holds it to it. The guns that fire many are paid
+## for as real ones are: weight, kick, spin-up and the ammunition they eat.
+const HARM_K := 0.791
+static func harm(g: String) -> float:
+	var r := row(g)
+	if r.is_empty():
+		return 0.0
+	var e := 0.5 * float(r.mass_g) * 0.001 * pow(float(r.v_ref_ms), 2.0)
+	return HARM_K * sqrt(e)
+
+
 ## Steps a round's velocity on by dt: the air against it, and the earth's pull
 static func step(g: String, vel: Vector3, dt: float) -> Vector3:
 	var v := vel.length()

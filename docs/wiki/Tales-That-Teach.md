@@ -1,6 +1,6 @@
 # Tales That Teach
 
-Some of the waste's work is done at your own fire: a camp the night respects, beds for settlers, a planter of tubers and grain, a coop of hens, a riding cat, a pair of waystones. Six tales walk you through these, one step at a time. Each is offered by someone in a home town as soon as the fire that opens its work has been lit, and each step is done by doing the thing itself at your camp. The journal and the objective line show the step, how far along it is, and the key that does it, and the compass points to your camp (or the planter or coop the step is about).
+Some of the waste's work is done at your own fire: a camp the night respects, beds for settlers, a planter of tubers and grain, a coop of hens, a riding cat, a pair of waystones. Seven tales walk you through these and through the gun itself, one step at a time. Each is offered by someone in a home town as soon as the fire that opens its work has been lit, and each step is done by doing the thing itself at your camp. The journal and the objective line show the step, how far along it is, and the key that does it, and the compass points to your camp (or the planter or coop the step is about).
 
 A step that is already done when it comes passes at once, so a camp you built before the tale was told still counts. The steps belong to the whole fellowship, like any tale: anyone's camp, coop or planter counts, and a deed done by any of you (eggs taken, a meal cooked, a waystone walked through) counts for everyone.
 
@@ -8,12 +8,25 @@ A step that is already done when it comes passes at once, so a camp you built be
 
 | What you learn | Opens with | Tale | Who | Where |
 |---|---|---|---|---|
+| Shooting standing, kneeling and rested, holding a breath, and cover from a gunman | From the start | **Notches on the Step** | Wren | Cinderwick |
 | A snug camp, a bedroll and chest, cooking, sleeping rested | The first fire | **Walls Against the Night** | Wren | Cinderwick |
 | Taming, riding and keeping a cat | The first fire | **A Cat for the Road** | Orla | Saint Hesk's Crossing |
 | A spare bed, comfort, settlers (and the children they bring) | The second fire, after *Walls Against the Night* | **Room at the Fire** | Maud | Cinderwick |
 | Planter boxes, sowing, taking in a crop, growing grain | The third fire | **Poor Ground** | Tobin | Cinderwick |
 | Coops, hens and roosters, feed, guarding, eggs, hatching | After *Poor Ground* | **Hens at the Fire** | Tobin | Cinderwick |
 | Waystones | The fourth fire | **Two Stones of One Name** | Benedek | The Lantern Well |
+
+## Notches on the Step
+
+Wren keeps the wall at night and cleans her rifle on the wall steps in the afternoon, where every form she has put down is a notch. She thinks you carry your gun like a spade. From the start:
+
+1. **Standing:** out past the gate, land three shots on a foe 25 paces off or more, standing still and down the sights (hold **right mouse**, stop, let the sights settle, then fire).
+2. **Kneeling:** crouch (**Ctrl**), stay still down the sights, and land three more from 25 paces or more.
+3. **Rested:** stand close to a low wall, a rock or a crate with the gun up, so the barrel lies on it (the sights steady), hold your breath with **Shift**, and land three more.
+4. **Cover:** a gunman's muzzle glints just before it fires. Get stone, earth or a wall between you before the shot; a round that strikes your cover a few paces from you counts.
+5. **Tell Wren** what you learned.
+
+Reward: 25 salt, 24 pistol rounds, 12 shells, and standing in Cinderwick.
 
 ## Walls Against the Night
 

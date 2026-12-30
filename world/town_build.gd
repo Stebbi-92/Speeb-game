@@ -551,8 +551,10 @@ func _town_house(k: String, c: Vector3, b: Dictionary) -> void:
 	var ramp_len := 1.8
 	var outside := n.position + Vector3(door_x, 0, D * 0.5 + ramp_len).rotated(Vector3.UP, b.yaw)
 	var lip := n.position.y - w.terrain.height_at(outside.x, outside.z)
-	town_doors.append([outside, n.position + Vector3(door_x, 0.2, D * 0.5 - G * 0.6).rotated(Vector3.UP, b.yaw)])
-	w.day_book.note_door(k, outside, town_doors[-1][1])
+	var empty := bool(b.get("empty", false))   # a house left empty out in the waste (WShells.lone_barns): nobody's door
+	if not empty:
+		town_doors.append([outside, n.position + Vector3(door_x, 0.2, D * 0.5 - G * 0.6).rotated(Vector3.UP, b.yaw)])
+		w.day_book.note_door(k, outside, town_doors[-1][1])
 	if lip > 0.12:
 		var run := sqrt(ramp_len * ramp_len + lip * lip)
 		var tilt := atan2(lip, ramp_len)
@@ -628,9 +630,12 @@ func _town_house(k: String, c: Vector3, b: Dictionary) -> void:
 			# (and over the ridge, as a chimney should be, that its smoke clears the roof)
 			var ch := maxf(maxf(over + 0.7, float(roof_h.call(cx, 0.0)) + 0.3), 1.6)
 			w.builder._part(n, fb, Vector3(0.7, ch + 0.06, 0.7), Vector3(cx, top + (ch - 0.06) * 0.5, cz), w._m.stone, false)   # its foot in the ceiling
-			if _town_smokes < 3:
+			if _town_smokes < 3 and not empty:
 				_town_smokes += 1
 				_smoke(n.position + Vector3(cx, top + ch + 0.2, cz).rotated(Vector3.UP, n.rotation.y))
+	if empty:
+		w._fade_far(n, WShells.FAR)   # a landmark from afar; no lamp, no one at home
+		return
 	if not (kit and WTownKit.ROUND.has(k)):   # (no flat wall for it on a round tent)
 		var lan := w.builder._part(n, null, Vector3(0.18, 0.26, 0.18), Vector3(G * 0.5 + 0.2 - W * 0.5 + int(b.w) / 2 * G + 0.75, 2.2, front + 0.18), w._m.ember, false)
 		lan.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF

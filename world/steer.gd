@@ -72,13 +72,14 @@ static func _floor(r: Dictionary) -> bool:
 
 
 ## A walker's look ahead: whether the next AHEAD metres the way they face are clear.
-static func ahead_clear(w, at: Vector3, dir: Vector3, skip: Array = []) -> bool:
+## reach: how far (a long body, a cat's, looks further).
+static func ahead_clear(w, at: Vector3, dir: Vector3, skip: Array = [], reach := AHEAD) -> bool:
 	var d := Vector3(dir.x, 0, dir.z)
 	if d.length() < 0.001:
 		return true
 	d = d.normalized()
 	var a := Vector3(at.x, w.terrain.height_at(at.x, at.z) + KNEE, at.z)
-	var e := at + d * AHEAD
+	var e := at + d * reach
 	var b := Vector3(e.x, w.terrain.height_at(e.x, e.z) + KNEE, e.z)
 	return not blocked(w, a, b, skip)
 

@@ -492,6 +492,12 @@ var _wheels: Array = []      ## the cart's wheels, turned as it goes
 var _carters: Array = []     ## the two who walk beside it, their feet kept on the ground
 var _last_along := -1.0      ## how far along it was last frame, so the wheels and feet go as far as the cart
 const WHEEL_R := 0.45
+## (0.51.1) One who stands in the cart's road stops it until they step aside: it does not roll through them.
+const CART_FRONT := 1.4      ## from the middle to the front of the cart
+const CART_WAY := 3.2        ## how far ahead of its front it looks for one in its way (two seconds at its pace)
+const CART_SIDE := 1.25      ## how far either side of the road's line one is in its way (half the cart, and a body)
+var _block_at := -1.0        ## the hour the cart was stopped by one in its way, -1 when it is not (told to all)
+var _block_day := -1
 const CART_WHEELBASE := 0.9  ## from the middle to the front and back axles
 const CART_TRACK := 0.85     ## from the middle to the wheels on either side
 
@@ -512,6 +518,8 @@ func caravan_along(c: Dictionary) -> float:
 		return -1.0
 	var hours: float = w.clock - float(c.out)
 	var stood := held if _held_day == w.day else 0.0
+	if _block_at >= 0.0 and _block_day == w.day:
+		stood += maxf(0.0, w.clock - _block_at) / 24.0 * w.DAY_SECONDS   # stopped for one in its way, since then
 	var secs: float = hours / 24.0 * w.DAY_SECONDS - stood
 	return clampf(secs * CARAVAN_SPEED, 0.0, float(c.len))
 
@@ -552,6 +560,7 @@ func host_caravan(delta: float) -> void:
 				_ambush.append(e)
 		w.shared("_w_town", ["caravan_hit", [c.from, c.to]])
 	var standing := _ambush.any(func(e): return is_instance_valid(e) and e.is_alive())
+	_host_way(c, along, standing)
 	if standing:
 		if _held_day != w.day:
 			_held_day = w.day
@@ -570,11 +579,50 @@ func host_caravan(delta: float) -> void:
 		w.shared("_w_town", ["caravan_in", [c.to, by, w.day]])
 
 
+## Whether one of the fellowship stands in the cart's road, in front of it or in it.
+func in_way(c: Dictionary, along: float) -> bool:
+	if c.is_empty() or along < 0.0 or along >= float(c.len) - 0.5:
+		return false
+	var at := caravan_pos(c, along)
+	var ahead := caravan_pos(c, minf(along + 3.0, float(c.len)))
+	var f := Vector2(ahead.x - at.x, ahead.z - at.z)
+	if f.length() < 0.05:
+		return false
+	f = f.normalized()
+	for t in w.targets():
+		var tp: Vector3 = (t as Node3D).global_position
+		if absf(tp.y - at.y) > 3.0:
+			continue
+		var o := Vector2(tp.x - at.x, tp.z - at.z)
+		var fwd := o.dot(f)
+		if fwd > -CART_FRONT and fwd < CART_FRONT + CART_WAY and absf(o.cross(f)) < CART_SIDE:
+			return true
+	return false
+
+
+## The host, each second: the cart stops for one in its way, and goes on once they have stepped aside. (Set upon,
+## it is stood anyway: that is counted in held.)
+func _host_way(c: Dictionary, along: float, standing: bool) -> void:
+	var blocked: bool = not standing and in_way(c, along)
+	var stopped: bool = _block_at >= 0.0 and _block_day == w.day
+	if blocked == stopped:
+		return
+	var h: float = held if _held_day == w.day else 0.0
+	if stopped:
+		h += maxf(0.0, w.clock - _block_at) / 24.0 * w.DAY_SECONDS
+	w.shared("_w_town", ["way", [w.day, h, w.clock if blocked else -1.0]])
+
+
 func on_shared(op: String, args: Array) -> void:
 	if op.begins_with("hurt"):
 		hurt.on_shared(op, args)
 		return
 	match op:
+		"way":
+			_held_day = int(args[0])
+			held = float(args[1])
+			_block_day = int(args[0])
+			_block_at = float(args[2])
 		"caravan_hit":
 			if not Net.dedicated and w.player and w.player.global_position.distance_to(caravan_pos(caravan_today(), caravan_along(caravan_today()))) < 200.0:
 				w.hud.notify("Shouts from the cart: the caravan is set upon! It will not move until they are down.")

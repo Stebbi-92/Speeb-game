@@ -143,6 +143,8 @@ func pick_line(f, to_pilgrim := false) -> String:
 	# the pilgrim's face what is plain on them, said while any are fresh
 	var news: Array = moment.filter(func(c): return c in WNews.EVENTS or face.has(c))
 	var of_news: Array = lines_of(f.crowd, news).filter(func(t): return not heard.has(t))
+	if news.is_empty():   # nothing of their own: what they've heard from the towns near (the Calendar, section 7)
+		of_news = WNews.rumours(w, f.town).filter(func(t): return not heard.has(t))
 	if not of_news.is_empty():
 		var ln0: String = of_news[_rng.randi() % of_news.size()]
 		heard[ln0] = true

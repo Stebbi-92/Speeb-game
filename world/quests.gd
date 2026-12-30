@@ -652,6 +652,19 @@ const STORIES := {
 	# a step at a time, each step a thing done at your own fire ("home" steps, see HOME below). Each opens with the
 	# fire that opens what it teaches: the cooking station and the cat at the first, the bed at the second, planters
 	# and coops at the third, waystones at the fourth.
+	# (0.52, the systems review G1) The gun taught by doing it, before the first fire: Wren on her wall steps, with the
+	# rifle Old Hal made. Down the sights standing, then kneeling, then rested with a held breath, each on something
+	# that lives 25 paces off or more; then a gunman's glint, and cover. Drill steps are deeds (HOME_DEEDS, DRILLS).
+	"drill1": {"title": "Notches on the Step", "giver": "wren", "at": "cinderwick",
+		"pitch": "You're in my light. I'm cleaning.\n\nNo. Stay. You carry that gun like a spade. I have watched pilgrims walk out of that gate holding guns like spades for eighteen years, and I have notched the things that ate them.\n\nA gun does what the body under it does. Stand still and it stands still. Kneel and it wanders half as far. Rest it on a wall, let the breath out and hold it, and it hardly wanders at all. Nobody believes me until they have missed something from close enough to smell it.\n\nGo out past the gate. Shoot something that is far enough off to be safe. Standing first. Then on a knee. Then rested. Then come back and tell me what you learned, and I will tell you if it is true.",
+		"steps": [
+			{"t": "home", "do": "shot_stand", "n": 3, "text": "Out past the gate, land three shots on a foe twenty-five paces off or more, standing still and down the sights. Hold {aim}, stop moving, and let the sights settle before you press {fire}."},
+			{"t": "home", "do": "shot_kneel", "n": 3, "text": "Now kneel: hold {soft} and stay still, down the sights, and land three more from twenty-five paces or more. A knee takes about a third of the wander out of a long gun."},
+			{"t": "home", "do": "shot_rest", "n": 3, "text": "Now rest the gun: stand close to a low wall, a rock or a crate with the gun up, so the barrel lies on it (the sights steady), and hold your breath with {run} as you press. Land three more from twenty-five paces or more."},
+			{"t": "home", "do": "cover", "text": "A gunman's muzzle glints just before it fires. The next time you see a glint, get stone, earth or a wall between you before the shot: a round that strikes your cover a few paces from you counts."},
+			{"t": "talk", "who": "wren", "text": "Tell Wren at Cinderwick what you learned out past the gate.", "ask": "Standing, it wanders. On a knee, less. Rested, with the breath held, hardly at all. And when it glints, you get behind something.",
+				"say": "True. All of it.\n\nHere is the rest. Fear makes it wander. So does running. So does a gun you have never fired before. The first two you can do something about. The third goes away if you keep shooting.\n\nThe folk on the road who carry guns are not good shots. Nobody is, after eighteen years of this. But they shoot often. Get behind something before you get clever.\n\nTake the box. Rounds for the pistol, shells for the pump gun. Bring me something to notch. Not yourself."},
+		], "reward": {"salt": 25, "items": [["rounds", 24], ["shells", 12]], "rep": 2}},
 	"home1": {"title": "Walls Against the Night", "giver": "wren", "at": "cinderwick", "fires": 1,
 		"pitch": "Eighteen years I have watched pilgrims' fires from this wall. A little light out on the ash with nothing round it, and the forms walking circles at the edge of it. Most of those fires were out before dawn.\n\nThe further you go from a town's wall, the worse the night gets. A bare fire keeps a few paces. A fire with a roof over it and walls about it keeps the night off, near enough.\n\nBuild yourself one. Sleep in it. Then come and tell me you woke up.",
 		"steps": [
@@ -1554,7 +1567,9 @@ func _bell_nudge() -> void:
 # many (1 by default; for built, every kind); "item" narrows a harvest to its crop; "near" is the piece the
 # compass points to (the nearest of that kind, else the nearest campfire).
 
-const HOME_DEEDS := ["harvest", "eggs", "sit", "cook", "travel"]
+const HOME_DEEDS := ["harvest", "eggs", "sit", "cook", "travel", "shot_stand", "shot_kneel", "shot_rest", "cover"]
+## The gun drill's deeds (drill1): done out in the waste, not at a fire, so the compass points nowhere for them.
+const DRILLS := ["shot_stand", "shot_kneel", "shot_rest", "cover"]
 
 static func home_need(s: Dictionary) -> int:
 	if str(s.get("do", "")) == "built" and not s.has("n"):
@@ -1675,7 +1690,7 @@ func home_did(what: String, n := 1, item := "") -> void:
 
 ## Where a home step's compass points: the nearest piece it names, else the nearest campfire (none if none).
 func _home_target(s: Dictionary):
-	if w.player == null:
+	if w.player == null or str(s.get("do", "")) in DRILLS:
 		return null
 	var me: Vector3 = w.player.global_position
 	var best = null
