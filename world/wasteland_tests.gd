@@ -30258,3 +30258,58 @@ func debug_fests() -> void:
 	print("FESTS naming=%s games=%s supper=%s fed=%s windows=%s (%d/%d) after=%s" % [naming, games, supper, fed, windows, lit_n, mine.size(), after])
 	print("FESTS ok=%s" % [naming and games and supper and fed and windows and after])
 	get_tree().quit()
+
+
+## Test: rumours that travel (WNews.rumours; bible: the Calendar, section 7): a caravan lost near the Lantern Well
+## and a band broken by the Crossing's road, heard at Cinderwick the next day and for a season, not on the day and
+## not after; a festival kept at the Kiln heard in a town that has kept one; and the folk telling them.
+func debug_rumours() -> void:
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	combat_frozen = true
+	var k := "cinderwick"
+	player.place(gpos(WPlaces.spos(k)) + Vector3(0, 0.5, 4), 0.0)
+	for t in 60:
+		await get_tree().create_timer(0.5).timeout
+		if day_book.settled(k):
+			break
+	day = 10
+	nights = 9
+	var near: Array = WNews.near_towns(k)
+	var near_ok: bool = near.size() == 2 and WPlaces.spos(near[0]).distance_to(WPlaces.spos(k)) <= WPlaces.spos(near[1]).distance_to(WPlaces.spos(k))
+	WNews.note(self, "cvlost", near[1])
+	WNews.note(self, "band", near[0])
+	var far_k := ""
+	for o in WPlaces.SETTLEMENTS:
+		if o != k and not o in near and not WNews.near_towns(o).has(near[0]) and not WNews.near_towns(o).has(near[1]):
+			far_k = o
+			break
+	var same_day: bool = WNews.rumours(self, k).is_empty()
+	day = 11
+	var r1: Array = WNews.rumours(self, k)
+	var next_day: bool = r1.has("No caravan from %s. No salt money." % WNews.mid(WPlaces.place_name(near[1]))) \
+		and r1.has("They say the road by %s is quieter. Someone broke a band out there." % WNews.mid(WPlaces.place_name(near[0])))
+	var far_none: bool = far_k != "" and WNews.rumours(self, far_k).is_empty()
+	print("RUMOURS heard: ", r1, " near ", near, " far ", far_k)
+	day = 16
+	var gone: bool = WNews.rumours(self, k).is_empty()
+	# A festival kept at the Kiln, heard where one has been kept
+	var keep: Array = festivals.hist.duplicate(true)
+	festivals.hist = [{"day": 2, "town": k, "kind": 0, "kept": ["x"]}, {"day": 15, "town": "kiln", "kind": 1, "kept": ["x"]}]
+	var fest: bool = WNews.rumours(self, k).has("Bunting at the Quiet Kiln. First in years.") and not WNews.rumours(self, "lanternwell").any(func(t): return t.begins_with("Bunting"))
+	# Told by the folk
+	day = 12
+	var told := false
+	var chat: WChatter = WChatter.ensure(self)
+	for f in get_tree().get_nodes_in_group("townsfolk"):
+		if f is WTownsfolk and f.town == k and not f.crowd.is_empty():
+			for i in 6:
+				var ln: String = chat.pick_line(f)
+				if ln in WNews.rumours(self, k):
+					told = true
+			if told:
+				break
+	festivals.hist = keep
+	print("RUMOURS near=%s same_day=%s next_day=%s far=%s gone=%s fest=%s told=%s" % [near_ok, same_day, next_day, far_none, gone, fest, told])
+	print("RUMOURS ok=%s" % [near_ok and same_day and next_day and far_none and gone and fest and told])
+	get_tree().quit()

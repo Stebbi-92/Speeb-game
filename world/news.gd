@@ -117,3 +117,52 @@ static func _caravan_in(w, town: String) -> bool:
 		return false
 	var c: Dictionary = t.caravan_today()
 	return not c.is_empty() and str(c.to) == town and t.caravan_along(c) >= float(c.len) - 0.5
+
+
+## Rumours (bible: the Calendar, section 7, "Rumours and how far they travel"): what happened in one town, heard in
+## the towns near it the next day, and kept a season. The folk say them between themselves and to the pilgrim, as
+## news (WChatter.pick_line). Worked out from the same flags, so every machine hears the same.
+const RUMOUR_DAYS := 5     ## a season
+const NEAR_TOWNS := 2      ## "the nearest two towns", "its two towns"
+
+## The towns nearest town k (by the map), nearest first.
+static func near_towns(k: String, n := NEAR_TOWNS) -> Array:
+	if not WPlaces.SETTLEMENTS.has(k):
+		return []
+	var me := WPlaces.spos(k)
+	var ks: Array = WPlaces.SETTLEMENTS.keys().filter(func(o): return o != k)
+	ks.sort_custom(func(a, b): return WPlaces.spos(a).distance_to(me) < WPlaces.spos(b).distance_to(me))
+	return ks.slice(0, n)
+
+
+## "Saint Hesk's Crossing" -> "Saint Hesk's Crossing", "The Quiet Kiln" -> "the Quiet Kiln": a name mid-line.
+static func mid(nm: String) -> String:
+	return "the" + nm.substr(3) if nm.begins_with("The ") else nm
+
+
+## The rumours town k's folk may tell now: lines, newest happening first.
+static func rumours(w, k: String) -> Array:
+	var out: Array = []
+	if w == null or w.get("flags") == null or k == "":
+		return out
+	for o in near_towns(k):
+		# A caravan lost near o: its neighbours hear it the next day ("No caravan. No salt money.")
+		var cv := since(w, "cvlost", o)
+		if cv >= 1 and cv <= RUMOUR_DAYS:
+			out.append("No caravan from %s. No salt money." % mid(WPlaces.place_name(o)))
+		# A band broken by o's road
+		var bd := since(w, "band", o)
+		if bd >= 1 and bd <= RUMOUR_DAYS:
+			out.append("They say the road by %s is quieter. Someone broke a band out there." % mid(WPlaces.place_name(o)))
+	# A festival kept: the other towns that have kept one hear of it the next day
+	var fs = w.get("festivals")
+	if fs != null and fs.held_at(k) > 0:
+		var ks: Array = fs.kept()
+		if not ks.is_empty():
+			var h: Dictionary = ks[-1]
+			var ago := int(w.day) - int(h.day)
+			if str(h.town) != k and ago >= 1 and ago <= RUMOUR_DAYS:
+				var first: bool = fs.kept().filter(func(x): return str(x.town) == str(h.town)).size() == 1
+				out.append("Bunting at %s. First in years." % mid(WPlaces.place_name(str(h.town))) if first
+					else "Bunting at %s again. They're getting good at it." % mid(WPlaces.place_name(str(h.town))))
+	return out
