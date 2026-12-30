@@ -49,6 +49,7 @@ var births: WBirths      ## children born in the towns, and their names
 var wanted: WWanted      ## the towns' wanted notices: named champions with a price on them
 var festivals: WFestivals  ## a town's festival on the first day of each season
 var towns: WTowns          ## what a town is for: its smith, healer, coffer, needs, caravans and wall (0.41)
+var wardens: WWardens     ## the Road Wardens: the Crossing's patrols on the roads near it (Peoples and factions)
 var post: WPost           ## the Guild Post: Orla's riders, who bring bundles of goods to a camp (0.50)
 var city_life: WCityLife  ## the city's attractions: the Exchange, the pit ladder, Dagny's board, the house (0.52)
 var roadshow: WRoadshow   ## the Sweetwater Mariachi, who walk from town to town and play at its fire each evening
@@ -181,6 +182,7 @@ func build() -> void:
 	festivals = WFestivals.new(self)
 	towns = WTowns.new(self)
 	post = WPost.new(self)
+	wardens = WWardens.new(self)
 	city_life = WCityLife.new(self)
 	roadshow = WRoadshow.new(self)
 	chart = WChart.new(self)
@@ -822,6 +824,8 @@ func _process_ticks(delta: float) -> void:
 		if towns:
 			towns.local_tick(delta)
 		_part("w.towns")
+		if wardens:
+			wardens.local_tick(delta)
 		if post:
 			post.local_tick(delta)
 			if city:
