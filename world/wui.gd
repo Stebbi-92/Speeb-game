@@ -5539,10 +5539,10 @@ var _map_canvas: Control
 var _map_fog: Control
 var _map_drag := false
 const MAP_VIEW := 640.0
-const MAP_ZOOM_MAX := 32.0     ## close enough to read the city's quarters
+const MAP_ZOOM_MAX := 40.0     ## close enough to read the city's quarters
 const MARKS_ZOOM := 2.5        ## further out than this the map shows only the land, its towns and the fellowship
-const CITY_ZOOM := 12.0        ## from here the city is drawn: walls, streets, quarters and attractions
-const CITY_ZOOM2 := 20.0       ## and from here its lesser places too
+const CITY_ZOOM := 24.0        ## from here the city is drawn: walls, streets, quarters and attractions
+const CITY_ZOOM2 := 32.0       ## and from here its lesser places too
 
 
 func _draw_map() -> void:
@@ -7835,7 +7835,7 @@ class MapDraw extends Control:
 				if s.get("city", false) and zoom >= WUI.CITY_ZOOM and w.city:
 					# Close in, the city draws itself (_city): its name over its north wall
 					var wr: float = (_to(p3 + Vector3(float(s.radius), 0, 0)) - p).length()
-					draw_string(font, p + Vector2(-160, -wr - 12.0), s.name, HORIZONTAL_ALIGNMENT_CENTER, 320, 16, Color(0.95, 0.9, 0.8))
+					draw_string(font, p + Vector2(-160, -wr - 30.0), s.name, HORIZONTAL_ALIGNMENT_CENTER, 320, 16, Color(0.95, 0.9, 0.8))
 					continue
 				draw_circle(p, 6.0, Color(0.85, 0.6, 0.35))
 				draw_string(font, p + Vector2(9, 5), s.name, HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color(0.95, 0.9, 0.8))

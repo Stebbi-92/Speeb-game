@@ -31517,7 +31517,8 @@ func debug_citymap_shots() -> void:
 	player.place(c + Vector3(30, 1.0, 140), 0.0)
 	toggle_mark(c + Vector3(600, 0, 300), 1.0)
 	var i := 0
-	for z in [1.6, 3.0, 14.0, 30.0]:
+	var zooms: Array = [1.6, 3.0, 24.0, 40.0] if OS.get_environment("MAP_Z") == "" else Array(OS.get_environment("MAP_Z").split(",")).map(func(v): return float(v))
+	for z in zooms:
 		ui.open_map()
 		ui._map_zoom = z
 		ui._map_center_on(c)
