@@ -3027,6 +3027,13 @@ func debug_gunskill() -> void:
 		await get_tree().create_timer(1.0).timeout
 	skills.use = {}
 	var w: Arms = player.weapon
+	# (0.52) a kind the starting kit does not carry, which begins at rank 0 (WSkills.START_HANDS)
+	if not "machine_gun" in arms.owned:
+		arms.owned.append("machine_gun")
+	arms.primary = "machine_gun"
+	rearm()
+	w.draw_gun(0)
+	await get_tree().create_timer(0.6).timeout
 	var g: String = w.gun()
 	var kind := WSkills.kind_of(g)
 	w._spec_cache.clear()
@@ -30095,4 +30102,78 @@ func debug_inntalk() -> void:
 	ui.close_all()
 	print("INNTALK framed=%s two=%s keys=%s keeper=%s needs=%s meal=%s day=%s" % [framed, two, keys_ok, keeper_ok, needs_named, meal, one_by_day])
 	print("INNTALK ok=%s" % [framed and two and keys_ok and keeper_ok and needs_named and meal and one_by_day])
+	get_tree().quit()
+
+
+## Test (0.52, the systems review F1, P1, G1): a fair first gunfight. With no fire lit the Hearthless carry no rifles
+## and a people's gunman opens fire within 55 m and keeps 22 m; from the first fire the rifles and their reach are back.
+## The starting kit's kinds begin at rank 3, other kinds at 0. Wren's drill counts shots standing, kneeling and rested
+## from 25 m or more, and a round that strikes cover beside the pilgrim, then hands in.
+func debug_firstfight() -> void:
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	player.max_health = 100000.0
+	player.health = 100000.0
+	var rr := RandomNumberGenerator.new()
+	rr.seed = 7
+	flags["most_lit"] = 0
+	lit.clear()
+	var early_rifles := 0
+	for i in 200:
+		early_rifles += WHearthless.roster(rr, 6, WHearthless.early(self)).count("hl_rifle")
+	var c: Vector3 = player.global_position
+	var g = spawn_at("unlit_gun", c + Vector3(60, 0, 0))
+	var m = spawn_at("unlit_mark", c + Vector3(0, 0, 60))
+	var early_ok: bool = early_rifles == 0 and float(g.spec.sight) <= 55.0 and float(g.spec.keep) <= 22.0 and float(m.spec.sight) <= 55.0 \
+		and float(LesserSpeeb.KINDS.unlit_mark.sight) == 220.0
+	g.die(false)
+	m.die(false)
+	flags["most_lit"] = 1
+	var late_rifles := 0
+	for i in 200:
+		late_rifles += WHearthless.roster(rr, 6, WHearthless.early(self)).count("hl_rifle")
+	var g2 = spawn_at("hl_rifle", c + Vector3(60, 0, 0))
+	var late_ok: bool = late_rifles > 0 and float(g2.spec.sight) == 100.0
+	g2.die(false)
+	print("FIRSTFIGHT early=%s late=%s rifles=%d/%d" % [early_ok, late_ok, early_rifles, late_rifles])
+	flags["most_lit"] = 0
+	# The hands the kit gives
+	var fresh := WSkills.new()
+	var hands_ok: bool = fresh.shot_level("pistols") == 3 and fresh.shot_level("shotguns") == 3 and fresh.shot_level("rifles") == 0
+	print("FIRSTFIGHT hands pistols=%d shotguns=%d rifles=%d ok=%s" % [fresh.shot_level("pistols"), fresh.shot_level("shotguns"), fresh.shot_level("rifles"), hands_ok])
+	# Wren's drill
+	quests.quests.erase("story_drill1")
+	flags.erase("done_drill1")
+	quests.offers["cinderwick"] = []
+	quests._offer_stories()
+	var offered: bool = (quests.offers.get("cinderwick", []) as Array).any(func(o): return o.get("story", "") == "drill1")
+	var o: Dictionary = quests._story_offer("drill1")
+	o.state = "active"
+	quests.quests[o.id] = o
+	var wpn: Arms = player.weapon
+	var stage := func() -> int: return int(quests.quests[o.id].stage)
+	var hold := func(knee: float, rest: float, d: float) -> void:
+		wpn._aim = 1.0
+		player.cur_speed = 0.0
+		player.crouch_k = knee
+		wpn.braced = rest
+		wpn.drill_hit(d)
+	hold.call(0.0, 0.0, 10.0)   # too near: nothing
+	for i in 3:
+		hold.call(0.0, 0.0, 30.0)
+		await get_tree().create_timer(0.2).timeout
+	var s1: int = stage.call()
+	for i in 3:
+		hold.call(1.0, 0.0, 30.0)
+		await get_tree().create_timer(0.2).timeout
+	var s2: int = stage.call()
+	for i in 3:
+		hold.call(0.0, 1.0, 30.0)
+		await get_tree().create_timer(0.2).timeout
+	var s3: int = stage.call()
+	quests.home_deed("cover")
+	await get_tree().create_timer(0.3).timeout
+	var s4: int = stage.call()
+	print("FIRSTFIGHT drill offered=%s stages=%d,%d,%d,%d" % [offered, s1, s2, s3, s4])
+	print("FIRSTFIGHT ok=%s" % [early_ok and late_ok and hands_ok and offered and s1 == 1 and s2 == 2 and s3 == 3 and s4 == 4])
 	get_tree().quit()

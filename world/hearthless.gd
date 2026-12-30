@@ -15,6 +15,10 @@ class_name WHearthless
 
 ## Who keeps back and shoots: mostly guns from before the fall, and now and then one whose gun failed, with a bow
 const GUNS := ["hl_rifle", "hl_rifle", "hl_rifle", "hl_pistol", "hl_pistol", "hl_pistol", "hl_shot", "hl_shot", "hl_bow"]
+## (0.52, the systems review F1) Before the first fire the Hearthless carry no rifles: a pilgrim with a green hand, a
+## pump gun and a pistol meets them at pistol and shotgun range, never from a hundred metres off. Rifles come with the
+## first fire, when the armoury opens the long guns and their sights.
+const GUNS_EARLY := ["hl_pistol", "hl_pistol", "hl_pistol", "hl_shot", "hl_shot", "hl_bow"]
 const CLOSE := ["hl_knife", "hl_spear"]
 const ROAD_SHARE := 0.4        ## of the road's forms crossing and caravans set upon, the share that are the Hearthless
 const FORD_NEAR := 260.0       ## a lone one waits at a ford this near the road's spot instead
@@ -30,18 +34,24 @@ static var _camp_t := 0.0
 
 
 ## Who is in a group of n: guns, and in a group of three or more one or two who carry a knife or a spear.
-static func roster(rr: RandomNumberGenerator, n: int) -> Array:
+static func roster(rr: RandomNumberGenerator, n: int, early := false) -> Array:
 	var close := 0
 	if n >= 4:
 		close = 1 + (1 if rr.randf() < 0.4 else 0)
 	elif n == 3 and rr.randf() < 0.5:
 		close = 1
 	var out := []
+	var guns: Array = GUNS_EARLY if early else GUNS
 	for i in n - close:
-		out.append(GUNS[rr.randi() % GUNS.size()])
+		out.append(guns[rr.randi() % guns.size()])
 	for i in close:
 		out.append(CLOSE[rr.randi() % CLOSE.size()])
 	return out
+
+
+## No fire lit yet anywhere (the waste's first stretch): see GUNS_EARLY.
+static func early(w) -> bool:
+	return w != null and w.has_method("most_lit") and int(w.most_lit()) < 1
 
 
 static func _new_band() -> int:
@@ -82,7 +92,7 @@ static func meet(w, at: Vector3, seen_from: Vector3, rr: RandomNumberGenerator) 
 			if str(ru.kind) == "ford" and (ru.pos as Vector3).distance_to(seen_from) < FORD_NEAR and (ru.pos as Vector3).distance_to(seen_from) > 50.0:
 				spot = ru.pos
 				break
-		made = _bind([w._spawn_near(["hl_rifle", "hl_rifle", "hl_shot"][rr.randi() % 3], spot, 1.0, 4.0, true)], _new_band(), "wait")
+		made = _bind([w._spawn_near((["hl_pistol", "hl_shot", "hl_shot"] if early(w) else ["hl_rifle", "hl_rifle", "hl_shot"])[rr.randi() % 3], spot, 1.0, 4.0, true)], _new_band(), "wait")
 		at = spot
 	elif roll < 0.65:
 		how = "hl_wait"
@@ -90,7 +100,7 @@ static func meet(w, at: Vector3, seen_from: Vector3, rr: RandomNumberGenerator) 
 		var group := []
 		# Off the road to either side, a little apart, waiting
 		var across := (at - seen_from).cross(Vector3.UP).normalized()
-		var ks := roster(rr, n)
+		var ks := roster(rr, n, early(w))
 		for i in ks.size():
 			group.append(w._spawn_near(ks[i], at + across * (8.0 if i % 2 == 0 else -8.0), 1.0, 5.0, true))
 		made = _bind(group, _new_band(), "wait")
@@ -99,7 +109,7 @@ static func meet(w, at: Vector3, seen_from: Vector3, rr: RandomNumberGenerator) 
 		var n := int(WCrowd.scale_near(w, seen_from, 4 + rr.randi() % 5))
 		var way := (at - seen_from).cross(Vector3.UP).normalized() * (1.0 if rr.randf() < 0.5 else -1.0)
 		var group := []
-		for k in roster(rr, maxi(int(n), 4)):
+		for k in roster(rr, maxi(int(n), 4), early(w)):
 			group.append(w._spawn_near(k, at, 2.0, 9.0, true))
 		made = _bind(group, _new_band(), "roam", way)
 	if w.has_method("_track_band"):
@@ -152,7 +162,7 @@ static func tick(w, step: float) -> void:
 			var rr := RandomNumberGenerator.new()
 			rr.randomize()
 			var group := []
-			for k in roster(rr, rr.randi_range(CAMP_N[0], CAMP_N[1])):
+			for k in roster(rr, rr.randi_range(CAMP_N[0], CAMP_N[1]), early(w)):
 				group.append(w._spawn_one(k, pos, 4.0, 13.0, true))
 			var made := _bind(group, _new_band(), "wait")
 			if not made.is_empty():

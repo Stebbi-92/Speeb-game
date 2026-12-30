@@ -542,7 +542,24 @@ func setup(c: String, k: String, lvl: Level) -> LesserSpeeb:
 	if boss != "":
 		hp *= WCrowd.boss(lvl) if Game.wasteland else 1.0 + 0.6 * maxi(0, lvl.targets().size() - 1)
 	max_hp = hp
+	_early_range()
 	return self
+
+
+## (0.52, the systems review F1) Before the first fire nobody fires on a pilgrim from rifle range: a gunman of the
+## people (the Unlit, the Hearthless) opens fire within EARLY_SIGHT and keeps EARLY_KEEP, as a pistol does. The first
+## nights' pilgrim has a green hand, a pump gun and a pistol; the long fights come with the long guns, at the first fire.
+const EARLY_SIGHT := 55.0
+const EARLY_KEEP := 22.0
+
+func _early_range() -> void:
+	if boss != "" or str(spec.get("role", "")) != "gun" or not level or not level.has_method("most_lit") or int(level.most_lit()) >= 1:
+		return
+	if float(spec.get("sight", SIGHT)) <= EARLY_SIGHT and float(spec.get("keep", KEEP)) <= EARLY_KEEP:
+		return
+	spec = spec.duplicate(true)
+	spec["sight"] = minf(float(spec.get("sight", SIGHT)), EARLY_SIGHT)
+	spec["keep"] = minf(float(spec.get("keep", KEEP)), EARLY_KEEP)
 
 
 func _ready() -> void:
@@ -5571,6 +5588,9 @@ class Bolt extends Area3D:
 				level.sim_hit(Calibres.mat_of(r.collider), gun, velocity.length(), r.position)
 			if level.has_method("puff"):
 				level.puff(r.position, r.normal)
+			# (the gun drill, quest drill1) Cover that took a round meant for this pilgrim, a few paces from them
+			if level.player and level.get("quests") != null and r.position.distance_to(level.player.global_position + Vector3.UP) < 3.0:
+				level.quests.home_deed("cover")
 			_spent = true
 			queue_free()
 			return

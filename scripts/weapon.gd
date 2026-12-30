@@ -2467,6 +2467,22 @@ func _recoil(s: Dictionary, kick: float, steady: float, heft: float) -> void:
 ## jerks the trigger and pulls the shot low and to the left (for a right hand); and now and then the body braces
 ## for the bang and shoves the muzzle down as it breaks (Marksman.FLINCH), the more for a loud, hard gun and the
 ## less behind ear muffs. A flinch is seen: the muzzle dips and the sights with it. Returns (left, up) radians.
+## (0.52, the gun drill, quest drill1) A shot that struck something living this far off, told to the tale as the way it
+## was held: standing still down the sights, kneeling, or rested. Only a tale that wants it hears it (home_deed).
+const DRILL_FAR := 25.0
+
+func drill_hit(dist: float) -> void:
+	var lvl = player.get_parent() if player else null
+	if dist < DRILL_FAR or _aim < 0.8 or player.cur_speed > 0.3 or lvl == null or lvl.get("quests") == null:
+		return
+	var how := "shot_stand"
+	if braced > 0.5:
+		how = "shot_rest"
+	elif float(player.crouch_k) > 0.5:
+		how = "shot_kneel"
+	lvl.quests.home_deed(how)
+
+
 func _hand_error(r: int) -> Vector2:
 	var g := gun()
 	var c := Marksman.cls(g)
@@ -2730,6 +2746,7 @@ func _try_fire() -> void:
 	if not hits.is_empty():
 		lvl.hits += 1
 		_practised_n = _shot_n   # (pellets of this shot that fly on and land later count no more: see Slug._land)
+		drill_hit(float(hit_info.get("dist", 0.0)))
 	LesserSpeeb.harm_pierce = float(s.get("pierce", 1.0))
 	LesserSpeeb.harm_arm = gun()
 	LesserSpeeb.harm_ways = ways
@@ -5832,6 +5849,8 @@ class Slug extends Node3D:
 		var first: bool = not own or harm != "shot" or int(arms.get("_practised_n")) != shot
 		if "hits" in lvl and first:
 			lvl.hits += 1
+			if own and arms.has_method("drill_hit"):
+				arms.drill_hit(origin.distance_to(r.position))
 		LesserSpeeb.harm_pierce = pierce
 		LesserSpeeb.harm_arm = gun_id   # (the hand cannon's stagger, as close in)
 		var was_alive: bool = target.has_method("is_alive") and target.is_alive()

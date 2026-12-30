@@ -411,7 +411,7 @@ func host_tick(dt: float) -> void:
 func _build(id: String, r: Dictionary, at: Vector3) -> void:
 	var rr := RandomNumberGenerator.new()
 	rr.seed = hash([int(w.world_seed), id, int(w.day)])
-	var kinds: Array = WHearthless.roster(rr, int(r.alive))
+	var kinds: Array = WHearthless.roster(rr, int(r.alive), WHearthless.early(w))
 	var foes: Array = []
 	var by_fire: bool = at == r.camp and fire_hours()
 	for i in kinds.size():

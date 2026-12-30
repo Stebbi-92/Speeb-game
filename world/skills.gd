@@ -463,7 +463,12 @@ static func shot_need(lv: int) -> int:
 ## now 8 of 20). Nothing is stored for a kind, so there is nothing to move.
 
 
-## Points toward a kind: its own guns' practice, and a quarter of every other gun's.
+## (0.52, the systems review P1) Every pilgrim has fired the guns they set out with: the kinds of the starting kit
+## (the pump gun and the pistol) begin at Learning, rank 3, "a casual owner" in the research's ladder, and not at
+## Unsteady. The climb to Unerring is as long as before; only its first hour is given.
+const START_HANDS := {"pistols": 3, "shotguns": 3}
+
+## Points toward a kind: its own guns' practice, and a quarter of every other gun's (never under the starting hand).
 func shot_points(kind: String) -> int:
 	var own := 0
 	var other := 0
@@ -474,7 +479,7 @@ func shot_points(kind: String) -> int:
 			own += int(use[k])
 		else:
 			other += int(use[k])
-	return own + int(round(other * CARRY))
+	return maxi(own + int(round(other * CARRY)), shot_need(int(START_HANDS.get(kind, 0))))
 
 
 ## The rank with a kind of gun (or with the kind of the gun named).

@@ -72,7 +72,7 @@ Each kind of gun has its own hand (see [[Skills]]). It is based on how real peop
 
 | Rank | Real-world hand | Long gun (mrad) | Handgun (mrad) |
 |---|---|---|---|
-| 0 Unsteady | never fired | 4.0 | 10 |
+| 0 Unsteady | never fired (every kind but the two you set out with) | 4.0 | 10 |
 | 2 Shaky | a few range days | 2.9 | 7.2 |
 | 5 Settling | a recruit in training | 1.95 | 4.7 |
 | 7 Firm | a patrol officer, an Army Marksman | 1.55 | 3.6 |
