@@ -32188,3 +32188,88 @@ func debug_wardens() -> void:
 
 func w_camp(pi: int) -> Vector3:
 	return gpos(wardens.patrols[pi].camp)
+
+
+## Test: the Unlit by the road (WUnlitRoad; bible: Peoples and factions, "The Unlit"). On their day they stand by a
+## road, faces turned away; met, they offer a kindness. Three taken and Mother Ruth sends for the pilgrim (and the
+## compass knows the way); refused, they go, and the next lit town lamp the pilgrim passes goes out until dawn.
+func debug_unlitroad() -> void:
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	combat_frozen = true
+	dev.god = true
+	weather.kind = "clear"
+	var u: WUnlitRoad = unlit_road
+	for f in flags.keys():
+		if str(f).begins_with("unlit_") or str(f) in ["ruth_sent", "ruth_met", "unlit_pact"]:
+			flags.erase(f)
+	day = 3
+	var off_day: bool = u.at_today() == Vector3.INF
+	var taken_ok := true
+	var drawn := false
+	var away := false
+	for n in 3:
+		day = 1 + n * WUnlitRoad.EVERY
+		clock = 12.0
+		var at: Vector3 = u.at_today()
+		if at == Vector3.INF:
+			taken_ok = false
+			break
+		player.place(at + Vector3(3, 0.5, 0), 0.0)
+		await get_tree().create_timer(1.0).timeout
+		if n == 0:
+			drawn = not u._nodes.is_empty() and (u._nodes.figs as Array).size() == WUnlitRoad.SQUAD
+			if drawn:
+				var f: Figure = u._nodes.figs[0]
+				var to_p := player.global_position - f.global_position
+				away = Vector3(sin(f.rotation.y), 0, cos(f.rotation.y)).dot(Vector3(to_p.x, 0, to_p.z).normalized()) < 0.0
+		taken_ok = taken_ok and ui.is_open() and u.met_day == day
+		ui.close_all()
+		u.accept()
+	var sent: bool = flags.has("ruth_sent") and u.taken() == 3 and u.said.has(WUnlitRoad.SAY_SENT) and (endings.ruth_at == Vector3.INF or not u.mark().is_empty())
+	# Refused: gone for the day, and a lamp owed
+	day = 10
+	clock = 12.0
+	var at2: Vector3 = u.at_today()
+	player.place(at2 + Vector3(3, 0.5, 0), 0.0)
+	await get_tree().create_timer(1.0).timeout
+	ui.close_all()
+	u.refuse()
+	var gone: bool = u.at_today() == Vector3.INF and u.owed() == "unlit_snub_10"
+	# The next lit lamp passed goes out, and stays out until dawn
+	var k := "cinderwick"
+	player.place(gpos(WPlaces.spos(k)) + Vector3(0, 0.5, 4), 0.0)
+	for t in 60:
+		await get_tree().create_timer(0.5).timeout
+		if day_book.settled(k):
+			break
+	clock = weather.dusk() + 1.0
+	night = true
+	town_build.lights_tick()
+	var lamp: Array = []
+	for e in town_build._lamps:
+		if is_instance_valid(e[0]) and int(e[5]) > 0:
+			lamp = e
+			break
+	var snuffed := false
+	var back := false
+	if not lamp.is_empty():
+		player.place((lamp[0] as Node3D).global_position + Vector3(1.5, -1.0, 0), 0.0)
+		await get_tree().create_timer(1.5).timeout
+		town_build.lights_tick()
+		var out_e: Array = []
+		for e in town_build._lamps:
+			if is_instance_valid(e[0]) and town_build.snuffed.has(e[0]):
+				out_e = e
+		snuffed = not out_e.is_empty() and int(out_e[5]) == 0 and u.owed() == "" and u.said.has(WUnlitRoad.SAY_SNUFF) and town_build.snuffed.size() == 1
+		day += 1
+		clock = weather.dawn() + 0.5
+		town_build.lights_tick()
+		clock = weather.dusk() + 1.0
+		town_build.lights_tick()
+		back = not out_e.is_empty() and int(out_e[5]) > 0 and town_build.snuffed.is_empty()
+	night = false
+	var ok: bool = off_day and drawn and away and taken_ok and sent and gone and snuffed and back
+	print("UNLITROAD off_day=%s drawn=%s away=%s taken=%s sent=%s gone=%s snuffed=%s back=%s" % [off_day, drawn, away, taken_ok, sent, gone, snuffed, back])
+	print("UNLITROAD ok=%s" % ok)
+	get_tree().quit()
