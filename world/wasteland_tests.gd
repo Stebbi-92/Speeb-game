@@ -4928,11 +4928,9 @@ func debug_townplans() -> void:
 			print("TOWNPLANS few houses at ", k, " ", houses)
 	var outs: int = get_meta("shells_out", 0)
 	var barns: int = get_meta("shells_barns", 0)
-	var kinds := 0
-	for pk in WShells.PACKS:
-		kinds += WShells.kinds(pk).size()
+	var kinds: int = WShells.lone_at.filter(func(e): return WTownKit.use(str(e[0]))).size()   # the lone houses, each from a town's kit
 	var farms: int = WShells.farmsteads.values().reduce(func(a, b): return a + b, 0)
-	print("TOWNPLANS towns=%d styles=%d shells=%d barns=%d kinds=%d farms=%d hesk_farms=%s" % [WPlaces.SETTLEMENTS.size(), shapes.size(), outs, barns, kinds, farms,
+	print("TOWNPLANS towns=%d styles=%d shells=%d barns=%d lone_kit=%d farms=%d hesk_farms=%s" % [WPlaces.SETTLEMENTS.size(), shapes.size(), outs, barns, kinds, farms,
 		str(int(WShells.farmsteads.get(town_build.city_key(), 0)) > 0 or int(WShells.farmsteads.get("hesk", 0)) > 0)])
 	get_tree().quit()
 
@@ -30424,4 +30422,34 @@ func debug_rumours() -> void:
 	festivals.hist = keep
 	print("RUMOURS near=%s same_day=%s next_day=%s far=%s gone=%s fest=%s told=%s" % [near_ok, same_day, next_day, far_none, gone, fest, told])
 	print("RUMOURS ok=%s" % [near_ok and same_day and next_day and far_none and gone and fest and told])
+	get_tree().quit()
+
+
+## Test: the lone houses in the open waste (WShells.lone_barns, building step 4): each drawn from the nearest town's
+## kit, standing (a body to walk into), with no lamp lit in it and no door the town's folk walk to, and nothing of
+## the old bought shells left to load.
+func debug_lonehouse() -> void:
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	var n: int = WShells.lone_at.size()
+	var kit_ok := true
+	var no_lamp := true
+	var no_door := true
+	var solid := true
+	for e in WShells.lone_at:
+		var k := str(e[0])
+		var at: Vector3 = e[1]
+		kit_ok = kit_ok and WTownKit.use(k) and WShells._nearest_kit(Vector2(at.x, at.z)) == k
+		for l in town_build._lamps:
+			if is_instance_valid(l[0]) and (l[0] as Node3D).global_position.distance_to(at) < 12.0:
+				no_lamp = false
+		for d in town_build.town_doors:
+			if (d[0] as Vector3).distance_to(at) < 12.0:
+				no_door = false
+		var q := PhysicsRayQueryParameters3D.create(at + Vector3(0, 30, 0), at + Vector3(0, -5, 0))
+		var hit := get_world_3d().direct_space_state.intersect_ray(q)
+		solid = solid and not hit.is_empty() and (hit.position as Vector3).y > at.y + 2.0
+	var none_left: bool = not DirAccess.dir_exists_absolute("res://assets/models/buildings") or DirAccess.get_files_at("res://assets/models/buildings").is_empty()
+	print("LONEHOUSE n=%d kit=%s no_lamp=%s no_door=%s solid=%s none_left=%s" % [n, kit_ok, no_lamp, no_door, solid, none_left])
+	print("LONEHOUSE ok=%s" % [n >= 5 and kit_ok and no_lamp and no_door and solid and none_left])
 	get_tree().quit()
