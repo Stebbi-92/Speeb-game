@@ -574,9 +574,12 @@ func _pick_rank() -> void:
 	shot_rank = int(r[0]) + absi(hash(get_instance_id())) % (int(r[1]) - int(r[0]) + 1)
 
 
-## Its nerves, Marksman's L: 0.5 in a fight, a step more for each of a round past it, a wound and a friend down.
+## Its nerves, Marksman's L: FIGHT_NERVES in a fight, a step more for each of a round past it, a wound and a friend
+## down, up to 3. A gunman that is shooting is in a gunfight with an armed pilgrim, which is "one close" on Marksman's
+## scale and more, not calm (the danger curve's CURVE_FOE_NERVES is the same): this is why real fights miss so much.
+const FIGHT_NERVES := 1.5
 func foe_nerves() -> float:
-	var l := 0.5
+	var l := FIGHT_NERVES
 	if _shaken_t < 3.0:
 		l += 1.0
 	if _hurt_since < 3.0:
