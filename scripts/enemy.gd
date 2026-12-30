@@ -1469,6 +1469,20 @@ func _segment(parent: Node3D, from: Vector3, to: Vector3, r: float, m: Material)
 	parent.add_child(mi)
 
 
+## The forms that walk in to fight close and share the ring about their prey with the others on it (FoeTactics):
+## the stalker, the crawler, the idol and the hauler. The lion, the howler and the lurker keep their own ways.
+const RING_KINDS := ["rusher", "spider", "idol", "brute"]
+
+## Whether it takes a place in the ring about its prey just now: hunting, fighting close, on its own legs, and not a
+## great one, one gone home, one prowling a town's edge, one still unaware, or a knifeman a band keeps back.
+func rings() -> bool:
+	if not _alive or puppet or hidden or boss != "" or homing or _prowl or _fled or mind != "hunt" or has_meta("unaware"):
+		return false
+	if _fb:
+		return str(spec.get("role", "melee")) == "melee" and not (_tac != null and _tac.state == "hold")
+	return kind in RING_KINDS and _buried < 0.5
+
+
 func walks() -> bool:
 	return kind == "spider" or spec.get("body", "") == "cat" or (spec.get("body", "") == "model" and spec.get("role", "") != "float")
 
@@ -1551,6 +1565,17 @@ func _spider_move(delta: float, p: Node3D, dist: float, frozen: bool) -> void:
 				if _charge > 0.0:
 					_charge -= delta
 					want = Vector3(sin(rotation.y), 0, cos(rotation.y)) * speed * 4.2
+		if not _prowl and not _ambling and _charge <= 0.0 and _wing <= 0.0:
+			var tac := FoeTactics.of(self)
+			# Several on one prey: each comes in from its own place in the ring about it (a stalker once it has
+			# done circling), so a pack surrounds you instead of queueing in front (FoeTactics.ring_want)
+			if kind in RING_KINDS and (kind != "rusher" or _stalk_go):
+				var placed = tac.ring_want(self, p, fd, dir, speed)
+				if placed != null:
+					want = placed
+			# and it goes round a wall, a wreck or a house in its way (a crawler climbs it, as it always has)
+			if kind != "spider":
+				want = tac.go_round(self, want, delta)
 		if on_floor:
 			velocity.x = lerpf(velocity.x, want.x, minf(1.0, delta * 8.0))
 			velocity.z = lerpf(velocity.z, want.z, minf(1.0, delta * 8.0))
@@ -1588,7 +1613,7 @@ func _spider_move(delta: float, p: Node3D, dist: float, frozen: bool) -> void:
 			_spit_tar(p)
 		elif kind in ["rusher", "spider", "lurker", "elite"]:
 			if on_floor and fd < (15.0 if spec.get("trait", "") == "leap" else 7.5) and fd > 2.0 and _leap_cd <= 0.0 and _buried < 0.5 and _wind <= 0.0 \
-					and (kind != "rusher" or _stalk_go):
+					and (kind != "rusher" or _stalk_go) and (not kind in RING_KINDS or FoeTactics.in_place(self, p)):
 				_leap_cd = randf_range(2.0, 3.5) * (1.6 if kind == "elite" else 1.0)
 				_begin_pounce("leap", dir)
 				_cry("spider_hiss" if kind == "spider" else "growl_%d" % (randi() % 3), -3)   # it crouches, and you hear it

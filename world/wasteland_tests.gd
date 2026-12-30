@@ -26053,7 +26053,7 @@ func debug_tactics() -> void:
 	g.queue_free()
 	w1.queue_free()
 	# One that fights close, a long wall between it and its prey: it goes round, and gets nearer
-	var m = _spawn_one("unlit_blade", c + fwd * 16.0, 0.1, 0.3, true)
+	var m = _spawn_by("unlit_blade", c + fwd * 16.0)
 	await get_tree().create_timer(1.0).timeout
 	m.mind = "hunt"
 	var w2: StaticBody3D = wall.call((m.global_position + c) * 0.5 + fwd * 3.0, Vector3(8.0, 4.0, 0.8))
@@ -26144,6 +26144,130 @@ func debug_tactics() -> void:
 	beasts.erase(991010)
 	lx.queue_free()
 	print("TACTICS covered=%s peeked=%s round=%s held=%s rushed=%s threw=%s loosed=%s jammed=%s bolted=%s crept=%s %s" % [covered, peeked, went_round, held, rushed, threw, loosed, jammed, bolted, crept, FoeTactics.counts])
+	if DisplayServer.get_name() == "headless":
+		get_tree().quit()
+
+
+## A foe set down near a spot, tried at a few spots about it (the waste's leavings and cover can stand on the one asked
+## for, and _spawn_one then gives nothing).
+func _spawn_by(kind: String, at: Vector3) -> LesserSpeeb:
+	for i in 10:
+		var e := _spawn_one(kind, at + Vector3(cos(i * 1.7), 0, sin(i * 1.7)) * (i * 1.6), 0.1, 0.3, true)
+		if e:
+			return e
+	return null
+
+
+## Testing aid: a pack surrounds its prey (the overhaul's "smarter foes", Phase 3). Four Ash Stalkers set down in a
+## clump on one side of a pilgrim who stands still take places all round them, not one queue in front; two Unlit
+## Blades do the same; and a stalker with a long wall between it and its prey goes round the wall.
+func debug_packs() -> void:
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	_debug_open()
+	await get_tree().create_timer(0.5).timeout
+	player.set_physics_process(false)
+	FoeTactics.counts.clear()
+	var c: Vector3 = player.global_position
+	var fwd := Vector3(0, 0, -1)
+	# The largest gap (degrees) between the angles about the pilgrim of those near them: small when they surround
+	var gap := func(foes: Array, near: float) -> float:
+		var angs := []
+		for e in foes:
+			if is_instance_valid(e) and e.is_alive():
+				var off: Vector3 = e.global_position - c
+				off.y = 0.0
+				if off.length() < near:
+					angs.append(atan2(off.z, off.x))
+		if angs.size() < 2:
+			return 360.0
+		angs.sort()
+		var most: float = angs[0] + TAU - angs[angs.size() - 1]
+		for i in range(1, angs.size()):
+			most = maxf(most, angs[i] - angs[i - 1])
+		return rad_to_deg(most)
+	var pack := []
+	for i in 4:
+		var e := _spawn_by("rusher", c + fwd * 13.0 + Vector3(i * 0.9 - 1.35, 0, 0))
+		if e:
+			pack.append(e)
+	await get_tree().create_timer(0.6).timeout
+	for e in pack:
+		e.mind = "hunt"
+		e.remove_meta("unaware")
+		e._stalk_go = true
+	# (the mean over the fight's last seconds, when they have come in: one moment's spread proves little)
+	var best := 0.0
+	var n_seen := 0
+	var bitten := 0.0
+	for i in 90:
+		await get_tree().create_timer(0.1).timeout
+		bitten += player.max_health - player.health
+		player.health = player.max_health
+		if i >= 60:
+			best += gap.call(pack, 9.0)
+			n_seen += 1
+	best /= maxf(n_seen, 1.0)
+	var stalkers_round := best < 150.0 and bitten > 0.0   # (four evenly round are 90 apart; and they still bite)
+	var stalker_gap := best
+	for e in pack:
+		if is_instance_valid(e):
+			e.queue_free()
+	await get_tree().create_timer(0.3).timeout
+	# Two blades (the people) come at the pilgrim from two sides
+	var blades := []
+	for i in 2:
+		var e := _spawn_by("unlit_blade", c + fwd * 12.0 + Vector3(i * 1.0, 0, 0))
+		if e:
+			blades.append(e)
+	await get_tree().create_timer(0.6).timeout
+	for e in blades:
+		e.mind = "hunt"
+	best = 0.0
+	n_seen = 0
+	for i in 60:
+		await get_tree().create_timer(0.1).timeout
+		player.health = player.max_health
+		if i >= 35:
+			best += gap.call(blades, 8.0)
+			n_seen += 1
+	best /= maxf(n_seen, 1.0)
+	var blades_round := best < 230.0 and blades.size() == 2   # (two on opposite sides are 180 apart)
+	var blade_gap := best
+	for e in blades:
+		if is_instance_valid(e):
+			e.queue_free()
+	await get_tree().create_timer(0.3).timeout
+	# A stalker, a long tall wall between it and its prey: it goes round, and gets nearer
+	FoeTactics.counts.erase("detour")
+	var s := _spawn_by("rusher", c + fwd * 16.0)
+	await get_tree().create_timer(0.6).timeout
+	s.mind = "hunt"
+	s.remove_meta("unaware")
+	s._stalk_go = true
+	var mid: Vector3 = (s.global_position + c) * 0.5 + fwd * 2.0
+	var sb := StaticBody3D.new()
+	var cs := CollisionShape3D.new()
+	var bx := BoxShape3D.new()
+	bx.size = Vector3(9.0, 4.0, 0.8)
+	cs.shape = bx
+	sb.add_child(cs)
+	add_child(sb)
+	sb.global_position = Vector3(mid.x, terrain.height_at(mid.x, mid.z) + 2.0, mid.z)
+	var d0: float = s.global_position.distance_to(c)
+	var went_round := false
+	for i in 60:
+		await get_tree().create_timer(0.1).timeout
+		player.health = player.max_health
+		if int(FoeTactics.counts.get("detour", 0)) > 0 and is_instance_valid(s) and s.global_position.distance_to(c) < d0 - 5.0:
+			went_round = true
+			break
+	if is_instance_valid(s):
+		s.queue_free()
+	sb.queue_free()
+	var rings := int(FoeTactics.counts.get("ring", 0))
+	print("PACKS stalkers=%s gap=%.0f bitten=%.0f blades=%s gap=%.0f round=%s rings=%d pack=%d %s" % [stalkers_round, stalker_gap, bitten, blades_round, blade_gap, went_round, rings, pack.size(), FoeTactics.counts])
+	print("PACKS right=%s" % [stalkers_round and blades_round and went_round and rings > 0 and pack.size() == 4])
 	if DisplayServer.get_name() == "headless":
 		get_tree().quit()
 
