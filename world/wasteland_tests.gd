@@ -31330,6 +31330,7 @@ func debug_citylife() -> void:
 	var gid: String = b.glut[0]
 	var base: int = ui.sell_price(wid)
 	var p1 := cl.exch_price(wid)
+	inv.take(wid, inv.count(wid))   # (a pack that already held some, e.g. cloth, would leave an odd few unsold)
 	inv.add(wid, 10)
 	var salt0 := inv.count("salt")
 	var said := cl.sell(wid)
@@ -31435,6 +31436,8 @@ func debug_citylife() -> void:
 	var shut_night := sl.shut_why() != ""
 	var sluice_ok: bool = sl.length > 40.0 and paid_ok and t_lean > 3.0 and t_lean < 15.0 and t_none > t_lean and rails_none > 0 and good_pos and new_best and shut_7 and free and shut_night and not sl.riding and player.rail == null
 	print("CITYLIFE sluice lean=%.2f none=%.2f rails=%d new_best=%s free=%s shut=%s/%s" % [t_lean, t_none, rails_none, new_best, free, shut_7, shut_night])
+	if not exch_ok:
+		print("CITYLIFE exchange why: p1=%d base=%d got=%d p2=%d glut_low=%s capped=%s left=%d" % [p1, base, got, p2, glut_low, capped, inv.count(wid)])
 	print("CITYLIFE people=%s exchange=%s pit=%s card=%s dagny=%s house=%s cloth=%s sluice=%s" % [people_ok, exch_ok, pit_ok, card_ok, dagny_ok, house_ok, cloth, sluice_ok])
 	print("CITYLIFE ok=%s" % [people_ok and exch_ok and pit_ok and card_ok and dagny_ok and house_ok and cloth and sluice_ok])
 	get_tree().quit()
@@ -31514,7 +31517,7 @@ func debug_citymap_shots() -> void:
 	player.place(c + Vector3(30, 1.0, 140), 0.0)
 	toggle_mark(c + Vector3(600, 0, 300), 1.0)
 	var i := 0
-	for z in [1.6, 3.0, 10.0, 22.0]:
+	for z in [1.6, 3.0, 14.0, 30.0]:
 		ui.open_map()
 		ui._map_zoom = z
 		ui._map_center_on(c)

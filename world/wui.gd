@@ -5539,10 +5539,10 @@ var _map_canvas: Control
 var _map_fog: Control
 var _map_drag := false
 const MAP_VIEW := 640.0
-const MAP_ZOOM_MAX := 24.0     ## close enough to read the city's quarters
+const MAP_ZOOM_MAX := 32.0     ## close enough to read the city's quarters
 const MARKS_ZOOM := 2.5        ## further out than this the map shows only the land, its towns and the fellowship
-const CITY_ZOOM := 8.0         ## from here the city is drawn: walls, streets, quarters and attractions
-const CITY_ZOOM2 := 15.0       ## and from here its lesser places too
+const CITY_ZOOM := 12.0        ## from here the city is drawn: walls, streets, quarters and attractions
+const CITY_ZOOM2 := 20.0       ## and from here its lesser places too
 
 
 func _draw_map() -> void:
@@ -7911,8 +7911,15 @@ class MapDraw extends Control:
 			else:
 				draw_circle(p, rad, col)
 			var fs := 13 if int(sp[2]) == 1 else 11
-			draw_string_outline(font, p + Vector2(rad + 4, 4), str(sp[1]), HORIZONTAL_ALIGNMENT_LEFT, -1, fs, 3, Color(0, 0, 0, 0.75))
-			draw_string(font, p + Vector2(rad + 4, 4), str(sp[1]), HORIZONTAL_ALIGNMENT_LEFT, -1, fs, col.lightened(0.25))
+			# (outside the wall, the name goes to the left: the gate's own is to the right, just inside)
+			var lp := p + Vector2(rad + 4, 4)
+			if (sp[0] as Vector2).length() > float(WPlaces.SETTLEMENTS.hesk.radius) + 2.0:
+				lp = p + Vector2(-rad - 4 - font.get_string_size(str(sp[1]), HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x, 4)
+			draw_string_outline(font, lp, str(sp[1]), HORIZONTAL_ALIGNMENT_LEFT, -1, fs, 3, Color(0, 0, 0, 0.75))
+			draw_string(font, lp, str(sp[1]), HORIZONTAL_ALIGNMENT_LEFT, -1, fs, col.lightened(0.25))
+			if close and sp.size() > 4 and str(sp[4]) != "":
+				draw_string_outline(font, p + Vector2(rad + 4, 17), str(sp[4]), HORIZONTAL_ALIGNMENT_LEFT, -1, 11, 3, Color(0, 0, 0, 0.75))
+				draw_string(font, p + Vector2(rad + 4, 17), str(sp[4]), HORIZONTAL_ALIGNMENT_LEFT, -1, 11, Color(0.85, 0.78, 0.66))
 
 	## Far out these are hidden (WUI.MARKS_ZOOM): ruins and lairs.
 	func _marks_ground(font: Font) -> void:
