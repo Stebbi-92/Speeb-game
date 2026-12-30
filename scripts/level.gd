@@ -10,6 +10,7 @@ var spawn_pos := Vector3.ZERO
 ## Whose gun the round now striking a pilgrim came from (LesserSpeeb.Bolt sets it for its hit), so worn weave knows
 ## a pistol's from a rifle's (WArms.weave_soak); "" otherwise
 var round_gun := ""
+var round_at := Vector3.INF   ## (B1) where a foe's round now landing struck, or INF for a blow with no point
 var spawn_yaw := 0.0
 var kill_y := -40.0
 var numeral := ""

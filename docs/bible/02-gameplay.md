@@ -770,6 +770,10 @@ Every gun in the waste is fired by the same rules, the pilgrim's and the foes'. 
 - **A round hurts as the same round does.** A foe's round hurts a pilgrim as the same round from a pilgrim's gun hurts a foe, times 0.45 (a pilgrim is harder to drop than a foe of the waste, and the land and the night still weigh it). A Hearthless pistol round does about 8 where it lands, a rifle round about 22, a load of buckshot about 43 if it all lands. Fewer rounds land than before, and those that land wound more often.
 - **Foes lead a moving pilgrim,** by most of the time their round takes to arrive (an Unlit Marksman nearly all of it). A pilgrim who turns or stops as it fires still slips the round.
 - **A shotgun is a shotgun in any hands.** Nine pellets of 00 buck, the same pattern from a foe's gun as from the pilgrim's.
+- **Harm comes from the round, not the gun.** A round's harm is the square root of its energy as it leaves the barrel (the 9 mm at 18), so the same 7.62 hurts alike from the Sunglass Carbine, the Belt Gun and the Minigun. The guns that fire many pay as real ones do: the Minigun feeds only on Linked Belts, linked by hand at a bench from rifle rounds, bar iron and a good fitting, and never sold.
+- **Nobody steps out of a bullet's way.** A dodge lets a bite, a blade, a thrown spear, an arrow or a gob go by; a round it can only take the body out of the line of, if it is not there yet.
+- **Cover is cover for both sides.** A foe's round goes through planks, tin and straw as a pilgrim's does, and stops in stone and earth.
+- **A round strikes a place.** Head, trunk, arm or leg, by where it struck; only what is worn over that place guards it. Blows that carry no point (a bite, a blast) land by the dice, on all one wears.
 
 ### The pilgrim
 

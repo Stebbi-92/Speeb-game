@@ -4091,7 +4091,7 @@ func _discount(at: String) -> float:
 ## Ammunition is priced by the lot (see _lot), to match what it does: a shell, nine pellets, is worth
 ## several rounds. Bought, it costs about half again what making it at a bench costs; sold, it fetches
 ## less than making it, so making ammunition to sell is never worth it. [buy, sell] salt per lot.
-const AMMO_PRICE := {"shells": [12, 3], "rounds": [6, 1], "rifle": [6, 1], "fuel": [4, 1]}
+const AMMO_PRICE := {"shells": [12, 3], "rounds": [6, 1], "rifle": [6, 1], "fuel": [4, 1], "belt": [12, 2]}
 
 
 ## The price of one (or of one lot, for ammunition).
@@ -4293,7 +4293,7 @@ func _trade() -> void:
 
 ## Rounds come by the ten, fuel by the twenty.
 func _lot(id: String) -> int:
-	return 20 if id == "fuel" else (10 if id in ["shells", "rounds", "rifle"] else 1)
+	return 20 if id in ["fuel", "belt"] else (10 if id in ["shells", "rounds", "rifle"] else 1)
 
 
 func _list_col(parent: Control, title: String) -> VBoxContainer:

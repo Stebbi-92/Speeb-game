@@ -8538,7 +8538,7 @@ const PLATED := 100.0   ## a form with this much plate of its own counts as plat
 ## where the armour is (debug_foecurve).
 const ISLE_PLATE := 0.4
 const ISLE_PLATE_MOST := 240.0   ## (at most: a Hollow Colossus is not made a wall)
-const ISLE_HARM := 1.2   ## and strikes this much harder: the isles are where the danger is (debug_foecurve)
+const ISLE_HARM := 1.3   ## and strikes this much harder: the isles are where the danger is (debug_foecurve; 1.2 before the guns' harm came from their rounds, 0.52)
 ## ...from the fires that open rockets, the Battle Axe and the Glaive (WArms.OPENS): a raft trip before then meets the
 ## isles' own forms at the isles' danger, but not the extra plate.
 static var ISLE_PLATE_FIRES: int = WArms.opens_at("rocket")
@@ -11524,7 +11524,7 @@ func damage_player(amount: float, from: Vector3, how := "") -> void:
 	if failing or downed or _pfail or Net.dedicated or (dev and dev.god):
 		return
 	var lethal := amount >= 9000.0   # drowned or fallen: no armour, guard, mount or boat takes any of that
-	if not lethal and player.dodge_t > 0.0 and from.distance_to(player.global_position) < 6.0:
+	if not lethal and player.dodge_t > 0.0 and from.distance_to(player.global_position) < 6.0 and round_at == Vector3.INF:
 		# Stepped aside in time
 		hud.hitmarker(false, true)
 		return
@@ -11535,7 +11535,11 @@ func damage_player(amount: float, from: Vector3, how := "") -> void:
 		hud.hitmarker(false, true)
 		hud.notify("The beacons' blessing takes the blow. It will not again until tomorrow night.")
 		return
-	amount *= Game.difficulty_scale("damage") * skills.harm_mult() * (1.0 - WArms.worn(arms).guard) * alchemy.harm_mult()
+	# (0.52, the systems review B1, B2) A round knows where it struck: head, trunk, arm or leg by its height on the
+	# body, and only the pieces worn over that place guard it. Every other blow lands by the dice, on all one wears.
+	var place: String = WArms.place_at(player, round_at) if round_at != Vector3.INF else ""
+	var guard: float = WArms.guard_at(arms, place) if place != "" else WArms.worn(arms).guard
+	amount *= Game.difficulty_scale("damage") * skills.harm_mult() * (1.0 - guard) * alchemy.harm_mult()
 	if WRules.sworn("vow_glass"):
 		amount *= 1.5
 	amount *= TIER_HARM[tier_at(from) - 1] * vow_mult(from, 1.25) * (ISLE_HARM if isle_armed(from) else 1.0)
@@ -11569,7 +11573,7 @@ func damage_player(amount: float, from: Vector3, how := "") -> void:
 			cat._call = false
 		amount *= 0.5
 	# Plate worn on the body (or the helm, now and then) soaks part of the blow and wears down
-	var pt := WArms.plate_take(arms, amount, randf() < 0.25, how, round_gun) if not lethal else [amount, false, ""]
+	var pt := WArms.plate_take(arms, amount, randf() < 0.25 if place == "" else place == "head", how, round_gun, -1.0, place) if not lethal else [amount, false, ""]
 	if pt[0] < amount:
 		amount = pt[0]
 		sfx("gs_hit_armour_s" if str(pt[2]) == "weave" else "hit_metal", -10)
@@ -11601,7 +11605,7 @@ func damage_player(amount: float, from: Vector3, how := "") -> void:
 	if player.health <= 0.0:
 		health_gone("You fell in the dust, and the forms went on without you.")
 	elif not lethal:
-		wounds.struck(amount, how)
+		wounds.struck(amount, how, place)
 
 
 ## The last of one's health is gone, to a blow or to a deep bleed: down, for a friend to raise, or fallen.

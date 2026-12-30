@@ -118,6 +118,44 @@ static func worn(a: Dictionary) -> Dictionary:
 	out.guard = minf(out.guard, 0.45)
 	return out
 
+## (0.52, the systems review B1) Where on a pilgrim a round struck, by its height above their feet (crouched, the
+## body is lower): "head" above HEAD_AT of their height, "trunk" above LEGS_AT, "leg" below; at trunk height but
+## out to the side, "arm".
+const HEAD_AT := 0.86    ## of a standing height of 1.8 m: 1.55 m
+const LEGS_AT := 0.5     ## 0.9 m
+const ARM_OUT := 0.2     ## m from the body's middle
+static func place_at(p: Node3D, at: Vector3) -> String:
+	var tall := 1.8 * (1.0 - 0.35 * float(p.get("crouch_k") if p.get("crouch_k") != null else 0.0))
+	var h := (at.y - p.global_position.y) / tall
+	if h > HEAD_AT:
+		return "head"
+	if h < LEGS_AT:
+		return "leg"
+	var side := Vector2(at.x - p.global_position.x, at.z - p.global_position.z)
+	var fwd := -p.global_transform.basis.z
+	var flat_fwd := Vector2(fwd.x, fwd.z).normalized()
+	var out := absf(side.x * flat_fwd.y - side.y * flat_fwd.x)   # across the body, not along its facing
+	return "arm" if out > ARM_OUT else "trunk"
+
+
+## (B2) What guards a place: only what is worn over it, each piece by PLACE_K (it takes every blow there, where its
+## guard was a share of every blow anywhere), at most GUARD_PLACE_MAX. A coat or plate guards the trunk and half an
+## arm; a helm or a mask the head; vambraces the arms; greaves and boots the legs; a cloak a little of all.
+const PLACE_K := {"head": 3.0, "face": 2.0, "body": 1.6, "hands": 3.0, "feet": 3.0, "cloak": 1.0}
+const PLACE_SLOTS := {"head": {"head": 1.0, "face": 1.0, "cloak": 0.5}, "trunk": {"body": 1.0, "cloak": 1.0},
+	"arm": {"hands": 1.0, "body": 0.5, "cloak": 1.0}, "leg": {"feet": 1.0, "cloak": 0.5}}
+const GUARD_PLACE_MAX := 0.6
+static func guard_at(a: Dictionary, place: String) -> float:
+	var g := 0.0
+	var on: Dictionary = PLACE_SLOTS.get(place, {})
+	for slot in a.get("wear", {}):
+		if not on.has(slot):
+			continue
+		var it: Dictionary = WEAR.get(str(a.wear[slot]), {})
+		g += float(it.get("guard", 0.0)) * (0.35 if plate_left(a, slot) == 0.0 else 1.0) * float(PLACE_K.get(slot, 1.0)) * float(on[slot])
+	return minf(g, GUARD_PLACE_MAX)
+
+
 ## What is left of the plate worn in a slot: -1 if it has none, else the points it can still soak.
 static func plate_left(a: Dictionary, slot: String) -> float:
 	# Kept by the piece, not the slot, so taking it off and on mends nothing
@@ -133,10 +171,12 @@ static func plate_left(a: Dictionary, slot: String) -> float:
 ## nothing). A blow to the head lands on the helm; the rest on the body, or now and then on an arm or a leg where
 ## iron is worn there. how: what struck (Wasteland.damage_player); gun: whose round, when a gun's (its speed
 ## decides whether weave stops it). roll (0..1, testing aid): where on the body; -1 for chance.
-static func plate_take(a: Dictionary, amount: float, head: bool, how := "", gun := "", roll := -1.0) -> Array:
+static func plate_take(a: Dictionary, amount: float, head: bool, how := "", gun := "", roll := -1.0, place := "") -> Array:
 	var r := randf() if roll < 0.0 else roll
 	var slot := "head" if head else "body"
-	if not head:
+	if place in ["arm", "leg"]:
+		slot = "hands" if place == "arm" else "feet"   # (B1) a round on a limb meets only what is worn there
+	elif not head and place == "":
 		if r < 0.18 and plate_left(a, "hands") > 0.0:
 			slot = "hands"
 		elif r >= 0.18 and r < 0.36 and plate_left(a, "feet") > 0.0:

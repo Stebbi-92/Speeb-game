@@ -123,7 +123,11 @@ const DB := {
 	"salve": {"name": "Ash-bloom Salve", "kind": "medicine", "stack": 5, "value": 14, "color": Color(0.6, 0.7, 0.55), "heal": 80.0, "text": "Closes what a bandage cannot. Restores much health."},
 	"shells": {"name": "Shotgun Shells", "kind": "ammo", "stack": 120, "value": 1, "color": Color(0.75, 0.2, 0.12), "text": "Paper and brass, packed with shot. For the pump shotgun."},
 	"rounds": {"name": "Pistol Rounds", "kind": "ammo", "stack": 150, "value": 1, "color": Color(0.8, 0.65, 0.3), "text": "Short brass rounds. For the pistol, the auto pistol and the revolver."},
-	"rifle": {"name": "Rifle Rounds", "kind": "ammo", "stack": 300, "value": 1, "color": Color(0.6, 0.55, 0.35), "text": "For the machine gun, belt gun, sniper rifle and minigun."},
+	"rifle": {"name": "Rifle Rounds", "kind": "ammo", "stack": 300, "value": 1, "color": Color(0.6, 0.55, 0.35), "text": "For the machine gun, belt gun, sniper rifle and carbine."},
+	# (0.52, the systems review W1) The Minigun's round hurts as any 7.62 does, so it pays as a real one does: in what
+	# it eats. It is fed only from belts, linked by hand at a bench from rifle rounds and good fittings, and nobody
+	# sells them.
+	"belt": {"name": "Linked Belt", "kind": "ammo", "stack": 600, "value": 2, "color": Color(0.7, 0.58, 0.3), "text": "Rifle rounds linked into a belt, for the minigun. It eats twenty a second. Linked at a bench; nobody sells them."},
 	"fuel": {"name": "Lamp Fuel", "kind": "ammo", "stack": 400, "value": 1, "color": Color(0.55, 0.4, 0.15), "text": "Thinned oil and tar. For the flamethrower."},
 	"tempered": {"name": "Tempered Steel", "kind": "material", "stack": 30, "value": 12, "color": Color(0.62, 0.66, 0.72), "text": "Bar iron and red iron, folded and quenched at a furnace. A smith makes it cheaply; anyone else pays three times over. The best blades and plate need it."},
 	"clockwork": {"name": "Clockwork", "kind": "material", "stack": 30, "value": 12, "color": Color(0.8, 0.65, 0.3), "text": "A tinker makes it cheaply; anyone else pays three times over. The great guns and the finer fittings need it."},
@@ -368,6 +372,7 @@ const RECIPES := [
 	{"id": "frag", "n": 1, "cost": {"scrap": 3, "salt": 6}, "bench": true},
 	{"id": "incendiary", "n": 1, "cost": {"oil": 1, "cloth": 1, "scrap": 1}, "bench": false},
 	{"id": "fuel", "n": 60, "cost": {"oil": 1, "tar": 1}, "bench": true},
+	{"id": "belt", "n": 100, "cost": {"rifle": 100, "bar_iron": 2, "fittings_fine": 1}, "bench": true, "fires": 4},
 	{"id": "pick", "n": 1, "cost": {"wood": 4, "bar_iron": 2}, "bench": true},
 	{"id": "hatchet", "n": 1, "cost": {"wood": 3, "bar_iron": 2}, "bench": true},
 	{"id": "mallet", "n": 1, "cost": {"wood": 3, "bar_iron": 1}, "bench": true},
@@ -614,7 +619,7 @@ const STOCK := {
 
 
 ## Which ammunition each gun takes.
-const AMMO := {"shotgun": "shells", "autoshotgun": "shells", "smg": "rounds", "pistol": "rounds", "pistol9": "rounds", "revolver": "rounds", "machine_gun": "rifle", "lmg": "rifle", "sniper": "rifle", "minigun": "rifle", "rocket": "rockets", "flamer": "fuel", "carbine": "rifle", "hand_cannon": "shells"}
+const AMMO := {"shotgun": "shells", "autoshotgun": "shells", "smg": "rounds", "pistol": "rounds", "pistol9": "rounds", "revolver": "rounds", "machine_gun": "rifle", "lmg": "rifle", "sniper": "rifle", "minigun": "belt", "rocket": "rockets", "flamer": "fuel", "carbine": "rifle", "hand_cannon": "shells"}
 
 
 ## Things made in play rather than listed here: your own brand of cigarettes, another's brand a trader

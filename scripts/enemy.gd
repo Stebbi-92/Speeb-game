@@ -5683,6 +5683,18 @@ class Bolt extends Area3D:
 				level.sim_hit(Calibres.mat_of(r.collider), gun, velocity.length(), r.position)
 			if level.has_method("puff"):
 				level.puff(r.position, r.normal)
+			# (0.52, the systems review W8) A round goes through thin cover as a pilgrim's does (Arms.through): planks,
+			# tin and straw, while it has the depth, and on, slower. Stone, earth and iron stop it.
+			if look == "round" and Calibres.has(gun) and _through < 2:
+				var dir := velocity.normalized()
+				var thr := Arms.through(get_world_3d().direct_space_state, r.position, dir, Calibres.pine_m(gun, velocity.length()) - _used, Calibres.steel_k(gun), r.collider)
+				if not thr.is_empty():
+					_through += 1
+					_used += float(thr.thick)
+					velocity *= sqrt(float(thr.k))
+					damage *= float(thr.k)
+					global_position = thr.out + dir * 0.02
+					return
 			# (the gun drill, quest drill1) Cover that took a round meant for this pilgrim, a few paces from them
 			if level.player and r.position.distance_to(level.player.global_position + Vector3.UP) < 3.0:
 				if level.get("quests") != null:
@@ -5706,6 +5718,8 @@ class Bolt extends Area3D:
 
 	var _spent := false
 	var _cracked := false
+	var _through := 0      ## (W8) pieces of cover gone through
+	var _used := 0.0       ## and the depth of timber they took
 
 	func _near_me() -> void:
 		if _cracked:
@@ -5721,14 +5735,18 @@ class Bolt extends Area3D:
 		_spent = true
 		if look == "round" and Calibres.has(gun):
 			damage *= clampf(Calibres.energy_k(gun, velocity.length()), 0.2, 1.0)
-		# A pilgrim stepping aside as it comes lets it fly past, however far it was fired from
-		if b is Player and (b as Player).dodge_t > 0.0:
+		# A pilgrim stepping aside as it comes lets it fly past: a thrown thing, a gob, an arrow. (0.52, the systems
+		# review W7) Not a round: nobody steps out of the way of a bullet; the step only moves the body, which may
+		# take it out of the round's line before it gets there.
+		if b is Player and (b as Player).dodge_t > 0.0 and look != "round":
 			_spent = false
 			return
 		if b is Player and not level.sheltered(b.global_position):
 			level.round_gun = gun
+			level.round_at = global_position if look == "round" else Vector3.INF
 			level.damage_player(damage * level.foe_harm(), global_position - velocity.normalized() * 2.0, "fire" if look in ["tar", "bile"] else ("blade" if look in ["spear", "arrow"] else "shot"))
 			level.round_gun = ""
+			level.round_at = Vector3.INF
 			if look == "tar" and b == level.player:
 				(b as Player).tar_t = TAR_HOLD
 				if level.hud:

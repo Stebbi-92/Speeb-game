@@ -29566,6 +29566,8 @@ func _curve_answer(k: String, st: Array, plate_extra: float) -> Array:
 			continue
 		if WArms.opens_at(id) > int(st[2]):
 			continue
+		if str(Items.AMMO.get(id, "")) == "belt":
+			continue   # (W1) linked belts are dear and made by hand: kept for the great ones, not every pack
 		var kind := "shot" if int(g.pellets) > 1 else "bullet"
 		if g.mode == "rocket":
 			kind = "blast"
@@ -30465,7 +30467,7 @@ func debug_gunfight() -> void:
 ## Testing aid (0.52, the systems review W1): every gun's harm a round is its round's (Calibres.harm), so one
 ## round hurts alike from any gun. Prints each gun's figure against the round's.
 ## Guns held apart from the rule for now, and why
-const ROUNDHARM_APART := {"minigun": "at 46 a round it clears every late land in a second (debug_foecurve goes flat); its real cost (belts of its own, or weight) is Stefan's choice"}
+const ROUNDHARM_APART := {}
 func debug_roundharm() -> void:
 	var bad := []
 	var same := {}
@@ -30488,4 +30490,68 @@ func debug_roundharm() -> void:
 		for v in same[key]:
 			alike = alike and absf(float(v) - float(same[key][0])) < 0.01
 	print("ROUNDHARM ok=%s bad=%s alike=%s" % [bad.is_empty() and alike, bad, alike])
+	get_tree().quit()
+
+
+## Testing aid (0.52, the systems review W7, W8, B1, B2): a foe's round and the pilgrim. Where it strikes comes from
+## its height on the body (head, trunk, arm, leg); only what is worn over that place guards it; a dodge does not
+## let a round by; and a round goes through a plank fence but not a stone wall.
+func debug_roundplace() -> void:
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	_debug_open()
+	await get_tree().create_timer(0.5).timeout
+	player.set_physics_process(false)
+	var p: Vector3 = player.global_position
+	var right: Vector3 = player.global_transform.basis.x
+	var places := [WArms.place_at(player, p + Vector3(0, 1.7, 0)), WArms.place_at(player, p + Vector3(0, 1.2, 0)),
+		WArms.place_at(player, p + Vector3(0, 1.2, 0) + right * 0.3), WArms.place_at(player, p + Vector3(0, 0.5, 0))]
+	var places_ok := places == ["head", "trunk", "arm", "leg"]
+	var a := {"wear": {"body": "scrap_plate"}}
+	var guard_ok := WArms.guard_at(a, "trunk") > 0.3 and WArms.guard_at(a, "leg") == 0.0 and WArms.guard_at(a, "head") == 0.0
+	var fire := func(from: Vector3) -> float:
+		player.max_health = 1000.0
+		player.health = 1000.0
+		var b := LesserSpeeb.Bolt.new()
+		b.level = self
+		b.look = "round"
+		b.gun = "carbine"
+		b.damage = 20.0
+		b.life = 2.0
+		var at: Vector3 = player.global_position + Vector3(0, 1.2, 0)
+		b.velocity = (at - from).normalized() * 800.0
+		add_child(b)
+		b.global_position = from
+		for i in 30:
+			await get_tree().physics_frame
+		return 1000.0 - player.health
+	var fwd: Vector3 = -player.global_transform.basis.z
+	var src: Vector3 = p + fwd * 15.0 + Vector3(0, 1.2, 0)
+	var open_harm: float = await fire.call(src)
+	player.dodge_t = 5.0
+	var dodge_harm: float = await fire.call(src)
+	player.dodge_t = 0.0
+	var wall := func(mat: String, thick: float, hard: bool) -> StaticBody3D:
+		var sb := StaticBody3D.new()
+		var cs := CollisionShape3D.new()
+		var bx := BoxShape3D.new()
+		bx.size = Vector3(3.0, 3.0, thick)
+		cs.shape = bx
+		sb.add_child(cs)
+		add_child(sb)
+		sb.global_position = p + fwd * 4.0 + Vector3(0, 1.2, 0)
+		sb.look_at(p + Vector3(0, 1.2, 0), Vector3.UP)
+		Calibres.mark_as(sb, mat, hard)
+		return sb
+	var plank: StaticBody3D = wall.call("timber", 0.025, false)
+	await get_tree().physics_frame
+	var plank_harm: float = await fire.call(src)
+	plank.queue_free()
+	var stone: StaticBody3D = wall.call("stone", 0.4, true)
+	await get_tree().physics_frame
+	var stone_harm: float = await fire.call(src)
+	stone.queue_free()
+	var ok: bool = places_ok and guard_ok and open_harm > 0.0 and dodge_harm > 0.0 and plank_harm > 0.0 and plank_harm < open_harm and stone_harm == 0.0
+	print("ROUNDPLACE places=%s guard_trunk=%.2f open=%.1f dodged=%.1f plank=%.1f stone=%.1f" % [places, WArms.guard_at(a, "trunk"), open_harm, dodge_harm, plank_harm, stone_harm])
+	print("ROUNDPLACE ok=%s" % ok)
 	get_tree().quit()

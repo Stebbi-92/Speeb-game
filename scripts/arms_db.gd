@@ -31,9 +31,8 @@ const GUNS := {
 	"rocket": {"name": "RPG-7", "slot": "primary", "mode": "rocket", "dmg": 170.0, "radius": 5.5, "speed": 117.0, "pellets": 1,
 		"spread": 0.0, "range": 900.0, "mag": 1, "rate": 0.9, "reload": "mag", "reload_t": 2.4, "sound": "rocket", "kick": 1.4, "falloff": 0.0,
 		"unlock": 10, "mounts": ["scope"], "text": "Bursts where it strikes and takes everything near with it. Keep it far from your own feet."},
-	# (0.52, W1) Every gun's "dmg" is its round's (Calibres.harm) but the Minigun's, held at 10 for now: at its
-	# round's 46 it clears every late land in a second. Its real cost is Stefan's to choose (debug_roundharm).
-	"minigun": {"name": "Minigun", "slot": "primary", "mode": "spin", "dmg": 10.0, "pellets": 1, "spread": 0.04, "range": 110.0,
+	# (0.52, W1) The Minigun's round is any 7.62's (46); it pays for it in Linked Belts, its own feed (Items "belt")
+	"minigun": {"name": "Minigun", "slot": "primary", "mode": "spin", "dmg": 46.3, "pellets": 1, "spread": 0.04, "range": 110.0,
 		"mag": 200, "rate": 0.042, "reload": "mag", "reload_t": 4.2, "sound": "minigun", "kick": 0.12, "falloff": 60.0, "unlock": 12, "heft": 2.6,
 		"spin": 0.7, "slow": 0.6, "mounts": [], "text": "It must spin before it speaks, and it slows the one who carries it. Then nothing stands."},
 	"flamer": {"name": "Flamethrower", "slot": "primary", "mode": "flame", "dmg": 7.0, "pellets": 1, "spread": 0.0, "range": 10.0,
