@@ -337,6 +337,7 @@ check whatnow   debug_whatnow  "WHATNOW n=3 kinds=road,near,grow road_at=true sh
 check subgoal    debug_subgoal  "SUBGOAL well=true to_well=true make=true carry=true"
 check vows       debug_vows     "VOWS locked=true learn=3->6 sell=[0-9.]+->[0-9.]+ named=[0-9]+->[0-9]+ text=Vow of Glass, Vow of the Hunted, Vow of the Tithe"
 check embers     debug_embers   "EMBERS far=true toward=true near_off=true"
+check hudland    debug_hud_land "HUDLAND .*first=true moved=true"
 check dream      debug_dream    "grew=true next_differs=true"
 check pace       debug_pace     "PACE [0-9]+/0.65 [0-9]+/1.00 [0-9]+/1.40 rising=true"
 check playlog    debug_playlog  "PLAYLOG begun=true first_beacon=true two_ruins=true gap=true ended=true"
