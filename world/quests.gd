@@ -2146,7 +2146,7 @@ func _filled(v, subs: Dictionary):
 func _make_offer(k: String, rr: RandomNumberGenerator) -> Dictionary:
 	var givers: Array = []
 	for pid in WPlaces.PEOPLE:
-		if WPlaces.PEOPLE[pid].at == k:
+		if WPlaces.PEOPLE[pid].at == k and not WPlaces.PEOPLE[pid].get("no_quests", false):   # (the city's trades of the attractions give no errands: their voices are not cut)
 			givers.append(pid)
 	var giver: String = givers[rr.randi() % givers.size()]
 	var gname: String = WPlaces.PEOPLE[giver].name

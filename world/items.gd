@@ -39,6 +39,7 @@ const DB := {
 	"plate_ottilie": {"name": "Ottilie's Name-Plate", "kind": "quest", "stack": 1, "value": 30, "color": Color(0.78, 0.62, 0.3), "text": "A keeper's brass plate, sooted by a lamp: OTTILIE, LAMPLIGHTER OF THE NINTH. For Brynja the skald at Hearthholm, who keeps names."},
 	# A settler's favour (WSettlers.favour; WQuests.FAVOURS)
 	"salter_pick": {"name": "The Salt-Digger's Pick", "kind": "quest", "stack": 1, "value": 0, "color": Color(0.82, 0.84, 0.86), "text": "An old pick, its head white with salt. A settler at your fire wants it back."},
+	"pit_belt": {"name": "Sule's Belt", "kind": "trinket", "stack": 1, "value": 200, "color": Color(0.62, 0.2, 0.16), "text": "Red leather and brass, cut down from a dead gunwright's bandolier. Sule gives it to whoever climbs the whole ladder of his pit, once, and never asks for it back."},
 	"tusk": {"name": "Tusker's Tusk", "kind": "trinket", "stack": 10, "value": 8, "color": Color(0.9, 0.86, 0.74), "text": "A curved tusk from an ash tusker. Good for handles."},
 	"revolver_frame": {"name": "Revolver Frame", "kind": "quest", "stack": 1, "value": 0, "color": Color(0.45, 0.45, 0.48), "text": "The frame of an old revolver, out of a caravan wreck. A scavenger could make something of it."},
 	"skald_harp": {"name": "The Skald's Harp", "kind": "quest", "stack": 1, "value": 40, "color": Color(0.6, 0.45, 0.3), "text": "A small harp of black wood, its strings gone. The verses were cut into the frame."},

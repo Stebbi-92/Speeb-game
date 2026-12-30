@@ -134,6 +134,8 @@ The raft stays free from the start, so the near isles and Lena's ferry tales sta
   - It never goes through waystones. The Grey Wyrm cannot reach it in the air.
 - **Its name.** The book calls it the Lift-Barge. The road calls it the Rag-Bag, and so does the game. A line from the book: "Dren asks how high it goes. High enough to see what is coming. He did not like that answer."
 
+**The city's attractions (canon, approved 30 December 2026).** Saint Hesk's Crossing is the one place where effort on the road turns into things nowhere else has: the Guild Exchange's weekly slate, the pit's ten-rung ladder and Crispin's book, Dagny's bounty board, the Pilgrims' House a fellowship can buy at standing 8, Cloth-day's far goods and Percival's grille, and the Sluice, a 2-salt water-race down to the river pool. Each pays into the road or the night, shows in the world, and can be shared by friends. The rules and numbers are in the Day books tab, Saint Hesk's Crossing, "The city's attractions".
+
 **The Guild Post (canon, approved 27 December 2026).** Riders of Saint Hesk's Crossing on lamp-horses, who carry wares from the city to a pilgrim's camp. Each wears a cube-shaped bag of dune-blue cloth on their back.
 
 - **Where the engines come from.** The Lamp-Horse is the waste's last engine until the Engine Vault is opened. Tibbe the Stoker, alone in the vault for sixty years, cast spare engine blocks to keep his hands busy, for engines nobody would build. Orla buys three for the Crossing. In the game, until Tibbe's tale (*The Last Stoker*) is built, the blocks wait crated in the vault's iron chest, where Lena's key was.

@@ -24,9 +24,11 @@ The game lays the city out in `world/city.gd`. The day book gives each part a pe
 | `barracks` | The Barracks | Yes (square) | The Wall’s soldiers, the Road Wardens’ stable |
 | `chapel` | Saint Hesk’s Chapel | Yes (square) | Brother Tull. The candle. |
 | `gates` | The city gates | Yes | Shut at dusk. The cast-out wait outside. |
-| `bridge` | The toll bridge and toll house | New | Corrigan. The river steps below it, where Old Mag washes. |
+| `bridge` | The toll bridge and toll house | Yes (0.52) | Corrigan, on the north road where it crosses the river outside the wall. |
+| `sluice` | The Sluice, the river pool and the river steps | Yes (0.52) | The Guild's clerk at the cistern stair; Old Mag and the washers on the steps of the pool. |
+| `house` | The Pilgrims' House, on its yard between the rings | Yes (0.52) | The fellowship's, once Marro sells it to them. |
 | `yard` | The caravan yard | New | Orla’s wagons; Orla lives above it |
-| `butcher` | Dagny’s shop | New | Over the butcher’s, on the craft row; the trophy wall |
+| `butcher` | Dagny’s shop | New (her board and rack stand by the pit, 0.52) | Over the butcher’s, on the craft row; the trophy wall |
 
 ## Named people
 
@@ -495,4 +497,32 @@ The gates shut at dusk. The quarters do not serve the cast-out until a little to
 | Davey is brought out of the barracks (the Widows) | Brenna Stook’s son leaves the city; Sergeant Maddox says nothing about it, ever. |
 | Orla loses a wagon | Bertil Crane drinks alone at the inn for three nights; the market’s far goods are thin that Cloth-day. |
 | A caravan is lost | Its drivers’ houses in the carters’ row go dark. |
-| Dagny comes into the game | Her hours above stand; the butcher’s shop is built then. |
+| Dagny comes into the game (0.52) | Her hours above stand. Her bounty board and trophy rack stand at the pit’s edge; the butcher’s shop itself is built later. |
+
+## The city’s attractions (approved by Stefan, 30 December 2026; in the game from 0.52)
+
+Saint Hesk’s Crossing is where effort on the road turns into things nowhere else has. The ideas came from the doc [City attractions and reasons to visit](https://claude.ai/artifact/3tSPHgVaGPskt7HTTHndGU); Stefan approved all six and the new canon in it.
+
+| Attraction | Where | Who | What it does |
+| --- | --- | --- | --- |
+| **The Guild Exchange** | Marro’s desk and slate in the citadel | Marro | Each week the Guild wants three goods of the road and has too much of two, drawn from the world and the week, so every pilgrim sees the same slate. Wanted goods fetch half again the usual price, a glut six tenths. Each lot of five the fellowship sells of a wanted good that week takes a twentieth off, down to the usual price, and it comes back next week. Never more than a stall would sell it for. |
+| **The pit ladder** | Sule’s pit, from 15:00 | Sule; Godwin calls | Ten rungs, each harder, the purse growing by 6 coin a rung from 15. The fifth rung brings out the Cage-Breaker and the tenth Sule’s Best, named champions from the deep cages. Everyone in the ring when the pit is won is paid. The whole ladder climbed: Sule’s Belt, once. Shut on the Seventh, Sule’s one rule. |
+| **Crispin’s book** | Behind the pit | Crispin | Back yourself on your next rung (10 or 25 coin, at better odds the higher the rung), or put 5 coin on the day’s bout at five o’clock: Red Anneka against a challenger. |
+| **Dagny’s bounty board** | At the pit’s edge, with her trophy rack | Dagny the Bonecutter | Each week one great one of the home lands she wants dead (40 coin and a rare fitting, once a week, to whoever tells her it fell that week), a pelt order, and she buys great ones’ trophies at their full worth in salt. |
+| **The Pilgrims’ House** | Its own yard between the rings, in the west of the lower town between the inn and the pit | Sold by Marro | At standing 8 (a city face), 300 salt buys the fellowship a two-storey house for good. It holds a chest, a bed, an armoury and a trophy hall, and nothing else is built there. Its bed rests as the inn’s does. |
+| **Cloth-day, the great market** | The Exchange, Percival’s grille, the pit | Marro, Percival, Sule | The far goods come in: a lot of two of each far material from the lands a pilgrim has walked, at three times its worth, one lot each. Percival’s grille turns over two pledged things never come back for. The pit’s purse is half again. |
+| **The Sluice** | From the cistern tower outside the citadel down to the river pool | The Guild’s clerk; Old Mag on the steps | See below. |
+
+**Standing in the city.** The Crossing has the fellowship at one of five steps: Cast out (until the little towns speak for them), Let in, Known (5), A city face (8) and Kin of the Crossing (12). Marro says where one stands. A city face may buy the house; the free bed at the inn comes at Known, as in every town.
+
+### The Sluice
+
+A stone water-race the Order cut to carry the citadel cistern’s overflow down through the lower town. The Guild found it could charge for sliding it.
+
+- **How it looks.** A dressed-stone channel lined in Guild-indigo glaze, with brass rails, running out from a square cistern tower outside the citadel’s north wall, a little east of the north gate street, in three long bends between the terraces, over both ring streets on stone piers, and into a walled pool by the lane under the north wall. Three broad steps go down into the pool, where the washers work. The water runs on through a covered channel under the lane and a culvert in the wall, and outside it is the Crossing’s river, which bends west round the city, passes under Corrigan’s humped toll bridge on the north road, and runs out north-west until the waste takes it.
+- **The price.** 2 salt a ride, paid to the clerk at the cistern stair. Free on the Hesk (the sixth day of the year), when nothing at the Crossing is tolled.
+- **The ride.** Lean into the bends: each one throws the plank to its outside, and a rail costs a quarter of your speed. The clerk chalks the best time on his slate. Wynn, the porters’ boy, holds it at first. Every ride puts a salt in the day’s pot; beat the best and the clerk pays you the pot.
+- **What it gives.** The cold water takes the day off you: dread gone and breath full.
+- **When.** By day only. Shut on the Seventh, in an ash storm (the race is grey sludge) and in salt frost (it ices).
+
+**New people.** Crispin (Sule’s bookmaker), Dagny the Bonecutter, Percival the pawnbroker, Corrigan the toll-keeper and Old Mag the washerwoman now stand in the game with a talk menu. Their lives are in the tables above.
