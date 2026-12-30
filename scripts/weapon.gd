@@ -2633,6 +2633,9 @@ func _try_fire() -> void:
 	_shot_n += 1
 	var ways := {}   # the way each round goes through each body (LesserSpeeb.harm_ways)
 	var deep_k := load_depth(float(s.get("pierce", 1.0)))
+	# (0.51.1) Buckshot is not cut off at the gun's listed range: each pellet flies on until the air has spent it
+	# (Slug: under 40 m/s) or it comes down, its harm falling with the energy it has left (Calibres.energy_k)
+	var fly := float(s.range) if int(s.pellets) <= 1 else maxf(float(s.range), PELLET_FLY)
 	for i in int(s.pellets):
 		var dir := fwd
 		if spread > 0.0:
@@ -2640,7 +2643,7 @@ func _try_fire() -> void:
 		# Close in, a shot lands at once; further out it flies, and a moving foe must be led. On the way it may go
 		# through thin cover (timber, tin, straw) while it has the depth, glance off what it meets at a shallow angle, and go through bodies
 		# while it has the force (Calibres: real rounds through pine and through flesh).
-		var near := minf(float(s.range), NEAR)
+		var near := minf(fly, NEAR)
 		var at := origin
 		var kept := 1.0     # the share of its energy left
 		var pen := pen_depth(gun(), s)
@@ -2652,19 +2655,19 @@ func _try_fire() -> void:
 			var v := (v0 - Calibres.drag(gun(), v0) * gone / maxf(v0, 1.0)) * sqrt(kept)
 			if gone >= near - 0.01:
 				# Past the near reach already (out of cover or a body at its edge): on it flies
-				if float(s.range) > gone:
-					_loose(s, origin, dir, at, float(s.range) - gone, dmg_m, pen, v, flesh, passed)   # (its speed carries what it lost)
+				if fly > gone:
+					_loose(s, origin, dir, at, fly - gone, dmg_m, pen, v, flesh, passed)   # (its speed carries what it lost)
 				break
 			var q := PhysicsRayQueryParameters3D.create(at, origin + dir * near, 1 | 2 | SculptForm.HIT_LAYER)
 			q.exclude = ex
 			q.collide_with_areas = false
 			var r := _or_leg(lvl, space.intersect_ray(q), at, origin + dir * near, passed)
 			if r.is_empty():
-				if float(s.range) > near:
+				if fly > near:
 					if leg == 0:
-						_loose(s, origin, dir, origin + dir * near, float(s.range) - near, dmg_m, pen)
+						_loose(s, origin, dir, origin + dir * near, fly - near, dmg_m, pen)
 					else:
-						_loose(s, origin, dir, origin + dir * near, float(s.range) - near, dmg_m, pen, v, flesh, passed)
+						_loose(s, origin, dir, origin + dir * near, fly - near, dmg_m, pen, v, flesh, passed)
 				break
 			var target = SculptForm.foe_of(r.collider)   # (a drawn body's hit part is its foe)
 			if not (target and target.has_method("hurt")):
@@ -2682,7 +2685,7 @@ func _try_fire() -> void:
 				if off != Vector3.ZERO:
 					glanced += 1
 					var keep := randf_range(Calibres.GLANCE_KEEP.x, Calibres.GLANCE_KEEP.y)
-					_glance_on(s, origin, off, r.position + r.normal * 0.02, float(s.range) - origin.distance_to(r.position), dmg_m, v * keep, passed)
+					_glance_on(s, origin, off, r.position + r.normal * 0.02, fly - origin.distance_to(r.position), dmg_m, v * keep, passed)
 					break
 				var thr := Arms.through(space, r.position, dir, pen, Calibres.steel_k(gun()), r.collider)
 				if thr.is_empty():
@@ -2770,6 +2773,7 @@ func _gun_stop(hits: Dictionary) -> void:
 
 const HEAD_MULT := 1.6
 const NEAR := 25.0           ## within this a shot lands at once; beyond it, it takes time to arrive
+const PELLET_FLY := 400.0    ## how far a pellet may fly at most (0.51.1): far past where the air spends it
 ## How fast each gun's rounds fly, in metres a second: slow enough that a far runner must be led
 ## How long each gun's muzzle flame is, in metres.
 const FLASH_SIZE := {"pistol": 0.1, "pistol9": 0.1, "pistol45": 0.11, "revolver": 0.13, "shotgun": 0.24, "autoshotgun": 0.24, "smg": 0.12, "machine_gun": 0.18, "carbine": 0.21,
