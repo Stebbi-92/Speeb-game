@@ -90,6 +90,9 @@ func loaded_id(g := "") -> String:
 	return id if id in ArmsDB.LOADS.get(g, []) else str(Items.AMMO.get(g, ""))
 
 var _cool := 0.0
+var _bolt_due := false   ## a bolt gun fired and not yet worked: the spent case is still in the chamber
+var _working := 0.0      ## seconds left of working the bolt
+var _work_len := 1.0     ## how long this working of the bolt takes, for its motion
 var _reloading := false
 var _reload_t := 0.0
 var _reload_len := 1.0   ## how long this reload (or this one shell) takes, for the hands' motion
@@ -670,6 +673,8 @@ func _start_reload() -> void:
 		_start_clear()
 		return
 	_reloading = true
+	_bolt_due = false   # (the reload works the bolt as well)
+	_working = 0.0
 	_reload_t = float(spec().reload_t) * reload_mult
 	# A round still in the chamber: only the magazine changes, a little quicker, and that round stays (30 + 1).
 	# Run dry, the bolt must be worked too.
@@ -961,6 +966,7 @@ static func kick_pattern(g: String) -> Array:
 func _process(delta: float) -> void:
 	visible = enabled and not (player.input_locked and player.get_parent().completed)
 	_cool = maxf(0.0, _cool - delta)
+	_working = maxf(0.0, _working - delta)
 	if _flame_hold > 0.0:
 		_flame_hold -= delta
 		# Let go, or another arm taken up: the roar stops and its glow goes out with it
@@ -1006,8 +1012,10 @@ func _process(delta: float) -> void:
 	# The pump or bolt travels after a shot
 	if _pump:
 		var phase := 0.0
-		if _cool > 0.0 and s.mode in ["pump", "bolt"]:
+		if _cool > 0.0 and s.mode == "pump":
 			phase = sin(clampf(1.0 - _cool / float(s.rate), 0.0, 1.0) * PI)
+		elif _working > 0.0 and s.mode == "bolt":
+			phase = sin(clampf(1.0 - _working / _work_len, 0.0, 1.0) * PI)
 		elif s.mode in ["semi", "auto"] and _quiet < 0.08:
 			phase = sin(_quiet / 0.08 * PI)   # the slide or bolt blown back by the shot, and home again
 		_pump.position.z = phase * (0.1 if s.mode == "pump" else (0.06 if s.mode == "bolt" else 0.03))
@@ -1033,8 +1041,12 @@ func _process(delta: float) -> void:
 			Game.main.hud.notify("Weapon on safe in town.")
 	_low = move_toward(_low, 1.0 if in_town else 0.0, delta * 3.0)
 	var aiming := not in_town and not blade_out and (debug_aim or Game.held("aim") and not player.input_locked and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED and not _reloading and _swing <= 0.0)
+	# A bolt gun stays on the sights after the shot while the aim is held; the bolt is worked on the next pull of
+	# the trigger, or as soon as the aim is let go
+	if s.mode == "bolt" and _bolt_due and _cool <= 0.0 and not aiming and not _reloading and not player.input_locked:
+		_work_bolt()
 	# Working a bolt takes the eye off the sights, till the hand has learnt to stay on the glass
-	if s.mode == "bolt" and s.has("tech") and not _tech(1) and _quiet > 0.15 and _cool > 0.3:
+	if s.mode == "bolt" and s.has("tech") and not _tech(1) and _working > 0.1:
 		aiming = false
 	_set_aim(1.0 if aiming else 0.0, delta)
 	# the one the sights are on is posed as itself however many are about, so a shot lands on it as it is seen
@@ -1143,7 +1155,7 @@ func _process(delta: float) -> void:
 		if _burst_left > 0 and _cool <= 0.0:
 			_burst_left -= 1
 			_try_fire()
-	elif holding and _switch <= 0.0 and _swing <= 0.0 and ((s.mode != "semi" and fm != "semi") or Input.is_action_just_pressed("fire")):
+	elif holding and _switch <= 0.0 and _swing <= 0.0 and ((not s.mode in ["semi", "bolt"] and fm != "semi") or Input.is_action_just_pressed("fire")):
 		_try_fire()
 	_trickle_back(delta)
 
@@ -2398,6 +2410,24 @@ func _held_climb() -> float:
 	return 1.0
 
 
+## A bolt gun after its shot: how long till the trigger can be pulled again (to work the bolt, or let go of the aim).
+const BOLT_LET_GO := 0.2
+
+
+## Works the bolt of the gun in hand: the spent case out and a fresh round in. Takes the rest of the gun's rate.
+func _work_bolt() -> void:
+	var s := spec()
+	_bolt_due = false
+	_work_len = maxf(float(s.rate) - BOLT_LET_GO, 0.3)
+	_working = _work_len
+	_cool = _work_len
+	var lvl = player.get_parent()
+	var k := _work_k(s)
+	get_tree().create_timer(0.08 * k, false).timeout.connect(func(): lvl.sfx("pump", -8, null, 1.25))
+	if case_delay(gun()) > 0.0:
+		get_tree().create_timer(0.14 * k, false).timeout.connect(_eject)
+
+
 ## A pump or bolt worked faster than it was made to be is heard, and throws its case, sooner.
 func _work_k(s: Dictionary) -> float:
 	return clampf(float(s.rate) / float(s.get("rate0", s.rate)), 0.6, 1.0)
@@ -2553,12 +2583,18 @@ func _try_fire() -> void:
 		return
 	if s.mode == "spin" and _spin < 1.0:
 		return
+	if s.mode == "bolt" and _bolt_due:
+		_work_bolt()   # this pull works the bolt; the next one fires
+		return
 	if not (s.mode == "flame" and _string % 5 == 4 and _tech(2)):   # (fuel discipline: every fifth lick is free)
 		shells -= 1
 	var since := _quiet   # how long since the shot before
 	_quiet = 0.0
 	_ui()
 	_cool = float(s.rate)
+	if s.mode == "bolt":
+		_bolt_due = true
+		_cool = BOLT_LET_GO   # the trigger let go; the rest of the gun's rate is spent working the bolt
 	if gun() == "revolver" and _tech(3) and _aim < 0.5:
 		_cool = float(s.rate0) * 0.7   # the hammer fanned
 	var kick := float(s.kick) * _string_kick(since)
@@ -2595,8 +2631,6 @@ func _try_fire() -> void:
 		lvl.noise(player.global_position, heard)
 	if s.mode == "pump":
 		get_tree().create_timer(0.3 * _work_k(s), false).timeout.connect(func(): lvl.sfx("pump_rack", -7))   # back at 0.35 s, home at 0.63
-	elif s.mode == "bolt":
-		get_tree().create_timer(0.45 * _work_k(s), false).timeout.connect(func(): lvl.sfx("pump", -8, null, 1.25))
 	if s.mode == "flame":
 		_flame(s, lvl)
 		return
@@ -2626,7 +2660,9 @@ func _try_fire() -> void:
 	_wear_shot(gun())
 	# The spent case flies out of the side (a pump or a bolt throws it when worked; a revolver keeps them)
 	var cd := case_delay(gun())
-	if cd > 0.0:
+	if s.mode == "bolt":
+		pass   # (its case comes out when the bolt is worked: _work_bolt)
+	elif cd > 0.0:
 		get_tree().create_timer(cd * _work_k(s), false).timeout.connect(_eject)
 	elif cd == 0.0:
 		_eject()
