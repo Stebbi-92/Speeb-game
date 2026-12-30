@@ -4200,6 +4200,35 @@ func debug_greatones() -> void:
 	get_tree().quit()
 
 
+## Test (0.52): a great one has GREAT_HP_K times its listed health, and a prayer only takes HANDS_GREAT of it and
+## makes it reel, while a lesser form beside it is undone.
+func debug_prayergreat() -> void:
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	await _debug_home()
+	clock = 12.0
+	player.health = 999999.0
+	player.max_health = 999999.0
+	var fwd := -player.cam.global_transform.basis.z
+	fwd.y = 0.0
+	fwd = fwd.normalized()
+	var b := spawn_at("boss_ash", player.global_position + fwd * 14.0 + Vector3(0, 2, 0))
+	b.set_meta("raid", true)
+	var e := spawn_at("rusher", player.global_position + fwd * 9.0 + Vector3(2, 1, 0))
+	e.set_meta("raid", true)
+	await get_tree().physics_frame
+	combat_frozen = true
+	var listed := float(LesserSpeeb.BOSSES.boss_ash.hp) * LesserSpeeb.HP_K * Game.difficulty_scale("hp") * WCrowd.boss(self)
+	var health_ok: bool = b.max_hp > listed * 4.9
+	var h0: float = b.hp
+	player.relics._pray(self)
+	await get_tree().create_timer(1.3).timeout
+	var lost: float = (h0 - b.hp) / b.max_hp if is_instance_valid(b) else 1.0
+	print("PRAYERGREAT health=%s great_alive=%s lost=%.2f reeled=%s lesser_undone=%s" % [health_ok, is_instance_valid(b) and b.is_alive(),
+		lost, is_instance_valid(b) and b._stagger > 0.0, not is_instance_valid(e) or not e.is_alive()])
+	get_tree().quit()
+
+
 ## Test: the great ones fight in learnable loops; their worst tricks (the Idol's rings, the Disc's line,
 ## the Watcher's ambush) are each shown before they land.
 func debug_patterns() -> void:
@@ -9055,7 +9084,7 @@ func debug_danger5() -> void:
 	# (every form has HP_K more health since 0.45)
 	var foe_ok: bool = e != null and is_equal_approx(e.max_hp, float(LesserSpeeb.KINDS.rusher.hp) * LesserSpeeb.HP_K * TIER_HP[4] * WCrowd.hp(self))
 	var b := spawn_at("boss_frost", shore + Vector3(5, 2, 0))
-	var boss_ok: bool = b != null and b.max_hp < float(LesserSpeeb.BOSSES.boss_frost.get("hp", b.max_hp)) * LesserSpeeb.HP_K * TIER_HP[4] * 0.99
+	var boss_ok: bool = b != null and b.max_hp < float(LesserSpeeb.BOSSES.boss_frost.get("hp", b.max_hp)) * LesserSpeeb.HP_K * LesserSpeeb.GREAT_HP_K * TIER_HP[4] * 0.99
 	print("DANGER5 before=%d after=%d waste_max=%d foe=%s boss=%s lists=%s" % [before, after, waste_max, foe_ok, boss_ok, TIER_HP.size() == 5 and TIER_HARM.size() == 5 and WDread.TIER_RATE.size() == 5 and WSpirits.TIER_BITE.size() == 5])
 	get_tree().quit()
 

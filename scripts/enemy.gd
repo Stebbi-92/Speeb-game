@@ -408,6 +408,9 @@ static func smoke_tex() -> Texture2D:
 ## The great ones of the waste, one to a land, each in its lair. Each wears the body of a lesser kind
 ## ("base") grown vast, and has ways of its own: slam (the ground breaks around it), brood (it brings
 ## forth lesser forms), volley (a fan of bolts), blink (watched too long, it is suddenly elsewhere).
+## (0.52) A great one has five times the health its line below gives, so a fight with one lasts a few minutes, not
+## seconds: Stefan found them too easy. The lines keep their old figures so their sizes against each other stay.
+const GREAT_HP_K := 5.0
 const BOSSES := {
 	"boss_ash": {"name": "The Cinder Matron", "base": "elite", "hp": 2400.0, "size": 3.2, "speed": 3.2, "bite": 40.0, "radius": 1.6, "grow": 1.0, "ways": ["slam", "brood", "charge"], "brood": "swarm", "land": "ash"},
 	"boss_dunes": {"name": "The Sand Choir", "base": "spitter", "hp": 1700.0, "size": 2.6, "speed": 4.0, "bite": 0.0, "radius": 1.3, "grow": 1.0, "ways": ["volley", "brood", "rain"], "brood": "spider", "land": "dunes"},
@@ -540,6 +543,7 @@ func setup(c: String, k: String, lvl: Level) -> LesserSpeeb:
 			spec[key] = VARIANTS[variant][key]
 	hp = spec.hp * Game.difficulty_scale("hp") * HP_K
 	if boss != "":
+		hp *= GREAT_HP_K
 		hp *= WCrowd.boss(lvl) if Game.wasteland else 1.0 + 0.6 * maxi(0, lvl.targets().size() - 1)
 	max_hp = hp
 	_early_range()
