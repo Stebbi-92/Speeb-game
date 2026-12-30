@@ -32214,7 +32214,7 @@ func debug_wardens() -> void:
 	dev.god = true
 	weather.kind = "clear"
 	wardens.lay()
-	var n_patrols: int = wardens.patrols.size()
+	var n_patrols: int = wardens.patrols.filter(func(p): return not bool(p.get("second", false))).size()
 	var keep_rep := rep.duplicate()
 	for k in rep.keys():
 		rep[k] = 0
@@ -32417,4 +32417,112 @@ func debug_bandjob() -> void:
 	var ok := held_n > 0 and offered and answered and asked and not_yet and walked
 	print("BANDJOB held=%d band=%s town=%s offered=%s answered=%s asked=%s not_yet=%s walked=%s" % [held_n, pick, town, offered, answered, asked, not_yet, walked])
 	print("BANDJOB ok=%s" % ok)
+	get_tree().quit()
+
+
+## Test: Varro's Second Patrol (WWardens; the road ledger, 11). Ilse's five ride a road out of the Crossing; met by
+## one a town speaks for, "Ride with us to the river." Ridden with on a later day, the Widows or the Seventh Gate fall
+## on them: held, they are owed, and keep watch at the pilgrim's fire on the next Hunger Night; left too long, they
+## fall, and are never on the road again.
+func debug_secondpatrol() -> void:
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	combat_frozen = true
+	dev.god = true
+	weather.kind = "clear"
+	Game.road_bands = true
+	bands.lay()
+	wardens.lay()
+	for f in flags.keys():
+		if str(f).begins_with("patrol_") or str(f).contains(WWardens.SECOND):
+			flags.erase(f)
+	var keep_rep := rep.duplicate()
+	rep["hesk"] = WTownRoads.HONOUR_FRIEND + 1
+	var si: int = wardens.second_index()
+	var five: bool = si >= 0 and int(wardens.patrols[si].n) == WWardens.SECOND_N
+	# Met, by day
+	nights = 0
+	day = 2
+	clock = 10.0
+	wardens._second_today()
+	si = wardens.second_index()
+	player.place(wardens.spots(si)[0][0] + Vector3(4, 0.5, 0), 0.0)
+	await get_tree().create_timer(1.0).timeout
+	var met: bool = wardens.said.has(WWardens.SAY_SECOND) and flags.has("bandmet_" + WWardens.SECOND) and flags.has("patrol_met_2")
+	var nd: Dictionary = wardens._nodes.get(si, {})
+	var drawn: bool = not nd.is_empty() and (nd.figs as Array).size() == WWardens.SECOND_N
+	# Not ambushed on the day they met
+	wardens._ride = 99.0
+	wardens._ride_day = day
+	wardens.host_tick(1.0)
+	var not_first: bool = not wardens.ambushed()
+	# A later day, ridden with, halfway along: the ambush
+	var band: String = wardens.ambushers()
+	day = 3
+	wardens._second_today()
+	si = wardens.second_index()
+	var p: Dictionary = wardens.patrols[si]
+	for k in 200:
+		clock = weather.dawn() + 0.05 * k
+		var part: float = wardens.along(p).x / float(p.len)
+		if part > 0.45 and part < 0.55:
+			break
+	player.place(wardens.spots(si)[0][0] + Vector3(4, 0.5, 0), 0.0)
+	await get_tree().create_timer(0.5).timeout
+	wardens._ride = 99.0
+	wardens._ride_day = day
+	wardens.host_tick(1.0)
+	var ambushed: bool = band != "" and wardens.ambushed() and not wardens._ambush_foes.is_empty() and wardens.said.has(WWardens.SAY_AMBUSH)
+	# Held: every foe down
+	for e in wardens._ambush_foes:
+		if is_instance_valid(e) and e.is_alive():
+			e.die(false)
+	for i in 4:
+		wardens.host_tick(1.0)
+	var held: bool = wardens.held() and flags.has("bandowed_" + WWardens.SECOND) and not wardens.ambushed() and wardens.said.has(WWardens.SAY_HELD)
+	# The next Hunger Night: at the pilgrim's fire
+	var fire_at: Vector3 = player.global_position + Vector3(6, 0, 0)
+	fire_at.y = terrain.height_at(fire_at.x, fire_at.z)
+	bedroll = fire_at + Vector3(2, 0, 0)
+	pieces[99100] = {"kind": "campfire", "pos": fire_at}
+	nights = 6
+	clock = weather.dusk() + 1.0
+	night = true
+	var vf: Vector3 = wardens.vigil_fire()
+	var vs: Array = wardens.spots(si)
+	var vigil: bool = vf.distance_to(fire_at) < 0.5 and (vs[0][0] as Vector3).distance_to(fire_at) < 4.0 and flags.has("patrol_vigil_6")
+	nights = 13
+	var once: bool = wardens.vigil_fire() == Vector3.INF
+	pieces.erase(99100)
+	night = false
+	nights = 0
+	# Fallen: another world's day, the ambush let run too long
+	flags.erase("bandend_%s_held" % WWardens.SECOND)
+	day = 5
+	wardens._second_today()
+	si = wardens.second_index()
+	p = wardens.patrols[si]
+	for k in 200:
+		clock = weather.dawn() + 0.05 * k
+		var part2: float = wardens.along(p).x / float(p.len)
+		if part2 > 0.45 and part2 < 0.55:
+			break
+	player.place(wardens.spots(si)[0][0] + Vector3(4, 0.5, 0), 0.0)
+	await get_tree().create_timer(0.5).timeout
+	wardens._ride = 99.0
+	wardens._ride_day = day
+	wardens.host_tick(1.0)
+	var again: bool = wardens.ambushed()
+	wardens._ambush_t = WWardens.HOLD_SECS + 1.0
+	wardens.host_tick(1.0)
+	await get_tree().create_timer(1.0).timeout
+	var fell: bool = again and wardens.fallen() and wardens.said.has(WWardens.SAY_FALLEN) and not wardens._nodes.has(si)
+	for e in wardens._ambush_foes:
+		if is_instance_valid(e) and e.is_alive():
+			e.die(false)
+	for k in keep_rep:
+		rep[k] = keep_rep[k]
+	var ok: bool = five and met and drawn and not_first and ambushed and held and vigil and once and fell
+	print("SECONDPATROL five=%s met=%s drawn=%s not_first=%s band=%s ambushed=%s foes=%d held=%s vigil=%s once=%s fell=%s" % [five, met, drawn, not_first, band, ambushed, wardens._ambush_foes.size(), held, vigil, once, fell])
+	print("SECONDPATROL ok=%s" % ok)
 	get_tree().quit()
