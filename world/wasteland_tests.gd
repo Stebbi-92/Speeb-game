@@ -30558,7 +30558,10 @@ func debug_citylife_shots() -> void:
 	add_child(cam)
 	cam.far = 3000.0
 	cam.fov = 70.0
+	var only := OS.get_environment("CL_SHOTS")   # (e.g. "0,3": only those looks)
 	for i in looks.size():
+		if only != "" and not str(i) in only.split(","):
+			continue
 		player.place(c + Vector3(0, 1.0, 300), 0.0)
 		cam.global_position = looks[i][0]
 		cam.look_at(looks[i][1], Vector3.UP)
@@ -30571,3 +30574,31 @@ func debug_citylife_shots() -> void:
 		get_viewport().get_texture().get_image().save_png("%s_%d.png" % [OS.get_environment("SHOT_OUT"), i])
 		print("CITYSHOT %d" % i)
 	get_tree().quit()
+
+
+## Pictures of the map (SHOT_OUT): far out (only the land and its towns), the first look, and close in on Saint
+## Hesk's Crossing (its quarters, then its lesser places). Not a check: for looking at.
+func debug_citymap_shots() -> void:
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	combat_frozen = true
+	var c := gpos(WPlaces.spos(town_build.city_key()))
+	visited["hesk"] = true
+	player.place(c + Vector3(30, 1.0, 140), 0.0)
+	toggle_mark(c + Vector3(600, 0, 300), 1.0)
+	var i := 0
+	for z in [1.6, 3.0, 10.0, 22.0]:
+		ui.open_map()
+		ui._map_zoom = z
+		ui._map_center_on(c)
+		RenderingServer.render_loop_enabled = false   # (no GPU here: frames are drawn only for the picture)
+		await get_tree().create_timer(1.0).timeout
+		RenderingServer.render_loop_enabled = true
+		for f in 5:
+			await get_tree().process_frame
+		get_viewport().get_texture().get_image().save_png("%s_%d.png" % [OS.get_environment("SHOT_OUT"), i])
+		print("MAPSHOT %d" % i)
+		i += 1
+		ui.close_all()
+	get_tree().quit()
+

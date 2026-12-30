@@ -218,15 +218,19 @@ func build() -> void:
 	pool = _wp(pc, _g(pc) + 0.1)
 	blk.box(P * Transform3D(Basis(), Vector3(0, 0.02, 0)), Vector3(POOL.y * 2.0, 0.06, POOL.x * 2.0), Color(0.35, 0.36, 0.34))
 	water.box(P * Transform3D(Basis(), Vector3(0, 0.5, 0)), Vector3(POOL.y * 2.0 - 0.4, 0.04, POOL.x * 2.0 - 0.4), Color(0.3, 0.5, 0.58))
+	# (P's z runs out along the axis, its x across it)
 	for sx in [-1.0, 1.0]:
-		# the walls across the axis (the race comes in over the near one; the steps leave a gap in it)
+		# the side walls, along the axis, the whole length
 		blk.box(P * Transform3D(Basis(), Vector3(sx * (POOL.y - 0.2), 0.4, 0)), Vector3(0.4, 0.8, POOL.x * 2.0), stone, true)
-	for sz in [-1.0, 1.0]:
-		var seg := POOL.y - 1.0
-		blk.box(P * Transform3D(Basis(), Vector3(-1.0, 0.4, sz * (POOL.x - 0.2))), Vector3(seg * 2.0 - 2.0, 0.8, 0.4), stone, true)
-	# The river steps: three broad steps down into the water at the near wall's gap
+	var inner := POOL.y - 0.4   # (the end walls run between the side walls, no gap at the corners)
+	var notch := HALF + 0.45    # (the near wall is open just where the race comes in over it)
+	blk.box(P * Transform3D(Basis(), Vector3(0, 0.4, POOL.x - 0.2)), Vector3(inner * 2.0, 0.8, 0.4), stone, true)
+	for sx in [-1.0, 1.0]:
+		blk.box(P * Transform3D(Basis(), Vector3(sx * (notch + inner) * 0.5, 0.4, -POOL.x + 0.2)), Vector3(inner - notch, 0.8, 0.4), stone, true)
+	# The river steps: three broad steps up to the near wall's top, on the city side, beside the race (Old Mag stands on the other side)
 	for j in 3:
-		blk.box(P * Transform3D(Basis(), Vector3(POOL.y - 1.6, 0.15 + j * 0.22, -POOL.x + 0.4 + j * 0.4)), Vector3(1.8, 0.3 + j * 0.44, 0.4), stone.lightened(0.05), true)
+		var sh := 0.27 * (j + 1)
+		blk.box(P * Transform3D(Basis(), Vector3(-(POOL.y - 1.6), sh * 0.5, -POOL.x - 1.0 + j * 0.4)), Vector3(1.8, sh, 0.4), stone.lightened(0.05), true)
 	# Washing boards and a basket by the steps
 	blk.box(P * Transform3D(Basis(), Vector3(POOL.y - 0.6, 0.9, POOL.x - 0.6)), Vector3(0.7, 0.04, 0.9), Color(0.55, 0.42, 0.28))
 	blk.box(P * Transform3D(Basis(), Vector3(POOL.y + 0.6, 0.3, POOL.x - 0.8)), Vector3(0.6, 0.6, 0.6), Color(0.62, 0.5, 0.32))

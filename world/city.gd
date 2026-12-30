@@ -192,6 +192,26 @@ static func on_street(p: Vector2) -> bool:
 
 
 ## The street lamps: along both ring streets and the lane, off the gate streets, outside the squares.
+## What the map shows of the city, close in (WUI.MapDraw): [off the middle, name, tier, kind]. Tier 1 is named
+## from the first close look (the quarters and the attractions), tier 2 only closer still (who stands where, the gates).
+## kind: "square", "sluice", "house", "trade", "gate"
+static func map_spots(owned_house: bool) -> Array:
+	var out: Array = []
+	for sk in SQUARE_NAMES:
+		out.append([SQUARES[sk][0], SQUARE_NAMES[sk], 1, "square"])
+	out.append([WPlaces.PEOPLE.hesk_marro.off, "The Guild Exchange", 1, "trade"])
+	out.append([WSluice.axis_u() * WSluice.TOWER_R, "The Sluice", 1, "sluice"])
+	out.append([SQUARES.house[0], "Your house" if owned_house else "The Pilgrims' House", 1, "house"])
+	for pid in ["dagny", "crispin", "percival"]:
+		var pp: Dictionary = WPlaces.PEOPLE[pid]
+		out.append([pp.off, "%s's %s" % [pp.name, {"dagny": "board", "crispin": "book", "percival": "grille"}[pid]], 2, "trade"])
+	out.append([WSluice.axis_u() * WSluice.POOL_R, "The Sluice's pool", 2, "sluice"])
+	out.append([Vector2(0, -110), "North gate", 2, "gate"])
+	out.append([Vector2(0, 110), "South gate", 2, "gate"])
+	out.append([Vector2(0, -122), "Toll bridge", 2, "gate"])
+	return out
+
+
 static func lamp_spots() -> Array:
 	var out: Array = []
 	var lines := [[58.0, 2.5, 20.0], [82.0, 2.5, 20.0], [LANE, -1.4, 26.0]]
