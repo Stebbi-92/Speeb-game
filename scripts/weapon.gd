@@ -6084,6 +6084,11 @@ class Thrown extends RigidBody3D:
 	## looks like is FirePool's: on the ground out to the radius, so the harm is plain to see.
 	static func burn(lvl: Node, at: Vector3, radius: float, dps: float, secs: float, real: bool, quiet := false) -> void:
 		at = FirePool.settle(lvl, at)
+		var ln = lvl.get("lands")
+		if ln != null and ln.has_method("tar_at"):
+			var tk: Vector2 = ln.tar_at(at)   # the Tar Marsh: the tar takes fire, wider and longer (WLands)
+			radius *= tk.x
+			secs *= tk.y
 		if real and lvl.get("builder") != null and lvl.builder.has_method("fire_reached"):
 			lvl.builder.fire_reached(at, radius)   # an oil trench takes light
 		if not quiet:

@@ -62,7 +62,12 @@ const WAY := {
 	"dunes": "Off the roads the sand is soft and slow, worst uphill. Keep to the roads, or ride.",
 	"forest": "The trees swallow sound. A shot here carries half as far.",
 	"salt": "Nothing stands between you and anything out here. A shot carries half again as far.",
+	"marsh": "The tar takes fire. Flame out here burns wider, and longer.",
+	"basalt": "The black stone hides you after dark. At night they see you from less far off.",
 }
+const TAR_WIDE := 1.4      ## how much wider a fire burns on the Tar Marsh
+const TAR_LONG := 1.6      ## and how much longer
+const DARK_HIDE := 0.65    ## how far a foe makes a pilgrim out at night on the Basalt Heights, against elsewhere
 const CARRY := 1.5         ## how far a loud thing carries out on the Salt Flats, against the open
 ## The other three lands' sights (Phase 3 and 4): each a few cards laid about the pilgrim, as the forest's shafts are
 const MIRAGES := 6         ## the salt's water on the horizon, by day
@@ -625,6 +630,21 @@ func carry_at(at: Vector3) -> float:
 		return 1.0
 	var wts: PackedFloat32Array = w.terrain.weights(at.x, at.z)
 	return lerpf(1.0, CARRY, smoothstep(0.4, 0.85, wts[2]))
+
+
+## The Tar Marsh: a fire here takes in the tar. [how much wider, how much longer] at this place.
+func tar_at(at: Vector3) -> Vector2:
+	if w == null or w.terrain == null:
+		return Vector2.ONE
+	var k := smoothstep(0.4, 0.85, w.terrain.weights(at.x, at.z)[5])
+	return Vector2(lerpf(1.0, TAR_WIDE, k), lerpf(1.0, TAR_LONG, k))
+
+
+## The Basalt Heights: how far a foe makes out a pilgrim standing here, against elsewhere (1 by day).
+func hide_at(at: Vector3) -> float:
+	if w == null or w.terrain == null or not bool(w.get("night")):
+		return 1.0
+	return lerpf(1.0, DARK_HIDE, smoothstep(0.4, 0.85, w.terrain.weights(at.x, at.z)[4]))
 
 
 ## How strong each sight wants to be now: [mirage, wisps, embers], 0 to 1. The mirage is a high sun's on a fair
