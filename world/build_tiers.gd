@@ -95,10 +95,18 @@ static func need_text(need: Dictionary) -> String:
 		var g := int(need.great)
 		parts.append("Fell a great one" if g == 1 else "Fell %d great ones" % g)
 	if need.has("flag"):
-		parts.append("Read %s" % Items.iname(str(need.flag)))
+		parts.append(flag_text(str(need.flag)))
 	if need.has("town"):
 		parts.append("Make the roads about %s safe" % WBuildStyles.town_name(str(need.town)))
 	return " and ".join(parts) if not parts.is_empty() else ""
+
+
+## A flag need in plain words: a story's "done_" flag is "Finish The Guild Post"; a book's is "Read" and its name.
+static func flag_text(flag: String) -> String:
+	var sid := flag.trim_prefix("done_")
+	if flag.begins_with("done_") and WQuests.STORIES.has(sid):
+		return "Finish %s" % str(WQuests.STORIES[sid].title)
+	return "Read %s" % Items.iname(flag)
 
 
 static func open(w, k: String) -> bool:

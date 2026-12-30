@@ -1817,7 +1817,7 @@ func alpha_techniques() -> void:
 	wpn._both_t = 0.0
 	wpn._both_tick(0.2, true)
 	_check("both_barrels", left == 1 and wpn.shells == 0, "tapped leaves %d, held leaves %d" % [left, wpn.shells])
-	# The bolt: a green hand's eye leaves the glass to work it, a practised one's stays
+	# The bolt: a green hand's eye leaves the glass to work it (on the pull after the shot), a practised one's stays
 	var seen: Array = []
 	for lv in [0, 3]:
 		take.call("sniper", lv)
@@ -1827,6 +1827,8 @@ func alpha_techniques() -> void:
 		var up: float = wpn._aim
 		wpn._cool = 0.0
 		wpn._try_fire()
+		wpn._cool = 0.0
+		wpn._try_fire()   # works the bolt
 		var least := 1.0
 		for k in 40:
 			await get_tree().process_frame

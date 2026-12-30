@@ -38,6 +38,12 @@ const COAL_DRAW := Color(1.0, 0.52, 0.14)
 ## Smoke off the lit end (fine, scatters blue) and smoke breathed out (thicker, whiter)
 const SIDE_TINT := Color(0.7, 0.74, 0.84)
 const BREATH_TINT := Color(0.88, 0.88, 0.88)
+## How many puffs make each smoke. Many faint ones laid close, each overlapping the next by most of its width,
+## so the smoke reads as one smooth veil and thread, not a string of dots (a few strong ones did that).
+const RISE_N := 200
+const RISE_SIZE := 0.03   ## a rising puff's card, drawn small at first (the thread is thin at the coal)
+const BREATH_N := 140
+const NOSE_N := 80
 
 signal went_out   ## burnt down, rained out or pinched out
 signal stubbed(at: Vector3)   ## its end came to rest there (burnt down or pinched out)
@@ -133,11 +139,11 @@ func _ready() -> void:
 	_glow.light_energy = 0.15
 	_glow.shadow_enabled = false
 	_cig.add_child(_glow)   # on the cigarette itself, at its lit end, so it cannot drift off it
-	_rise = _smoke(40, 4.5, 0.012, "rise")
+	_rise = _smoke(RISE_N, 4.5, RISE_SIZE, "rise")
 	add_child(_rise)
-	_breath = _smoke(30, 2.8, 0.035, "breath")
+	_breath = _smoke(BREATH_N, 2.8, 0.06, "breath")
 	add_child(_breath)
-	_nose = _smoke(18, 2.2, 0.03, "nose")
+	_nose = _smoke(NOSE_N, 2.2, 0.05, "nose")
 	add_child(_nose)
 	_shape(1.0)
 	# The ash a hair narrower than the paper, the char a hair wider, so each shows where it should
@@ -325,13 +331,14 @@ func _smoke(n: int, life: float, size: float, kind: String) -> GPUParticles3D:
 	m.gravity = Vector3(0, 0.12, 0)
 	m.damping_min = 0.4 if breath else 0.05
 	m.damping_max = 0.8 if breath else 0.15
-	m.scale_min = 0.8
-	m.scale_max = 1.3
+	# Near alike in size, so the thread keeps an even edge rather than going lumpy
+	m.scale_min = 0.85 if breath else 0.9
+	m.scale_max = 1.2 if breath else 1.1
 	var grow := Curve.new()
-	grow.add_point(Vector2(0, 0.3 if breath else 0.25))
+	grow.add_point(Vector2(0, 0.4 if breath else 0.2))
 	if not breath:
-		grow.add_point(Vector2(0.18, 0.45))   # thin while it rises smooth, then it spreads
-	grow.add_point(Vector2(1, 3.0 if breath else 5.0))
+		grow.add_point(Vector2(0.18, 0.3))   # thin while it rises smooth, then it spreads
+	grow.add_point(Vector2(1, 3.0 if breath else 2.4))
 	var gt := CurveTexture.new()
 	gt.curve = grow
 	m.scale_curve = gt
@@ -339,13 +346,16 @@ func _smoke(n: int, life: float, size: float, kind: String) -> GPUParticles3D:
 	var ramp := Gradient.new()
 	ramp.set_color(0, Color(tint.r, tint.g, tint.b, 0.0))
 	ramp.set_color(1, Color(tint.r * 0.95, tint.g * 0.95, tint.b * 0.97, 0.0))
-	ramp.add_point(0.1, Color(tint.r, tint.g, tint.b, 0.36 if breath else 0.32))
+	# Each puff faint (they lie many deep), thinning as it spreads so the smoke fades out, not off
+	var a := 0.09 if breath else 0.085
+	ramp.add_point(0.08, Color(tint.r, tint.g, tint.b, a))
+	ramp.add_point(0.45, Color(tint.r, tint.g, tint.b, a * 0.7))
 	var rt := GradientTexture1D.new()
 	rt.gradient = ramp
 	m.color_ramp = rt
 	m.turbulence_enabled = true
 	m.turbulence_noise_strength = 0.6
-	m.turbulence_noise_scale = 2.0
+	m.turbulence_noise_scale = 5.0   # broad slow swirls, so puffs side by side curl together as one strand
 	if not breath:
 		# Laminar, then turbulent: no curl for the first hand's width, then it breaks up
 		var inf := Curve.new()
@@ -356,8 +366,8 @@ func _smoke(n: int, life: float, size: float, kind: String) -> GPUParticles3D:
 		var it := CurveTexture.new()
 		it.curve = inf
 		m.turbulence_influence_over_life = it
-		m.turbulence_influence_min = 0.12
-		m.turbulence_influence_max = 0.2
+		m.turbulence_influence_min = 0.16   # all alike, or neighbours part and the thread breaks into beads
+		m.turbulence_influence_max = 0.16
 	p.process_material = m
 	var q := QuadMesh.new()
 	q.size = Vector2(size, size)
@@ -380,9 +390,12 @@ static func _soft_mat() -> StandardMaterial3D:
 	mat.vertex_color_use_as_albedo = true
 	mat.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
 	mat.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
+	# Falling off as a bell does, not in a straight line: no rim to each puff for the eye to find
 	var g := Gradient.new()
 	g.set_color(0, Color(1, 1, 1, 1))
 	g.set_color(1, Color(1, 1, 1, 0))
+	for k in [[0.2, 0.8], [0.4, 0.45], [0.6, 0.18], [0.8, 0.04]]:
+		g.add_point(k[0], Color(1, 1, 1, k[1]))
 	var soft := GradientTexture2D.new()
 	soft.gradient = g
 	soft.fill = GradientTexture2D.FILL_RADIAL
@@ -404,8 +417,8 @@ func light(who: Node3D = null, kind: Dictionary = {}, left_now := -1.0) -> void:
 	left = BURN * float(spec.get("burn", 1.0)) if left_now < 0.0 else left_now
 	# Thick leaf gives a heavier thread of smoke
 	var thick: bool = "thick" in spec.get("traits", [])
-	_rise.amount = 64 if thick else 40
-	(_rise.draw_pass_1 as QuadMesh).size = Vector2.ONE * (0.02 if thick else 0.012)
+	_rise.amount = int(RISE_N * 1.5) if thick else RISE_N
+	(_rise.draw_pass_1 as QuadMesh).size = Vector2.ONE * (RISE_SIZE * 1.5 if thick else RISE_SIZE)
 	_draw_t = 2.0
 	_ash_k = 0.0
 	_ash_hold = randf_range(0.7, 1.0)
@@ -520,7 +533,7 @@ func _process(delta: float) -> void:
 func _exhale() -> void:
 	var nose := randf() < 0.25
 	var ps: GPUParticles3D = _nose if nose else _breath
-	ps.amount = int((18.0 if nose else 30.0) * clampf(_puff, 0.6, 1.2))
+	ps.amount = int(float(NOSE_N if nose else BREATH_N) * clampf(_puff, 0.6, 1.2))
 	(ps.process_material as ParticleProcessMaterial).initial_velocity_max = (0.6 if nose else 0.9) * (0.8 + 0.3 * _puff)
 	ps.restart()
 	ps.emitting = true
