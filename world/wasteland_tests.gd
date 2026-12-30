@@ -32188,3 +32188,67 @@ func debug_wardens() -> void:
 
 func w_camp(pi: int) -> Vector3:
 	return gpos(wardens.patrols[pi].camp)
+
+
+## Testing aid (a picture, not a check): towns' palisades and south gates. SHOTS: a list of town:view[:shut]
+## (cinderwick:out); views: out (on the road before the gate), in (inside, looking out), side (along the palisade),
+## far, close; shut bars the gates (at night). Saves SHOT_OUT_town_view[_shut].png for each, then quits.
+func debug_gateshot() -> void:
+	# No frames drawn while it waits (run with --fixed-fps 60; remove if the game gets GPU particles)
+	RenderingServer.render_loop_enabled = false
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	var list := (OS.get_environment("SHOTS") if OS.get_environment("SHOTS") != "" else "cinderwick:out").split(",")
+	var out := OS.get_environment("SHOT_OUT") if OS.get_environment("SHOT_OUT") != "" else "user://gate"
+	player.set_physics_process(false)
+	for item in list:
+		var parts := item.split(":")
+		var k := parts[0]
+		var view := parts[1] if parts.size() > 1 else "out"
+		var shut := parts.size() > 2 and parts[2] == "shut"
+		var c := gpos(WPlaces.spos(k))
+		var r: float = ward_r(k)
+		var g := c + Vector3(0, 0, r)
+		g.y = terrain.height_at(g.x, g.z)
+		var eye := g + Vector3(2.5, 1.7, 9.0)
+		var aim := g + Vector3(0, 2.4, 0)
+		match view:
+			"in":
+				eye = g + Vector3(-1.5, 1.7, -9.0)
+			"side":
+				var a := PI * 0.5 + 0.45
+				var p := c + Vector3(cos(a), 0, sin(a)) * (r + 7.0)
+				eye = Vector3(p.x, terrain.height_at(p.x, p.z) + 1.7, p.z)
+				aim = g + Vector3(0, 1.8, 0)
+			"far":
+				eye = g + Vector3(10.0, 6.0, 26.0)
+				aim = g + Vector3(0, 1.0, -6.0)
+			"close":
+				eye = g + Vector3(1.2, 1.7, 3.2)
+				aim = g + Vector3(-0.5, 2.0, 0)
+			"rail":
+				var a := PI * 0.5 + 0.3
+				var p := c + Vector3(cos(a), 0, sin(a)) * (r - 4.0)
+				eye = Vector3(p.x, terrain.height_at(p.x, p.z) + 1.7, p.z)
+				var q := c + Vector3(cos(a + 0.25), 0, sin(a + 0.25)) * r
+				aim = Vector3(q.x, terrain.height_at(q.x, q.z) + 1.5, q.z)
+		eye.y = maxf(eye.y, terrain.height_at(eye.x, eye.z) + 1.7)
+		player.place(eye, 0.0)
+		night = shut
+		clock = 21.5 if shut else 10.0
+		town_roads._gate_open_t.clear()
+		_debug_aim(aim)
+		for i in 150:
+			await get_tree().process_frame
+			_debug_aim(aim)
+		for gg in town_roads.gates.get(k, []):
+			gg.leaf.visible = shut
+			if gg.get("open") is Node3D:
+				gg.open.visible = not shut
+		RenderingServer.render_loop_enabled = true
+		for i in 30:
+			await get_tree().process_frame
+		get_viewport().get_texture().get_image().save_png("%s_%s_%s%s.png" % [out, k, view, "_shut" if shut else ""])
+		RenderingServer.render_loop_enabled = false
+		print("GATESHOT %s %s saved" % [k, view])
+	get_tree().quit()

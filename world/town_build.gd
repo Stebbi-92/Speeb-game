@@ -19,7 +19,9 @@ func _build_settlement(k: String) -> void:
 	var wall := w.mat(s.wall, 1.0, 0.35, 0.5)
 	var rr := RandomNumberGenerator.new()
 	rr.seed = hash(k)
-	# A palisade of stakes, broken by two gates
+	# A palisade of stakes, broken by two gates. Drawn from the town's own kit (WTownWall) where the kits are on
+	var kit := WTownWall.use(k)
+	var stakes: Array = []
 	var n := int(TAU * r / 0.9)
 	# (no stake where the gate's posts stand: a post 0.3 across at 0.14 from the gate's middle, a stake 0.22)
 	var post_gap := 0.14 + (0.3 + 0.22 + 0.05) / r
@@ -31,7 +33,12 @@ func _build_settlement(k: String) -> void:
 		var p := c + Vector3(cos(a) * wr, 0, sin(a) * wr)
 		p.y = w.terrain.height_at(p.x, p.z)
 		var hgt := rr.randf_range(3.2, 4.2)
-		w.cyl(p + Vector3(0, hgt * 0.5 - 0.4, 0), 0.22, hgt, wall, true, 0.14, 6)
+		var sk := w.cyl(p + Vector3(0, hgt * 0.5 - 0.4, 0), 0.22, hgt, wall, true, 0.14, 6)
+		if kit:
+			sk.visible = false   # (drawn from the town's kit below: the plain stake only stands solid)
+			stakes.append({"p": p, "h": hgt, "a": a})
+	if kit:
+		WTownWall.palisade(w, k, c, r, stakes, rr)
 	# The gates themselves: two heavy leaves in each gap, open by day; barred at night when the roads are dangerous
 	var leaves: Array = []
 	for g in [-1.0, 1.0]:
@@ -39,16 +46,45 @@ func _build_settlement(k: String) -> void:
 		var gp := c + Vector3(cos(ga) * r, 0, sin(ga) * r)
 		gp.y = w.terrain.height_at(gp.x, gp.z)
 		var gw := 2.0 * r * sin(0.12)
-		var leaf: MeshInstance3D = w.box(gp + Vector3(0, 1.8, 0), Vector3(gw, 3.6, 0.3), w._m.darkwood, true)
-		leaf.rotation.y = -ga + PI * 0.5
+		var gyaw := -ga + PI * 0.5
+		# (the gate's frame: x along the wall, z outward; its posts at (±px, pz), the leaves shut between them)
+		var px := r * sin(0.14)
+		var pz := r * (cos(0.14) - 1.0)
+		var lp := gp + Vector3(0, 1.8, 0) + (Basis(Vector3.UP, gyaw) * Vector3(0, 0, pz) if kit else Vector3.ZERO)
+		var leaf: MeshInstance3D = w.box(lp, Vector3(gw, 3.6, 0.3), w._m.darkwood, true)
+		leaf.rotation.y = gyaw
 		leaf.visible = false
 		var lb = leaf.get_child(0) if leaf.get_child_count() > 0 else null
 		if lb is CollisionObject3D:
 			lb.collision_layer = 0
 		var gi := leaves.size()
 		var ka := k
-		var knock := _gate_knock(gp + Vector3(0, 1.8, 0), -ga + PI * 0.5, Vector3(gw, 3.6, 1.0), func(): w._knock(ka, gi))
-		leaves.append({"leaf": leaf, "body": lb, "knock": knock})
+		var knock := _gate_knock(lp, gyaw, Vector3(gw, 3.6, 1.0), func(): w._knock(ka, gi))
+		var gate := {"leaf": leaf, "body": lb, "knock": knock}
+		if kit:
+			# The leaves as they shut (drawn into the shut leaf's own mesh, out to the posts), and as they stand
+			# open by day, and the gate's frame
+			var W := 2.0 * px - WTownWall.POST_W - 0.04
+			var lm := WTownWall.mesher(k)
+			WTownWall.shut_pair(lm, k, W, rr)
+			leaf.mesh = lm.commit(WTownKit.mats(k))
+			leaf.material_override = null
+			leaf.set_meta("keep_apart", true)
+			var om := WTownWall.mesher(k)
+			WTownWall.open_pair(om, k, W * 0.5, W * 0.5, rr)
+			var open := WTownWall.place(w, om, k, lp, "TownGateOpen")
+			open.rotation.y = gyaw
+			gate["open"] = open
+			var feet := []
+			for side in [-1.0, 1.0]:
+				var fa: float = ga - side * 0.14   # (the frame's -x is the bearing ga + 0.14)
+				var fp := c + Vector3(cos(fa) * r, 0, sin(fa) * r)
+				feet.append(w.terrain.height_at(fp.x, fp.z) - gp.y)
+			var fm := WTownWall.mesher(k)
+			WTownWall.frame(fm, k, px, pz, feet, rr)
+			var fr := WTownWall.place(w, fm, k, gp, "TownGate")
+			fr.rotation.y = gyaw
+		leaves.append(gate)
 	w.town_roads.gates[k] = leaves
 	# Gate posts with lanterns
 	for g in [-1.0, 1.0]:
@@ -56,7 +92,8 @@ func _build_settlement(k: String) -> void:
 			var a: float = PI * 0.5 * g + side * 0.14
 			var p := c + Vector3(cos(a) * r, 0, sin(a) * r)
 			p.y = w.terrain.height_at(p.x, p.z)
-			w.cyl(p + Vector3(0, 2.4, 0), 0.3, 5.2, w._m.darkwood, true, -1.0, 8)
+			var post := w.cyl(p + Vector3(0, 2.4, 0), 0.3, 5.2, w._m.darkwood, true, -1.0, 8)
+			post.visible = not kit   # (the kit's square post stands over it, WTownWall.frame)
 			var lan := WFireKit.lantern(null, 1.3)   # (an iron lantern on the post's head, a small flame in it)
 			lan.position = p + Vector3(0, 5.0, 0)
 			w.add_child(lan)
