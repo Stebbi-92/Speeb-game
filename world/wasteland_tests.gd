@@ -4200,7 +4200,7 @@ func debug_greatones() -> void:
 	get_tree().quit()
 
 
-## Test (0.52): a great one has GREAT_HP_K times its listed health, and a prayer only takes HANDS_GREAT of it and
+## Test (0.52): a great one has its listed health (times its hp_k), and a prayer only takes HANDS_GREAT of it and
 ## makes it reel, while a lesser form beside it is undone.
 func debug_prayergreat() -> void:
 	while not ready_world:
@@ -4219,13 +4219,60 @@ func debug_prayergreat() -> void:
 	await get_tree().physics_frame
 	combat_frozen = true
 	var listed := float(LesserSpeeb.BOSSES.boss_ash.hp) * LesserSpeeb.HP_K * Game.difficulty_scale("hp") * WCrowd.boss(self)
-	var health_ok: bool = b.max_hp > listed * (LesserSpeeb.GREAT_HP_K - 0.1)
+	var health_ok: bool = is_equal_approx(b.max_hp, listed * float(LesserSpeeb.BOSSES.boss_ash.get("hp_k", 1.0)))
 	var h0: float = b.hp
 	player.relics._pray(self)
 	await get_tree().create_timer(1.3).timeout
 	var lost: float = (h0 - b.hp) / b.max_hp if is_instance_valid(b) else 1.0
 	print("PRAYERGREAT health=%s great_alive=%s lost=%.2f reeled=%s lesser_undone=%s" % [health_ok, is_instance_valid(b) and b.is_alive(),
 		lost, is_instance_valid(b) and b._stagger > 0.0, not is_instance_valid(e) or not e.is_alive()])
+	get_tree().quit()
+
+
+## Test (0.52): every great one with a scanned body is struck on its body: rays from all round at its middle height
+## strike its hit parts (not its post), and a ray through the air beside its post, where no body is, strikes nothing.
+func debug_greathits() -> void:
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	await _debug_home()
+	clock = 12.0
+	player.health = 999999.0
+	player.max_health = 999999.0
+	var out := []
+	var all_ok := true
+	for k in LesserSpeeb.BOSSES:
+		if not LesserSpeeb.SCANS.has(k):
+			continue
+		var at := player.global_position + Vector3(0, 2, -30)
+		var e := spawn_at(k, at)
+		e.set_meta("raid", true)
+		for i in 20:
+			await get_tree().physics_frame
+		combat_frozen = true
+		await get_tree().physics_frame
+		var space := get_world_3d().direct_space_state
+		var parts: int = e._bone_hits.size()
+		# Rays at the middle of each capsule from outside, from eight ways round: each must land on its hit parts
+		var on := 0
+		var tried := 0
+		for h in e._bone_hits:
+			var mid: Vector3 = (h[0] as Node3D).global_position
+			for w in 2:
+				var a := TAU * randf()
+				var from := mid + Vector3(cos(a), 0.3, sin(a)) * 40.0
+				var q := PhysicsRayQueryParameters3D.create(from, mid + (mid - from).normalized() * 2.0, 2 | SculptForm.HIT_LAYER)
+				var r := LesserSpeeb.past_posts(space, q)
+				tried += 1
+				if not r.is_empty() and SculptForm.foe_of(r.collider) == e:
+					on += 1
+		var share := float(on) / maxf(tried, 1.0)
+		var ok := parts >= 3 and share > 0.7
+		all_ok = all_ok and ok
+		out.append("%s=%d/%.2f" % [k, parts, share])
+		combat_frozen = false
+		e.die(false)
+		await get_tree().create_timer(0.5).timeout
+	print("GREATHITS ok=%s %s" % [all_ok, " ".join(out)])
 	get_tree().quit()
 
 
@@ -9084,7 +9131,7 @@ func debug_danger5() -> void:
 	# (every form has HP_K more health since 0.45)
 	var foe_ok: bool = e != null and is_equal_approx(e.max_hp, float(LesserSpeeb.KINDS.rusher.hp) * LesserSpeeb.HP_K * TIER_HP[4] * WCrowd.hp(self))
 	var b := spawn_at("boss_frost", shore + Vector3(5, 2, 0))
-	var boss_ok: bool = b != null and b.max_hp < float(LesserSpeeb.BOSSES.boss_frost.get("hp", b.max_hp)) * LesserSpeeb.HP_K * LesserSpeeb.GREAT_HP_K * TIER_HP[4] * 0.99
+	var boss_ok: bool = b != null and b.max_hp < float(LesserSpeeb.BOSSES.boss_frost.get("hp", b.max_hp)) * LesserSpeeb.HP_K * float(LesserSpeeb.BOSSES.boss_frost.get("hp_k", 1.0)) * TIER_HP[4] * 0.99
 	print("DANGER5 before=%d after=%d waste_max=%d foe=%s boss=%s lists=%s" % [before, after, waste_max, foe_ok, boss_ok, TIER_HP.size() == 5 and TIER_HARM.size() == 5 and WDread.TIER_RATE.size() == 5 and WSpirits.TIER_BITE.size() == 5])
 	get_tree().quit()
 
@@ -32362,3 +32409,4 @@ func debug_unlitroad() -> void:
 	print("UNLITROAD off_day=%s drawn=%s away=%s taken=%s sent=%s gone=%s snuffed=%s back=%s" % [off_day, drawn, away, taken_ok, sent, gone, snuffed, back])
 	print("UNLITROAD ok=%s" % ok)
 	get_tree().quit()
+

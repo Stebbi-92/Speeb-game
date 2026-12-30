@@ -408,9 +408,8 @@ static func smoke_tex() -> Texture2D:
 ## The great ones of the waste, one to a land, each in its lair. Each wears the body of a lesser kind
 ## ("base") grown vast, and has ways of its own: slam (the ground breaks around it), brood (it brings
 ## forth lesser forms), volley (a fan of bolts), blink (watched too long, it is suddenly elsewhere).
-## (0.52) A great one has three times the health its line below gives, so a fight with one lasts a few minutes, not
-## seconds: Stefan found them too easy. The lines keep their old figures so their sizes against each other stay.
-const GREAT_HP_K := 3.0
+## (0.52) "hp_k" in a line below gives that great one more health than its "hp" (danger tier and fellowship size
+## still apply on top). None has one yet: the prayer, which undid a great one outright, was why they fell so fast.
 const BOSSES := {
 	"boss_ash": {"name": "The Cinder Matron", "base": "elite", "hp": 2400.0, "size": 3.2, "speed": 3.2, "bite": 40.0, "radius": 1.6, "grow": 1.0, "ways": ["slam", "brood", "charge"], "brood": "swarm", "land": "ash"},
 	"boss_dunes": {"name": "The Sand Choir", "base": "spitter", "hp": 1700.0, "size": 2.6, "speed": 4.0, "bite": 0.0, "radius": 1.3, "grow": 1.0, "ways": ["volley", "brood", "rain"], "brood": "spider", "land": "dunes"},
@@ -543,7 +542,7 @@ func setup(c: String, k: String, lvl: Level) -> LesserSpeeb:
 			spec[key] = VARIANTS[variant][key]
 	hp = spec.hp * Game.difficulty_scale("hp") * HP_K
 	if boss != "":
-		hp *= GREAT_HP_K
+		hp *= float(spec.get("hp_k", 1.0))
 		hp *= WCrowd.boss(lvl) if Game.wasteland else 1.0 + 0.6 * maxi(0, lvl.targets().size() - 1)
 	max_hp = hp
 	_early_range()
@@ -2109,6 +2108,184 @@ func _build_scan(cs: CollisionShape3D) -> void:
 	cs.position.y = -r + cap.height * 0.5
 	if opt.has("hits"):
 		_add_hits(opt.hits, g, float(spec.size) / g if opt.get("hits_k", false) else 1.0)
+	if boss != "" and _scan_skel:
+		_fit_bone_hits(m)
+
+
+## (0.52) A great one is struck where its body is, as it is posed: a capsule about each of its bones' share of its
+## skin, measured once at rest (the main axis of the points each bone carries most), on a moving body on the hit
+## layer that follows the bones every frame. Before, a great one was one upright post of its radius: the Sand
+## Choir's long worm was struck in the air about its middle and not along its body or at its head.
+## Shots pass over the post of a great one that has these (past_posts), so only its body is struck.
+const BONE_HIT_MIN := 0.015   ## a bone carrying less of its skin than this gives its points to its parent's
+const BONE_HIT_MOST := 28     ## at most this many capsules
+const BONE_HIT_R := 0.85      ## a capsule's radius takes in this share of its points
+static var _bone_hit_fits := {}   ## a model's path -> its capsules [bone, a, b, radius] in each bone's rest space
+var _bone_hits := []          ## [shape, bone, a, b, radius in the skeleton's measure]
+var _bone_hit_body: AnimatableBody3D
+
+
+func _fit_bone_hits(m: Node3D) -> void:
+	var path: String = SCANS[_sk][0]
+	if not _bone_hit_fits.has(path):
+		_bone_hit_fits[path] = _measure_bone_hits(m, _scan_skel)
+	var fits: Array = _bone_hit_fits[path]
+	if fits.is_empty():
+		return
+	var hb := AnimatableBody3D.new()
+	hb.sync_to_physics = false
+	hb.name = "Hits"
+	hb.collision_layer = SculptForm.HIT_LAYER
+	hb.collision_mask = 0
+	hb.set_meta("foe", self)
+	add_child(hb)
+	_bone_hit_body = hb
+	for f in fits:
+		var cs := CollisionShape3D.new()
+		cs.name = "Hit"
+		var c := CapsuleShape3D.new()
+		c.radius = 0.1
+		c.height = 0.3
+		cs.shape = c
+		hb.add_child(cs)
+		_bone_hits.append([cs, int(f[0]), f[1], f[2], float(f[3])])
+
+
+## Its capsules, from its skin at rest: each point goes to the bone that carries most of it, a bone with too few
+## points gives them to its parent, and each bone's points are fitted with a capsule along their longest way.
+static func _measure_bone_hits(m: Node3D, sk: Skeleton3D) -> Array:
+	var pts := {}   # bone -> Array of points, in the skeleton's rest space (an Array: a packed one would be copied)
+	var total := 0
+	for mi in m.find_children("*", "MeshInstance3D", true, false):
+		var mm := mi as MeshInstance3D
+		if mm.mesh == null or mm.skin == null or mm.get_node_or_null(mm.skeleton) != sk:
+			continue
+		var skin := mm.skin
+		for si in mm.mesh.get_surface_count():
+			var arr: Array = mm.mesh.surface_get_arrays(si)
+			var v: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
+			var bones = arr[Mesh.ARRAY_BONES]
+			var wts = arr[Mesh.ARRAY_WEIGHTS]
+			if bones == null or wts == null or v.is_empty():
+				continue
+			var per: int = (bones.size() / v.size())
+			for i in range(0, v.size(), 2):
+				var p: Vector3 = v[i]
+				var sum := Vector3.ZERO
+				var wsum := 0.0
+				var top := -1
+				var top_w := 0.0
+				for j in per:
+					var bi: int = bones[i * per + j]
+					var wj: float = wts[i * per + j]
+					if wj <= 0.0 or bi >= skin.get_bind_count():
+						continue
+					var bone := skin.get_bind_bone(bi)
+					if bone < 0:
+						bone = sk.find_bone(skin.get_bind_name(bi))
+					if bone < 0:
+						continue
+					sum += (sk.get_bone_global_rest(bone) * skin.get_bind_pose(bi) * p) * wj
+					wsum += wj
+					if wj > top_w:
+						top_w = wj
+						top = bone
+				if top < 0 or wsum <= 0.0:
+					continue
+				if not pts.has(top):
+					pts[top] = []
+				(pts[top] as Array).append(sum / wsum)
+				total += 1
+	if total == 0:
+		return []
+	# Too few points for a bone of their own: to its parent (the smallest first, so that a chain gathers upward)
+	var floor_n := int(ceil(total * BONE_HIT_MIN))
+	while true:
+		var small := -1
+		for b in pts:
+			if (pts[b] as Array).size() < floor_n and sk.get_bone_parent(b) >= 0 and (small < 0 or (pts[b] as Array).size() < (pts[small] as Array).size()):
+				small = b
+		if small < 0:
+			if pts.size() <= BONE_HIT_MOST:
+				break
+			floor_n = int(floor_n * 1.5) + 1
+			continue
+		var up := sk.get_bone_parent(small)
+		if not pts.has(up):
+			pts[up] = []
+		(pts[up] as Array).append_array(pts[small])
+		pts.erase(small)
+	var out := []
+	for b in pts:
+		var ps: Array = pts[b]
+		if ps.size() < 4:
+			continue
+		var c := Vector3.ZERO
+		for q: Vector3 in ps:
+			c += q
+		c /= ps.size()
+		# Its longest way: the first axis of its spread, by a few rounds of the power method
+		var xx := 0.0; var xy := 0.0; var xz := 0.0; var yy := 0.0; var yz := 0.0; var zz := 0.0
+		for q: Vector3 in ps:
+			var d := q - c
+			xx += d.x * d.x; xy += d.x * d.y; xz += d.x * d.z
+			yy += d.y * d.y; yz += d.y * d.z; zz += d.z * d.z
+		var ax := Vector3(1, 0.7, 0.3).normalized()
+		for it in 12:
+			var n := Vector3(xx * ax.x + xy * ax.y + xz * ax.z, xy * ax.x + yy * ax.y + yz * ax.z, xz * ax.x + yz * ax.y + zz * ax.z)
+			if n.length() < 1e-9:
+				break
+			ax = n.normalized()
+		var lo := INF
+		var hi := -INF
+		var off := PackedFloat32Array()
+		for q: Vector3 in ps:
+			var t := (q - c).dot(ax)
+			lo = minf(lo, t)
+			hi = maxf(hi, t)
+			off.append(((q - c) - ax * t).length())
+		off.sort()
+		var r: float = maxf(off[int((off.size() - 1) * BONE_HIT_R)], 0.001)
+		# (the capsule's round ends reach to the points' ends)
+		var a_t := minf(lo + r, (lo + hi) * 0.5)
+		var b_t := maxf(hi - r, (lo + hi) * 0.5)
+		var rest := sk.get_bone_global_rest(b).affine_inverse()
+		out.append([b, rest * (c + ax * a_t), rest * (c + ax * b_t), r])
+	return out
+
+
+## Its capsules follow its bones as it is posed.
+func _follow_bone_hits() -> void:
+	if _bone_hits.is_empty() or not is_instance_valid(_scan_skel) or not _scan_skel.is_inside_tree():
+		return
+	_bone_hit_body.collision_layer = SculptForm.HIT_LAYER if _alive and not hidden else 0
+	var to_hb := _bone_hit_body.global_transform.affine_inverse() * _scan_skel.global_transform
+	var k := to_hb.basis.get_scale().x
+	for h in _bone_hits:
+		var t: Transform3D = to_hb * _scan_skel.get_bone_global_pose(int(h[1]))
+		var a: Vector3 = t * (h[2] as Vector3)
+		var b: Vector3 = t * (h[3] as Vector3)
+		var cs := h[0] as CollisionShape3D
+		var c := cs.shape as CapsuleShape3D
+		var r: float = float(h[4]) * k
+		var ht := maxf(a.distance_to(b) + 2.0 * r, 2.0 * r + 0.01)
+		if absf(c.radius - r) > 0.01 * r or absf(c.height - ht) > 0.01 * ht:
+			c.radius = r
+			c.height = ht
+		cs.transform = SculptForm._hit_place(a, b)
+
+
+## A ray's first strike, past the post of any great one whose body has its own hit parts (see _fit_bone_hits).
+static func past_posts(space: PhysicsDirectSpaceState3D, q: PhysicsRayQueryParameters3D) -> Dictionary:
+	var r := space.intersect_ray(q)
+	for i in 4:
+		if r.is_empty() or not (r.collider is LesserSpeeb) or (r.collider as LesserSpeeb)._bone_hits.is_empty():
+			return r
+		var ex := q.exclude
+		ex.append((r.collider as LesserSpeeb).get_rid())
+		q.exclude = ex
+		r = space.intersect_ray(q)
+	return r
 
 
 ## A long body is struck where it is, not only up a post through its middle: its own shapes, measured from its
@@ -2310,6 +2487,7 @@ func _scan_tick(pace: float) -> void:
 			# its legs step at its pace over its clip, which plays as it is
 			_scan_legs.pace = pace
 			_scan_anim.speed_scale = 1.0
+	_follow_bone_hits()
 	if _scan_skel and _scan_bone >= 0:
 		var opt: Dictionary = SCANS[_sk][5]
 		var at: Vector3 = (_scan_skel.global_transform * _scan_skel.get_bone_global_pose(_scan_bone)).origin

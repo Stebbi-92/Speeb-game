@@ -446,7 +446,7 @@ In Monster Hunter, every hunt changes your kit. In Brelm, every great one now le
 - **The trophy hall:** a built piece at a base where up to three trophies hang, one of each kind (five with renown). Each hung trophy gives a third-strength version of its power to anyone at that base. Powers that are all-or-nothing today get a written third-strength form: the Ember Heart halves the cold's bite instead of ending it, Tar Lungs slow drowning instead of stopping it, the Lens shows forms nearer than 20 m, and so on.
 - **Never the sum:** a player who takes up a trophy's 30-minute power uses the stronger of that and the hall's, never both. The harm-cutting and harm-adding powers (Gilded Skin, the Watcher's Eye) are weaker in the hall still, so armour, skills, boons and the hall together cannot make a player untouchable.
 - **The Bell-Wound gets a power** of its own, the only great one whose trophy has none today.
-- **A great one is a fight of minutes (0.52, Stefan's ask on 30 December).** Each has three times the health of its listed figure, and the Praying Hands do not undo one: it reels a moment and loses 4% of its life. Lesser forms are undone by a prayer as before.
+- **A prayer does not end a great one (0.52, Stefan's ask on 30 December).** The Praying Hands make a great one reel a moment and take 4% of its life; lesser forms are undone as before. Each great one is struck where its body is, a capsule about each of its bones that follows its pose, not one upright post. A great one that still falls too fast can be given more health of its own (hp_k).
 
 ### Boons that are verbs
 

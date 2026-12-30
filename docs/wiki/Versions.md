@@ -4,7 +4,7 @@ Brelm is in alpha. Each version is on the [Releases page](https://github.com/Ste
 
 ## 0.52.0 (a land of their own)
 
-- **Great ones are a fight:** each great one has three times the health it had, so beating one takes a few minutes, not seconds. A prayer no longer undoes a great one: it reels a moment and loses a twenty-fifth of its life. Lesser forms are still undone by a prayer.
+- **A prayer does not end a great one:** it reels a moment and loses a twenty-fifth of its life, so a great one is a fight again. Lesser forms are still undone by a prayer.
 - **Is your ear protection in?** A mark beside the Rest bar shows what is in your ears: a pair of cups (or two plugs) when it is on, struck through when your ears are bare. Hearing protection carried in the pack's Ears place is not on until you put it in (the ears key), and the first loud shot with it carried now says so. The "press the key to put in your muffs" line when your ears ring never showed before; it does now.
 - **Saint Hesk's passers-by come back quicker:** someone who walks out of reach and back keeps their figure, instead of being made anew each time, so walking the city stutters less.
 - **No foe warm-up in towns:** the game's quiet making of each kind of foe (so its first meeting does not stall) now waits until you are out of town, where a frame has more room.
