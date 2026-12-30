@@ -32,6 +32,7 @@ Brelm is in alpha. Each version is on the [Releases page](https://github.com/Ste
 - **A lunge leaves its mark:** a heavy foe's lunge burns, chills, roots or drinks as its plain blow does. The sweep still leaves none.
 - **No dodging what you stand in:** a dodge steps out of a bite, a blade or a gob of bile in the air, but not out of a fire, a bile pool or a scalding vent underfoot.
 - **Taking down a built-up piece:** a wall, window, doorway or floor taken down gives back half of what building it up cost (stone, iron, blackglass, dome steel or ice iron), as well as half of its first cost.
+- **A Lamp-Horse each, and one that wears:** every pilgrim who opens Wendel's strongbox (from the fourth fire) takes an engine block of their own, so a fellowship can build one Lamp-Horse apiece. Its hide tyres last about six hours of riding, then it rolls on its rims, slower; a great one's blows can wreck it. Mend both where it stands: 2 hide for new tyres, at most 8 scrap and a hide for a wreck.
 
 ## 0.51.0 (the turning year)
 

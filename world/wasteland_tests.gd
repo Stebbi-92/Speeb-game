@@ -23190,7 +23190,8 @@ func debug_cigphys() -> void:
 
 
 ## Testing aid: the Lamp-Horse (WHorse). Wendel's Shed is planned on the salt; its strongbox is shut before four
-## fires and gives the ledger and the block after. The frame is set down, the parts go on in order, the tank takes
+## fires and gives the ledger after, and each pilgrim who opens it an engine block of their own (0.52). Its tyres
+## wear, a great one can wreck it and scrap and hide mend it (LAMPWEAR). The frame is set down, the parts go on in order, the tank takes
 ## lamp oil, it carries its rider fast on hard ground and slowly on soft, burns oil by the ground it covers, foes
 ## hear it, it stops dry, and it is kept in the save.
 func debug_lamphorse() -> void:
@@ -23206,7 +23207,22 @@ func debug_lamphorse() -> void:
 	var shut: bool = WHorse.shed_finds(self, "rare_shed_0").is_empty() and WRares.chest_find("rare_shed_0") == ""
 	flags["most_lit"] = 4
 	var opened: Array = WHorse.shed_finds(self, "rare_shed_0")
-	var finds: bool = opened == ["book_ironhorse", "wendel_block"]
+	var finds: bool = opened == ["book_ironhorse"]
+	# (0.52) Each pilgrim opening it takes a block of their own, once; one who has a block or an engine takes none
+	var got0 := wendel_got
+	wendel_got = false
+	var blocks0: int = inv.count("wendel_block")
+	_w_shed_block()
+	var mine: bool = inv.count("wendel_block") == blocks0 + 1
+	_w_shed_block()
+	var once: bool = inv.count("wendel_block") == blocks0 + 1
+	inv.take("wendel_block", 1)
+	wendel_got = false
+	inv.add("horse_engine", 1)
+	_w_shed_block()
+	var none_twice: bool = inv.count("wendel_block") == blocks0 and wendel_got
+	inv.take("horse_engine", 1)
+	wendel_got = got0
 	if keep_most == null:
 		flags.erase("most_lit")
 	else:
@@ -23279,16 +23295,34 @@ func debug_lamphorse() -> void:
 	await get_tree().process_frame
 	await get_tree().process_frame
 	var stopped: bool = player.mount == null and not h.ridden and h.fuel == 0.0
+	# (0.52) Wear: the tyres last some hours of riding; worn through it rolls on its rims; a lesser form's blow does
+	# not hurt the iron, a great one's can wreck it; scrap and hide mend both, cheaply
+	var tyres_h: float = WHorse.TYRE_HOURS
+	h.fuel = WHorse.TANK
+	h.tyres = 0.0
+	var rims: bool = h.pace(false, 0.1) < player.walk_speed * h.ground_k(h.global_position) * 0.7 and h.pace(false, 0.1) > 0.0
+	var lesser_none: bool = not h.struck(500.0, false) and h.hp == WHorse.HP_MAX
+	var wrecks: bool = not h.struck(100.0, true) and h.struck(500.0, true) and h.wrecked()
+	ride_horse()
+	var no_ride: bool = player.mount == null
+	var cost: Dictionary = h.tend_cost()
+	var cheap: bool = int(cost.get("scrap", 0)) <= 8 and int(cost.get("hide", 0)) <= 3 and not cost.is_empty()
+	for k in cost:
+		inv.add(k, int(cost[k]))
+	var mended: bool = h.tend() and h.hp == WHorse.HP_MAX and h.tyres == 1.0 and not h.wrecked()
+	var wear_ok: bool = tyres_h >= 4.0 and rims and lesser_none and wrecks and no_ride and cheap and mended
+	print("LAMPWEAR mine=%s once=%s none_twice=%s hours=%.1f rims=%s lesser=%s wrecks=%s no_ride=%s cost=%s mended=%s ok=%s" % [mine, once, none_twice, tyres_h, rims, lesser_none, wrecks, no_ride, cost, mended, wear_ok and mine and once and none_twice])
 	# Kept in the save, and placed again
+	h.tyres = 0.4
 	h.fuel = 1.5
 	var d: Dictionary = char_data()
-	var kept: bool = d.has("horse") and d.horse.parts == WHorse.PARTS and is_equal_approx(float(d.horse.fuel), 1.5)
+	var kept: bool = d.has("horse") and d.horse.parts == WHorse.PARTS and is_equal_approx(float(d.horse.fuel), 1.5) and is_equal_approx(float(d.horse.tyres), 0.4) and d.has("wendel_got")
 	horse.queue_free()
 	horse = null
 	await get_tree().process_frame
 	_horse_saved = d.horse
 	await get_tree().create_timer(0.3).timeout
-	var back: bool = horse != null and horse.complete() and is_equal_approx(horse.fuel, 1.5)
+	var back: bool = horse != null and horse.complete() and is_equal_approx(horse.fuel, 1.5) and is_equal_approx(horse.tyres, 0.4)
 	if horse:
 		horse.queue_free()
 		horse = null
@@ -31296,6 +31330,55 @@ func debug_quickslot() -> void:
 	ui.close_all()
 	print("QUICKSLOT put=%s topped=%s thrown=%s ate=%s empty_key=%s kept=%s back=%s row=%s" % [put, topped, thrown, ate, empty_key, kept, back, row])
 	print("QUICKSLOT ok=%s" % [put and topped and thrown and ate and empty_key and kept and back and row])
+	get_tree().quit()
+
+
+## Test: the Salt Flats', the Tar Marsh's and the Basalt Heights' own sights (WLands: the mirage, the marsh lights,
+## the embers), each in its land and hour only, and the salt's way: a shot carries half again as far for the foes.
+func debug_landsights() -> void:
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	combat_frozen = true
+	dev.god = true
+	weather.kind = "clear"
+	var spot := {}
+	var r := RandomNumberGenerator.new()
+	r.seed = 11
+	for i in 8000:
+		var p := Vector3(r.randf_range(-1800, 1800), 0, r.randf_range(-1800, 1800))
+		var bn := land_at(p)
+		if bn in ["salt", "marsh", "basalt", "ash"] and not spot.has(bn) and settlement_at(p, 40.0) == "" and base_at(p, 0.0, true) < 0 \
+				and terrain.weights(p.x, p.z)[WTerrain.BIOMES.find(bn)] > 0.95 and not terrain.is_water(p.x, p.z, 1.0):
+			spot[bn] = gpos(Vector2(p.x, p.z))
+	var got := {}
+	for bn in ["salt", "marsh", "basalt", "ash"]:
+		if not spot.has(bn):
+			continue
+		clock = 12.5 if bn in ["salt", "ash"] else 23.0
+		player.place(spot[bn] + Vector3(0, 0.5, 0), 0.0)
+		await get_tree().create_timer(4.5).timeout
+		got[bn] = [lands.land, snappedf(float(lands._sight_a.mirage), 0.01), snappedf(float(lands._sight_a.wisps), 0.01), snappedf(float(lands._sight_a.embers), 0.01)]
+		if bn == "marsh" and lands._wisp_at.size() == WLands.WISPS:
+			# Walk up to the nearest light: it drifts off
+			var near: Vector3 = lands._wisp_at[0][1]
+			for e in lands._wisp_at:
+				if (e[1] as Vector3).distance_to(player.global_position) < near.distance_to(player.global_position):
+					near = e[1]
+			var to := near + (player.global_position - near).normalized() * 6.0
+			player.place(Vector3(to.x, terrain.height_at(to.x, to.z) + 0.5, to.z), 0.0)
+			await get_tree().create_timer(3.0).timeout
+			var best := INF
+			for e in lands._wisp_at:
+				best = minf(best, (e[1] as Vector3).distance_to(player.global_position))
+			got["drift"] = best > 9.0
+	var salt_ok: bool = got.has("salt") and got.salt[0] == "salt" and got.salt[1] > 0.5 and got.salt[2] == 0.0 and got.salt[3] == 0.0
+	var marsh_ok: bool = got.has("marsh") and got.marsh[0] == "marsh" and got.marsh[2] > 0.5 and got.marsh[1] == 0.0 and bool(got.get("drift", false))
+	var basalt_ok: bool = got.has("basalt") and got.basalt[0] == "basalt" and got.basalt[3] > 0.5 and got.basalt[1] == 0.0
+	var ash_ok: bool = got.has("ash") and got.ash[1] == 0.0 and got.ash[2] == 0.0 and got.ash[3] == 0.0
+	var carry_ok: bool = spot.has("salt") and lands.carry_at(spot.salt) > 1.45 and is_equal_approx(lands.carry_at(spot.ash), 1.0)
+	print("LANDSIGHTS ", got)
+	print("LANDSIGHTS salt=%s marsh=%s basalt=%s ash=%s carry=%s" % [salt_ok, marsh_ok, basalt_ok, ash_ok, carry_ok])
+	print("LANDSIGHTS ok=%s" % [salt_ok and marsh_ok and basalt_ok and ash_ok and carry_ok])
 	get_tree().quit()
 
 

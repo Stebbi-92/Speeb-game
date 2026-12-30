@@ -788,7 +788,7 @@ const HOST_ONLY := ["_w_flock", "_w_snapshot", "_w_snap_part", "_w_rules", "_w_e
 	"_w_delve_find", "_w_door", "_w_ember", "_w_ember_end", "_w_fleet", "_w_fleet_find", "_w_fleet_gone", "_w_front",
 	"_w_fuel", "_w_gathered", "_w_grave_guard", "_w_hang", "_w_heap_found", "_w_house_hold", "_w_lair_stir", "_w_lure",
 	"_w_move", "_w_move_denied", "_w_near", "_w_nest_burst", "_w_offers", "_w_opened", "_w_piece", "_w_piece_hp",
-	"_w_plant", "_w_portal_name", "_w_qdrop", "_w_qstep", "_w_radio_quiet", "_w_rare_find", "_w_riders", "_w_rite",
+	"_w_plant", "_w_portal_name", "_w_qdrop", "_w_qstep", "_w_radio_quiet", "_w_rare_find", "_w_shed_block", "_w_riders", "_w_rite",
 	"_w_roam_great", "_w_robbed", "_w_safety_all", "_w_satchel", "_w_scavenged", "_w_sea4", "_w_settler_gone",
 	"_w_sleep_broken", "_w_sleep_count", "_w_sleep_through", "_w_smelt", "_w_smelt_taken", "_w_spend_short", "_w_style",
 	"_w_taken", "_w_tale_felled", "_w_tdoor", "_w_tier", "_w_tracer", "_w_track", "_w_tree_cut", "_w_vault_gate",

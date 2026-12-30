@@ -61,7 +61,13 @@ const WAY := {
 	"ash": "On fair days ash devils walk the plain. Step into one, and the wind drops what it carried.",
 	"dunes": "Off the roads the sand is soft and slow, worst uphill. Keep to the roads, or ride.",
 	"forest": "The trees swallow sound. A shot here carries half as far.",
+	"salt": "Nothing stands between you and anything out here. A shot carries half again as far.",
 }
+const CARRY := 1.5         ## how far a loud thing carries out on the Salt Flats, against the open
+## The other three lands' sights (Phase 3 and 4): each a few cards laid about the pilgrim, as the forest's shafts are
+const MIRAGES := 6         ## the salt's water on the horizon, by day
+const WISPS := 6           ## the marsh lights, after dark
+const EMBERS := 14         ## sparks rising from the basalt's cracks
 const HUSH := 0.5          ## how far a loud thing carries in the Dead Forest, against the open
 const SOFT := 0.84         ## a walker's pace off the road in the Rust Dunes, on the flat
 const SOFT_UP := 0.62      ## and straight up a dune's face
@@ -106,7 +112,17 @@ var _plume_want := 0.0
 var _met := {}                ## devils this pilgrim has stood in (each gives once)
 var _devil_snd: Array = []    ## AudioStreamPlayer3D, one on each devil shown: its roar as it turns
 var _spot_t := 6.0            ## until the land's next spot sound
-var spots_heard := {}         ## (testing aid) name -> how many of the land's spot sounds were played
+var spots_heard := {}
+var salt_k := 0.0
+var marsh_k := 0.0
+var basalt_k := 0.0
+var _mirage: MultiMeshInstance3D
+var _wisps: MultiMeshInstance3D
+var _embers: MultiMeshInstance3D
+var _sight_at := {}           ## each sight's centre when last laid, so it is laid again only as the pilgrim walks on
+var _sight_a := {}            ## each sight's strength just now, eased
+var _wisp_at: Array = []      ## each marsh light's home, and where it has drifted to
+var _ember_at: Array = []     ## each ember's crack, and when it rose (seconds of play)         ## (testing aid) name -> how many of the land's spot sounds were played
 
 
 func setup(world) -> WLands:
@@ -164,6 +180,19 @@ func _ready() -> void:
 	_plumes = _cards(PLUMES, Color(0.84, 0.6, 0.42), 0.9, 1.0, 0.45, noise)
 	_plume_a.resize(PLUMES)
 	_plume_a.fill(0.0)
+	# The salt's mirage: pale sky lying on the ground far off, shimmering; gone as one walks up to it
+	_mirage = _cards(MIRAGES, Color(0.78, 0.86, 1.0), 0.35, 0.6, 0.5, noise)
+	(_mirage.material_override as ShaderMaterial).set_shader_parameter("near", 55.0)
+	(_mirage.material_override as ShaderMaterial).set_shader_parameter("clear", 95.0)
+	# The marsh lights: the art bible's sick green, glowing; the basalt's embers: its molten red
+	_wisps = _cards(WISPS, Color(0.56, 0.8, 0.23), 0.0, 0.0, 1.6, noise)
+	(_wisps.material_override as ShaderMaterial).set_shader_parameter("near", 1.0)
+	(_wisps.material_override as ShaderMaterial).set_shader_parameter("clear", 4.0)
+	_embers = _cards(EMBERS, Color(1.0, 0.42, 0.2), 0.0, 0.0, 1.8, noise)
+	(_embers.material_override as ShaderMaterial).set_shader_parameter("near", 1.0)
+	(_embers.material_override as ShaderMaterial).set_shader_parameter("clear", 3.0)
+	for s in ["mirage", "wisps", "embers"]:
+		_sight_a[s] = 0.0
 
 
 ## A set of flat cards that turn about their own length to face the eye (world/land_veil.gdshader).
@@ -224,6 +253,7 @@ func _process(delta: float) -> void:
 	_devils_tick(p, delta)
 	_shafts_tick(delta)
 	_plumes_tick(delta)
+	_sights_tick(delta)
 
 
 ## Twice a second: which land holds sway here, and the sky, light and wind it wants; the dunes' drag; the devils near.
@@ -240,6 +270,9 @@ func _survey(p: Vector3) -> void:
 		forest_k = 0.0
 		dunes_k = 0.0
 		ash_k = 0.0
+		salt_k = 0.0
+		basalt_k = 0.0
+		marsh_k = 0.0
 	else:
 		var hr := {}
 		for key in HOURS.ash:
@@ -265,6 +298,9 @@ func _survey(p: Vector3) -> void:
 		forest_k = wts[3]
 		dunes_k = wts[1]
 		ash_k = wts[0]
+		salt_k = wts[2]
+		basalt_k = wts[4]
+		marsh_k = wts[5]
 	# A town's walls and roofs keep the wind off whatever the land
 	if w.settlement_at(p, 0.0) != "":
 		want.wind[0] = minf(float(want.wind[0]), 1.0)
@@ -276,6 +312,7 @@ func _survey(p: Vector3) -> void:
 	if not Net.dedicated:
 		_lay_shafts(p)
 		_lay_plumes(p)
+		_lay_sights(p)
 		_spot_sounds(p, 0.5)
 
 
@@ -578,6 +615,131 @@ func _plumes_tick(delta: float) -> void:
 		mm.set_instance_color(i, Color(day, day, day, _plume_a[i]))
 	if _plume_a[0] <= 0.0 and _plume_want <= 0.0:
 		_plumes.visible = false
+
+
+# ------------------------------------------------------------------ the salt, the marsh, the basalt: their sights
+
+## How far a loud thing carries from here for the foes that hear it (Wasteland.noise): the Salt Flats hide nothing.
+func carry_at(at: Vector3) -> float:
+	if w.terrain == null:
+		return 1.0
+	var wts: PackedFloat32Array = w.terrain.weights(at.x, at.z)
+	return lerpf(1.0, CARRY, smoothstep(0.4, 0.85, wts[2]))
+
+
+## How strong each sight wants to be now: [mirage, wisps, embers], 0 to 1. The mirage is a high sun's on a fair
+## day; the marsh lights come out after dark; the embers show by day and burn bright at night.
+func sights_want() -> Array:
+	var day: float = clampf(float(w.sun.light_energy) / 1.45, 0.0, 1.0) if w.get("sun") else 0.0
+	var fair: float = 1.0 - float(w.weather.k) * (0.0 if w.weather.kind == "clear" else 0.9) if w.get("weather") else 1.0
+	var high: float = smoothstep(0.4, 0.7, (w.sun.global_transform.basis.z as Vector3).y) if w.get("sun") else 0.0
+	var inside: float = float(w.weather.inside) if w.get("weather") else 0.0
+	var open := 1.0 - inside
+	var calm: float = 0.0 if w.settlement_at(w.player.global_position, 10.0) != "" else 1.0
+	return [smoothstep(0.55, 0.9, salt_k) * day * high * fair * open * calm * (1.0 if land == "salt" else 0.0),
+		smoothstep(0.5, 0.85, marsh_k) * (1.0 - day) * open * calm * (1.0 if land == "marsh" else 0.0),
+		smoothstep(0.5, 0.85, basalt_k) * lerpf(1.0, 0.45, day) * open * calm * (1.0 if land == "basalt" else 0.0)]
+
+
+## Twice a second: each sight laid about the pilgrim again once they have walked on from where it was laid.
+func _lay_sights(p: Vector3) -> void:
+	var want := sights_want()
+	_mirage.visible = want[0] > 0.01 or float(_sight_a.mirage) > 0.01
+	_wisps.visible = want[1] > 0.01 or float(_sight_a.wisps) > 0.01
+	_embers.visible = want[2] > 0.01 or float(_sight_a.embers) > 0.01
+	if want[0] > 0.01 and _moved("mirage", p, 40.0):
+		# Strips of shimmering water lying on the flat, 110 to 190 m out: as one walks on, they keep their distance
+		var r := RandomNumberGenerator.new()
+		r.seed = hash([int(p.x / 40.0), int(p.z / 40.0), "mirage"])
+		var mm := _mirage.multimesh
+		for i in MIRAGES:
+			var ang := r.randf() * TAU
+			var dist := r.randf_range(110.0, 190.0)
+			var at := Vector3(p.x + cos(ang) * dist, 0, p.z + sin(ang) * dist)
+			at.y = w.terrain.height_at(at.x, at.z) + 0.6
+			var along := Vector3(-sin(ang), 0, cos(ang)) * r.randf_range(26.0, 48.0)
+			mm.set_instance_transform(i, Transform3D(Basis(Vector3.UP * r.randf_range(1.2, 2.2), along, Vector3(cos(ang), 0, sin(ang))), at))
+	if want[1] > 0.01 and _moved("wisps", p, 40.0):
+		var r2 := RandomNumberGenerator.new()
+		r2.seed = hash([int(p.x / 40.0), int(p.z / 40.0), "wisps"])
+		_wisp_at = []
+		for i in WISPS:
+			var ang := r2.randf() * TAU
+			var dist := r2.randf_range(18.0, 60.0)
+			var at := Vector3(p.x + cos(ang) * dist, 0, p.z + sin(ang) * dist)
+			at.y = w.terrain.height_at(at.x, at.z) + r2.randf_range(0.6, 1.4)
+			_wisp_at.append([at, at, r2.randf() * TAU])
+	if want[2] > 0.01 and _moved("embers", p, 25.0):
+		var r3 := RandomNumberGenerator.new()
+		r3.seed = hash([int(p.x / 25.0), int(p.z / 25.0), "embers"])
+		_ember_at = []
+		var cracks: Array = []
+		for c in 5:
+			var ang := r3.randf() * TAU
+			var dist := r3.randf_range(8.0, 40.0)
+			var at := Vector3(p.x + cos(ang) * dist, 0, p.z + sin(ang) * dist)
+			at.y = w.terrain.height_at(at.x, at.z)
+			cracks.append(at)
+		for i in EMBERS:
+			var cr: Vector3 = cracks[i % cracks.size()] + Vector3(r3.randf_range(-1.2, 1.2), 0, r3.randf_range(-1.2, 1.2))
+			_ember_at.append([cr, r3.randf() * 4.0, r3.randf_range(2.5, 4.5)])
+
+
+func _moved(s: String, p: Vector3, step: float) -> bool:
+	var was: Vector3 = _sight_at.get(s, Vector3.INF)
+	if was != Vector3.INF and Vector2(p.x, p.z).distance_to(Vector2(was.x, was.z)) < step:
+		return false
+	_sight_at[s] = p
+	return true
+
+
+## Each frame: the sights eased in and out; the marsh lights bob, and drift off from a pilgrim who walks up to one;
+## the embers rise from their cracks and go out.
+func _sights_tick(delta: float) -> void:
+	if not (_mirage.visible or _wisps.visible or _embers.visible):
+		return
+	var want := sights_want()
+	var names := ["mirage", "wisps", "embers"]
+	for k in 3:
+		_sight_a[names[k]] = move_toward(float(_sight_a[names[k]]), float(want[k]), delta * 0.3)
+	var now := Time.get_ticks_msec() * 0.001
+	if _mirage.visible:
+		var mm := _mirage.multimesh
+		for i in MIRAGES:
+			mm.set_instance_color(i, Color(1, 1, 1, float(_sight_a.mirage) * (0.55 + 0.45 * float((i * 5) % 4) / 3.0)))
+	if _wisps.visible and _wisp_at.size() == WISPS:
+		var mm2 := _wisps.multimesh
+		var me: Vector3 = w.player.global_position
+		for i in WISPS:
+			var e: Array = _wisp_at[i]
+			var home: Vector3 = e[0]
+			var at: Vector3 = e[1]
+			# Drift back home, or away from one who comes near: never caught up with
+			var to: Vector3 = home
+			var off := Vector3(at.x - me.x, 0, at.z - me.z)
+			if off.length() < 14.0:
+				to = at + off.normalized() * 6.0
+			at = at.move_toward(to, delta * (3.0 if off.length() < 14.0 else 0.6))
+			at.y = w.terrain.height_at(at.x, at.z) + 0.9 + sin(now * 0.9 + float(e[2])) * 0.35
+			e[1] = at
+			var glow := 0.75 + 0.25 * sin(now * 2.3 + float(e[2]) * 3.0)
+			mm2.set_instance_transform(i, Transform3D(Basis(Vector3.RIGHT * 0.45, Vector3.UP * 0.55, Vector3.FORWARD), at))
+			mm2.set_instance_color(i, Color(1, 1, 1, float(_sight_a.wisps) * glow))
+	if _embers.visible and _ember_at.size() == EMBERS:
+		var mm3 := _embers.multimesh
+		for i in EMBERS:
+			var e3: Array = _ember_at[i]
+			var life: float = e3[2]
+			var t := fmod(now + float(e3[1]), life) / life
+			var at3: Vector3 = (e3[0] as Vector3) + Vector3(sin(now * 1.7 + i) * 0.25 * t, 0.2 + t * 3.2, cos(now * 1.3 + i) * 0.25 * t)
+			mm3.set_instance_transform(i, Transform3D(Basis(Vector3.RIGHT * 0.09, Vector3.UP * 0.32, Vector3.FORWARD), at3))
+			mm3.set_instance_color(i, Color(1, 1, 1, float(_sight_a.embers) * sin(t * PI)))
+	if float(_sight_a.mirage) <= 0.0 and want[0] <= 0.0:
+		_mirage.visible = false
+	if float(_sight_a.wisps) <= 0.0 and want[1] <= 0.0:
+		_wisps.visible = false
+	if float(_sight_a.embers) <= 0.0 and want[2] <= 0.0:
+		_embers.visible = false
 
 
 # ------------------------------------------------------------------ laid over the hour
