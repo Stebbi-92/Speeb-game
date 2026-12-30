@@ -6152,8 +6152,8 @@ func _foe_move(delta: float, p: Node3D, dist: float, dir: Vector3, frozen: bool)
 				var keep := maxf(30.0, float(spec.get("keep", KEEP))) if hurt_bad else float(spec.get("keep", KEEP))
 				var side := fdir.cross(Vector3.UP) * _strafe
 				want = FoeTactics.of(self).gun_want(self, p, fd, fdir, speed, keep, side, delta)
-				if (_aim > 0.0 or _burst > 0) and not hurt_bad:
-					want = Vector3.ZERO   # (0.51.1) it stands to take aim and fire, its gun up and on them, not from the hip
+				if (_aim > 0.0 or _burst > 0) and not hurt_bad and FoeTactics.of(self)._cover == Vector3.INF:
+					want = Vector3.ZERO   # (0.51.1) in the open it stands to take aim and fire, its gun up and on them, not from the hip
 				if randf() < delta * 0.3:
 					_strafe = -_strafe
 			"float":

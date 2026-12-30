@@ -29967,8 +29967,8 @@ func debug_folkask() -> void:
 	inv.add("roast", 2)
 	f._chat()
 	var ui0: WHail = WTownsfolk._ask_ui
-	var three: bool = is_instance_valid(ui0) and ui0.choices.size() == 3 and str(ui0.choices[0][0]) == "doing" \
-		and str(ui0.choices[1][0]).begins_with("where:") and str(ui0.choices[2][0]) == "give" and str(ui0.choices[2][2]) == ""
+	var three: bool = is_instance_valid(ui0) and ui0.choices.size() == 4 and str(ui0.choices[0][0]) == "doing" \
+		and str(ui0.choices[1][0]).begins_with("where:") and str(ui0.choices[2][0]) == "band" and str(ui0.choices[3][0]) == "give" and str(ui0.choices[3][2]) == ""
 	f._chat()
 	var one_box: bool = WTownsfolk._ask_ui == ui0
 	var doing := f.answer_doing()
@@ -29980,13 +29980,13 @@ func debug_folkask() -> void:
 	# Given something to eat: from the pack, a friend after, and not again today
 	var first: String = f._food_in_pack()[0]
 	var r0 := inv.count(first)
-	ui0.pick(2)
+	ui0.pick(3)
 	await get_tree().create_timer(0.3).timeout
 	var gave: bool = inv.count(first) == r0 - 1 and f.is_friend()
 	f._wait = 0.0
 	f._chat()
 	var ui1: WHail = WTownsfolk._ask_ui
-	var not_twice: bool = is_instance_valid(ui1) and ui1 != ui0 and str(ui1.choices[2][2]) != ""
+	var not_twice: bool = is_instance_valid(ui1) and ui1 != ui0 and str(ui1.choices[-1][2]) != ""
 	ui1.pick(-1)
 	# A town that does not trust the pilgrim answers short
 	var r_was := int(rep.get(k, 0))
