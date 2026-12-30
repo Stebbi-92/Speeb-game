@@ -8534,6 +8534,21 @@ func debug_basepack() -> void:
 	ui.close_all()
 	var d := world_data()
 	var saved: bool = d.ledger.lines.size() == lines.size()
+	# Up close, looking square at the board (not its legs), the look finds it and "Read the ledger" shows
+	var ln: Node3D = pieces[ids.ledger_board].node
+	var face: Vector3 = ln.global_transform * Vector3(0, 1.35, 0)
+	var reach := true
+	for dist in [0.8, 1.5, 2.5]:
+		player.cam.global_position = ln.global_transform * Vector3(0, 1.35, dist)
+		player.cam.look_at(face)
+		player.ray.force_raycast_update()
+		var hit = player.ray.get_collider() if player.ray.is_colliding() else null
+		if not (hit is Object and (hit as Object).has_meta("on_interact") and str((hit as Object).get_meta("prompt", "")) == "Read the ledger"):
+			reach = false
+	player.cam.position = Vector3.ZERO
+	player.cam.rotation = Vector3.ZERO
+	# The post box's bar names the story to finish, not a raw flag
+	reach = reach and WBuildTiers.need_text(WBuildTiers.RUNGS[WBuildTiers.rung_of("post_box")].need) == "Finish The Guild Post"
 	# The cat at its basket mends
 	if cat == null:
 		cat = WCat.new().setup(self, WCat.FACES[0], false)
@@ -8555,8 +8570,8 @@ func debug_basepack() -> void:
 	var one_basket: bool = cat.global_position.distance_to(pieces[ids.cat_basket].pos) > 5.0
 	kit = kit0
 	other.queue_free()
-	print("BASEPACK rungs=%s modelled=%d/5 drank=%s snug_well=%s hung=%s smoked=%s longer=%s refused=%s shown=%s tallied=%s board=%s saved=%s mends=%s one=%s" % [
-		rungs, modelled, drank, snug_well, hung, smoked, longer, refused, shown, tallied, board, saved, mends, one_basket])
+	print("BASEPACK rungs=%s modelled=%d/5 drank=%s snug_well=%s hung=%s smoked=%s longer=%s refused=%s shown=%s tallied=%s board=%s reach=%s saved=%s mends=%s one=%s" % [
+		rungs, modelled, drank, snug_well, hung, smoked, longer, refused, shown, tallied, board, reach, saved, mends, one_basket])
 	get_tree().quit()
 
 
