@@ -4,6 +4,7 @@ Brelm is in alpha. Each version is on the [Releases page](https://github.com/Ste
 
 ## Next version
 
+- **Is your ear protection in?** A mark beside the Rest bar shows what is in your ears: a pair of cups (or two plugs) when it is on, struck through when your ears are bare. Hearing protection carried in the pack's Ears place is not on until you put it in (the ears key), and the first loud shot with it carried now says so. The "press the key to put in your muffs" line when your ears ring never showed before; it does now.
 - **Saint Hesk's passers-by come back quicker:** someone who walks out of reach and back keeps their figure, instead of being made anew each time, so walking the city stutters less.
 - **No foe warm-up in towns:** the game's quiet making of each kind of foe (so its first meeting does not stall) now waits until you are out of town, where a frame has more room.
 - **No siege of your base:** a foe never keeps its place inside a base, nor about its edge. A ruin's guards by a ruin you built over, and a foe that gives up a chase in or by your base, keep their ground at least 30 m past the base's edge, and go about their business there, so stepping out to gather is not stepping into a ring of rifles.
