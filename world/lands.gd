@@ -18,6 +18,12 @@ extends Node3D
 ##     on a windy day a far dune's face sliding with a long low boom.
 ##   The Dead Forest: the leaves and, after dark, the insects; dead trunks creak as they lean in the wind, and now
 ##     and then a dead limb gives way somewhere off in the trees and falls.
+##   The Salt Flats: a thin high wind over nothing at all, the crust ticking in the sun; far off, the crust splits
+##     with a bright ringing crack, the more as it cools at dusk and through the night.
+##   The Tar Marsh: under the water and the insects, the tar's slow murmur and gulp; near by, a big bubble heaves up
+##     and bursts.
+##   The Basalt Heights: the ground's low rumble from far under, a vent hissing; a vent lets go a long hiss of steam,
+##     and stones come loose and clatter down a scree, the more in a wind.
 ## The other lands take their sky and light from the bible's table already; their sights and ways follow in the
 ## Phase 3 and 4 updates.
 ## Frame cost: everything that searches the land runs twice a second; each frame only eases a few numbers, moves
@@ -82,9 +88,13 @@ const DEVIL_MAX := 3
 const DEVIL_R := 3.2       ## a pilgrim this near a devil's foot is in it
 const SHAFTS := 14
 ## The land's spot sounds: seconds between one and the next [least, most], and how far off they are heard [near, far].
-const SPOT_EVERY := {"forest": Vector2(8.0, 20.0), "dunes": Vector2(12.0, 28.0)}
+const SPOT_EVERY := {"forest": Vector2(8.0, 20.0), "dunes": Vector2(12.0, 28.0), "salt": Vector2(14.0, 32.0),
+	"marsh": Vector2(6.0, 16.0), "basalt": Vector2(9.0, 22.0)}
 const SPOT_AT := {"land_creak": Vector2(18.0, 45.0), "land_crack": Vector2(45.0, 110.0), "land_slide": Vector2(16.0, 40.0),
-	"land_dunesong": Vector2(90.0, 220.0)}
+	"land_dunesong": Vector2(90.0, 220.0), "land_saltcrack": Vector2(60.0, 200.0), "land_tarpop": Vector2(8.0, 26.0),
+	"land_vent": Vector2(35.0, 110.0), "land_rockfall": Vector2(40.0, 120.0)}
+const SPOT_DB := {"land_creak": -8.0, "land_crack": -4.0, "land_slide": -10.0, "land_dunesong": -2.0, "land_saltcrack": -4.0,
+	"land_tarpop": -9.0, "land_vent": -5.0, "land_rockfall": -6.0}
 const PLUMES := 6
 
 var w
@@ -326,7 +336,7 @@ func _survey(p: Vector3) -> void:
 ## Twice a second: now and then a sound of the land, somewhere off about the pilgrim. Out on the open land only:
 ## not in a town, a hall or a camp, nor at sea.
 func _spot_sounds(p: Vector3, dt: float) -> void:
-	var lk := forest_k if land == "forest" else (dunes_k if land == "dunes" else 0.0)
+	var lk := float({"forest": forest_k, "dunes": dunes_k, "salt": salt_k, "marsh": marsh_k, "basalt": basalt_k}.get(land, 0.0))
 	if lk < 0.55 or not SPOT_EVERY.has(land) or w.player.vessel != null or w.settlement_at(p, 20.0) != "" or w.base_at(p, 0.0) >= 0:
 		return
 	_spot_t -= dt
@@ -344,7 +354,7 @@ func _spot_sounds(p: Vector3, dt: float) -> void:
 	var x := p.x + cos(ang) * r
 	var z := p.z + sin(ang) * r
 	var y: float = w.terrain.height_at(x, z) + (3.0 if nm == "land_creak" else 1.0)
-	var db := {"land_creak": -8.0, "land_crack": -4.0, "land_slide": -10.0, "land_dunesong": -2.0}[nm] as float
+	var db := float(SPOT_DB[nm])
 	w.sfx(nm, db + wind * 3.0, Vector3(x, y, z), randf_range(0.92, 1.06))
 	spots_heard[nm] = int(spots_heard.get(nm, 0)) + 1
 
@@ -362,6 +372,14 @@ static func spot_for(land_: String, wind: float, at_night: bool, roll: float) ->
 			if not at_night and wind > 0.3 and roll < 0.12 + wind * 0.1:
 				return "land_dunesong"
 			return "land_slide" if roll < (0.25 if at_night else 0.6) else ""
+		"salt":
+			return "land_saltcrack" if roll < (0.7 if at_night else 0.35) else ""   # the crust splits as it cools
+		"marsh":
+			return "land_tarpop" if roll < 0.7 else ""
+		"basalt":
+			if roll < 0.4:
+				return "land_vent"
+			return "land_rockfall" if roll < 0.5 + wind * 0.25 else ""
 	return ""
 
 

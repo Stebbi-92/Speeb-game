@@ -12,6 +12,20 @@ Made in code, no recording, as the Rust Dunes' bed is (tools/make_sand_bed.py):
   land_dunesong_1..3.ogg the Rust Dunes: a dune's face slides and the sand booms, a low hum that swells and dies.
   land_slide_1..3.ogg    the Rust Dunes: a trickle of sand running down a slip face.
 
+  amb_salt.ogg           the Salt Flats' bed: a thin high wind over nothing at all, and the crust ticking and
+                         singing faintly as the sun works it. 40 s, loops.
+  land_saltcrack_1..3    the Salt Flats: the crust splits somewhere off, a hard bright crack that rings and runs.
+  amb_marsh.ogg          the Tar Marsh's bed: thick slow murmur of the tar, a bubble rising and gulping now and then.
+                         40 s, loops. (Under the marsh's water and insects.)
+  land_tarpop_1..3       the Tar Marsh: a big bubble heaves up out of the tar and bursts.
+  amb_basalt.ogg         the Basalt Heights' bed: the ground's low rumble from far under, a vent hissing far off.
+                         48 s, loops.
+  land_vent_1..3         the Basalt Heights: a vent lets go a long hiss of steam.
+  land_rockfall_1..3     the Basalt Heights: stones come loose and clatter down a scree.
+
+Run with names to make only those (python3 tools/make_land_sounds.py salt marsh basalt): each land's sounds
+have their own seeds, so making one leaves the others as they are.
+
 Where each is heard is in world/lands.gd (WLands, the land's sounds).
 """
 import os, subprocess
@@ -217,7 +231,199 @@ def slide(seed):
 	return to_db(fade(x, 0.08, 0.3), -6)
 
 
+# ------------------------------------------------------------------ the Salt Flats
+
+def salt_bed():
+	r = np.random.default_rng(2301)
+	secs = 40
+	n = SR * secs
+	chans = []
+	for c in range(2):
+		g = slow(n, (2, 3, 5), 310 + c, 0.25) ** 1.6
+		thin = band(n, 2500, 9000, -0.4, r)               # a thin high wind with nothing to blow against
+		body = band(n, 120, 500, -1.0, r)                 # hardly any body to it
+		x = thin * (0.3 + 0.7 * g) * 0.16 + body * g * 0.12
+		# The crust in the sun: tiny glassy ticks, and now and then one that sings
+		ticks = np.zeros(n)
+		t = r.uniform(0.3, 1.0)
+		while t < secs - 0.1:
+			i = int(t * SR)
+			ticks[i] += r.uniform(0.15, 1.0)
+			t += r.exponential(0.7) + 0.1
+		ticks = resonate(ticks, [(r.uniform(4200, 5200), 0.012, 1.0), (r.uniform(6800, 7800), 0.008, 0.6), (r.uniform(2600, 3100), 0.02, 0.35)])
+		x = x + ticks * 0.05
+		chans.append(x)
+	mix = np.stack(chans, 1)
+	write("amb_salt", mix / np.abs(mix).max() * 0.22, 3)
+
+
+def saltcrack(seed):
+	r = np.random.default_rng(seed)
+	secs = r.uniform(1.6, 2.4)
+	n = int(SR * secs)
+	x = np.zeros(n)
+	# The split: one hard crack, then the run of it along the crust, quicker and fainter
+	t = 0.03
+	a = 1.0
+	for k in range(r.integers(5, 9)):
+		i = int(t * SR)
+		ln = int(SR * r.uniform(0.002, 0.006))
+		x[i:i + ln] += r.normal(size=ln) * np.exp(-np.arange(ln) / (ln * 0.3)) * a
+		t += r.uniform(0.02, 0.09) * (1.0 if k == 0 else 0.7)
+		a *= r.uniform(0.45, 0.75)
+	# It rings: the crust is a plate of salt, thin and hard
+	x = resonate(x, [(r.uniform(1700, 2100), 0.06, 1.0), (r.uniform(3300, 3900), 0.04, 0.6), (r.uniform(5600, 6400), 0.025, 0.35),
+		(r.uniform(820, 980), 0.09, 0.4)])
+	return to_db(fade(x, 0.002, 0.4), -3)
+
+
+# ------------------------------------------------------------------ the Tar Marsh
+
+def gulp(r, n, i, big):
+	"""A bubble rising through tar and breaking: a low tone that climbs as it nears the top, then a wet pop."""
+	ln = int(SR * (r.uniform(0.25, 0.5) if big else r.uniform(0.12, 0.22)))
+	ln = min(ln, n - i)
+	if ln < 64:
+		return np.zeros(max(ln, 0))
+	tt = np.arange(ln) / SR
+	f = (r.uniform(55, 80) if big else r.uniform(90, 140)) * (1.0 + 1.4 * (tt / tt[-1]) ** 2)
+	ph = 2 * np.pi * np.cumsum(f) / SR
+	env = np.maximum(0.0, np.sin(np.pi * tt / tt[-1])) ** 0.7
+	y = np.sin(ph) * env
+	pop = int(ln * 0.85)
+	pl = min(int(SR * 0.02), ln - pop)
+	y[pop:pop + pl] += r.normal(size=pl) * np.exp(-np.arange(pl) / (pl * 0.25)) * 0.6
+	return y
+
+
+def marsh_bed():
+	r = np.random.default_rng(2302)
+	secs = 40
+	n = SR * secs
+	chans = []
+	for c in range(2):
+		g = slow(n, (2, 3, 4), 320 + c, 0.4)
+		murmur = lowpass(band(n, 30, 240, -1.4, r), 180)   # the tar's thick slow murmur
+		x = murmur * g * 0.5
+		gulps = np.zeros(n)
+		t = r.uniform(0.5, 2.0)
+		while t < secs - 0.6:
+			i = int(t * SR)
+			y = gulp(r, n, i, r.random() < 0.3) * r.uniform(0.3, 0.9)
+			gulps[i:i + len(y)] += y
+			t += r.exponential(1.6) + 0.3
+		x = x + lowpass(gulps, 900) * 0.5
+		chans.append(x)
+	mix = np.stack(chans, 1)
+	write("amb_marsh", mix / np.abs(mix).max() * 0.3, 3)
+
+
+def tarpop(seed):
+	r = np.random.default_rng(seed)
+	secs = r.uniform(1.2, 1.8)
+	n = int(SR * secs)
+	x = np.zeros(n)
+	# A big one heaves up slowly, then bursts; the tar slaps back and a few drops fall
+	i = int(SR * 0.05)
+	y = gulp(r, n, i, True)
+	y = np.interp(np.linspace(0, len(y) - 1, int(len(y) * 1.8)), np.arange(len(y)), y)   # slower, heavier
+	y = y[:n - i]
+	x[i:i + len(y)] += y
+	b = i + len(y)
+	for k in range(r.integers(3, 6)):
+		j = b + int(SR * r.uniform(0.08, 0.5))
+		if j >= n - 200:
+			break
+		ln = min(int(SR * 0.03), n - j)
+		x[j:j + ln] += r.normal(size=ln) * np.exp(-np.arange(ln) / (ln * 0.2)) * r.uniform(0.1, 0.3)
+	x = lowpass(x, 1400)
+	return to_db(fade(x, 0.01, 0.3), -3)
+
+
+# ------------------------------------------------------------------ the Basalt Heights
+
+def basalt_bed():
+	r = np.random.default_rng(2303)
+	secs = 48
+	n = SR * secs
+	chans = []
+	for c in range(2):
+		g = slow(n, (1, 2, 3, 5), 330 + c, 0.35) ** 1.2
+		rumble = lowpass(band(n, 20, 110, -1.6, r), 80)    # the ground, far under, never quite still
+		hiss = band(n, 3000, 9000, -0.5, r)                # a vent somewhere off, hissing
+		vent = slow(n, (3, 4, 7), 340 + c, 0.0) ** 3
+		x = rumble * (0.5 + 0.5 * g) * 0.9 + hiss * vent * 0.06
+		chans.append(x)
+	mix = np.stack(chans, 1)
+	write("amb_basalt", mix / np.abs(mix).max() * 0.3, 3)
+
+
+def vent(seed):
+	r = np.random.default_rng(seed)
+	secs = r.uniform(2.6, 4.0)
+	n = int(SR * secs)
+	t = np.arange(n) / SR
+	# Steam let go: a hard start, a long hiss that wavers and thins away, a low chuff under it
+	env = np.minimum(1.0, t / 0.08) * np.exp(-t / (secs * 0.45))
+	waver = 0.7 + 0.3 * np.abs(band(n, 3, 14, 0, r))
+	x = band(n, 1800, 9500, -0.3, r) * env * waver + lowpass(band(n, 60, 300, -1.0, r), 220) * env * 0.4
+	return to_db(fade(x, 0.005, 0.5), -4)
+
+
+def rockfall(seed):
+	r = np.random.default_rng(seed)
+	secs = r.uniform(2.0, 3.2)
+	n = int(SR * secs)
+	x = np.zeros(n)
+	# Stones come loose and clatter down: knocks closer together as they gather, then a few last ones rolling
+	t = 0.05
+	a = 0.6
+	while t < secs - 0.3:
+		i = int(t * SR)
+		ln = int(SR * r.uniform(0.003, 0.01))
+		x[i:i + ln] += r.normal(size=ln) * np.exp(-np.arange(ln) / (ln * 0.3)) * a * r.uniform(0.4, 1.0)
+		u = t / secs
+		t += r.exponential(0.03 + 0.12 * u) + 0.01
+		a = min(1.0, a * 1.04) if u < 0.4 else a * 0.93
+	x = resonate(x, [(r.uniform(700, 1000), 0.02, 1.0), (r.uniform(1600, 2200), 0.01, 0.6), (r.uniform(320, 420), 0.03, 0.5)])
+	x = lowpass(x, 4500)   # off up the slope
+	return to_db(fade(x, 0.003, 0.4), -4)
+
+
+def make(names):
+	if "launch" in names:
+		ash_bed()
+		whirl()
+		for i in range(4):
+			write("land_creak_%d" % (i + 1), creak(400 + i))
+		for i in range(3):
+			write("land_crack_%d" % (i + 1), crack(500 + i))
+		for i in range(3):
+			write("land_dunesong_%d" % (i + 1), dunesong(600 + i))
+		for i in range(3):
+			write("land_slide_%d" % (i + 1), slide(700 + i))
+	if "salt" in names:
+		salt_bed()
+		for i in range(3):
+			write("land_saltcrack_%d" % (i + 1), saltcrack(800 + i))
+	if "marsh" in names:
+		marsh_bed()
+		for i in range(3):
+			write("land_tarpop_%d" % (i + 1), tarpop(900 + i))
+	if "basalt" in names:
+		basalt_bed()
+		for i in range(3):
+			write("land_vent_%d" % (i + 1), vent(1000 + i))
+		for i in range(3):
+			write("land_rockfall_%d" % (i + 1), rockfall(1100 + i))
+
+
 if __name__ == "__main__":
+	import sys
+	make(sys.argv[1:] or ["launch", "salt", "marsh", "basalt"])
+
+
+def _old_main():
 	ash_bed()
 	whirl()
 	for i in range(4):
