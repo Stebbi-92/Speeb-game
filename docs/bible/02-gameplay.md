@@ -760,6 +760,17 @@ Asked for by Stefan on 28 December; the numbers are to be tuned in play. For the
 - **A downed Hearthless can be spared.** He asks for help. A pilgrim who treats him gets his thanks, such as they are, and what he carries. It is worth as much as slaying him.
 - **One who was spared comes back, once.** Some days later, by day, he stands by a road with empty hands and waves. He tells the pilgrim where a Hearthless band camps, which marks it on the map, and walks on. He will not come in to a fire. His lines are in Road lines, section 3.
 
+### One shooting model (30 December, the systems review, approved by Stefan)
+
+Every gun in the waste is fired by the same rules, the pilgrim's and the foes'. The numbers are starting points to tune in play.
+
+- **Foes aim through the pilgrim's cone.** A gunman has a Marksman rank of its own: the Hearthless 2 to 4 (guns badly kept, and badly held), the Unlit and the Salt Riflemen 4 to 7 (drilled), the Unlit Marksman 10 to 12, the Man in the Coat 9. Its miss is the cone of that rank with its gun, as a pilgrim's is: aimed when it stands, from the hip when it moves.
+- **Nerves for both sides.** A foe's nerves rise a step for a round cracking past it within 2 m, a step for a wound and a step for one of its band falling near it, up to 3. A pilgrim's rise half a step for each round that comes past within 2 m or strikes beside them, up to 3, on top of foes near and a blow taken.
+- **Frightened, a shooter points the gun.** The more frightened and the greener, the more a shot is pointed, not aimed (a Hearthless under fire all but stops using his sights; a trained hand keeps them). This is why real gunfights miss so much, and why fire sent back at a gunman, close past it, spoils its aim: suppressing fire works. A calm gunman, unshaken, aims, and it hits; its glint is the warning.
+- **A round hurts as the same round does.** A foe's round hurts a pilgrim as the same round from a pilgrim's gun hurts a foe, times 0.45 (a pilgrim is harder to drop than a foe of the waste, and the land and the night still weigh it). A Hearthless pistol round does about 8 where it lands, a rifle round about 22, a load of buckshot about 43 if it all lands. Fewer rounds land than before, and those that land wound more often.
+- **Foes lead a moving pilgrim,** by most of the time their round takes to arrive (an Unlit Marksman nearly all of it). A pilgrim who turns or stops as it fires still slips the round.
+- **A shotgun is a shotgun in any hands.** Nine pellets of 00 buck, the same pattern from a foe's gun as from the pilgrim's.
+
 ### The pilgrim
 
 - **Five wounds:** a light bleed, a heavy bleed, a broken bone, a chest wound, a knock to the head. Light bleeds and knocks pass by themselves.

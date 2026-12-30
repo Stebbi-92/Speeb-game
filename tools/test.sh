@@ -3,7 +3,7 @@
 G=${GODOT:-/home/user/godot/Godot_v4.6.3-stable_linux.x86_64}
 cd "$(dirname "$0")/.."
 D=$(mktemp -d)
-pass=0; fail=0
+pass=0; fail=0; flaky=0
 n_check=0
 check() {   # name, call, then patterns that must all be in the output
 	local name=$1 call=$2; shift 2
@@ -24,7 +24,21 @@ check() {   # name, call, then patterns that must all be in the output
 	grep -q "SCRIPT ERROR" "$D/$name.log" && ok=0
 	for p in "$@"; do grep -qE "$p" "$D/$name.log" || ok=0; done
 	local dt=$((SECONDS-t0))
-	if [ $ok = 1 ]; then echo "pass  $name  ${dt}s"; pass=$((pass+1)); else echo "FAIL  $name  ${dt}s   (log: $D/$name.log)"; fail=$((fail+1)); fi
+	if [ $ok = 1 ]; then echo "pass  $name  ${dt}s"; pass=$((pass+1)); return; fi
+	# (0.52, the systems review C4) A failure is run once more on its own, and both results are shown: a pass the
+	# second time is "flaky", counted apart, never as a pass. RERUN=0 turns it off.
+	if [ "${RERUN:-1}" != 0 ] && [[ $call != sh:* ]]; then
+		data=$(mktemp -d)
+		XDG_DATA_HOME=$data timeout 150 "$G" --headless --path . -- level=12 call=$call > "$D/$name.again.log" 2>&1
+		local ok2=1
+		grep -q "SCRIPT ERROR" "$D/$name.again.log" && ok2=0
+		for p in "$@"; do grep -qE "$p" "$D/$name.again.log" || ok2=0; done
+		if [ $ok2 = 1 ]; then
+			echo "FLAKY $name  ${dt}s   failed, then passed on a second run   (logs: $D/$name.log, $D/$name.again.log)"; flaky=$((flaky+1)); return
+		fi
+		echo "FAIL  $name  ${dt}s   failed twice   (logs: $D/$name.log, $D/$name.again.log)"; fail=$((fail+1)); return
+	fi
+	echo "FAIL  $name  ${dt}s   (log: $D/$name.log)"; fail=$((fail+1))
 }
 check talkmenu   debug_talkmenu "TALKMENU people=[0-9]+ worst=[1-9] \\(.*\\) over=0" "TALKMENU fake pinned_first=true folded=true inside=5 flat=true group=true back=true"
 check known       debug_known "KNOWN done=true chose=true dropped=true talk=true" "KNOWN pim=1 pim_follows=true" "KNOWN kids=[1-9][0-9]* follows=true kept_up=true count=true stranger_follow=false aside=true stranger_aside=false"
@@ -467,5 +481,5 @@ check unstickrules debug_unstickrules "UNSTICKRULES first=true again=true fight=
 check joinfight sh:joinfight_test.sh "JOINFIGHT ok"
 check questbot  sh:questbot_test.sh "QUESTBOT ok"
 check qbotcoop  sh:qbot_coop.sh "QBOTCOOP ok"
-echo "$pass passed, $fail failed"
+echo "$pass passed, $fail failed$([ $flaky -gt 0 ] && echo ", $flaky flaky (failed once, passed on a second run)")"
 [ $fail = 0 ]

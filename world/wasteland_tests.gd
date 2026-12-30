@@ -29512,6 +29512,7 @@ const CURVE_HIT_MOST := 0.95 ## a moving thing is missed now and then however go
 ## counted from its own fire, LesserSpeeb.fire_rate and shot_odds, not from a bite), and the share of packs with one.
 const CURVE_EXPOSED := 0.5
 const CURVE_FAR_SHARE := 0.35
+const CURVE_FOE_NERVES := 1.5   ## a gunman's nerves through a fight: shot at, a friend down now and then
 const CURVE_STRING := 0.7   ## of a long string's scatter (Marksman.scatter), the mean over a string of fire
 const CURVE_BAND_TRIES := 200
 const CURVE_BAND_RISK_MAX := 1.6     ## a written band, fought: a fight to think twice about (it can be talked to)
@@ -29615,7 +29616,13 @@ func _curve_answer(k: String, st: Array, plate_extra: float) -> Array:
 			if str(full.get("role", "")) == "gun":
 				# a gunman strikes with its rounds, from where it keeps, for the share of the fight it has a line
 				reach = CURVE_REACH   # (its harm a second below is all of it already)
-				bite = float(full.get("bite", 0.0)) * LesserSpeeb.fire_rate(full) * LesserSpeeb.shot_odds(full, _curve_range(full, k)) * CURVE_EXPOSED / CURVE_REACH
+				var rr: Array = LesserSpeeb.FOE_RANK
+				for key in LesserSpeeb.FOE_RANKS:
+					if k == key or (str(key).ends_with("_") and k.begins_with(key)):
+						rr = LesserSpeeb.FOE_RANKS[key]
+				var g2 := "carbine" if full.get("bow", false) else str(full.get("gun", "shotgun" if int(full.get("pellets", 1)) > 1 else ("sniper" if float(full.get("aimed", 1.0)) < 0.8 else "lmg")))
+				var per := LesserSpeeb.round_harm(full, g2)
+				bite = per * LesserSpeeb.fire_rate(full) * LesserSpeeb.shot_odds(full, _curve_range(full, k), int(round((float(rr[0]) + float(rr[1])) * 0.5)), CURVE_FOE_NERVES) * CURVE_EXPOSED / CURVE_REACH
 			best = [t, a[0], bite * TIER_HARM[d - 1] * isle_k * (1.0 - float(st[4])) * reach / CURVE_REACH, reach]
 	best.append(best_gun)
 	return best

@@ -843,7 +843,15 @@ func shot_cone() -> float:
 
 const TRIAL_RANK := 12   ## out of the waste (the trials) there are no skills: a trained hand
 var _rec := Vector2.ZERO      ## the kick still on the sights (yaw, pitch), coming back as the hand recovers
-var nerves := 0.0             ## Marksman's L: 0 calm, 0.5 foes about, 1 one close, 1.5 hurt just now
+var nerves := 0.0             ## Marksman's L: 0 calm, 0.5 foes about, 1 one close, 1.5 hurt just now, to 3 under fire
+var _fire_at: Array = []      ## (W5) when rounds last came past or struck near (msec)
+
+
+## A foe's round came by within a couple of metres, or struck beside the pilgrim.
+func shot_at_me() -> void:
+	_fire_at.append(Time.get_ticks_msec())
+	if _fire_at.size() > 6:
+		_fire_at.pop_front()
 var _nerve_t := 0.0
 var _hurt_t := 99.0
 var _hp_was := -1.0
@@ -890,7 +898,11 @@ func _nerve_tick(delta: float) -> void:
 		want = 1.0
 	if _hurt_t < 3.0:
 		want += 0.5
-	nerves = clampf(want, 0.0, 1.5)
+	# (0.52, the systems review W5) Rounds coming back: each crack past or strike beside in the last few seconds
+	# adds half a step, up to Marksman's L of 3, a real gunfight's
+	_fire_at = _fire_at.filter(func(t): return Time.get_ticks_msec() - int(t) < 3000)
+	want += 0.5 * _fire_at.size()
+	nerves = clampf(want, 0.0, 3.0)
 
 
 ## The heart: it races with running and fear and slows at rest; and the beat itself.
@@ -2573,6 +2585,7 @@ func _try_fire() -> void:
 	# Foes about hear it: a suppressed shot carries a short way, a bare one far across the waste
 	if lvl.has_method("noise"):
 		var heard := alert_range(gun(), quiet)
+		LesserSpeeb.shot_past(lvl, player.cam.global_position, -player.cam.global_transform.basis.z, float(s.range))
 		if lvl.has_method("enclosed") and lvl.enclosed(player.global_position):
 			heard *= 0.6   # fired indoors: the walls hold much of it in
 		lvl.noise(player.global_position, heard)
