@@ -199,14 +199,16 @@ A world should last 100+ hours for a fellowship of four, and no stretch should r
 | 0 to 1 | **Cast out** | Act I | Storm arrival, Cinderwick, the first walls, the first night, the first vigil | Fire 1 within about 30 to 40 minutes; the cat saddle |
 | 1 to 13 | **The ash and its edges** | Act I to II | Town work, the first ruins, the dunes and the forest, wards, red iron, the first great ones | Fires 2 and 3; the spyglass and planters |
 | 13 to 35 | **The six lands** | Act II to III | Salt, marsh and basalt, settlers, trades, safe roads, seventh nights, the near isles by raft | Fires 4 and 5; waystones and the sloop; **the turn** |
-| 35 to 62 | **The Grey Sea** | Act III | The four isles, lost books, the Drowned Fleet, the Kraken-Bell | The Bell-Wound falls; Deep Oil; fire 6; the longboat |
-| 62 to 75 | **The far sea** | Act III to IV | The Lighthouse chain, sea lanes, the Kelp Forest, Quietglass and the Thousand Domes | The Fleet Log; fire 7; the Far Shores open |
-| 75 to 92 | **The Far Shores** | Act IV | The Frostmark, the Sunward Reach, the Pale Steppe; danger 5; far materials; Far-forged arms | A far great one's heart; fire 8 |
-| 92 to 128 | **The three coals** | Act IV to V | A shrine-bowl on each Far Shore, a far coal from each carried home across the sea | Fire 9: Stillness |
-| 128 to 132 | **The lip** | Act V | The Ferryman's Way, the Tenth Hall, the vote at the page | An ending |
-| 132+ | **The keeping** | After | The trophy hall, bestiary and map completion, roaming great ones, bounties, festivals, renown, the Second Vow | Self-set goals; a world with new rules |
+| 35 to 68 | **The Grey Sea** | Act III | The four isles, lost books, the Drowned Fleet, the Kraken-Bell | The Bell-Wound falls; Deep Oil; fire 6; the longboat |
+| 68 to 79 | **The far sea** | Act III to IV | The Lighthouse chain, sea lanes, the Kelp Forest, Quietglass and the Thousand Domes | The Fleet Log; fire 7; the Far Shores open |
+| 79 to 99 | **The Far Shores** | Act IV | The Frostmark, the Sunward Reach, the Pale Steppe; danger 5; far materials; Far-forged arms | A far great one's heart; fire 8 |
+| 99 to 143 | **The three coals** | Act IV to V | A shrine-bowl on each Far Shore, a far coal from each carried home across the sea | Fire 9: Stillness |
+| 143 to 146 | **The lip** | Act V | The Ferryman's Way, the Tenth Hall, the vote at the page | An ending |
+| 146+ | **The keeping** | After | The trophy hall, bestiary and map completion, roaming great ones, bounties, festivals, renown, the Second Vow | Self-set goals; a world with new rules |
 
-*Hours updated 2026-12-06 (0.35) to what the road bot measures at normal pace on fresh worlds. That pace includes the side work a normal fellowship takes on, and comes to about 130 hours to the ending. Steve chose to keep the road this long rather than trim it. A group that skips the side work (wanted hunts, festivals, far places) ends sooner, and a rush still ends in about 17 hours.*
+*Hours updated 2026-12-06 (0.35) to what the road bot measures at normal pace on fresh worlds. That pace includes the side work a normal fellowship takes on, and comes to about 130 hours to the ending. Steve chose to keep the road this long rather than trim it. On 30 December (the systems review) the late fires' hours were moved again to the road bot's normal pace on two fresh worlds (fire 6 at 66 and 70 h, 9 at 144 and 142 h), at Stefan's choice: the road there is long but never empty (no stretch without a new goal past 17 minutes).*
+
+* A group that skips the side work (wanted hunts, festivals, far places) ends sooner, and a rush still ends in about 17 hours.*
 
 These are targets, to be checked with the playtest log. If fires 1 to 5 go much faster than 30 hours in play, slow the waste (keys for fires 3 to 5 from its own great ones) rather than lengthen the sea.
 

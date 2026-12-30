@@ -397,9 +397,10 @@ FAR_TIER5 = ("frost", "sun", "steppe")
 
 # The bible's 100-hour arc: [hours by which, what]
 # The bible's arc (updated 2026-12-06 to the bot's normal pace with side work; Steve kept the long road)
+# (moved 2026-12-30 to the normal pace measured then, at Stefan's choice in the systems review, G3)
 ARC = [(1, "beacon 1"), (13, "beacons 2 and 3"), (35, "beacons 4 and 5, the sea opens"),
-       (62, "beacon 6"), (75, "beacon 7"), (92, "beacon 8"), (128, "the ninth"), (132, "an ending")]
-ARC_BEACON = {1: 1, 2: 13, 3: 13, 4: 35, 5: 35, 6: 62, 7: 75, 8: 92, 9: 128}
+       (68, "beacon 6"), (79, "beacon 7"), (99, "beacon 8"), (143, "the ninth"), (146, "an ending")]
+ARC_BEACON = {1: 1, 2: 13, 3: 13, 4: 35, 5: 35, 6: 68, 7: 79, 8: 99, 9: 143}
 
 
 def e9_why(why):
