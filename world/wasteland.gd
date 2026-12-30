@@ -592,7 +592,7 @@ func _progress(f: float) -> void:
 
 
 func intro() -> void:
-	hud.name_label.text = "Survivor"
+	hud.name_label.text = ""   # the land underfoot goes here once the half-second check first runs (_visit_check)
 	ui = WUI.new()
 	ui.w = self
 	hud.root.add_child(ui)
@@ -12246,6 +12246,7 @@ func _visit_check() -> void:
 	var bn := land_at(player.global_position)
 	var region := terrain.region_name(player.global_position.x, player.global_position.z)
 	if region != _region:
+		hud.name_label.text = region   # top right of the HUD: the land you stand in (a far isle by its name, the open sea as the Grey Sea)
 		if WPerf.on:
 			WPerf.mark("region:" + region)
 		var il := terrain.isle_at(player.global_position.x, player.global_position.z, 1.4)

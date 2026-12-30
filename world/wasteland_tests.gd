@@ -26,6 +26,32 @@ func debug_embers() -> void:
 	get_tree().quit()
 
 
+## Test: the HUD's top right names the land you stand in, and follows you into another.
+func debug_hud_land() -> void:
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	_visit_check()
+	var here: String = hud.name_label.text
+	var first_ok: bool = here == terrain.region_name(player.global_position.x, player.global_position.z) and here != "Survivor" and here != ""
+	# walk till the land underfoot is another
+	var moved := false
+	var to := ""
+	for r in range(200, 4000, 200):
+		for a in 8:
+			var p := player.global_position + Vector3(cos(a * TAU / 8.0), 0, sin(a * TAU / 8.0)) * float(r)
+			var rn: String = terrain.region_name(p.x, p.z)
+			if rn != here and WTerrain.BIOME_NAMES.values().has(rn):
+				player.place(Vector3(p.x, terrain.height_at(p.x, p.z) + 1.0, p.z), 0.0)
+				_visit_check()
+				to = rn
+				moved = hud.name_label.text == rn
+				break
+		if to != "":
+			break
+	print("HUDLAND here=%s to=%s first=%s moved=%s" % [here, to, first_ok, moved])
+	get_tree().quit()
+
+
 ## Test: the map is black till walked, the sea and its isles too; a lit beacon shows the land about it;
 ## an older map's known ground carries over.
 func debug_fog() -> void:
