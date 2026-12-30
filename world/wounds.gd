@@ -152,7 +152,7 @@ static func how_of(foes: Array, from: Vector3) -> String:
 
 ## The wound a hit gives, as "kind:place", or "" for none. hard: the health it took, of a hundred. r: three dice, 0..1:
 ## whether there is one, how bad, and where.
-static func wound_for(how: String, hard: float, r: Array) -> String:
+static func wound_for(how: String, hard: float, r: Array, at_place := "") -> String:
 	if hard < SMALL or how in ["", "fire"]:
 		return ""
 	var chance := clampf((hard - 4.0) / 40.0, 0.1, 0.65)
@@ -164,6 +164,10 @@ static func wound_for(how: String, hard: float, r: Array) -> String:
 	var at := float(r[2])
 	var limb := "leg" if at < 0.5 else "arm"
 	var place := limb if absf(at - 0.5) > 0.15 else "trunk"
+	if at_place != "":
+		# (B1) a round that knows where it struck
+		place = at_place
+		limb = at_place if at_place in ["leg", "arm"] else limb
 	match how:
 		"bite":
 			return ("heavy:" if hard >= 22.0 and bad < 0.4 else "light:") + place
@@ -184,13 +188,13 @@ static func wound_for(how: String, hard: float, r: Array) -> String:
 
 ## A blow has landed on the pilgrim (Wasteland.damage_player), taking this much health. It breaks off any care under
 ## way, and may leave a wound.
-func struck(amount: float, how: String) -> void:
+func struck(amount: float, how: String, place := "") -> void:
 	if amount > 0.5:
 		stop(true)
 	if _grace > 0.0 or w.downed or w._pfail:
 		return
 	var hard := amount * 100.0 / maxf(100.0, w.player.max_health)
-	var k := wound_for(how, hard, [rng.randf(), rng.randf(), rng.randf()])
+	var k := wound_for(how, hard, [rng.randf(), rng.randf(), rng.randf()], place)
 	if k != "" and add(ease_in(k)):
 		_grace = GRACE
 

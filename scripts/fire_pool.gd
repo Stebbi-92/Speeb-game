@@ -149,7 +149,7 @@ static func scorch(lv: Node, from: Vector3) -> void:
 	lv.sfx("hiss", -6, pl.global_position, 1.35)
 	if lv.has_method("afflict"):
 		lv.afflict("burn", 1.6)
-	lv.damage_player(4.0, from)
+	lv.harm_underfoot(4.0, from)
 
 
 ## Sets a form burning for `s` seconds (or longer, if it already is): flames on its body.

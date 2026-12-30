@@ -71,7 +71,7 @@ _Each kind of gun asks its own hand._
 
 ## The hand, kind by kind
 
-Each kind of gun has its own hand, through 20 ranks from Unsteady to Unerring: the first within the first hour, the last after most of the road with that kind. The rank is how real your shooting is, from never fired (Unsteady) to Olympic (Unerring): a new hand wanders about twelve times as far as the best, and recovers from the kick, flinches and holds a breath accordingly (see [[Combat]], Hands and aim). Hits and kills with any gun of a kind steady it for all of them, and a quarter of all other shooting carries over. Each gun also has its own mastery, from Green to Legend, with a move learnt at Seasoned, Veteran and Legend.
+Each kind of gun has its own hand, through 20 ranks from Unsteady to Unerring: the first within the first hour, the last after most of the road with that kind. The rank is how real your shooting is, from never fired (Unsteady) to Olympic (Unerring): a new hand wanders about twelve times as far as the best, and recovers from the kick, flinches and holds a breath accordingly (see [[Combat]], Hands and aim). You set out having fired the pump gun and the pistol before: Pistols and Shotguns begin at rank 3 (Learning), every other kind at Unsteady. Hits and kills with any gun of a kind steady it for all of them, and a quarter of all other shooting carries over. Each gun also has its own mastery, from Green to Legend, with a move learnt at Seasoned, Veteran and Legend.
 
 | Kind | Guns |
 |---|---|

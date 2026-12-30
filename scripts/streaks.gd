@@ -58,7 +58,7 @@ static func _airstrike(lvl: Node, at: Vector3, dir: Vector3, real: bool) -> void
 	for k in 8:
 		var p := _ground(lvl, at + dir * (k * 6.0 - 21.0) + side * randf_range(-3.0, 3.0))
 		if real:
-			Arms.blast(lvl, p + Vector3(0, 0.5, 0), 7.0, 220.0, lvl.get("player"))
+			Arms.blast(lvl, p + Vector3(0, 0.5, 0), 7.0, 220.0, lvl.get("player"), "blast", "", null, _land(lvl, p))
 		else:
 			Arms.blast_fx(lvl, p + Vector3(0, 0.5, 0), 7.0)
 		if k % 2 == 0:
@@ -92,8 +92,8 @@ static func _gunrun(lvl: Node, at: Vector3, dir: Vector3, real: bool) -> void:
 			var hits := {}
 			for e in lvl.get("enemies") if lvl.get("enemies") != null else []:
 				if is_instance_valid(e) and e.is_alive() and e.global_position.distance_to(p) < 3.2:
-					hits[e] = 95.0
-			Arms.deal(hits, Vector3.DOWN)
+					hits[e] = 95.0 * _land(lvl, p)
+			Arms.deal(hits, Vector3.DOWN, "bullet")
 		await _wait(lvl, 0.04)
 		if not is_instance_valid(lvl):
 			return
@@ -214,7 +214,7 @@ static func _burst(lvl: Node, h: Node3D, foe: Node3D, real: bool) -> void:
 		elif k % 2 == 0:
 			lvl.sfx("gunship_cannon", 6, from)   # two heavy rounds a take: a chain gun's chug
 		if real:
-			Arms.deal({foe: SHELL_HARM}, dir)
+			Arms.deal({foe: SHELL_HARM * _land(lvl, tgt)}, dir, "bullet")
 		_shell(lvl, tgt, from.distance_to(tgt) / SHELL_V, foe if real else null, real)
 		await _wait(lvl, BlastSim.RATE_S)
 
@@ -238,7 +238,7 @@ static func _shell(lvl: Node, p: Vector3, after: float, struck: Object, real: bo
 			if d < 4.0:
 				var harm := Arms.burst_harm("he30", SHELL_BURST, 3.0, d, Arms.open_to(space, p, e))
 				if harm > 0.0:
-					hits[e] = harm
+					hits[e] = harm * _land(lvl, p)
 	Arms.deal(hits, Vector3.UP, "blast")
 
 
@@ -275,7 +275,7 @@ static func _hellfire(lvl: Node, from: Vector3, tgt: Vector3, real: bool) -> voi
 		lvl.puff(m.global_position - dir * 0.9, -dir)
 	m.queue_free()
 	if real:
-		Arms.blast(lvl, tgt, 5.0, 160.0, lvl.get("player"), "blast", "hellfire")
+		Arms.blast(lvl, tgt, 5.0, 160.0, lvl.get("player"), "blast", "hellfire", null, _land(lvl, tgt))
 	else:
 		Arms.blast_fx(lvl, tgt, 5.0, "hellfire")
 	if not Game.sim_shots:
@@ -470,3 +470,11 @@ static func _helicopter() -> Node3D:
 	l.rotation.x = -0.9
 	n.add_child(l)
 	return n
+
+
+## (R3) What a called-in strike does grows with the land it falls on, as the foes' health does (Wasteland.TIER_HP),
+## so a danger 5 airstrike still matters.
+static func _land(lvl: Node, p: Vector3) -> float:
+	if lvl == null or not lvl.has_method("tier_at"):
+		return 1.0
+	return float(Wasteland.TIER_HP[clampi(int(lvl.tier_at(p)), 1, Wasteland.TIER_HP.size()) - 1])

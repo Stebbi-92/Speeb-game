@@ -33,6 +33,7 @@ Joining from the internet list or by code works whatever the host's router is, w
 - With more than four, three in four lying down is enough to sleep through the night.
 - The Longboat seats eight, and the Rag-Bag four.
 - The host can open **Players** in the pause menu and **Send away** someone. They can't come back under that name until the host closes the game.
+- **A round that just missed you, missed you.** A foe's round flies on every machine, but only the machine of the one it was fired at decides whether it struck. With lag, a round that looks like a hit on the host's screen can miss on yours. That is on purpose: it favours the one being shot at. Please don't report it as a bug.
 
 ## Walking together
 

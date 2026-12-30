@@ -285,8 +285,8 @@ const KINDS := {
 		"weak": {"blast": 1.3}, "tough": {"shot": 0.7}, "text": "Old iron, filled with ash. Its plate turns most things; piercing rounds or a blast will open it."},
 	# The man in the coat: met alone, rarely, by those who roam the open waste at night. He speaks in riddles,
 	# and draws a shotgun on anyone who comes too close. Leave him be, and he goes his way.
-	"stranger": {"name": "The Man in the Coat", "hp": 240.0, "size": 1.0, "speed": 4.6, "bite": 7.0, "radius": 0.45, "body": "model", "role": "gun", "head_y": 0.68,
-		"sight": 24.0, "burst": 1, "aim": 0.55, "mag": 2, "pellets": 7, "keep": 7.0, "gun": "hand_cannon",
+	"stranger": {"name": "The Man in the Coat", "hp": 240.0, "size": 1.0, "speed": 4.6, "bite": 5.4, "radius": 0.45, "body": "model", "role": "gun", "head_y": 0.68,
+		"sight": 24.0, "burst": 1, "aim": 0.55, "mag": 2, "pellets": 9, "keep": 7.0, "gun": "hand_cannon",
 		"weak": {"blade": 1.2}, "tough": {}, "text": "He walks the waste at night and speaks in riddles. Keep your distance, and he lets you go."},
 	"saltrifle": {"name": "Salt Rifleman", "hp": 45.0, "size": 0.9, "speed": 4.4, "bite": 11.0, "radius": 0.4, "body": "model", "role": "gun", "head_y": 0.62,
 		"weak": {"blade": 1.6, "blast": 1.5, "shot": 1.3}, "tough": {"bullet": 0.6}, "text": "A soldier the salt kept, still holding its rifle. Bullets slip through; use shot."},
@@ -300,8 +300,8 @@ const KINDS := {
 	"hl_pistol": {"name": "Hearthless Gunman", "hp": 60.0, "size": 1.0, "speed": 4.6, "bite": 8.0, "radius": 0.45, "body": "model", "role": "gun", "head_y": 0.62,
 		"gun": "pistol", "burst": 3, "mag": 8, "aim": 0.6, "keep": 22.0, "sight": 55.0, "jam": 0.07, "vest": 50.0,
 		"weak": {"blade": 1.2}, "tough": {}, "text": "An old pistol and a patched vest. The vest stops pistol rounds, but not under the arms, and not below the ribs."},
-	"hl_shot": {"name": "Hearthless Shotgunner", "hp": 70.0, "size": 1.05, "speed": 4.4, "bite": 6.0, "radius": 0.47, "body": "model", "role": "gun", "head_y": 0.64,
-		"gun": "shotgun", "pellets": 6, "burst": 1, "mag": 2, "aim": 0.7, "keep": 9.0, "sight": 24.0, "jam": 0.06, "vest": 60.0, "helmet": 40.0,
+	"hl_shot": {"name": "Hearthless Shotgunner", "hp": 70.0, "size": 1.05, "speed": 4.4, "bite": 4.0, "radius": 0.47, "body": "model", "role": "gun", "head_y": 0.64,
+		"gun": "shotgun", "pellets": 9, "burst": 1, "mag": 2, "aim": 0.7, "keep": 9.0, "sight": 24.0, "jam": 0.06, "vest": 60.0, "helmet": 40.0,
 		"weak": {"blade": 1.2}, "tough": {}, "text": "Comes close with a sawn-off. A helmet and a vest, but the face is bare. Keep your distance and shoot low."},
 	"hl_bow": {"name": "Hearthless Bowman", "hp": 58.0, "size": 0.95, "speed": 4.5, "bite": 20.0, "radius": 0.43, "body": "model", "role": "gun", "head_y": 0.6,
 		"bow": true, "burst": 1, "mag": 99, "aim": 1.1, "keep": 35.0, "sight": 75.0, "vest": 50.0,
@@ -542,7 +542,115 @@ func setup(c: String, k: String, lvl: Level) -> LesserSpeeb:
 	if boss != "":
 		hp *= WCrowd.boss(lvl) if Game.wasteland else 1.0 + 0.6 * maxi(0, lvl.targets().size() - 1)
 	max_hp = hp
+	_early_range()
+	_pick_rank()
 	return self
+
+
+## (0.52, the systems review W3, W4, F4) One shooting model for every gun in the waste. A gunman aims and fires
+## through the same Marksman cone a pilgrim does, at a rank of its own (FOE_RANKS: the Hearthless' guns badly kept
+## and badly held, the Unlit drilled, the Unlit Marksman a match shot), with nerves (foe_nerves: a round cracking
+## past it, a wound, a friend falling) and its stance (aimed when it stands, from the hip on the move). Its round
+## hurts as the same round from a pilgrim's gun does, by ROUND_K (a pilgrim is harder to drop than a foe of the
+## waste, and wears what it found: the rule in the Gameplay bible, "One shooting model"). Before, a foe's miss was
+## a box at the target, the same at every rank, under fire or not, and a rifle round from it did a tenth of a
+## pilgrim's.
+const FOE_RANKS := {"hl_": [2, 4], "unlit_gun": [4, 7], "saltrifle": [4, 7], "unlit_mark": [10, 12], "stranger": [9, 9]}
+const FOE_RANK := [3, 5]   ## any other gunman
+const ROUND_K := 0.45
+var shot_rank := -1
+var _shaken_t := 99.0   ## seconds since a pilgrim's round cracked past it
+var _hurt_since := 99.0 ## and since it was hurt
+var _fell_t := 99.0     ## and since one of its band fell near it
+
+func _pick_rank() -> void:
+	if str(spec.get("role", "")) != "gun":
+		return
+	var r: Array = FOE_RANK
+	for key in FOE_RANKS:
+		if kind == key or variant == key or (str(key).ends_with("_") and kind.begins_with(key)):
+			r = FOE_RANKS[key]
+	# (from its own id, not the world's dice: a new foe must not change what else the dice give)
+	shot_rank = int(r[0]) + absi(hash(get_instance_id())) % (int(r[1]) - int(r[0]) + 1)
+
+
+## Its nerves, Marksman's L: FIGHT_NERVES in a fight, a step more for each of a round past it, a wound and a friend
+## down, up to 3. A gunman that is shooting is in a gunfight with an armed pilgrim, which is "one close" on Marksman's
+## scale and more, not calm (the danger curve's CURVE_FOE_NERVES is the same): this is why real fights miss so much.
+const FIGHT_NERVES := 1.5
+func foe_nerves() -> float:
+	var l := FIGHT_NERVES
+	if _shaken_t < 3.0:
+		l += 1.0
+	if _hurt_since < 3.0:
+		l += 1.0
+	if _fell_t < 5.0:
+		l += 1.0
+	return minf(l, 3.0)
+
+
+## The gun a gunman fires, for the Marksman tables and its round's harm.
+func foe_gun() -> String:
+	if spec.get("bow", false):
+		return "carbine"
+	return str(spec.get("gun", "shotgun" if int(spec.get("pellets", 1)) > 1 else ("sniper" if float(spec.get("aimed", 1.0)) < 0.8 else "lmg")))
+
+
+## The hand's cone (mrad) of a shooter of this rank with this gun: aimed, with nerves L; or from the hip, moving.
+static func aim_sigma(g: String, rank: int, l: float, moving: bool) -> float:
+	var nv := 1.0 + l * Marksman.nerves_k(rank)
+	if moving:
+		return Marksman.hip_sigma(g, rank) * float(Marksman.HANDLE.get(ArmsDB.look(g), 1.0)) * sqrt(nv)
+	var mech := float(Marksman.MECH.get(ArmsDB.look(g), 0.5))
+	var trig := Marksman.trigger_sigma(g, rank) * nv
+	var sway := Marksman.sway_sigma(g, rank) * 0.5
+	var aimed := sqrt(mech * mech + trig * trig + sway * sway)
+	# Frightened, a shooter stops looking through the sights and points the gun (point shooting): the more so the
+	# greener the hand. This is most of why real gunfights miss so much (street shooters land 6 to 8 rounds in a
+	# hundred, police 18 to 35), and why fire sent back at a gunman, close past it, spoils its aim.
+	var point := clampf((l - 0.5) / 2.5, 0.0, 1.0) * (1.0 - float(clampi(rank, 0, 20)) / 20.0)
+	var hip := Marksman.hip_sigma(g, rank) * float(Marksman.HANDLE.get(ArmsDB.look(g), 1.0)) * sqrt(nv)
+	return lerpf(aimed, hip, point)
+
+
+## What one round (or one pellet) of this gun does to a pilgrim it strikes, before the land, the night and armour.
+static func round_harm(sp: Dictionary, g: String) -> float:
+	if sp.get("bow", false) or not ArmsDB.GUNS.has(g):
+		return float(sp.get("bite", 8.0))
+	return float(ArmsDB.GUNS[g].dmg) * ROUND_K
+
+
+## A pilgrim's round went by: every gunman it passed within SHAKEN_NEAR m of is shaken a while.
+const SHAKEN_NEAR := 2.0
+static func shot_past(lvl: Node, from: Vector3, dir: Vector3, reach: float) -> void:
+	var foes = lvl.get("enemies") if lvl != null else null
+	if not foes is Array:
+		return
+	for e in foes:
+		if not is_instance_valid(e) or not e is LesserSpeeb or e.shot_rank < 0:
+			continue
+		var c: Vector3 = e.global_position + Vector3.UP
+		var along := (c - from).dot(dir)
+		if along < 0.0 or along > reach:
+			continue
+		if (from + dir * along).distance_to(c) < SHAKEN_NEAR:
+			e._shaken_t = 0.0
+
+
+## (0.52, the systems review F1) Before the first fire nobody fires on a pilgrim from rifle range: a gunman of the
+## people (the Unlit, the Hearthless) opens fire within EARLY_SIGHT and keeps EARLY_KEEP, as a pistol does. The first
+## nights' pilgrim has a green hand, a pump gun and a pistol; the long fights come with the long guns, at the first fire.
+const EARLY_SIGHT := 55.0
+const EARLY_KEEP := 22.0
+
+func _early_range() -> void:
+	if boss != "" or str(spec.get("role", "")) != "gun" or not level or not level.has_method("most_lit") or int(level.most_lit()) >= 1:
+		return
+	if float(spec.get("sight", SIGHT)) <= EARLY_SIGHT and float(spec.get("keep", KEEP)) <= EARLY_KEEP:
+		return
+	spec = spec.duplicate(true)
+	spec["sight"] = minf(float(spec.get("sight", SIGHT)), EARLY_SIGHT)
+	spec["keep"] = minf(float(spec.get("keep", KEEP)), EARLY_KEEP)
 
 
 func _ready() -> void:
@@ -2810,6 +2918,8 @@ func hurt(amount: float, from_dir: Vector3) -> bool:
 		var by := harm_by if harm_by >= 0 else Net.me()
 		threat[by] = float(threat.get(by, 0.0)) + amount   # it remembers who hurts it (see _choose_prey)
 	flinch(amount, from_dir)
+	if amount > 0.5:
+		_hurt_since = 0.0
 	if boss == "" and amount > 4.0 and level.has_method("power_k") and randf() < level.power_k("rime"):
 		_stagger = maxf(_stagger, 0.7)   # the Glacier Mother's power: struck, a lesser form freezes a moment
 	if boss == "" and harm_arm == "war_pick":
@@ -3894,6 +4004,11 @@ func die(slain: bool) -> void:
 	if not _alive:
 		return
 	_alive = false
+	if has_meta("band") and level and level.get("enemies") is Array:
+		# its band's other guns see it fall (their nerves, foe_nerves)
+		for e in level.enemies:
+			if is_instance_valid(e) and e != self and e is LesserSpeeb and e.get_meta("band", null) == get_meta("band") and e.global_position.distance_to(global_position) < 40.0:
+				e._fell_t = 0.0
 	if slain and not puppet and boss == "" and not cns_drop:
 		# Its brain stopped; or, of one that has none or is too great for that, a round to the head took the last of it
 		cns_drop = (body != null and body.nerve) or (harm_head and harm_kind in ["bullet", "shot"] and (body == null or body.hardy or not body.plan.get("brain", false)))
@@ -5593,10 +5708,33 @@ class Bolt extends Area3D:
 				level.sim_hit(Calibres.mat_of(r.collider), gun, velocity.length(), r.position)
 			if level.has_method("puff"):
 				level.puff(r.position, r.normal)
+			# (0.52, the systems review W8) A round goes through thin cover as a pilgrim's does (Arms.through): planks,
+			# tin and straw, while it has the depth, and on, slower. Stone, earth and iron stop it.
+			if look == "round" and Calibres.has(gun) and _through < 2:
+				var dir := velocity.normalized()
+				var thr := Arms.through(get_world_3d().direct_space_state, r.position, dir, Calibres.pine_m(gun, velocity.length()) - _used, Calibres.steel_k(gun), r.collider)
+				if not thr.is_empty():
+					_through += 1
+					_used += float(thr.thick)
+					velocity *= sqrt(float(thr.k))
+					damage *= float(thr.k)
+					global_position = thr.out + dir * 0.02
+					return
+			# (the gun drill, quest drill1) Cover that took a round meant for this pilgrim, a few paces from them
+			if level.player and r.position.distance_to(level.player.global_position + Vector3.UP) < 3.0:
+				if level.get("quests") != null:
+					level.quests.home_deed("cover")
+				_near_me()
 			_spent = true
 			queue_free()
 			return
 		global_position = from + step
+		if look == "round" and not _cracked and level.player and is_instance_valid(level.player):
+			# (W5) it cracks past the pilgrim within a couple of metres
+			var c: Vector3 = level.player.global_position + Vector3.UP
+			var k := clampf((c - from).dot(step) / maxf(step.length_squared(), 0.0001), 0.0, 1.0)
+			if (from + step * k).distance_to(c) < 2.0:
+				_near_me()
 		if velocity.length() > 0.1:
 			look_at(global_position + velocity, Vector3.UP if absf(velocity.normalized().y) < 0.99 else Vector3.RIGHT)
 		life -= dt
@@ -5604,6 +5742,17 @@ class Bolt extends Area3D:
 			queue_free()
 
 	var _spent := false
+	var _cracked := false
+	var _through := 0      ## (W8) pieces of cover gone through
+	var _used := 0.0       ## and the depth of timber they took
+
+	func _near_me() -> void:
+		if _cracked:
+			return
+		_cracked = true
+		var w = level.player.get("weapon") if level.player else null
+		if w and w.has_method("shot_at_me"):
+			w.shot_at_me()
 
 	func _hit(b: Node) -> void:
 		if _spent:
@@ -5611,14 +5760,18 @@ class Bolt extends Area3D:
 		_spent = true
 		if look == "round" and Calibres.has(gun):
 			damage *= clampf(Calibres.energy_k(gun, velocity.length()), 0.2, 1.0)
-		# A pilgrim stepping aside as it comes lets it fly past, however far it was fired from
-		if b is Player and (b as Player).dodge_t > 0.0:
+		# A pilgrim stepping aside as it comes lets it fly past: a thrown thing, a gob, an arrow. (0.52, the systems
+		# review W7) Not a round: nobody steps out of the way of a bullet; the step only moves the body, which may
+		# take it out of the round's line before it gets there.
+		if b is Player and (b as Player).dodge_t > 0.0 and look != "round":
 			_spent = false
 			return
 		if b is Player and not level.sheltered(b.global_position):
 			level.round_gun = gun
+			level.round_at = global_position if look == "round" else Vector3.INF
 			level.damage_player(damage * level.foe_harm(), global_position - velocity.normalized() * 2.0, "fire" if look in ["tar", "bile"] else ("blade" if look in ["spear", "arrow"] else "shot"))
 			level.round_gun = ""
+			level.round_at = Vector3.INF
 			if look == "tar" and b == level.player:
 				(b as Player).tar_t = TAR_HOLD
 				if level.hud:
@@ -5658,7 +5811,7 @@ class BilePool extends Node3D:
 			var off := p.global_position - global_position
 			if absf(off.y) < 1.6 and Vector2(off.x, off.z).length() < RADIUS:
 				_tick = 0.5
-				level.damage_player(HARM * level.foe_harm(), global_position)
+				level.harm_underfoot(HARM * level.foe_harm(), global_position)
 
 
 # ------------------------------------------------------------------ foes with bodies of their own
@@ -6432,7 +6585,8 @@ func _land_lunge(p: Node3D, dir: Vector3, reach: float) -> void:
 				_parried(dir, p)
 			else:
 				level.sfx("chop", -2, global_position)
-				level.hurt_target(p, spec.bite * 1.3 * FoeTraits.bite_mult(self), global_position))
+				level.hurt_target(p, spec.bite * 1.3 * FoeTraits.bite_mult(self), global_position)
+				_afflict(p))   # (R6) a Firebrand's lunge burns, a Deacon's drinks (the sweep leaves none, as before)
 
 
 ## Close in, both arms: held fast a moment (the legs locked), and hurt less than a blow.
@@ -6467,6 +6621,9 @@ func _afflict(p: Node3D) -> void:
 ## A gunman: it draws a bead with a glint at the muzzle (the warning), then fires a short burst.
 ## Each shot may miss, more so at range and against a moving target. It reloads after nine.
 func _gun_tick(delta: float, p: Node3D, dist: float) -> void:
+	_shaken_t += delta
+	_hurt_since += delta
+	_fell_t += delta
 	if float(_carry[2]) >= 0.9:
 		return   # its arm is gone: it cannot raise the gun
 	if _aim > 0.0:
@@ -6508,11 +6665,34 @@ func _gun_tick(delta: float, p: Node3D, dist: float) -> void:
 			level.shared("_w_glint", [net_id])
 
 
+## (0.52, the systems review F2) A gunman's fire as the danger curve weighs it, from the same figures _gun_tick and
+## _shoot_at use: rounds a second over a whole fight (the draw, the burst, the pause, the reload), and the share of
+## them that strike a pilgrim stood at `dist` m (a body 0.35 m round and 1.8 m tall, the aim at 1.2 m).
+static func fire_rate(sp: Dictionary) -> float:
+	var burst := float(sp.get("burst", 3))
+	var cycle := float(sp.get("aim", 0.75)) + 0.16 * (burst - 1.0) + 1.9
+	var mag := float(sp.get("mag", 9))
+	return burst / (cycle + 2.6 * burst / maxf(mag, 1.0)) * (1.0 - float(sp.get("jam", 0.0)))
+
+
+static func shot_odds(sp: Dictionary, dist: float, rank := -1, l := 1.0) -> float:
+	var g := str(sp.get("gun", "shotgun" if int(sp.get("pellets", 1)) > 1 else ("sniper" if float(sp.get("aimed", 1.0)) < 0.8 else "lmg")))
+	if sp.get("bow", false):
+		g = "carbine"
+	if rank < 0:
+		rank = 4
+	var s := aim_sigma(g, rank, l, false)
+	if int(sp.get("pellets", 1)) > 1:
+		var pat := float(Marksman.PELLETS.get(ArmsDB.look(g), 9.0))
+		s = sqrt(s * s + pat * pat)
+	# a pilgrim: 0.35 m to the side, about 0.9 m up and down from the aim (Rayleigh on a 0.45 m mark)
+	return Marksman.hit_chance(s, dist, 0.45) * float(sp.get("pellets", 1))
+
+
 ## (0.50.1) How far a gunman with no figures of its own (the Unlit gunman, the Salt Rifleman) opens fire, and the
 ## range it keeps: a rifle's, so a fight with one is a fight at range (it was 45 and 18 m, inside a pistol's reach)
 const SIGHT := 100.0
 const KEEP := 40.0
-const SPREAD_K := 1.8      ## (0.51.1) how much wider than before a foe's rounds go about its aim
 
 
 ## How fast a foe's round leaves its gun (0.50.1): its calibre's own speed (Calibres), as a pilgrim's would; `old`
@@ -6521,7 +6701,12 @@ static func round_speed(g: String, old: float) -> float:
 	return Calibres.speed(g, []) if Calibres.has(g) else old
 
 
+const LEAD := 0.6         ## the share of the lead a gunman gives a moving pilgrim (W11)
+const LEAD_MARKS := 0.85  ## and a marksman
+static var rounds_fired := 0   ## (testing aid) every gunman's round, of every foe, since the start
+
 func _shoot_at(p: Node3D, dist: float) -> void:
+	rounds_fired += 1
 	var from: Vector3 = _fb.muzzle.global_position if _fb and _fb.muzzle else global_position + Vector3(0, 0.6, 0)
 	var at := p.global_position + Vector3(0, 1.2 - _low(p), 0)
 	var moving := 0.0
@@ -6530,15 +6715,26 @@ func _shoot_at(p: Node3D, dist: float) -> void:
 	# A real round: it goes where the gunman aimed, at its calibre's speed (round_speed), so being hard to aim at,
 	# or stepping aside as it fires, is how it is beaten. A marksman's flies truer.
 	var aimed := float(spec.get("aimed", 1.0))
-	var spread := (0.25 + dist * 0.006) * aimed * (1.0 + 2.0 * float(_carry[2]) + float(_carry[3]))   # a hurt arm shakes
-	# (0.51.1) Not a sure hit every time: a target on the move is hard to hold (up to twice as hard at a run), one
-	# fired at from the hip on the move, or before the gun has come round to them, is harder still. Before, the
-	# round went within a body's width of a pilgrim however they moved.
-	spread *= SPREAD_K * (1.0 + clampf(moving / 6.0, 0.0, 1.0)) * (1.6 if Vector2(velocity.x, velocity.z).length() >= 0.4 else 1.0)
+	# (0.52, the systems review W11) It leads a pilgrim who is moving, as a shooter does: by the time its round
+	# takes to get there, but only by a share of it (LEAD; an Unlit Marksman better), so a pilgrim who turns or
+	# stops as it fires still slips the round
+	var gid := foe_gun()
+	if p is CharacterBody3D and not spec.get("bow", false):
+		var mv := Vector3(p.velocity.x, 0, p.velocity.z)
+		if mv.length() > 0.3:
+			at += mv * dist / maxf(round_speed(gid, 300.0), 1.0) * float(spec.get("lead", LEAD if aimed >= 0.8 else LEAD_MARKS))
+	# The miss: the Marksman cone of its rank, nerves and stance, at the distance (a hurt arm shakes it more)
+	var moving_self := Vector2(velocity.x, velocity.z).length() > 0.4
+	var sig := aim_sigma(gid, shot_rank if shot_rank >= 0 else 4, foe_nerves(), moving_self) * 0.001 * maxf(at.distance_to(from), 1.0) \
+		* (1.0 + 2.0 * float(_carry[2]) + float(_carry[3]))
+	# (0.51.1) A target on the move is hard to hold (up to twice as hard at a run), and one fired at before the gun
+	# has come round to it is harder still
 	var to_p := Vector2(at.x - global_position.x, at.z - global_position.z)
 	var off_face := absf(angle_difference(rotation.y, atan2(to_p.x, to_p.y)))
-	spread *= 1.0 + clampf((off_face - 0.25) * 3.0, 0.0, 3.0)
-	at += Vector3(randf_range(-spread, spread), randf_range(-spread * 0.6, spread * 0.6), randf_range(-spread, spread))
+	sig *= (1.0 + clampf(moving / 6.0, 0.0, 1.0)) * (1.0 + clampf((off_face - 0.25) * 3.0, 0.0, 3.0))
+	var line := (at - from).normalized()
+	var side := line.cross(Vector3.UP).normalized() if absf(line.y) < 0.99 else Vector3.RIGHT
+	at += side * randfn(0.0, sig) + side.cross(line).normalized() * randfn(0.0, sig)
 	if Vector2(velocity.x, velocity.z).length() < 0.4:
 		_fb.act("holding-both-shoot")   # (on the move it fires from the hip, its legs still walking)
 	if spec.get("bow", false):
@@ -6546,16 +6742,19 @@ func _shoot_at(p: Node3D, dist: float) -> void:
 		return
 	var pellets := int(spec.get("pellets", 1))
 	if pellets > 1:
-		# A shotgun: a spray of shot, hard close up and thin far off
-		var aim_at := p.global_position + Vector3(0, 1.1 - _low(p), 0)
+		# A shotgun: a spray of shot, hard close up and thin far off. (0.52, the systems review W6) The load goes
+		# where the gunman aimed, with that aim's miss, and opens round it as the player's own does: a plain bore's
+		# pattern (Marksman.PELLETS, about 7 mrad; a sawn-off's 11). It opened eight times as wide before.
+		var aim_at := at - Vector3(0, 0.1, 0)
 		level.foe_shot(str(spec.get("gun", "shotgun")), from, true, (aim_at - from).normalized())
+		var pat := float(Marksman.PELLETS.get(ArmsDB.look(gid), 9.0)) * 0.001 * maxf(dist, 1.0)
 		for i in pellets:
-			var sp := aim_at + Vector3(randf_range(-1, 1), randf_range(-0.6, 0.6), randf_range(-1, 1)) * (0.15 + dist * 0.06)
+			var sp := aim_at + Vector3(randfn(0.0, pat), randfn(0.0, pat), randfn(0.0, pat))
 			var pb := Bolt.new()
 			pb.level = level
 			pb.look = "round"
 			pb.gun = str(spec.get("gun", "shotgun"))
-			pb.damage = float(spec.bite)
+			pb.damage = round_harm(spec, gid)
 			pb.life = 0.9
 			pb.velocity = (sp - from).normalized() * round_speed(pb.gun, 55.0)
 			level.add_child(pb)
@@ -6571,7 +6770,7 @@ func _shoot_at(p: Node3D, dist: float) -> void:
 	b.level = level
 	b.look = "round"
 	b.gun = str(spec.get("gun", "sniper" if marks else "lmg"))
-	b.damage = float(spec.bite)
+	b.damage = round_harm(spec, gid)
 	b.life = 3.0
 	b.velocity = (at - from).normalized() * speed
 	level.add_child(b)

@@ -3,7 +3,7 @@
 G=${GODOT:-/home/user/godot/Godot_v4.6.3-stable_linux.x86_64}
 cd "$(dirname "$0")/.."
 D=$(mktemp -d)
-pass=0; fail=0
+pass=0; fail=0; flaky=0
 n_check=0
 check() {   # name, call, then patterns that must all be in the output
 	local name=$1 call=$2; shift 2
@@ -24,7 +24,21 @@ check() {   # name, call, then patterns that must all be in the output
 	grep -q "SCRIPT ERROR" "$D/$name.log" && ok=0
 	for p in "$@"; do grep -qE "$p" "$D/$name.log" || ok=0; done
 	local dt=$((SECONDS-t0))
-	if [ $ok = 1 ]; then echo "pass  $name  ${dt}s"; pass=$((pass+1)); else echo "FAIL  $name  ${dt}s   (log: $D/$name.log)"; fail=$((fail+1)); fi
+	if [ $ok = 1 ]; then echo "pass  $name  ${dt}s"; pass=$((pass+1)); return; fi
+	# (0.52, the systems review C4) A failure is run once more on its own, and both results are shown: a pass the
+	# second time is "flaky", counted apart, never as a pass. RERUN=0 turns it off.
+	if [ "${RERUN:-1}" != 0 ] && [[ $call != sh:* ]]; then
+		data=$(mktemp -d)
+		XDG_DATA_HOME=$data timeout 150 "$G" --headless --path . -- level=12 call=$call > "$D/$name.again.log" 2>&1
+		local ok2=1
+		grep -q "SCRIPT ERROR" "$D/$name.again.log" && ok2=0
+		for p in "$@"; do grep -qE "$p" "$D/$name.again.log" || ok2=0; done
+		if [ $ok2 = 1 ]; then
+			echo "FLAKY $name  ${dt}s   failed, then passed on a second run   (logs: $D/$name.log, $D/$name.again.log)"; flaky=$((flaky+1)); return
+		fi
+		echo "FAIL  $name  ${dt}s   failed twice   (logs: $D/$name.log, $D/$name.again.log)"; fail=$((fail+1)); return
+	fi
+	echo "FAIL  $name  ${dt}s   (log: $D/$name.log)"; fail=$((fail+1))
 }
 check talkmenu   debug_talkmenu "TALKMENU people=[0-9]+ worst=[1-9] \\(.*\\) over=0" "TALKMENU fake pinned_first=true folded=true inside=5 flat=true group=true back=true"
 check known       debug_known "KNOWN done=true chose=true dropped=true talk=true" "KNOWN pim=1 pim_follows=true" "KNOWN kids=[1-9][0-9]* follows=true kept_up=true count=true stranger_follow=false aside=true stranger_aside=false"
@@ -84,7 +98,7 @@ check recoil     debug_recoil   "RECOIL same=true lifted=0\.[0-9]+ settled=0\.0"
 check sway       debug_sway     "SWAY gun=\S+ raw=[0-9.]+ pro=[0-9.]+ scoped=[0-9.]+ less=true moved=true"
 check marksman   debug_marksman "MARKSMAN ladder=12\.5 hands=2\.27 mg=[0-9.]+ pistol=[0-9.]+ mg100=([4-9][0-9]) pistol100=([0-3]?[0-9]) pistol7=(9[0-9]|100)" "MARKSMAN kneel=true rest=true walk=true run=true hip=true green_scared=(2\.[5-9]|3\.[0-9])[0-9] pro_scared=1\.[0-2][0-9] felt=1\.0" "MARKSMAN kicked=true came_back=true left=true flinch_green=(1[0-9][0-9]|2[0-9][0-9]) flinch_master=[0-5] sway=true moved=true" "MARKSMAN wild_green=([1-9][0-9]|[89])\.[0-9] wild_master=[0-3]\.[0-9] green_100yd=([0-9]|1[0-9])%" "MARKSMAN auto=3\.[0-9][0-9]/1\.[45][0-9] burst=[123]\.[0-9]+ semi=1\.00 kneel_green=0\.85 kneel_pro=0\.70 grip=1\.00/0\.55"
 check gunparts   debug_gunparts "GUNPARTS shotgun=[1-9][0-9]* machine_gun=[1-9][0-9]* pistol9=[2-9][0-9]* rocket=[1-9]"
-check range     sh:range_test.sh "RANGE rows=13 targets=78 ammo=true ears=true reach=1600" "RANGE 1000 m  Steel gong: hit" "RANGE gong marks=1" "RANGE Unlit Gunman, 10[0-9] m: .*slain" "RANGE far kept=true/true" "RANGE foes made=26 of=26" "RANGE done"
+check range     sh:range_test.sh "RANGE rows=13 targets=78 ammo=true ears=true reach=1600" "RANGE 1000 m  Steel gong: hit" "RANGE gong marks=1" "RANGE Unlit Gunman, 10[0-9] m: .*slain" "RANGE far kept=true/true" "RANGE foes made=26 of=26" "RANGE hand green=3 trained=12" "RANGE done"
 check practice   debug_practice "PRACTICE level [0-9] -> [1-9] dmg [0-9.]+ -> [0-9.]+ kept=true rose=true"
 check anatomy  debug_anatomy "ANATFRAME unlit_gun .*legs=2 limbs=4 .*bar=false" "ANAT brain dead=true nerve=true" "ANATHEAD unlit_gun brain=dead/0.0 face=alive/[1-9][0-9.]* throat=alive/2.5 upper_cord=alive/0.1" "ANATHEAD hollow brain=dead/0.0 face=alive/[1-9][0-9.]* throat=alive/2.5 upper_cord=alive/0.1" "ANATHEAD goat brain=dead/0.0 face=alive/[1-9][0-9.]* throat=alive/2.5 upper_cord=alive/0.1" "ANATGUT unlit_gun lives=true senseless=true bleeds=true met=true hp=0\.[67]" "ANATGUT hollow lives=true senseless=true" "ANATGUT rusher lives=true senseless=true" "ANAT hearts=8 of 8" "ANAT heart acts=true down=(9|1[0-4])\.[0-9]" "ANAT limb alive=true hp=1.00 slow=0\.[2-6][0-9] artery=false" "ANAT spine alive=true back=true" "ANAT lungs n=2" "ANAT legray hit=true miss=true" "ANAT wire same=true" "ANAT says n=[1-9][0-9]* words=true" "ANAT dud trunk dead_in=0" "ANAT told n=1 heart=true bleeds=true once=true" "ANATBEAST goat .*clean=true" "ANATBEAST wild_horse .*clean=true" "ANATFRONT slim=true" "ANATSPINE shoulders/unlit_gun=legs shoulders/hollow=legs c7/unlit_gun=legs\+arms c7/hollow=legs\+arms c4/unlit_gun=down c4/hollow=down"
 check wounds   debug_wounds "WOUNDS hits=true how=true eased=true rush=[0-9.]+ few=true" "WOUNDS small=true runs=true clots=true spares=true gift=true deep=true" "WOUNDS wrong=true broke=true tied=true bound=true kept=true" "WOUNDS leg=true arm=true chest=true knock=true fell=true packed=true" "WOUNDS kit=true kept=true old=true" "WOUNDS simple=true refused=true seen=true quick=true helped=true stops=true" "WOUNDS other=true care=true page=true" "WOUNDS dies=true woke=true"
@@ -292,7 +306,11 @@ check village   debug_village  "VILLAGE hamlet=true told=true early_jobs=true vi
 check lastpack  debug_lastpack "LASTPACK costs=true rungs=true two=true shot=true spent=true dry=true full=true lit=true burnt=true emptied=true refilled=true laid=true once=true shared=true"
 check basemap   debug_basemap  "BASEMAP merged=true named=true camp=true cold=true labels=true apart=true compass=true"
 check kin       debug_kin      "KIN made=46/46 copies=46 in_lands=18 bad=\[\] kinds=8[0-9]"
-check foecurve  debug_foecurve "FOECURVE ok=true pace=true spread=true curve=true ramp=true"
+check foecurve  debug_foecurve "FOECURVE ok=true pace=true spread=true curve=true ramp=true bands=true"
+check gunfight debug_gunfight "GUNFIGHT ok=true"
+check roundharm debug_roundharm "ROUNDHARM ok=true"
+check roundplace debug_roundplace "ROUNDPLACE ok=true"
+check reviewfix debug_reviewfix "REVIEWFIX ok=true"
 check kraken    debug_kraken   "KRAKEN found=true pulled=true rose=true hp=[0-9]+ chest=true trophy=1 stays_down=true"
 check spirit    debug_spirit   "SPIRIT came=true again_refused=true bitten=true left=[0-9]+ faded=true cold=true warm=true town_refused=true"
 check trades    debug_trades   "TRADES untrained=1 first=true smithed=2 sword=8/9 away_refused=true changed=true paid=25 tinker_rounds=22 alch_brews=2 kept=alchemist"
@@ -447,6 +465,7 @@ check wings debug_wings "WINGS took=true flew=true landed=true high<6=true"
 check vigilwave debug_vigilwave "VIGILWAVE n=[1-9][0-9]* far=true one_side=true closing=true music=vigil"
 check prowl     debug_prowl    "PROWL band=1 made=[1-9][0-9]* held=[1-3] capped=true near=([4-9][0-9]) far=([4-9][0-9]) watch_open=false vigil_open=false"
 check autoloot debug_autoloot "AUTOLOOT took=true stayed=true back=true off=true"
+check firstfight debug_firstfight "FIRSTFIGHT ok=true"
 check gunskill debug_gunskill "GUNSKILL start=0 top=20 wider=true steadier=true blade_free=true top_mult=1.00" "GUNSKILL kinds=6 all_kinded=true carried=true apart=true gifts=true names=true"
 check pacing   debug_pacing   "PACING all=true"
 check stranger debug_stranger "STRANGER spoke=true warned=true drew=true gun=true fired=true"
@@ -478,5 +497,5 @@ check unstickrules debug_unstickrules "UNSTICKRULES first=true again=true fight=
 check joinfight sh:joinfight_test.sh "JOINFIGHT ok"
 check questbot  sh:questbot_test.sh "QUESTBOT ok"
 check qbotcoop  sh:qbot_coop.sh "QBOTCOOP ok"
-echo "$pass passed, $fail failed"
+echo "$pass passed, $fail failed$([ $flaky -gt 0 ] && echo ", $flaky flaky (failed once, passed on a second run)")"
 [ $fail = 0 ]

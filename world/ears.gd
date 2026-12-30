@@ -16,9 +16,9 @@ const MODES := [
 	{"name": "Balanced (default)", "ring": [20.0, 90.0], "rest": 8.0, "grow": 0.0, "few": false,
 		"text": "Bare ears ring after some twenty rifle shots, or one blast close by, and clear in 20 to 90 seconds."},
 	{"name": "Gentle", "ring": [8.0, 30.0], "rest": 3.0, "grow": 0.0, "few": true,
-		"text": "Only blasts, muzzle brakes and shooting indoors ring your ears. Other guns dull the highs for a few seconds."},
+		"text": "Only blasts, muzzle brakes and shooting indoors ring your ears. Other guns dull the highs for a few seconds. The one for long evenings with friends."},
 	{"name": "Full realism", "ring": [180.0, 360.0], "rest": 40.0, "grow": 100.0, "few": false,
-		"text": "Rings as soon as Balanced, but takes 3 to 6 minutes to clear, and gets a little worse before it gets better."},
+		"text": "Rings as soon as Balanced, but takes 3 to 6 minutes to clear, and gets a little worse before it gets better. Hard on a long evening: Gentle suits a fellowship better."},
 ]
 const RING_AT := 18.0      ## the dose at which the ears start to ring: 18 pulls of a bare 160 dB gun
 const DOSE_MAX := 180.0    ## as bad as it gets
@@ -199,7 +199,8 @@ static func _carried_hint() -> String:
 		return ""
 	var id := WArms.ears_pick(w.arms, func(i): return w.inv.count(i))
 	if id == "":
-		return ""
+		# (0.52, the systems review B4) nothing to put in: say what helps, so dull sound is not taken for a fault
+		return " Cotton, plugs or muffs in the Ears slot stop most of it; it clears in quiet."
 	return " Press %s to put in your %s." % [Game.key_text("ears"), WArms.WEAR[id].name]
 
 
@@ -219,6 +220,13 @@ func ringing() -> float:
 
 ## How many dB the highs are down now: it comes on bit by bit, 10 dB as the ears begin to ring, 22 at the worst
 ## (what conscripts were measured to lose for a while, mostly 10 to 20 dB about 6 kHz).
+## (B4) Dull enough to notice, for the mark over the food and rest bars ("Ears dulled").
+const MARK_DB := 6.0
+static func mark(lvl: Node) -> bool:
+	var e := lvl.get_node_or_null("Ears") as WEars
+	return e != null and e.dulling() >= MARK_DB
+
+
 func dulling() -> float:
 	if not Game.ear_ringing:
 		return 0.0
