@@ -2,7 +2,7 @@
 
 Brelm is in alpha. Each version is on the [Releases page](https://github.com/Stebbi-92/Speeb-game/releases).
 
-## Next version
+## 0.52.0 (a land of their own)
 
 - **Is your ear protection in?** A mark beside the Rest bar shows what is in your ears: a pair of cups (or two plugs) when it is on, struck through when your ears are bare. Hearing protection carried in the pack's Ears place is not on until you put it in (the ears key), and the first loud shot with it carried now says so. The "press the key to put in your muffs" line when your ears ring never showed before; it does now.
 - **Saint Hesk's passers-by come back quicker:** someone who walks out of reach and back keeps their figure, instead of being made anew each time, so walking the city stutters less.
@@ -34,6 +34,20 @@ Brelm is in alpha. Each version is on the [Releases page](https://github.com/Ste
 - **No dodging what you stand in:** a dodge steps out of a bite, a blade or a gob of bile in the air, but not out of a fire, a bile pool or a scalding vent underfoot.
 - **Taking down a built-up piece:** a wall, window, doorway or floor taken down gives back half of what building it up cost (stone, iron, blackglass, dome steel or ice iron), as well as half of its first cost.
 - **A Lamp-Horse each, and one that wears:** every pilgrim who opens Wendel's strongbox (from the fourth fire) takes an engine block of their own, so a fellowship can build one Lamp-Horse apiece. Its hide tyres last about six hours of riding, then it rolls on its rims, slower; a great one's blows can wreck it. Mend both where it stands: 2 hide for new tyres, at most 8 scrap and a hide for a wreck.
+- **Townsfolk answer you:** stop a townsperson and three choices come up: ask what they are doing, ask where one of the town's named people is, or give them something to eat (once a day each, and the town's traders remember it).
+- **The inn's talk in the talk window:** "Listen to the talk" opens the same frame as any conversation, with the ruin they have heard of, the innkeeper's word on what the town is short of this week, and a hot meal.
+- **Rumours travel:** a caravan lost, a band broken or a festival kept is talked of in the nearest towns from the next day, for a season.
+- **Each town's own holy day:** Saint Hesk's opens its night gate free on the Hesk, Gorm sees to your guns for free on Ember Hollow's day, Sigrun speaks the law at the Thing, the Sun Clock's noon gives free water, and more. Stillwater carries its lamps down to the boats on its moving days, the Quiet Kiln lights every jar on Lantern Night, and Sister Agna keeps her chapel open on a vision's feast. The journal names today's and tomorrow's.
+- **Festivals in every town:** the towns not keeping the season's festival mark it too: a quiet naming at the fire, the children racing round the well, a lamp in every window, open doors and a meal at the Hearth Feast.
+- **The band at the fire:** the Sweetwater Mariachi sit and talk at the fire before they play, tune up before the first song, and townsfolk near the fire clap when a song ends.
+- **Saint Hesk's has six things to do:** Marro's Guild Exchange, Sule's pit ladder with its champions and Belt, Crispin's bets, Dagny the Bonecutter's board, a Pilgrims' House to buy once the city knows you, the Sluice water-race, and a great market on Cloth-day.
+- **Gun Light:** a flashlight for every long gun, made at the armoury from the first fire. Semicolon turns it on, and by night foes see you from as far as by day while it burns.
+- **Gunshots as loud as the ear hears them:** a shot now carries its full body after the crack, and the world's bed sits lower under it, so a rifle sounds far louder than a beast's cry.
+- **The Salt Flats, the Tar Marsh and the Basalt Heights each their own:** a mirage on the salt, marsh lights after dark, embers rising from the basalt's cracks. On the salt a shot carries half again as far; on the marsh fire burns wider and longer; on the basalt foes see you from less far at night. Each has its own sound: the salt crust ringing as it cracks, tar bubbles, steam vents and scree.
+- **Packs surround you:** close fighters each take their own place round you instead of queueing in front, leaps come from every side, and walking forms go round walls and wrecks instead of climbing them.
+- **Cats go round walls:** a called cat, a kit and a stray steer round buildings instead of walking through them. One cat to a wheel or basket, and friends see your cat run in the wheel, your stray, and your cats' names.
+- **Lone barns from the towns' own kit:** the seven barns in the open waste are now built like the nearest town's houses, and the bought building packs are gone. Quickslots on 7, 8, 9 and G.
+- **Steadier co-op links:** a slow joiner's link no longer fills up and drops them every couple of minutes, and the link's ping and loss go to the log.
 
 ## 0.51.0 (the turning year)
 

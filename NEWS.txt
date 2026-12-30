@@ -1,3 +1,13 @@
+Brelm alpha 0.52.0: a land of their own
+
+- The Salt Flats, the Tar Marsh and the Basalt Heights each have their own sights, sounds and ways.
+- Saint Hesk's has six things to do: an exchange, a pit ladder, bets, a bounty board, a house to buy and the Sluice.
+- One shooting model for you and foes: truer shotguns, a 9 mm pistol, foes that lead you, and shots as loud as they are.
+- Packs surround you, gunmen aim, foes give up a chase, and a Gun Light for every long gun.
+- Townsfolk answer you, rumours travel, and every town keeps its holy days and the season's festival.
+- A Lamp-Horse for each pilgrim, and a new tale from Wren teaches the gun by doing it.
+- Your saves carry over.
+
 Brelm alpha 0.51.0: the turning year
 
 - The towns keep a calendar: named days, market days with visitors, funerals, feasts, weddings and the Blink.
