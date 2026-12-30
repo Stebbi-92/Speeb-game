@@ -1286,6 +1286,8 @@ func _draw_pack() -> void:
 		lv.add_child(ph)
 		var gs: int = w.inv.general_size()
 		lv.add_child(_slot_grid(w.inv, func(i, right): _pack_click(i, right), 6, _sel, _kinds_of(_filter), 86, gs, w.inv.slots.size()))
+	if Game.wasteland:
+		lv.add_child(_quick_row())
 	if w.inv.has_kit():
 		var inside: Array = w.inv.kit.keys().map(func(id): return "%d %s" % [w.inv.kit[id], Items.iname(id)])
 		lv.add_child(_wrap("First aid kit   %s" % (", ".join(inside) if not inside.is_empty() else "empty"), 15, DIM, 540))
@@ -1326,6 +1328,11 @@ func _draw_pack() -> void:
 	if info.kind == "wear":
 		var sid: String = s.id
 		side.add_child(_action("Wear", func(): _wear(sid); _sel = -1; _redraw(), "Right click"))
+	if Game.wasteland and Inventory.quick_fits(s.id):
+		var qn: int = w.inv.quick.find(null)
+		if qn >= 0:
+			var si: int = _sel
+			side.add_child(_action("Put on the bar", func(): w.inv.quick_put(qn, si); _sel = -1; _redraw(), "Key " + _quick_key(qn)))
 	side.add_child(_action("Drop one", func(): _drop(_sel, 1)))
 	if n > 1:
 		side.add_child(_action("Drop all %d" % n, func(): _drop(_sel, n)))
@@ -3047,6 +3054,106 @@ func _slot_grid(bag: Inventory, cb: Callable, cols := 6, sel := -1, kinds: Array
 			func(_at, d): _slot_dropped(d, g, bag, idx))
 		g.add_child(b)
 	return g
+
+
+## The quickslots' key names: 7, 8, 9 and G (as bound).
+func _quick_key(q: int) -> String:
+	return Game.key_text("slot_%d" % (q + 7)) if q < 3 else Game.key_text("grenade")
+
+
+## What a quickslot's key does while nothing is on it.
+const QUICK_EMPTY := ["Milk", "Claw", "Censer", "Grenade"]
+
+## The quickslots under the pack (keys 7, 8, 9 and G): drag a stack from the pack onto one and it leaves the pack,
+## for its key to use or throw. Right click one to put it back in the pack.
+func _quick_row() -> VBoxContainer:
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", 4)
+	var hh := HBoxContainer.new()
+	hh.add_theme_constant_override("separation", 10)
+	hh.add_child(_label("Quickslots", 16, DIM))
+	var hint := _label("drag food, medicine, drink, smokes or grenades here; they leave the pack", 14, DIM)
+	hint.modulate.a = 0.7
+	hh.add_child(hint)
+	v.add_child(hh)
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 6)
+	for q in Inventory.QUICK:
+		var qi := q
+		var s = w.inv.quick[q]
+		var b := Button.new()
+		b.custom_minimum_size = Vector2(86, 86)
+		b.focus_mode = Control.FOCUS_ALL
+		b.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+		b.tooltip_text = ("%s on key %s. Click to put it back in the pack." % [Items.iname(s.id), _quick_key(q)]) if s != null \
+			else ("Key %s: %s while this is empty. Drag something here from the pack." % [_quick_key(q), QUICK_EMPTY[q]])
+		var sb := StyleBoxFlat.new()
+		sb.bg_color = Color(1, 1, 1, 0.04)
+		sb.border_color = Color(GOLD, 0.5) if s != null else Color(1, 1, 1, 0.14)
+		sb.set_border_width_all(1)
+		sb.set_corner_radius_all(4)
+		b.add_theme_stylebox_override("normal", sb)
+		var hs := sb.duplicate()
+		hs.bg_color = Color(1, 1, 1, 0.1)
+		b.add_theme_stylebox_override("hover", hs)
+		b.add_theme_stylebox_override("pressed", hs)
+		b.add_theme_stylebox_override("focus", hs)
+		var col := VBoxContainer.new()
+		col.set_anchors_preset(Control.PRESET_FULL_RECT)
+		col.alignment = BoxContainer.ALIGNMENT_CENTER
+		col.add_theme_constant_override("separation", 0)
+		col.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		var key := _label(_quick_key(q), 13, DIM)
+		key.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		col.add_child(key)
+		if s != null:
+			var ic := _icon(s.id, 36)
+			ic.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+			ic.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			col.add_child(ic)
+			var nl := _label("%s × %d" % [Items.iname(s.id), int(s.n)], 13, PALE)
+			nl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			nl.clip_text = true
+			nl.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+			nl.custom_minimum_size.x = 80
+			col.add_child(nl)
+		else:
+			var el := _label(QUICK_EMPTY[q], 14, Color(DIM, 0.6))
+			el.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			col.add_child(el)
+		b.add_child(col)
+		b.gui_input.connect(func(ev):
+			if ev is InputEventMouseButton and ev.pressed and ev.button_index == MOUSE_BUTTON_RIGHT:
+				_quick_back(qi))
+		b.pressed.connect(func(): _quick_back(qi))
+		b.set_drag_forwarding(func(_at): return null,
+			func(_at, d): return d is Dictionary and d.has("slot_drag") and int(d.get("bag", 0)) == w.inv.get_instance_id(),
+			func(_at, d): _quick_dropped(qi, int(d.i)))
+		row.add_child(b)
+	v.add_child(row)
+	return v
+
+
+func _quick_dropped(q: int, i: int) -> void:
+	var s = w.inv.slots[i] if i >= 0 and i < w.inv.slots.size() else null
+	if s == null:
+		return
+	if not Inventory.quick_fits(s.id):
+		w.hud.notify("Only food, medicine, drink, smokes and grenades go on the quickslots.")
+		return
+	w.inv.quick_put(q, i)
+	_sel = -1
+	w.sfx("cloth", -12)
+	_redraw()
+
+
+func _quick_back(q: int) -> void:
+	if w.inv.quick[q] == null:
+		return
+	if not w.inv.quick_back(q):
+		w.hud.notify("No room in the pack for it.")
+		return
+	_redraw()
 
 
 func _slot_dropped(d: Dictionary, g: GridContainer, bag: Inventory, to: int) -> void:

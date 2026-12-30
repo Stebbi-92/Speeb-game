@@ -313,6 +313,8 @@ func _unhandled_input(e: InputEvent) -> void:
 		# In the waste (and at the shooting range) the bar is: long gun, second long gun, side arm, blade, prayer, lantern, milk, claw, censer
 		for i in 9:
 			if e.is_action_pressed("slot_%d" % (i + 1)):
+				if i >= 6 and player.get_parent().has_method("use_quick") and player.get_parent().use_quick(i - 6):
+					return   # a stack on the 7, 8 or 9 quickslot (WWasteland.use_quick)
 				_waste_take(i)
 				return
 		var dir := _wheel_dir(e)

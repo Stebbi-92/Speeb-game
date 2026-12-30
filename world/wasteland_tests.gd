@@ -30453,3 +30453,62 @@ func debug_lonehouse() -> void:
 	print("LONEHOUSE n=%d kit=%s no_lamp=%s no_door=%s solid=%s none_left=%s" % [n, kit_ok, no_lamp, no_door, solid, none_left])
 	print("LONEHOUSE ok=%s" % [n >= 5 and kit_ok and no_lamp and no_door and solid and none_left])
 	get_tree().quit()
+
+
+## Test: the quickslots on 7, 8, 9 and G (Inventory.quick, use_quick): a stack dragged from the pack leaves the
+## pack's place; more of it picked up goes on the slot; G throws a fire grenade from it (the chosen grenade kind is
+## left alone); 7 eats from it; an empty slot leaves the key as it was; one sent back goes into the pack; they are
+## saved; and the bar and the pack screen show them.
+func debug_quickslot() -> void:
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	combat_frozen = true
+	dev.god = true
+	player.place(gpos(WPlaces.spos("cinderwick")) + Vector3(0, 0.5, 140), 0.0)
+	await get_tree().create_timer(1.0).timeout
+	player.weapon.in_town = false
+	inv.take("incendiary", inv.count("incendiary"))
+	inv.add("incendiary", 2)
+	var i := -1
+	for j in inv.slots.size():
+		if inv.slots[j] != null and inv.slots[j].id == "incendiary":
+			i = j
+	var put: bool = inv.quick_put(3, i) and inv.slots[i] == null and inv.count("incendiary") == 2
+	inv.add("incendiary", 1)
+	var topped: bool = int(inv.quick[3].n) == 3 and inv.count("incendiary") == 3
+	var frag0 := inv.count("frag")
+	var chosen: String = player.weapon.grenade
+	var thrown: bool = use_quick(3) and inv.count("incendiary") == 2 and inv.count("frag") == frag0 and player.weapon.grenade == chosen
+	# Food on 7
+	var food := ""
+	for id in Items.DB:
+		if str(Items.DB[id].get("kind", "")) == "food" and float(Items.DB[id].get("food", 0.0)) > 0.0:
+			food = id
+			break
+	inv.add(food, 2)
+	var fi := -1
+	for j in inv.slots.size():
+		if inv.slots[j] != null and inv.slots[j].id == food:
+			fi = j
+	inv.quick_put(0, fi)
+	var n0 := inv.count(food)
+	self.food = 20.0
+	var ate: bool = use_quick(0) and inv.count(food) == n0 - 1
+	var empty_key: bool = not use_quick(1)
+	var saved: Array = inv.quick_data()
+	inv.quick_from(saved)
+	var kept: bool = inv.quick[3] != null and str(inv.quick[3].id) == "incendiary" and int(inv.quick[3].n) == 2
+	var back: bool = inv.quick_back(0) and inv.quick[0] == null and inv.count(food) == n0 - 1
+	# Shown: the bar, and the pack screen's row
+	hud.hotbar.queue_redraw()
+	await get_tree().process_frame
+	ui.open_inventory("pack")
+	await get_tree().process_frame
+	var row := false
+	for l in ui.find_children("*", "Label", true, false):
+		if (l as Label).text == "Quickslots" and l.is_visible_in_tree():
+			row = true
+	ui.close_all()
+	print("QUICKSLOT put=%s topped=%s thrown=%s ate=%s empty_key=%s kept=%s back=%s row=%s" % [put, topped, thrown, ate, empty_key, kept, back, row])
+	print("QUICKSLOT ok=%s" % [put and topped and thrown and ate and empty_key and kept and back and row])
+	get_tree().quit()
