@@ -16325,6 +16325,44 @@ func debug_kits() -> void:
 	get_tree().quit()
 
 
+## A kit grows across nights slept before midnight (to 0.52 the clock went back to dawn with no new day, and a kit
+## stayed "rideable in 4 days"); its label counts down; a world that lost those days has them back on load.
+func debug_kit_nights() -> void:
+	await get_tree().create_timer(2.0).timeout
+	var k := WCat.new().setup(self, "floofspeeb", false)
+	k.cat_name = "Runar"
+	add_child(k)
+	k.global_position = gpos(Vector2(player.global_position.x + 3.0, player.global_position.z))
+	clock = 21.0
+	k.born = world_hours()
+	await get_tree().create_timer(0.3).timeout
+	var four: bool = k.young() and k._label.text.contains("in 4 days")
+	var d0 := day
+	var h0 := world_hours()
+	await _w_sleep_through()
+	var on: bool = day == d0 + 1 and world_hours() > h0 and absf(clock - weather.dawn()) < 0.5
+	await get_tree().create_timer(0.3).timeout
+	var counts: bool = k._label.text.contains("in 4 days") or k._label.text.contains("in 3 days")
+	for i in 4:
+		clock = 21.0
+		await _w_sleep_through()
+	await get_tree().create_timer(0.3).timeout
+	var grown: bool = not k.young() and k.can_ride() and not k._label.text.contains("kit")
+	# A nap and a broken night past midnight count a day too
+	clock = 23.0
+	var d1 := day
+	await nap()
+	var napped: bool = day == d1 + 1 and clock < 2.0
+	# An old world: 10 nights, but still day 3; given its days back
+	var wd := world_data()
+	wd["day"] = 3
+	wd["nights"] = 10
+	apply_world(wd)
+	var mended: bool = day == 11
+	print("KITNIGHTS four=%s on=%s counts=%s grown=%s napped=%s mended=%s" % [four, on, counts, grown, napped, mended])
+	get_tree().quit()
+
+
 func debug_chickens() -> void:
 	while not ready_world:
 		await get_tree().create_timer(1.0).timeout

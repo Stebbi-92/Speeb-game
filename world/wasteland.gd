@@ -6104,6 +6104,16 @@ func world_hours() -> float:
 	return day * 24.0 + clock
 
 
+## (host) The clock moved on by some hours (a sleep, a nap): past midnight, a new day. (To 0.52 a night slept
+## before midnight set the clock back to dawn without a new day, so the world's hours ran backward: kits, crops and
+## children never grew.)
+func pass_hours(hours: float) -> void:
+	clock += maxf(0.0, hours)
+	while clock >= 24.0:
+		clock -= 24.0
+		day += 1
+
+
 func crop_left(pid: int) -> float:
 	var pc: Dictionary = pieces.get(pid, {})
 	if pc.is_empty() or pc.get("crop", "") == "":
@@ -6716,7 +6726,7 @@ func _w_sleep_broken(hours: float) -> void:
 	player.input_locked = true
 	await hud.fade_to(1.0, 1.5)
 	if Net.authority():
-		clock = fmod(clock + hours, 24.0)
+		pass_hours(hours)
 	rest = maxf(rest, minf(OPEN_REST, rest + hours * 12.0))
 	food = maxf(0.0, food - 5.0)
 	await get_tree().create_timer(1.0, false).timeout
@@ -6742,7 +6752,11 @@ func _w_sleep_through() -> void:
 	var mended := scars.bed_night(clock_to_dawn()) if in_a_bed(player.global_position) else ""
 	await hud.fade_to(1.0, 1.5)
 	if Net.authority():
-		clock = weather.dawn() - 0.02
+		var to := fposmod(weather.dawn() - 0.02 - clock, 24.0)
+		if to > 20.0:
+			clock = weather.dawn() - 0.02   # (already at dawn's edge: a moment back, as ever, not a whole day on)
+		else:
+			pass_hours(to)
 	# A whole night's sleep only where the night does not come; out in the open one sleeps light (0.41)
 	var sound := sheltered_at(player.global_position)
 	rest = 100.0 if sound else maxf(rest, OPEN_REST)
@@ -6775,7 +6789,7 @@ func nap() -> void:
 	await hud.fade_to(1.0, 1.0)
 	rest = 100.0
 	if not Net.online:
-		clock = fmod(clock + 2.0, 24.0)
+		pass_hours(2.0)
 	await get_tree().create_timer(1.0, false).timeout
 	await hud.fade_to(0.0, 1.5)
 	player.input_locked = false
@@ -12545,6 +12559,7 @@ func apply_world(d: Dictionary) -> void:
 	day = int(d.get("day", 1))
 	clock = float(d.get("clock", 7.0))
 	nights = int(d.get("nights", 0))
+	day = maxi(day, nights + 1)   # (worlds to 0.52 lost a day each night slept before midnight: given back)
 	night = bool(d.get("night", false))
 	lit = d.get("lit", [])
 	flags = d.get("flags", {})

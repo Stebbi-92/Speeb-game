@@ -203,6 +203,7 @@ check childask  debug_childask "CHILDASK outside=true born=true held=true asked=
 check births    debug_births   "BIRTHS held_unsafe=true held_lean=true due=true waited=true born=true bundle=true small=true grown=true unseen=true capped=true drawn=4 kept=true old=true" "BIRTHS base snug=[4-9] settlers=true food=true ate=true due=true born=true drawn=true cap=true"
 check namerite  debug_namerite "NAMERITE asked=true shown=true offered=true refused=true short=true first=true closed=true greet=true mention=true ledger=true town=true kept=true"
 check kits      debug_kits     "KITS home=true unfed=true fed=true capped=true away=true born=true small=true norides=true petted=true follows=true grown=true rides=true saved=true back=true goatkid=true thaw=true" "KITS friend_sees=true"
+check kitnights debug_kit_nights "KITNIGHTS four=true on=true counts=true grown=true napped=true mended=true"
 check density   debug_density  "DENSITY all samples=[0-9]* far=[0-3]%"
 check calm     debug_calm     "CALM steadier=true shared=true lit=1.00 faded=true"
 check cigrain  debug_cigrain  "CIGRAIN calm=[0-9.]+ windy=[0-9.]+ quicker=true ash=true out=true"
