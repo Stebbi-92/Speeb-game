@@ -78,10 +78,17 @@ var _look_t := 0.0
 var wheel_run := false     ## running now (else resting, or too hungry to run)
 var _wheel_ok_t := 0.0
 var _shy := 0.0
-var _sprint_t := 0.0
+var _sprint_t := 0.0       ## time since the last sprint step; breath only returns once it runs out
 ## A friend's cat running in a wheel, as their news says: its pace (-1: not in one), and the drum it turns here
 var puppet_wheel := -1.0
-var puppet_drum: Node3D = null       ## time since the last sprint step; breath only returns once it runs out
+var puppet_drum: Node3D = null
+## Walking on its own it goes round walls and built things (WSteer), as folk do: the way it goes now, and when it
+## looks ahead next. REACH: how far ahead it looks (its body is long).
+var _heading := Vector3.ZERO
+var _probe_t := 0.0
+var _round_t := 0.0
+const REACH := 1.6
+const BODY_HALF := 0.45    ## half its width
 
 
 func setup(lvl, f: String, is_wild: bool) -> WCat:
@@ -469,7 +476,9 @@ func _walk(delta: float) -> void:
 		if _shy > 0.0:
 			want = -to_p.normalized() * 5.0
 		elif _going.distance_to(global_position) < 1.0 or randf() < delta * 0.05:
-			_going = global_position + Vector3(randf_range(-10, 10), 0, randf_range(-10, 10))
+			# Somewhere new to wander to, only where the way there is open (not into a house or through a wall)
+			var to := global_position + Vector3(randf_range(-10, 10), 0, randf_range(-10, 10))
+			_going = to if WSteer.way_clear(w, global_position, to, _skip()) else global_position
 		else:
 			want = (_going - global_position) * Vector3(1, 0, 1)
 			want = want.normalized() * 1.2
@@ -484,6 +493,7 @@ func _walk(delta: float) -> void:
 			_call = false
 		else:
 			want = to_p.normalized() * (7.5 if to_p.length() > 12.0 else 3.5)
+	want = _steer(want, delta)
 	_speed = lerpf(_speed, want.length(), minf(1.0, delta * 4.0))
 	if want.length() > 0.1:
 		rotation.y = lerp_angle(rotation.y, atan2(want.x, want.z), minf(1.0, delta * 5.0))
@@ -501,6 +511,43 @@ func _walk(delta: float) -> void:
 	_head.rotation.y = lerp_angle(_head.rotation.y, look, minf(1.0, delta * 3.0))
 
 
+## The way it walks, round what stands in it: straight on while the way ahead is clear, else the nearest clear
+## heading (WSteer.detour), kept a moment so it does not turn back into the wall; every way shut, it waits.
+func _steer(want: Vector3, delta: float) -> Vector3:
+	if want.length() <= 0.1:
+		_heading = Vector3.ZERO
+		return want
+	_probe_t -= delta
+	_round_t -= delta
+	if _probe_t <= 0.0 or _heading == Vector3.ZERO:
+		_probe_t = WSteer.PROBE_EVERY
+		var d := want.normalized()
+		if _round_t <= 0.0 and _clear(d, REACH):
+			_heading = d
+		elif _heading == Vector3.ZERO or not _clear(_heading, REACH):
+			_heading = Vector3.ZERO
+			for off in WSteer.DETOURS:
+				var h := d.rotated(Vector3.UP, off)
+				if _clear(h, REACH * 2.0):
+					_heading = h
+					break
+			_round_t = 1.0
+	return _heading * want.length()
+
+
+## The way ahead clear for its whole body: along its middle and both its flanks (a corner is not cut).
+func _clear(dir: Vector3, reach: float) -> bool:
+	var side := Vector3(dir.z, 0, -dir.x).normalized() * BODY_HALF
+	var skip := _skip()
+	return WSteer.ahead_clear(w, global_position, dir, skip, reach) and WSteer.ahead_clear(w, global_position + side, dir, skip, reach) \
+			and WSteer.ahead_clear(w, global_position - side, dir, skip, reach)
+
+
+## What its looks ahead pass through: you (it walks up to you, not round you).
+func _skip() -> Array:
+	return [w.player.get_rid()] if w != null and is_instance_valid(w.player) else []
+
+
 ## Whistled for: far off, it comes running from just out of sight; near, it trots to you.
 func call_to(p: Node3D) -> void:
 	if wild or _rest > 0.0:
@@ -511,6 +558,8 @@ func call_to(p: Node3D) -> void:
 		var back := p.global_transform.basis.z
 		back.y = 0.0
 		var at: Vector3 = p.global_position + back.normalized() * 30.0
+		if not WSteer.open_spot(w, at, _skip()):
+			at = p.global_position + back.normalized() * 3.0   # (not inside a house: just behind you)
 		global_position = w.gpos(Vector2(at.x, at.z))
 	_call = true
 
