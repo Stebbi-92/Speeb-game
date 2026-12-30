@@ -451,6 +451,37 @@ static func _bow_basis(tip: Vector3) -> Basis:
 	return Basis(x, y, z)
 
 
+## Waiting at the fire for the evening: sat with the instrument laid on the ground beside them, or stood with it
+## slung (and their hands to their act, WDayBook.ACTS, which the figure plays). The owner lowers the sat body.
+static func camp(f: Dictionary, sat: bool) -> void:
+	var fig: Figure = f.fig
+	f.up = 0.0
+	fig.hands_at = []
+	if fig.head_node:
+		fig.head_node.rotation.x = 0.0
+	if not sat:
+		_sling(f)
+		return
+	fig.rotation.x = 0.0
+	fig.rotation.y = float(f.yaw)
+	var inst: Node3D = f.inst
+	var g := Figure.SIT_DROP   # (the ground, in the sat figure's own frame)
+	match str(f.kind):
+		"vln":
+			inst.transform = Transform3D(frame(Vector3(0.25, 0, 1), Vector3.UP), Vector3(0.5, g + 0.05, 0.2))
+			var bw: Node3D = f.get("bow")
+			if bw:
+				bw.transform = Transform3D(_bow_basis(Vector3(0.15, 0, 1)), Vector3(0.62, g + 0.02, -0.05))
+		"tpt":
+			inst.transform = Transform3D(frame(Vector3(0.3, 0, 1), Vector3.UP), Vector3(0.5, g + 0.07, 0.25))
+		"vih", "gtn":
+			# Flat on its back beside them, the neck pointing the way they face
+			var x := Vector3(0.15, 0, -1).normalized()
+			var z := Vector3.UP
+			var y := z.cross(x)
+			inst.transform = Transform3D(Basis(x, y, z), Vector3(0.62 if str(f.kind) == "vih" else 0.8, g + 0.08, 0.1))
+
+
 ## Slung for the road: the guitars and violin on the back, the trumpet at the hip.
 static func _sling(f: Dictionary) -> void:
 	var inst: Node3D = f.inst

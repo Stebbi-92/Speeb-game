@@ -182,14 +182,48 @@ func inn_meal() -> void:
 	w.hud.notify("You buy %s. Eat it while it is hot." % String(Items.info(id).name).to_lower())
 
 
-## What people say over their cups: where a ruin lies that you have not found, marked on your map.
+## What people say over their cups: where a ruin lies that you have not found, marked on your map. Heard at the
+## tables in the talk window's frame and keys (WUI.open_meeting; the roadmap's "Inns"), and the innkeeper asked
+## after: what the town is short of this week.
 func inn_talk(k: String) -> void:
-	_inn_talk_one(k)
+	var said: Array = [_inn_talk_one(k)]
 	if w.night:
-		_inn_talk_one(k)   # the talk is better after dark, over the second cup (0.41)
+		said.append(_inn_talk_one(k))   # the talk is better after dark, over the second cup (0.41)
+	if Net.dedicated or w.get("ui") == null or not w.ui.has_method("open_meeting"):
+		for l in said:
+			w.hud.notify(l)
+		return
+	w.ui.open_meeting({"name": "At the tables", "title": "The talk of the road, at %s" % WPlaces.place_name(k), "say": "\n\n".join(said),
+		"replies": [["Ask the innkeeper what's wanted.", func(): _innkeeper(k)],
+			["A hot meal (6 salt).", func(): w.ui.close_all(); inn_meal()]]})
 
 
-func _inn_talk_one(k: String) -> void:
+## The innkeeper, asked at the counter what the town lacks: this week's needs (WTowns.needs) still unfilled.
+func _innkeeper(k: String) -> void:
+	var want: Array = []
+	if w.get("towns") != null:
+		var nd: Array = w.towns.needs(k)
+		for i in nd.size():
+			if not w.flags.has(w.towns.need_flag(k, i)):
+				want.append(Items.iname(nd[i][0]))
+	var line := "Nothing wanted this week. Eat something, you look thin." if want.is_empty() \
+		else "This week we're short of %s. Bring some to the coffer and it pays over the odds." % _and(want)
+	var keeper: Node3D = null
+	for f in w.day_book.keepers:
+		if is_instance_valid(f) and f.town == k and f.book == "innkeeper":
+			keeper = f.fig
+			break
+	w.ui.open_meeting({"name": "The innkeeper", "title": "Behind the counter, at %s" % WPlaces.place_name(k), "say": line,
+		"node": keeper, "replies": [["A hot meal (6 salt).", func(): w.ui.close_all(); inn_meal()]]})
+
+
+static func _and(xs: Array) -> String:
+	if xs.size() <= 1:
+		return "".join(xs)
+	return ", ".join(xs.slice(0, xs.size() - 1)) + " and " + str(xs[-1])
+
+
+func _inn_talk_one(k: String) -> String:
 	var c := WPlaces.spos(k)
 	var best = null
 	var bd := INF
@@ -201,13 +235,12 @@ func _inn_talk_one(k: String) -> void:
 			bd = d
 			best = r
 	if best == null:
-		w.hud.notify("The talk is of nothing you do not already know.")
-		return
+		return "The talk is of nothing you do not already know."
 	_rumoured[best.id] = true
 	w.known_ruins[best.id] = true
 	var dir := WPlaces.dir_word(c, Vector2(best.pos.x, best.pos.z))
-	w.hud.notify("They say %s lies about %d paces to the %s. It is marked on your map." % [best.name, int(bd / 10.0) * 10, dir])
 	w.award("rumour")
+	return "They say %s lies about %d paces to the %s. It is marked on your map." % [best.name, int(bd / 10.0) * 10, dir]
 
 
 var night_in_inn := false   ## this pilgrim took an inn's bed for the night (its rest lasts longer)

@@ -2093,7 +2093,7 @@ func _gun_view(side: VBoxContainer, a: Dictionary, g: String, bench: bool) -> vo
 
 
 var _pslot := ""     ## the place on the gun whose parts are shown in the gun view
-const SLOT_ORDER := ["sight", "muzzle", "barrel", "grip", "stock", "receiver", "mag", "ammo"]
+const SLOT_ORDER := ["sight", "muzzle", "barrel", "grip", "light", "stock", "receiver", "mag", "ammo"]
 const BARE := "-"    ## in the gun view: the place left with nothing on it
 
 
@@ -4001,7 +4001,7 @@ func _speaker_head(pd: Dictionary) -> void:
 			bl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 			cv.add_child(bl)
 	# The town's wanted notice, and the named ones hunted for it (WWanted); its festival, and those kept (WFestivals)
-	for wl in w.wanted.panel_lines(str(pd.get("at", ""))) + (w.bands.notice_lines(str(pd.get("at", ""))) if w.get("bands") else []) + w.festivals.panel_lines(str(pd.get("at", ""))):
+	for wl in w.wanted.panel_lines(str(pd.get("at", ""))) + (w.bands.notice_lines(str(pd.get("at", ""))) if w.get("bands") else []) + w.festivals.panel_lines(str(pd.get("at", ""))) + WCalendar.panel_lines(w, str(pd.get("at", ""))):
 		var wlab := _label(wl[0], 15, Color(0.95, 0.5, 0.4) if wl[1] == "notice" else PALE)
 		wlab.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 		wlab.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -4744,6 +4744,9 @@ func _draw_journal() -> void:
 	var hunts: String = w.wanted.journal()
 	if surv != "" or finds != "" or hunts != "":
 		_body.add_child(_wrap("    ".join([surv, finds, hunts].filter(func(x): return x != "")), 16, DIM, 1100))
+	var days: String = WCalendar.journal(w)   # today's feast, and the holy days today and tomorrow (the Calendar)
+	if days != "":
+		_body.add_child(_wrap(days, 16, DIM, 1100))
 	var fests: String = w.festivals.journal()
 	if fests != "":
 		_body.add_child(_wrap(fests, 16, DIM, 1100))

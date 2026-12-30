@@ -3,6 +3,8 @@ Usage: python3 tools/package.py <out_dir>"""
 import glob
 import sys, zipfile, os
 out = sys.argv[1]
+# The systems to package, as tools/release.sh names them (Windows alone unless PLATFORMS says more)
+platforms = os.environ.get("PLATFORMS", "Windows").split()
 readme = open("README.txt").read()
 mac_note = """MACOS
   Unzip, then drag "Brelm.app" to Applications (or run it where it is).
@@ -31,8 +33,9 @@ with zipfile.ZipFile(os.path.join(out, "Brelm-Windows.zip"), "w", zipfile.ZIP_DE
     z.writestr(text_info("HOSTING.txt"), open("HOSTING.txt").read())
     z.writestr(text_info("README.txt"), readme)
     z.writestr(text_info("THIRD-PARTY-NOTICES.txt"), open("THIRD-PARTY-NOTICES.txt").read())
-src = zipfile.ZipFile("build-mac/Brelm.zip")
-with zipfile.ZipFile(os.path.join(out, "Brelm-macOS.zip"), "w", zipfile.ZIP_DEFLATED) as z:
+def package_mac():
+  src = zipfile.ZipFile("build-mac/Brelm.zip")
+  with zipfile.ZipFile(os.path.join(out, "Brelm-macOS.zip"), "w", zipfile.ZIP_DEFLATED) as z:
     for i in src.infolist():
         parts = i.filename.split("/", 1)
         ni = zipfile.ZipInfo("Brelm.app/" + parts[1], i.date_time)
@@ -44,6 +47,8 @@ with zipfile.ZipFile(os.path.join(out, "Brelm-macOS.zip"), "w", zipfile.ZIP_DEFL
     si = zipfile.ZipInfo("Brelm Server.command", (2026, 10, 31, 12, 0, 0)); si.external_attr = 0o100755 << 16; si.create_system = 3
     z.writestr(si, open("build-mac/Brelm Server.command").read())
     z.writestr(text_info("THIRD-PARTY-NOTICES.txt"), open("THIRD-PARTY-NOTICES.txt").read())
+if "macOS" in platforms:
+    package_mac()
 print("ok")
 linux_note = """LINUX AND STEAM DECK
   Unzip anywhere and run Brelm.x86_64 (it is already marked as a program).
@@ -55,7 +60,8 @@ linux_note = """LINUX AND STEAM DECK
 """
 def exe_info(name):
     zi = text_info(name); zi.external_attr = 0o100755 << 16; return zi
-with zipfile.ZipFile(os.path.join(out, "Brelm-Linux.zip"), "w", zipfile.ZIP_DEFLATED) as z:
+def package_linux():
+  with zipfile.ZipFile(os.path.join(out, "Brelm-Linux.zip"), "w", zipfile.ZIP_DEFLATED) as z:
     z.writestr(exe_info("Brelm.x86_64"), open("build-linux/Brelm.x86_64", "rb").read())
     z.write("build-linux/Brelm.pck", "Brelm.pck")
     for part in sorted(glob.glob("build-linux/parts/*.pck")):
@@ -68,4 +74,6 @@ with zipfile.ZipFile(os.path.join(out, "Brelm-Linux.zip"), "w", zipfile.ZIP_DEFL
     hosting = open("HOSTING.txt").read().replace("Windows may ask whether Brelm may use the network. Allow it, on private\n   networks at least.", "If a firewall is on (ufw, firewalld), allow UDP port 24600.")
     z.writestr(text_info("HOSTING.txt"), hosting)
     z.writestr(text_info("THIRD-PARTY-NOTICES.txt"), open("THIRD-PARTY-NOTICES.txt").read())
-print("linux ok")
+if "Linux" in platforms:
+    package_linux()
+    print("linux ok")

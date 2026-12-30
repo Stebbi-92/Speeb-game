@@ -8312,8 +8312,21 @@ func debug_basepack() -> void:
 	cat_to_basket(ids.cat_basket)
 	await get_tree().create_timer(3.0).timeout
 	var mends: bool = cat.at_basket and cat.hp > 62.0
-	print("BASEPACK rungs=%s modelled=%d/5 drank=%s snug_well=%s hung=%s smoked=%s longer=%s refused=%s shown=%s tallied=%s board=%s saved=%s mends=%s" % [
-		rungs, modelled, drank, snug_well, hung, smoked, longer, refused, shown, tallied, board, saved, mends])
+	# Room for one: with another cat curled up in it, yours is not sent there
+	var other := WCat.new().setup(self, WCat.FACES[1], false)
+	other.cat_name = "Moth"
+	add_child(other)
+	other.global_position = pieces[ids.cat_basket].pos + Vector3(0.3, 0.1, 0.2)
+	var kit0 := kit
+	kit = other
+	var away: Vector3 = pieces[ids.cat_basket].pos + Vector3(8, 0, 0)
+	cat.global_position = gpos(Vector2(away.x, away.z))
+	cat_to_basket(ids.cat_basket)
+	var one_basket: bool = cat.global_position.distance_to(pieces[ids.cat_basket].pos) > 5.0
+	kit = kit0
+	other.queue_free()
+	print("BASEPACK rungs=%s modelled=%d/5 drank=%s snug_well=%s hung=%s smoked=%s longer=%s refused=%s shown=%s tallied=%s board=%s saved=%s mends=%s one=%s" % [
+		rungs, modelled, drank, snug_well, hung, smoked, longer, refused, shown, tallied, board, saved, mends, one_basket])
 	get_tree().quit()
 
 
@@ -8393,18 +8406,76 @@ func debug_catwheel() -> void:
 	var old := _cat_from({"face": "_speeb", "name": "Old"}, 3.0)
 	var old_ok: bool = old.fit == 0.0 and old.wheel_pid == -1 and old.breath_top() == WCat.BREATH_MAX
 	old.queue_free()
+	# Friends see it run: its pace goes out with its pose, and their copy of it gallops and turns the drum there
+	cat.breath = cat.breath_top()   # (rested: running again)
+	await get_tree().create_timer(1.5).timeout
+	var pose := _cat_pose()
+	var bits := pose.split("|")
+	var told: bool = bits.size() == 8 and float(bits[7]) > 1.0
+	var fc := WCat.new().setup(null, WCat.FACES[1], false)
+	fc.puppet = true
+	add_child(fc)
+	fc.global_position = Vector3(float(bits[3]), float(bits[4]), float(bits[5]))
+	var comp := Companion.new()
+	comp._in_wheel(fc, bits, 7)
+	await get_tree().create_timer(2.0).timeout
+	var seen: bool = fc.puppet_drum == drum and fc.puppet_wheel > 1.0 and fc._gait == "Cat_Gallop_Run"
+	comp._in_wheel(fc, PackedStringArray(bits.slice(0, 7)), 7)   # out of the wheel: it stands again
+	var seen_out: bool = fc.puppet_wheel < 0.0 and fc.puppet_drum == null
+	comp.free()
 	# Whistled, it steps out and comes
 	cat.call_to(player)
 	await get_tree().create_timer(0.5).timeout
 	var out: bool = cat.wheel_pid == -1 and not cat.wheel_run
+	# Room for one: with another cat in the wheel, yours is not set running in it
+	var kit0 := kit
+	kit = fc
+	cat_to_wheel(pid)
+	var one_wheel: bool = cat.wheel_pid == -1
+	kit = kit0
+	fc.queue_free()
 	# The wheel taken away: a cat in it steps out
 	cat_to_wheel(pid)
 	await get_tree().create_timer(0.2).timeout
 	pieces.erase(pid)
 	await get_tree().create_timer(1.0).timeout
 	var gone_out: bool = cat.wheel_pid == -1
-	print("CATWHEEL rung=%d modelled=%s sits=%s runs=%s turns=%s gained=%s top0=%.2f rests=%s again=%s capped=%s kept_a_while=%s fading=%s faded=%s hud=%.2f kept=%s old=%s out=%s gone_out=%s" % [
-		rung, modelled, sits, runs, turns, gained, top0, rests, again, capped, kept_a_while, fading, faded, hud_k, kept, old_ok, out, gone_out])
+	print("CATWHEEL rung=%d modelled=%s sits=%s runs=%s turns=%s gained=%s top0=%.2f rests=%s again=%s capped=%s kept_a_while=%s fading=%s faded=%s hud=%.2f kept=%s old=%s out=%s gone_out=%s told=%s seen=%s seen_out=%s one=%s" % [
+		rung, modelled, sits, runs, turns, gained, top0, rests, again, capped, kept_a_while, fading, faded, hud_k, kept, old_ok, out, gone_out, told, seen, seen_out, one_wheel])
+	get_tree().quit()
+
+
+## Cats as friends see them: a stray about you (its meals so far, where it wanders), your cat waiting where you left
+## it and your kit, each with its name over it; won over, the stray is gone from their world and is your cat there.
+func debug_catsync() -> void:
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	clock = 12.0
+	var fc := Companion.new().setup(1)
+	add_child(fc)
+	var send := func(): fc.pose([player.global_position + Vector3(0, 0, 3), 0.0, 0.0, false, 1.0, "", false, false, "shotgun", [], _cat_pose(), false, false, _kit_pose(), 0.0, false, [], "", _stray_pose(), _cat_names()])
+	_stray = WCat.new().setup(self, "floofspeeb", true)
+	add_child(_stray)
+	_stray.global_position = gpos(Vector2(player.global_position.x + 3.0, player.global_position.z))
+	inv.add("raw_meat", 4)
+	cat_used(_stray)
+	send.call()
+	var stray_seen: bool = fc._stray != null and fc._stray.wild and fc._stray.fed == 1 and fc._stray.face == "floofspeeb" \
+			and fc._stray.global_position.distance_to(_stray.global_position) < 0.1
+	_stray.global_position = gpos(Vector2(player.global_position.x + 5.0, player.global_position.z + 1.0))
+	send.call()
+	var stray_moves: bool = fc._stray != null and fc._stray.global_position.distance_to(_stray.global_position) < 3.0
+	var s0 := fc._stray
+	cat_used(_stray)
+	cat_used(_stray)   # (won over: your cat now)
+	await get_tree().process_frame
+	send.call()
+	await get_tree().process_frame
+	var tamed_seen: bool = (fc._stray == null or not is_instance_valid(fc._stray)) and not is_instance_valid(s0) \
+			and fc._cat != null and fc._cat.cat_name == cat.cat_name and cat.cat_name != "" and fc._cat._label.text == cat.cat_name
+	var at_cat: bool = fc._cat != null and fc._cat.global_position.distance_to(cat.global_position) < 0.1
+	fc.queue_free()
+	print("CATSYNC stray_seen=%s stray_moves=%s tamed_seen=%s at_cat=%s" % [stray_seen, stray_moves, tamed_seen, at_cat])
 	get_tree().quit()
 
 
@@ -29035,6 +29106,45 @@ func debug_roadshow() -> void:
 	clock = rs.play_start() + (float(s0.length) - 0.3) / DAY_SECONDS * 24.0
 	await get_tree().create_timer(0.3).timeout
 	var lifted: bool = dread.level < 5.0 and player.calm_k() > 0.0
+	# The song done: townsfolk by the fire clap, and are heard to
+	var folk: WTownsfolk = null
+	for f in get_tree().get_nodes_in_group("townsfolk"):
+		if f is WTownsfolk and not f.away and not f._hidden and f.fig != null and f.fig.hands_at.is_empty() \
+				and f.global_position.distance_to(fire) < 150.0:
+			folk = f
+			break
+	if folk:
+		var fp := fire + Vector3(3.6, 0, 0)
+		fp.y = terrain.height_at(fp.x, fp.z)
+		folk.global_position = fp
+	rs._clapped = ""
+	clock = rs.play_start() + (float(s0.length) + 0.4) / DAY_SECONDS * 24.0
+	await get_tree().create_timer(1.2).timeout
+	var hands: bool = folk != null and folk.clapping() and not folk.fig.hands_at.is_empty()
+	var clap_heard: bool = rs._clap_audio != null and is_instance_valid(rs._clap_audio) and rs._clap_audio.playing
+	var clapped: int = rs.clappers
+	# Waiting for the evening: sat about the fire; then up in their places, tuning for the first song, and heard
+	clock = rs.play_start() - WRoadshow.TUNE_H - 0.25
+	await get_tree().create_timer(5.0).timeout
+	var camped: bool = rs.phase(rs.now()).mode == "camp"
+	var sat := 0
+	for f in rs._figs:
+		if (f.fig as Figure).sit > 0.9:
+			sat += 1
+	clock = rs.play_start() - WRoadshow.TUNE_H + 0.01
+	var tuned := false
+	for i in 20:
+		await get_tree().create_timer(0.5).timeout
+		if rs.heard() and rs._playing.begins_with("t"):
+			tuned = true
+			break
+	await get_tree().create_timer(4.0).timeout
+	var up := 0
+	for i in rs._figs.size():
+		var fi: Dictionary = rs._figs[i]
+		if (fi.fig as Figure).sit < 0.05 and (fi.at as Vector3).distance_to(rs.stand_at(k, i)) < 0.2:
+			up += 1
+	print("ROADSHOW camp=%s sat=%d tuned=%s up=%d clapped=%d hands=%s clap_heard=%s" % [camped, sat, tuned, up, clapped, hands, clap_heard])
 	print("ROADSHOW linked=%s towns=%d walking=%s walked=%s feet=%.3f marked=%s" % [linked, seen.size(), walking, walked, feet, marked])
 	print("ROADSHOW playing=%s sound=%s len=%.1f song=%.1f title=%s kind=%s same=%s differ=%s held=%s standing=%.2f quiet=%s lifted=%s" % [
 		playing, sound, length, float(s0.length), s0.title != "", s0.kind, same, differ, held, standing, quiet, lifted])
@@ -29042,7 +29152,7 @@ func debug_roadshow() -> void:
 
 
 ## Testing aid: the Sweetwater Mariachi at a town's fire, playing, seen from among the listeners, saved to SHOT_OUT;
-## with SHOT_ROAD set, on the road instead.
+## with SHOT_ROAD set, on the road instead; with SHOT_CAMP, waiting for the evening.
 func debug_roadshowshot() -> void:
 	while not ready_world:
 		await get_tree().create_timer(0.5).timeout
@@ -29063,6 +29173,8 @@ func debug_roadshowshot() -> void:
 		player.place(eye + Vector3(0, 0.3, 0), atan2(side.x, side.z))
 	else:
 		clock = rs.play_start() + 0.1
+		if OS.get_environment("SHOT_CAMP") != "":
+			clock = rs.play_start() - WRoadshow.TUNE_H - 0.3   # (waiting for the evening, sat about the fire)
 		var fire := rs.fire_at(k)
 		var mid := rs.stand_at(k, 2).lerp(rs.stand_at(k, 3), 0.5)
 		var dir := (fire - mid)
@@ -29938,6 +30050,61 @@ func debug_farday() -> void:
 	get_tree().quit()
 
 
+## Test: the Gun Light. It fits every long gun and no side arm, it has its own place and is made at the armoury from
+## the first fire; fitted, the gun in hand carries its lens and the key turns the light on and off; lit at night a foe
+## makes the pilgrim out from further off; and the light goes with a change of gun to one without it.
+func debug_gunlight() -> void:
+	while not ready_world:
+		await get_tree().create_timer(0.5).timeout
+	_save_t = 9999.0
+	var longs: Array = ArmsDB.GUNS.keys().filter(func(g): return "gun_light" in ArmsDB.GUNS[g].mounts)
+	var fits: bool = longs.all(func(g): return ArmsDB.GUNS[g].slot == "primary") \
+		and ["shotgun", "autoshotgun", "smg", "machine_gun", "lmg", "sniper", "carbine"].all(func(g): return g in longs)
+	var placed: bool = ArmsDB.ATTACHMENTS.gun_light.slot == "light" and ArmsDB.SLOT_NAMES.has("light") and "light" in ui.SLOT_ORDER \
+		and WArms.PARTS.has("gun_light") and WArms.opens_at("gun_light") == 1 and InputMap.has_action("gun_light")
+	var mg := "machine_gun"
+	if not mg in arms.owned:
+		arms.owned.append(mg)
+	arms.parts[mg] = ["gun_light"]
+	arms.mounts[mg] = ["gun_light"]
+	arms.primary = mg
+	rearm()
+	await get_tree().create_timer(0.3).timeout
+	var wp = player.weapon
+	if wp.gun() != mg:
+		wp.draw_named(mg)
+		await get_tree().create_timer(0.6).timeout
+	var lens: bool = wp._torch_lens != null and wp._torch_fitted and wp._model.find_child("gun_light", true, false) != null
+	var dark_off: bool = not wp.light_on
+	await get_tree().create_timer(0.3).timeout
+	dark_off = dark_off and not wp.lit()
+	wp.toggle_light()
+	await get_tree().create_timer(0.5).timeout
+	var on: bool = wp.light_on and wp.lit()
+	# A foe at night sees a lit light from further off
+	var f: Vector3 = -player.global_transform.basis.z
+	var foe := spawn_at("rusher", player.global_position + f * 30.0 + Vector3(0, 1.0, 0))
+	await get_tree().process_frame
+	night = true
+	var lit_reach: float = foe.sight_reach(player)
+	night = false
+	wp.toggle_light()
+	await get_tree().create_timer(0.5).timeout
+	night = true
+	var dark_reach: float = foe.sight_reach(player)
+	night = false
+	var off: bool = not wp.light_on and not wp.lit()
+	var seen_further: bool = lit_reach > dark_reach * 1.5
+	# On, then to the side arm: the pistol has no fitted light, so nothing of it shines from the gun light
+	wp.toggle_light()
+	wp.draw_gun(1)
+	await get_tree().create_timer(0.8).timeout
+	var side_none: bool = wp.gun() != mg and not wp._torch_fitted
+	wp.light_on = false
+	print("GUNLIGHT fits=%s longs=%d placed=%s lens=%s dark_off=%s on=%s off=%s seen_further=%s (%.0f/%.0f) side_none=%s" % [fits, longs.size(), placed, lens, dark_off, on, off, seen_further, lit_reach, dark_reach, side_none])
+	get_tree().quit()
+
+
 ## Test: a townsperson's few words more (WTownsfolk.ask). Stopped in Cinderwick, one offers three choices in the
 ## hail's box: what they are doing (their day book's place and act), where one of the town's named people is
 ## (the day book's words for them now), and something to eat given once a day (a friend after). A town that
@@ -29997,6 +30164,211 @@ func debug_folkask() -> void:
 		f.book, three, one_box, doing, doing_ok, where, where_ok, gave, not_twice, curt])
 	print("FOLKASK ok=%s" % [three and one_box and doing_ok and where_ok and gave and not_twice and curt])
 	get_tree().quit()
+
+
+## Check: a figure put by is taken back by the same look (Figure.put_by, Figure.reused), stood as it was made and
+## far quicker than making it anew; another look gets one of its own; past POOL_MAX the oldest are let go.
+func debug_figpool() -> void:
+	var la := Figure.townsman(4242, "gallowmere")
+	var lb := Figure.townsman(97, "hearthholm")
+	var t0 := Time.get_ticks_usec()
+	var a := Figure.reused(la)
+	add_child(a)
+	var made_us := Time.get_ticks_usec() - t0
+	a.act = "hammer"
+	a.stride = 1.0
+	a.rotation.y = 1.0
+	await get_tree().process_frame
+	Figure.put_by(a)
+	var off: bool = a.get_parent() == null
+	t0 = Time.get_ticks_usec()
+	var a2 := Figure.reused(la)
+	add_child(a2)
+	var again_us := Time.get_ticks_usec() - t0
+	var same: bool = is_same(a, a2)
+	var fresh: bool = a2.act == "" and a2.stride == 0.0 and a2.rotation.y == 0.0 and a2.visible
+	var b := Figure.reused(lb)
+	var other: bool = not is_same(b, a2)
+	b.free()
+	await get_tree().process_frame
+	var posed: bool = a2._legs.size() == 2 and a2.is_inside_tree()
+	for i in Figure.POOL_MAX + 5:
+		var f := Figure.new().setup(Figure.townsman(9000 + i, "cinderwick"))
+		add_child(f)
+		Figure.put_by(f)
+	var capped: bool = Figure._pool_order.size() <= Figure.POOL_MAX
+	print("FIGPOOL off=%s same=%s fresh=%s other=%s posed=%s capped=%s quick=%s (made %.1f ms, again %.2f ms)" % [off, same, fresh,
+		other, posed, capped, again_us * 5 < made_us, made_us / 1000.0, again_us / 1000.0])
+	get_tree().quit()
+
+
+## Test: the inn's talk of the road in the talk window's frame (WTownPeople.inn_talk): at the tables, a ruin not
+## yet found, marked on the map (two after dark); the innkeeper asked what the town is short of this week, in the
+## same frame, with the keys to answer; the hot meal from there too.
+func debug_inntalk() -> void:
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	combat_frozen = true
+	var k := "cinderwick"
+	var c := gpos(WPlaces.spos(k))
+	player.place(c + Vector3(0, 0.5, 4), 0.0)
+	for t in 60:
+		await get_tree().create_timer(0.5).timeout
+		if day_book.settled(k):
+			break
+	var known0 := known_ruins.size()
+	night = true
+	town_people.inn_talk(k)
+	await get_tree().process_frame
+	var framed: bool = ui.is_open() and ui._panel_name == "meet" and str(ui._meet.get("name", "")) == "At the tables"
+	var two: bool = known_ruins.size() == known0 + 2 and str(ui._meet.get("say", "")).count("They say") == 2
+	var replies: Array = ui._meet.get("replies", [])
+	var keys_ok: bool = replies.size() == 2 and str(replies[0][0]).begins_with("Ask the innkeeper")
+	(replies[0][1] as Callable).call()
+	await get_tree().process_frame
+	var keeper_ok: bool = ui.is_open() and str(ui._meet.get("name", "")) == "The innkeeper" \
+		and (str(ui._meet.get("say", "")).begins_with("This week we're short of") or str(ui._meet.get("say", "")).begins_with("Nothing wanted"))
+	var needs_named := true
+	for i in towns.needs(k).size():
+		if not flags.has(towns.need_flag(k, i)):
+			needs_named = needs_named and str(ui._meet.say).contains(Items.iname(towns.needs(k)[i][0]))
+	inv.add("salt", 10)
+	var s0 := inv.count("salt")
+	((ui._meet.replies as Array)[0][1] as Callable).call()
+	await get_tree().process_frame
+	var meal: bool = inv.count("salt") == s0 - 6 and not ui.is_open()
+	night = false
+	town_people.inn_talk(k)
+	var one_by_day: bool = known_ruins.size() == known0 + 3
+	ui.close_all()
+	print("INNTALK framed=%s two=%s keys=%s keeper=%s needs=%s meal=%s day=%s" % [framed, two, keys_ok, keeper_ok, needs_named, meal, one_by_day])
+	print("INNTALK ok=%s" % [framed and two and keys_ok and keeper_ok and needs_named and meal and one_by_day])
+	get_tree().quit()
+
+
+## Test: the towns' own holy days (WCalendar.HOLY; bible: the Calendar, section 5). The Hesk: no night toll, and
+## said on the town panel; Ember Hollow's day: Gorm forges free, the pits shut, Pell in his hut; the Thing at
+## Hearthholm; pay-day's loud inn at Hatch Post; the Sun Clock's free water at noon; Aud up the tower on the Rift;
+## the journal's line for the towns been to; and none of it on a day that is not theirs.
+func debug_holy() -> void:
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	combat_frozen = true
+	dev.god = true
+	weather.kind = "clear"
+	nights = 0   # not the Seventh
+	var dk: float = weather.dusk()
+	# The Hesk (day 6)
+	day = 6
+	var hesk_ok: bool = WCalendar.holy_today(self, "hesk") and not WCalendar.holy_today(self, "emberhollow") \
+		and str(WCalendar.panel_lines(self, "hesk")[0][0]).begins_with("Today is the Hesk")
+	day = 5
+	var hesk_eve: bool = str(WCalendar.panel_lines(self, "hesk")[0][0]).begins_with("Tomorrow is the Hesk") and WCalendar.panel_lines(self, "cinderwick").is_empty()
+	# Ember Hollow (day 8): Gorm free, the pits shut
+	day = 8
+	var a: Dictionary = Game.arms_now()
+	if not a.get("cond") is Dictionary:
+		a["cond"] = {}
+	var g := ""
+	for gg in towns._guns():
+		g = gg
+		a.cond[gg] = 40.0
+	var opts: Array = towns.talk_options("gorm")
+	var free_opt: Array = opts.filter(func(o): return str(o[0]) == "See to my guns. (free today)")
+	inv.add("salt", 5)
+	var s0 := inv.count("salt")
+	var said: String = (free_opt[0][1] as Callable).call() if not free_opt.is_empty() else ""
+	var forge_ok: bool = g != "" and not free_opt.is_empty() and inv.count("salt") == s0 and Arms.cond_of(g) >= 99.0 and said.contains("take nothing")
+	var gorm_b: Array = day_book.named_block("gorm", 9.0)
+	var pell_b: Array = day_book.named_block("pell", 9.0)
+	var pits_ok: bool = str(gorm_b[0]) == "post" and str(pell_b[1]) == "tend" and WCalendar.change(self, "emberhollow", "digger", "edge", false) == ["fire", "talk"]
+	day = 9
+	a.cond[g] = 40.0 if g != "" else 0.0
+	var paid_again: bool = g == "" or towns.talk_options("gorm").any(func(o): return str(o[0]).begins_with("See to my guns. (") and not str(o[0]).contains("free"))
+	var gorm_back: bool = str(day_book.named_block("gorm", 9.0)[0]) != "post" or str(day_book.named_block("gorm", 9.0)[2]) != "at the forge all day, free to anyone"
+	# The Thing (day 11 is a season's first) at Hearthholm, mid-morning
+	day = 11
+	clock = 11.0
+	var thing_ok: bool = WCalendar.change(self, "hearthholm", "digger", "about", false) == ["fire", "talk"] \
+		and WCalendar.change(self, "hearthholm", "digger", "about", true).is_empty() and str(day_book.named_block("sigrun", 11.0)[2]) == "speaking the law at the fire"
+	# Pay-day at Hatch Post (day 10, a season's last), the evening
+	day = 10
+	clock = dk + 1.0
+	var pay_ok: bool = WCalendar.change(self, "hatchpost", "salvager", "about", false) == ["inn", "drink"] and WCalendar.change(self, "hornring", "salvager", "about", false).is_empty()
+	# The Sun Clock's noon at the Hanging Town (day 13): water, free
+	day = 13
+	clock = 12.0
+	player.place(gpos(WPlaces.spos("hanging")) + Vector3(0, 0.5, 0), 0.0)
+	player.stamina = 1.0
+	WCalendar.tick(self)
+	var sun_ok: bool = player.stamina >= player.stamina_max - 0.01 and WCalendar._said.has("13:hanging:holy")
+	# The Rift (day 12) at Last Light: Aud up the tower all day
+	day = 12
+	var rift_ok: bool = str(day_book.named_block("aud", 9.0)[0]) == "mark" and str(day_book.named_block("aud", 9.0)[2]).contains("trimming the lamp")
+	day = 13
+	var aud_back: bool = str(day_book.named_block("aud", 9.0)[2]) == "asleep, then cleaning the lens"
+	# The journal: the towns been to only
+	day = 6
+	visited["hesk"] = true
+	visited.erase("emberhollow")
+	var j6 := WCalendar.journal(self)
+	day = 7
+	var j7 := WCalendar.journal(self)
+	var journal_ok: bool = j6.contains("Today at Saint Hesk's Crossing, the Hesk") and j7.begins_with("Today is the feast of Bounty.") and not j7.contains("crater")
+	visited["emberhollow"] = true
+	journal_ok = journal_ok and WCalendar.journal(self).contains("Tomorrow at Ember Hollow, the day the crater first burned")
+	print("HOLY hesk=%s eve=%s forge=%s pits=%s paid=%s gorm_back=%s thing=%s pay=%s sun=%s rift=%s aud_back=%s journal=%s" % [hesk_ok, hesk_eve, forge_ok, pits_ok, paid_again, gorm_back, thing_ok, pay_ok, sun_ok, rift_ok, aud_back, journal_ok])
+	print("JOURNAL6 " + j6)
+	print("JOURNAL7 " + j7)
+	print("HOLY ok=%s" % [hesk_ok and hesk_eve and forge_ok and pits_ok and paid_again and gorm_back and thing_ok and pay_ok and sun_ok and rift_ok and aud_back and journal_ok])
+	get_tree().quit()
+
+
+## Test: the season's festival in the towns not keeping it (WCalendar.elsewhere_change; bible: the Calendar,
+## section 4): Naming Day's quiet naming at the fire, the children at the well on the Long Day, every window lit
+## through Lantern Night (the dark houses too, until dawn), and the Hearth Feast's open doors and supper. The town
+## keeping the festival keeps its own.
+func debug_fests() -> void:
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	combat_frozen = true
+	dev.god = true
+	weather.kind = "clear"
+	nights = 0
+	var k := "cinderwick"
+	player.place(gpos(WPlaces.spos(k)) + Vector3(0, 0.5, 4), 0.0)
+	for t in 60:
+		await get_tree().create_timer(0.5).timeout
+		if day_book.settled(k):
+			break
+	var dk: float = weather.dusk()
+	var keep := festivals.cur.duplicate(true)
+	festivals.cur = {"day": day, "town": "lanternwell", "kind": 0, "done": [], "runs": {}, "paid": false, "over": false, "lanterns": 0}
+	clock = 11.5
+	var naming: bool = WCalendar.change(self, k, "digger", "about", false) == ["fire", "talk"] and WCalendar.change(self, "lanternwell", "digger", "about", false) != ["fire", "talk"]
+	festivals.cur.kind = 1
+	clock = 14.0
+	var games: bool = WCalendar.change(self, k, "child", "about", true) == ["well", ""] and WCalendar.change(self, k, "digger", "about", false).is_empty()
+	festivals.cur.kind = 3
+	clock = dk + 0.5
+	var supper: bool = WCalendar.change(self, k, "digger", "fire", false) == ["home", ""]
+	food = 40.0
+	WCalendar.tick(self)
+	var fed: bool = food >= 69.0 and WCalendar._said.has("%d:%s:fest" % [day, k])
+	# Lantern Night: the night after it, every house lamp of the town lit, until dawn
+	festivals.cur.kind = 2
+	festivals.cur.day = day - 1
+	clock = 2.0
+	town_build.lights_tick()
+	var mine: Array = town_build._lamps.filter(func(e): return e.size() > 7 and str(e[7]) == k and is_instance_valid(e[0]))
+	var lit_n := mine.filter(func(e): return int(e[5]) == 2).size()
+	var windows: bool = not mine.is_empty() and lit_n == mine.size() and WCalendar.lantern_windows(self, k) and not WCalendar.lantern_windows(self, "lanternwell")
+	clock = weather.dawn() + 1.0
+	town_build.lights_tick()
+	var after: bool = not WCalendar.lantern_windows(self, k) and mine.filter(func(e): return int(e[5]) == 2).size() < mine.size()
+	festivals.cur = keep
+	print("FESTS naming=%s games=%s supper=%s fed=%s windows=%s (%d/%d) after=%s" % [naming, games, supper, fed, windows, lit_n, mine.size(), after])
+	print("FESTS ok=%s" % [naming and games and supper and fed and windows and after])
 
 
 ## (0.51.1) The caravan stops for a pilgrim who stands in its road and goes on once they step aside; one walking

@@ -372,7 +372,7 @@ static func render(song: Dictionary) -> AudioStreamWAV:
 	var buf := PackedFloat32Array()
 	buf.resize(n)
 	for nt in song.notes:
-		_voice(buf, float(nt[0]), float(nt[1]), str(nt[2]), int(nt[3]), float(nt[4]))
+		_voice(buf, float(nt[0]), float(nt[1]), str(nt[2]), float(nt[3]), float(nt[4]))
 	for p in song.plucks:
 		var src := _pluck(str(p[1]), int(p[2]))
 		var o := int(float(p[0]) * RATE)
@@ -406,7 +406,7 @@ static func render(song: Dictionary) -> AudioStreamWAV:
 
 
 ## A violin or trumpet note: its table at the note's pitch, with a bow's or a breath's swell, and vibrato once held.
-static func _voice(buf: PackedFloat32Array, t: float, dur: float, voice: String, midi: int, loud: float) -> void:
+static func _voice(buf: PackedFloat32Array, t: float, dur: float, voice: String, midi: float, loud: float) -> void:
 	var vs: Array = VOICES[voice]
 	var tab: PackedFloat32Array = _tables[int(vs[0])]
 	var amp: float = float(vs[1]) * loud
@@ -448,3 +448,133 @@ static func _voice(buf: PackedFloat32Array, t: float, dur: float, voice: String,
 				ph -= TABLE
 			buf[o + i + j] += tab[int(ph)] * env
 		i += blk
+
+
+# ------------------------------------------------------------------ before a song, and after it
+
+## The band tuning up for a song (a "song" render() and WBandLook.timeline() take): the violins draw their open
+## strings, a little flat and then true, then in fifths; the guitarrón tries its low string; the trumpets warm a long
+## note and run up to it; the vihuela strums the song's home chord; and all of them hold it together, softly, ready.
+## long: before the evening's first song (about twenty seconds); else a quick check between songs (about six).
+static func tuning(seed: int, key: int, minor: bool, long: bool) -> Dictionary:
+	var r := RandomNumberGenerator.new()
+	r.seed = seed
+	var t := {"notes": [], "plucks": [], "step": 0.3, "style": "tune", "key": key}
+	var notes: Array = t.notes
+	var plucks: Array = t.plucks
+	var third := 3 if minor else 4
+	var home := [0, third, 7]
+	var flat := func() -> float: return -r.randf_range(0.15, 0.4)
+	if not long:
+		var a := r.randf_range(0.2, 0.6)
+		notes.append([a, 0.5, "vln1", 69.0 + flat.call(), 0.45])
+		notes.append([a + 0.55, 1.1, "vln1", 69.0, 0.5])
+		notes.append([a + 1.0, 1.2, "vln2", 69.0, 0.45])
+		notes.append([a + 1.0, 1.2, "vln2", 76.0, 0.4])
+		plucks.append([a + 0.4, "gtn", key - 24, 0.7, 0.8])
+		plucks.append([a + 1.6, "gtn", key - 17, 0.6, 0.6])
+		_strum(t, a + 2.6, home, key, 0.45, 0.5)
+		notes.append([a + 3.1, 1.3, "tpt1", float(key + 12), 0.4])
+		t.length = a + 5.2
+		return t
+	# The violins: the A, flat and then true; then the open strings in fifths, down from the top
+	notes.append([0.4, 0.7, "vln1", 69.0 + flat.call(), 0.5])
+	notes.append([1.15, 1.4, "vln1", 69.0, 0.55])
+	notes.append([2.0, 1.4, "vln2", 69.0 + flat.call(), 0.45])
+	notes.append([3.5, 1.2, "vln2", 69.0, 0.5])
+	var pairs := [[69, 76], [62, 69], [55, 62]]
+	for i in pairs.size():
+		var at := 2.9 + i * 1.5
+		notes.append([at, 1.3, "vln1", float(pairs[i][0]), 0.45])
+		notes.append([at, 1.3, "vln1", float(pairs[i][1]), 0.4])
+	notes.append([5.0, 1.2, "vln2", 62.0, 0.4])
+	notes.append([5.0, 1.2, "vln2", 69.0, 0.4])
+	# The guitarrón: its low string, plucked and plucked again till it rings true
+	for i in 4:
+		plucks.append([1.6 + i * 0.9 + r.randf_range(-0.1, 0.1), "gtn", key - 24 + (7 if i == 2 else 0), 0.65 + 0.1 * i, 0.8])
+	# The trumpets: a long warm note each, then a run up to the top
+	notes.append([7.6, 2.0, "tpt1", float(key + 12) + flat.call() * 0.5, 0.4])
+	notes.append([8.1, 1.8, "tpt2", float(key + 7), 0.35])
+	var run := [0, 2, third, 5, 7, 9 if not minor else 8, 11, 12]
+	for i in run.size():
+		notes.append([10.4 + i * 0.15, 0.14 if i < run.size() - 1 else 0.8, "tpt1", float(key + 12 + run[i]), 0.45])
+	# The vihuela: the home chord, a string tightened, the chord again
+	_strum(t, 9.2, home, key, 0.5, 0.45)
+	plucks.append([10.3, "vih", key + 7, 0.4, 0.3])
+	plucks.append([10.8, "vih", key + 7, 0.45, 0.3])
+	_strum(t, 11.8, home, key, 0.55, 0.5)
+	# A violin's quick run up the scale, to be sure of the fingers
+	var sc: Array = SCALE_MINOR if minor else SCALE_MAJOR
+	for i in 8:
+		notes.append([13.0 + i * 0.13, 0.12 if i < 7 else 0.5, "vln1", float(key + 12 + int(sc[i % 7]) + (12 if i == 7 else 0)), 0.45])
+	# And all of them, softly, on the home chord: ready
+	var ready := 15.4
+	notes.append([ready, 2.2, "vln1", float(key + 12 + third), 0.45])
+	notes.append([ready, 2.2, "vln2", float(key + 12), 0.4])
+	notes.append([ready, 2.2, "tpt1", float(key + 7), 0.35])
+	notes.append([ready, 2.2, "tpt2", float(key + 0), 0.3])
+	_strum(t, ready, home, key, 0.5, 1.4)
+	plucks.append([ready, "gtn", key - 24, 0.8, 1.4])
+	t.length = ready + 3.4
+	return t
+
+
+static var _claps := {}   ## clappers -> AudioStreamWAV, made once
+
+
+## Hands clapping at a song's end: some clappers, each at their own pace, a few quick claps swelling in and dying
+## away (about four seconds). Each clap is a short burst of noise, band-passed where that pair of hands rings.
+static func applause(clappers: int) -> AudioStreamWAV:
+	_lock.lock()
+	var got = _claps.get(clappers)
+	_lock.unlock()
+	if got != null:
+		return got
+	var r := RandomNumberGenerator.new()
+	r.seed = 7001 + clappers
+	var n := int(RATE * 4.6)
+	var buf := PackedFloat32Array()
+	buf.resize(n)
+	for c in clappers:
+		var rate := r.randf_range(3.2, 4.8)    # claps a second
+		var start := r.randf_range(0.0, 0.35)
+		var stop := r.randf_range(2.4, 3.9)
+		var fc := r.randf_range(900.0, 2200.0)  # where these hands ring
+		var g := r.randf_range(0.5, 1.0)
+		# A two-pole band pass at fc
+		var rr := 0.93
+		var a1 := 2.0 * rr * cos(TAU * fc / RATE)
+		var a2 := -rr * rr
+		var at := start
+		while at < stop:
+			var o := int(at * RATE)
+			var burst := int(0.05 * RATE)
+			var y1 := 0.0
+			var y2 := 0.0
+			var fade := 1.0 - maxf(0.0, (at - (stop - 0.9)) / 0.9) * 0.7   # the last few softer
+			var swell := minf(1.0, 0.45 + (at - start) * 1.2)
+			for j in mini(burst, n - o):
+				var e := exp(-float(j) / (0.007 * RATE)) * minf(1.0, float(j) / 20.0)
+				var x := r.randf_range(-1.0, 1.0) * e
+				var y := x + a1 * y1 + a2 * y2
+				y2 = y1
+				y1 = y
+				buf[o + j] += y * 0.12 * g * fade * swell
+			at += 1.0 / rate * r.randf_range(0.85, 1.15)
+	var peak := 0.001
+	for i in n:
+		peak = maxf(peak, absf(buf[i]))
+	var gain := minf(0.85 / peak, 4.0) * 32767.0
+	var data := PackedByteArray()
+	data.resize(n * 2)
+	for i in n:
+		data.encode_s16(i * 2, clampi(int(buf[i] * gain), -32768, 32767))
+	var s := AudioStreamWAV.new()
+	s.format = AudioStreamWAV.FORMAT_16_BITS
+	s.mix_rate = RATE
+	s.stereo = false
+	s.data = data
+	_lock.lock()
+	_claps[clappers] = s
+	_lock.unlock()
+	return s

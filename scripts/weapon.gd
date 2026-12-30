@@ -158,6 +158,8 @@ static var passed_through := 0   ## shots that went through a body and out of it
 ## The shooting range reads it to tell what each hit did (levels/range.gd).
 static var hit_info := {}
 var _torch_lens: MeshInstance3D  ## where it shines from on the gun in hand (null: this gun has none)
+var _torch_fitted := false       ## the light in hand is a fitted Gun Light (lit only by its key), not the pistol's own
+var light_on := false            ## the gun light's key has turned it on (it stays on through a change of gun)
 
 
 func _ready() -> void:
@@ -524,6 +526,8 @@ func _unhandled_input(e: InputEvent) -> void:
 		_r_held = -1.0
 	elif e.is_action_pressed("fire_mode"):
 		switch_fire_mode()
+	elif e.is_action_pressed("gun_light"):
+		toggle_light()
 	elif e.is_action_pressed("swap_gun"):
 		swap()
 	elif e.is_action_pressed("melee") and not in_town:
@@ -1400,18 +1404,45 @@ func _heal(delta: float) -> void:
 	Game.main.hud.set_health(player.health / player.max_health, true)
 
 
-## The weapon light: down the sight in the dark it comes on, from the light on the gun, where one looks.
+## The weapon light, from the light on the gun, where one looks. A fitted Gun Light shines while its key has it on;
+## the pistol's own comes on by itself down the sight in the dark, or by the key.
 func _torch_tick(delta: float) -> void:
 	var lvl = player.get_parent()
 	var env: Environment = lvl.get("env") if lvl else null
 	var dark: bool = env != null and env.ambient_light_energy < 0.35
-	var on: bool = visible and _torch_lens != null and is_instance_valid(_torch_lens) and _torch_lens.is_visible_in_tree() \
-			and not blade_out and _aim > 0.6 and dark
-	_torch.light_energy = move_toward(_torch.light_energy, 6.0 if on else 0.0, delta * 40.0)
+	var has: bool = visible and _torch_lens != null and is_instance_valid(_torch_lens) and _torch_lens.is_visible_in_tree() and not blade_out
+	var on: bool = has and (light_on or (not _torch_fitted and _aim > 0.6 and dark))
+	_torch.light_energy = move_toward(_torch.light_energy, (LIGHT_ENERGY if _torch_fitted else 6.0) if on else 0.0, delta * 40.0)
 	_torch.visible = _torch.light_energy > 0.01
+	if _torch_fitted and _torch_lens and is_instance_valid(_torch_lens):
+		var gm := _torch_lens.material_override as StandardMaterial3D
+		if gm:
+			gm.emission_energy_multiplier = _torch.light_energy * 1.5
 	if _torch.visible and _torch_lens and is_instance_valid(_torch_lens):
 		var at: Vector3 = _torch_lens.global_transform * _torch_lens.get_aabb().get_center()
 		_torch.global_transform = Transform3D(player.cam.global_transform.basis, at)
+
+
+const LIGHT_ENERGY := 8.0   ## the fitted Gun Light: a little brighter and wider than the pistol's (LIGHT_CONE)
+const LIGHT_CONE := 24.0
+const LIGHT_RANGE := 45.0
+
+
+## The gun light's key: turns the light on the gun in hand on or off.
+func toggle_light() -> void:
+	if blade_out or _torch_lens == null or not is_instance_valid(_torch_lens):
+		if Game.main and Game.main.hud and not blade_out:
+			Game.main.hud.notify_now("No light on the %s. A Gun Light fits the long guns." % spec().name)
+		return
+	light_on = not light_on
+	player.get_parent().sfx("shell", -18, null, 2.1)
+	if Game.main and Game.main.hud:
+		Game.main.hud.notify_now("Gun light %s" % ("on" if light_on else "off"))
+
+
+## Whether a light on the gun in hand is shining (foes see it by night: Enemy.sight_reach).
+func lit() -> bool:
+	return _torch != null and _torch.visible and _torch.light_energy > 1.0
 
 
 ## Looking down the sight narrows the view; a scope narrows it far, and darkens the edges.
@@ -3336,6 +3367,10 @@ func _show_model() -> void:
 	_pump = _model.get_meta("pump") if _model.has_meta("pump") else null
 	var lens := _model.find_children("*", "MeshInstance3D", true, false).filter(func(q): return str(q.get_meta("src", q.name)).contains("light") and str(q.get_meta("src", q.name)).contains("lens"))
 	_torch_lens = lens[0] if not lens.is_empty() else null
+	_torch_fitted = _torch_lens != null and _torch_lens.name == "gun_light_lens"
+	_torch.light_color = LIGHT_COLOR if _torch_fitted else Color(0.95, 0.97, 1.0)
+	_torch.spot_angle = LIGHT_CONE if _torch_fitted else 20.0
+	_torch.spot_range = LIGHT_RANGE if _torch_fitted else 38.0
 	var tip: Vector3 = _model.transform * (_model.get_meta("tip") as Vector3)
 	_flash.position = tip
 	_flash_mesh.position = tip
@@ -3830,6 +3865,9 @@ func _build(g: String, mnts = null) -> Node3D:
 					(c as Node3D).transform = xf
 	for m in fit:
 		var acc_from := n.get_child_count()
+		if ArmsDB.ATTACHMENTS.has(m) and ArmsDB.ATTACHMENTS[m].slot == "light":
+			_put_light(n, g, fore, tip)
+			continue
 		if ArmsDB.ATTACHMENTS.has(m) and ArmsDB.ATTACHMENTS[m].slot in ["muzzle", "grip"]:
 			var put: Variant = _put_acc(n, g, m, tip, fore)
 			if put != null:
@@ -4248,6 +4286,93 @@ func _put_acc(n: Node3D, g: String, m: String, tip: Vector3, fore: Vector3):
 		return tip + Vector3(0, 0, -bb.size.z + 0.02)
 	p.position = Vector3(0, fore.y - bb.size.y * 0.5 + 0.004, fore.z)
 	return fore
+
+
+## The Gun Light: "Surefire M952V Weapon Light" (RedRogueXIII, CC-BY 4.0), clamped to the left of the fore-end, where
+## the one holding it sees it, its lens forward. In the model the lens looks down -Z and the clamp's foot is under it.
+const LIGHT_PATH := "res://assets/models/arms/accessories/gun_light.glb"
+const LIGHT_LEN := 0.14   ## tail cap to bezel, metres (the real light is some 14 cm long)
+const LIGHT_AXIS := 0.2296   ## from the clamp's foot in to the light's axis, a share of its length (118 of the model's 514)
+const LIGHT_HEAD_R := 0.1166   ## the bezel's radius, a share of its length (60 of 514)
+const LIGHT_COLOR := Color(1.0, 0.92, 0.78)   ## an old bulb's light: warm, as every kept light is (art bible)
+## Where each gun carries it: [height of the light's middle, depth of its lens, and the side it clamps to (x)], in
+## the built gun's metres. Else it sits beside the fore-end at the bore's height, its tail clear of the hand that
+## holds the fore-end (fore), so the hand does not close over it. The Belt Gun's fore-end is its own grip, so it clamps round the barrel ahead of it.
+const LIGHT_AT := {"lmg": [0.0, -0.53, -0.014]}
+## How far from the gun's middle its side is where the light clamps on, for when the side cannot be read (no
+## renderer, where no one sees it): about a barrel's half-width.
+const LIGHT_SIDE := 0.012
+static var _light_inst: Node3D = null
+
+
+## Fits the gun light beside the fore-end. Its lens is a disc named for it ("gun_light_lens"): the weapon light
+## shines from there (_torch_tick), and the disc glows while it is lit.
+func _put_light(n: Node3D, g: String, fore: Vector3, tip: Vector3) -> void:
+	if _light_inst == null:
+		if not ResourceLoader.exists(LIGHT_PATH):
+			return
+		_light_inst = (load(LIGHT_PATH) as PackedScene).instantiate()
+	var h := Node3D.new()
+	h.name = "gun_light"
+	var bb := AABB()
+	var first := true
+	for mi in _light_inst.find_children("*", "MeshInstance3D", true, false):
+		var copy := MeshInstance3D.new()
+		copy.mesh = (mi as MeshInstance3D).mesh
+		copy.transform = _chain(mi, _light_inst)
+		copy.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		h.add_child(copy)
+		var a: AABB = copy.transform * copy.mesh.get_aabb()
+		bb = a if first else bb.merge(a)
+		first = false
+	if first:
+		h.free()
+		return
+	var sc := LIGHT_LEN / maxf(bb.size.z, 0.0001)
+	# Turned a quarter about its length so the clamp's foot faces the gun (+X) and the lens still looks ahead
+	var turn := Basis(Vector3(0, 0, 1), PI / 2).scaled(Vector3.ONE * sc)
+	var rb := AABB()
+	first = true
+	for c in h.get_children():
+		var mc := c as MeshInstance3D
+		mc.transform = Transform3D(turn, Vector3.ZERO) * mc.transform
+		var a: AABB = mc.transform * mc.mesh.get_aabb()
+		rb = a if first else rb.merge(a)
+		first = false
+	# The lens: a thin disc on the bezel's face. The head is round about the light's axis, which runs LIGHT_AXIS in from
+	# the clamp's foot (measured on the model, in its own length's share); its radius is LIGHT_HEAD_R of its length
+	var head_r := LIGHT_LEN * LIGHT_HEAD_R
+	var lens := MeshInstance3D.new()
+	lens.name = "gun_light_lens"
+	var cm := CylinderMesh.new()
+	cm.top_radius = head_r * 0.8
+	cm.bottom_radius = head_r * 0.8
+	cm.height = 0.0015
+	cm.radial_segments = 20
+	cm.rings = 1
+	lens.mesh = cm
+	lens.rotation.x = PI / 2
+	var axis := Vector3(rb.end.x - LIGHT_LEN * LIGHT_AXIS, 0.0, rb.position.z + 0.002)
+	lens.position = axis
+	var glass := StandardMaterial3D.new()
+	glass.albedo_color = Color(0.85, 0.82, 0.72)
+	glass.metallic = 0.2
+	glass.roughness = 0.1
+	glass.emission_enabled = true
+	glass.emission = LIGHT_COLOR
+	glass.emission_energy_multiplier = 0.0
+	lens.material_override = glass
+	lens.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	h.add_child(lens)
+	# Its foot (+X face) on the gun's left side, the light's middle at the height and depth it is carried
+	var at: Array = LIGHT_AT.get(g, [tip.y - 0.004, fore.z - 0.07 - LIGHT_LEN])
+	var y := float(at[0])
+	var lens_z := float(at[1])
+	var side := _cut_line(n, g, 0, y, lens_z + LIGHT_LEN * 0.5) if at.size() < 3 else Vector2(float(at[2]), 0.0)
+	var left := side.x if side.x < 8.0 else -LIGHT_SIDE
+	n.add_child(h)
+	h.set_meta("bb", rb)
+	h.position = Vector3(left - rb.end.x, y - axis.y, lens_z - rb.position.z)
 
 
 ## The guns that have a photo-scanned body (Poly Haven, CC0), in assets/models/arms/<name>/:

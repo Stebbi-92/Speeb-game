@@ -4,6 +4,8 @@ Brelm is in alpha. Each version is on the [Releases page](https://github.com/Ste
 
 ## Next version
 
+- **Saint Hesk's passers-by come back quicker:** someone who walks out of reach and back keeps their figure, instead of being made anew each time, so walking the city stutters less.
+- **No foe warm-up in towns:** the game's quiet making of each kind of foe (so its first meeting does not stall) now waits until you are out of town, where a frame has more room.
 - **No siege of your base:** a foe never keeps its place inside a base, nor about its edge. A ruin's guards by a ruin you built over, and a foe that gives up a chase in or by your base, keep their ground at least 30 m past the base's edge, and go about their business there, so stepping out to gather is not stepping into a ring of rifles.
 - **Gunmen aim:** a gunman stands to take aim, turns to face you and raises its gun wherever it may open fire (before, one keeping its 40 m off held its gun lowered and fired from the hip). Its rounds go wider (about half land on a pilgrim standing still at 45 m, a quarter or fewer on one running, hardly any when it has not yet turned to you), where before nearly every round struck.
 - **Buckshot flies on:** a shotgun's pellets no longer vanish at its listed range (45 m); each flies on until the air has spent it, striking less hard the further it has gone.

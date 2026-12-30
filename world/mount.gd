@@ -78,7 +78,10 @@ var _look_t := 0.0
 var wheel_run := false     ## running now (else resting, or too hungry to run)
 var _wheel_ok_t := 0.0
 var _shy := 0.0
-var _sprint_t := 0.0       ## time since the last sprint step; breath only returns once it runs out
+var _sprint_t := 0.0
+## A friend's cat running in a wheel, as their news says: its pace (-1: not in one), and the drum it turns here
+var puppet_wheel := -1.0
+var puppet_drum: Node3D = null       ## time since the last sprint step; breath only returns once it runs out
 
 
 func setup(lvl, f: String, is_wild: bool) -> WCat:
@@ -329,7 +332,13 @@ func _process(delta: float) -> void:
 		breath = minf(breath_top(), breath + delta * 14.0)
 		if winded and breath >= 25.0:
 			winded = false
-	if puppet:
+	if puppet and puppet_wheel >= 0.0:
+		# A friend's cat in a wheel: it stays put, so its pace comes from their news, and it turns the drum here too
+		_speed = lerpf(_speed, puppet_wheel, minf(1.0, delta * 3.0))
+		_last = global_position
+		if is_instance_valid(puppet_drum):
+			puppet_drum.rotation.x = fmod(puppet_drum.rotation.x + delta * _speed / WBuilder.WHEEL_R, TAU)
+	elif puppet:
 		_speed = lerpf(_speed, (global_position - _last).length() / maxf(delta, 0.001), minf(1.0, delta * 6.0))
 		_last = global_position
 	elif ridden:
@@ -429,6 +438,11 @@ func _wheel(delta: float) -> void:
 	_head.rotation.y = lerp_angle(_head.rotation.y, 0.0, minf(1.0, delta * 3.0))
 	_label.text = cat_name + (" (running: breath %d)" % roundi(breath_top()) if wheel_run else
 		(" (resting in the wheel)" if fed_left() > 0.0 else " (hungry: feed it meat to run)"))
+
+
+## Its pace in its wheel, for friends to see it run (-1: not in a wheel).
+func wheel_pace() -> float:
+	return _speed if wheel_pid != -1 else -1.0
 
 
 ## Out of its wheel (whistled, ridden, or the wheel gone): it stops running and stands.

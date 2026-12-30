@@ -2615,25 +2615,50 @@ func _ghost_tick() -> void:
 			return
 
 
-## Your cat as friends see it: under you while you ride ("face|barding"), or where it waits ("face|barding|@|x|y|z|turn").
+## Your cat as friends see it: under you while you ride ("face|barding"), or where it waits ("face|barding|@|x|y|z|turn"),
+## with its pace on the end while it is in a Cat Wheel ("...|turn|pace").
 func _cat_pose() -> String:
 	if player.mount is WCat:
 		return "%s|%s" % [player.mount.face, player.mount.barding]
 	var c = get("cat")
 	if c != null and is_instance_valid(c) and c.is_inside_tree():
 		var p: Vector3 = c.global_position
-		return "%s|%s|@|%.2f|%.2f|%.2f|%.2f" % [c.face, c.barding, p.x, p.y, p.z, c.rotation.y]
+		return "%s|%s|@|%.2f|%.2f|%.2f|%.2f" % [c.face, c.barding, p.x, p.y, p.z, c.rotation.y] + _wheel_tail(c)
 	return ""
 
 
+## A cat's pace in its wheel, on the end of its pose ("|pace"), or "" when it is not in one.
+func _wheel_tail(c) -> String:
+	var pace: float = c.wheel_pace() if c is WCat else -1.0
+	return "|%.1f" % pace if pace >= 0.0 else ""
+
+
+## The stray cat about you (not yet won over), for friends to see too: "face|fed|x|y|z|yaw", or "".
+func _stray_pose() -> String:
+	var c = get("_stray")
+	if c == null or not is_instance_valid(c) or not c.is_inside_tree() or not c.wild:
+		return ""
+	var p: Vector3 = c.global_position
+	return "%s|%d|%.2f|%.2f|%.2f|%.2f" % [c.face, c.fed, p.x, p.y, p.z, c.rotation.y]
+
+
+## Your cats' names, for the labels friends see over them: [your cat's, your kit's].
+func _cat_names() -> Array:
+	var out := []
+	for k in ["cat", "kit"]:
+		var c = get(k)
+		out.append(str(c.cat_name) if c != null and is_instance_valid(c) else "")
+	return out
+
+
 ## Your second cat (a kit following you, or the cat waiting while you ride its grown kit), for friends to see:
-## "face|barding|size|x|y|z|yaw", or "".
+## "face|barding|size|x|y|z|yaw" (and "|pace" in a Cat Wheel), or "".
 func _kit_pose() -> String:
 	var k = get("kit")
 	if k == null or not is_instance_valid(k) or not k.is_inside_tree():
 		return ""
 	var p: Vector3 = k.global_position
-	return "%s|%s|%.2f|%.2f|%.2f|%.2f|%.2f" % [k.face, "" if k.young() else k.barding, lerpf(WCat.KIT_SMALL, 1.0, k.grown_k()), p.x, p.y, p.z, k.rotation.y]
+	return "%s|%s|%.2f|%.2f|%.2f|%.2f|%.2f" % [k.face, "" if k.young() else k.barding, lerpf(WCat.KIT_SMALL, 1.0, k.grown_k()), p.x, p.y, p.z, k.rotation.y] + _wheel_tail(k)
 
 
 var _beat_t := 1.0
@@ -2671,7 +2696,7 @@ func _net_tick(delta: float) -> void:
 			r.current() if r and player.armed and not r.holstered else "", player.armed and not (r and r.holstered), r.lantern_lit if r else false,
 			player.weapon.gun() if player.weapon else "shotgun",
 			Game.mounts_of(player.weapon.gun()) if player.weapon else [],
-			_cat_pose(), _smoking_now(), player.crouched, _kit_pose(), _smoke_left(), bool(player.get("on_break")), _wound_codes(), _tending()])
+			_cat_pose(), _smoking_now(), player.crouched, _kit_pose(), _smoke_left(), bool(player.get("on_break")), _wound_codes(), _tending(), _stray_pose(), _cat_names()])
 	if Net.is_host():
 		_foes_t -= delta
 		if _foes_t <= 0.0:
@@ -4074,13 +4099,14 @@ func debug_fitshot() -> void:
 	sun.global_rotation = cam.global_rotation + Vector3(-0.7, 0.6, 0)
 	var maker := Arms.new()
 	var only := OS.get_environment("GUNS").split(",", false)
-	var seen := ["sight", "muzzle", "grip", "mag", "barrel", "stock"]
+	var seen := ["sight", "muzzle", "grip", "mag", "barrel", "stock", "light"]
 	for g in ArmsDB.GUNS.keys():
 		if not only.is_empty() and not g in only:
 			continue
 		var sets: Array = [[]]
+		var ponly := OS.get_environment("PARTS").split(",", false)   # PARTS= only these parts (and the bare gun)
 		for m in WArms.mounts_for(g):
-			if ArmsDB.ATTACHMENTS.has(m) and ArmsDB.ATTACHMENTS[m].slot in seen:
+			if ArmsDB.ATTACHMENTS.has(m) and ArmsDB.ATTACHMENTS[m].slot in seen and (ponly.is_empty() or m in ponly):
 				sets.append([m])
 		for i in sets.size():
 			var slot: String = "sight" if sets[i].is_empty() else ArmsDB.ATTACHMENTS[sets[i][0]].slot
@@ -4089,6 +4115,8 @@ func debug_fitshot() -> void:
 				views = ["side", "zoom", "back", "top"]
 			elif slot == "muzzle" or slot == "grip":
 				views = ["side", "zoom"]
+			elif slot == "light":
+				views = ["side", "zoom", "top"]
 			var vonly := OS.get_environment("VIEWS").split(",", false)
 			for view in views:
 				if not vonly.is_empty() and not view in vonly:
@@ -4120,13 +4148,16 @@ func debug_fitshot() -> void:
 				cam.add_child(gun)
 				match view:
 					"side", "zoom":
-						gun.rotation = Vector3(0, -PI / 2, 0)
+						gun.rotation = Vector3(0, PI / 2 if slot == "light" else -PI / 2, 0)   # the light is on the left
 					"back":
 						gun.rotation = Vector3.ZERO
 						cam.size = 0.16
 						at = Vector3(0, bb.end.y - 0.05, 0)
 					"top":
 						gun.rotation = Vector3(PI / 2, 0, 0)
+						if slot == "light" and part != Vector3.ZERO:
+							at = Vector3(part.x, 0, part.z)
+							cam.size = 0.3
 						if slot == "sight" and aim != Vector3.ZERO:
 							at = Vector3(0, 0, aim.z)
 							cam.size = 0.2
@@ -4191,6 +4222,15 @@ func debug_gunlook() -> void:
 	sun.global_rotation = player.cam.global_rotation + Vector3(-0.6, 0.6, 0)
 	if OS.get_environment("CLOSE") == "1":
 		player.cam.fov = 45.0
+	if OS.get_environment("DARK") == "1":
+		# Night: no sun, the sky and ambient all but out, and the gun light on (if one is fitted)
+		sun.light_energy = 0.0
+		for c in find_children("*", "DirectionalLight3D", true, false):
+			(c as DirectionalLight3D).light_energy = 0.0
+		if env:
+			env.ambient_light_energy = 0.05
+			env.background_energy_multiplier = 0.05
+		w.light_on = true
 	for g in gs:
 		Game.plevel = ArmsDB.MAX_LEVEL
 		Game.loadout.primary = g if ArmsDB.GUNS[g].slot == "primary" else "shotgun"

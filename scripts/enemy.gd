@@ -5784,6 +5784,8 @@ func sight_reach(p: Node3D) -> float:
 		reach *= 1.0 - 0.45 * level.power_k("hush")
 	if p == level.player and p.get("weapon") != null and p.weapon.has_method("glints") and p.weapon.glints():
 		reach *= 1.4   # a sunglass scope raised by day throws the sun: they see it from far off
+	if p == level.player and level.get("night") and p.get("weapon") != null and p.weapon.has_method("lit") and p.weapon.lit():
+		reach *= 1.6   # a gun light shining in the dark: they see it as far as they would by day
 	return reach
 
 

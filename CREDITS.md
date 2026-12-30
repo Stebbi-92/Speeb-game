@@ -70,6 +70,7 @@ These are used under [Creative Commons Attribution 4.0](http://creativecommons.o
 | ["9mm Pistol"](https://skfb.ly/owxRE) | TORI106 | The auto pistol |
 | ["Free weapon accessories"](https://skfb.ly/pCR77) | Rotten Design | Sights, scopes, suppressors, muzzles, grips and rails |
 | ["Free Ammo Set Ver.2 ULTRA"](https://skfb.ly/pIyTC) | Rotten Design | Rounds, spent cases and shotgun shells |
+| ["Surefire M952V Weapon Light"](https://sketchfab.com/3d-models/surefire-m952v-weapon-light-208f42ab474b40f08453ee8df016a8e6) | RedRogueXIII | The Gun Light |
 | ["Box Cat"](https://skfb.ly/o9JHT) | mellting | The Box Cat |
 | ["Sphynx Cat – Rigged & Animated (10 Anims)"](https://skfb.ly/pOMpF) | [Animal Animator](https://animalanimator.com) ([the sphynx cat reference](https://animalanimator.com/the-ultimate-sphinx-cat-reference-for-animal-animators/)) | The riding cat (`assets/models/mounts`), made big enough to ride, with a Speeb's head |
 | ["Saddle"](https://skfb.ly/oR6Az) | YaredGmGm | The riding cat's saddle (`assets/models/mounts`) |

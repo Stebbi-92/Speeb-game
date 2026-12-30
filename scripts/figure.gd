@@ -225,6 +225,73 @@ func setup(l) -> Figure:
 	return self
 
 
+## Figures already made, put by when their owner went (a passer-by of Saint Hesk's walking back out of reach): the
+## same person coming near again takes theirs back instead of being made anew (a few ms each, the crowd's dearest
+## part). Keyed by the whole look; the oldest let go past POOL_MAX.
+const POOL_MAX := 48
+static var _pool := {}            ## look (as text) -> [Figure]
+static var _pool_order: Array = []   ## [key, Figure], oldest first
+
+
+## A figure of this look: one put by, made ready again, or a new one.
+static func reused(l) -> Figure:
+	var key := str(clean(l))
+	var got: Array = _pool.get(key, [])
+	while not got.is_empty():
+		var f: Figure = got.pop_back()
+		for i in _pool_order.size():
+			if is_same(_pool_order[i][1], f):
+				_pool_order.remove_at(i)
+				break
+		if is_instance_valid(f):
+			if got.is_empty():
+				_pool.erase(key)
+			f._made_ready()
+			return f
+	_pool.erase(key)
+	return Figure.new().setup(l)
+
+
+## Takes f from its owner and keeps it for reused (made figures only, at most POOL_MAX).
+static func put_by(f: Figure) -> void:
+	if not is_instance_valid(f) or f._legs.size() < 2:
+		return
+	if f.get_parent():
+		f.get_parent().remove_child(f)
+	var key := str(f.look)
+	if not _pool.has(key):
+		_pool[key] = []
+	_pool[key].append(f)
+	_pool_order.append([key, f])
+	while _pool_order.size() > POOL_MAX:
+		var old: Array = _pool_order.pop_front()
+		(_pool.get(old[0], []) as Array).erase(old[1])
+		if (_pool.get(old[0], [1]) as Array).is_empty():
+			_pool.erase(old[0])
+		if is_instance_valid(old[1]):
+			(old[1] as Figure).free()
+
+
+## Back as it was made: standing, at nothing, facing ahead.
+func _made_ready() -> void:
+	position = Vector3.ZERO
+	rotation = Vector3.ZERO
+	scale = Vector3.ONE
+	visible = true
+	stride = 0.0
+	walk = 0.0
+	sit = 0.0
+	crouch = 0.0
+	act = ""
+	act_t = 0.0
+	talk_t = 0.0
+	hands_at = []
+	_hands_k = 0.0
+	arms_forward = true
+	_prop_act = "-"   # (the hand made ready again on the first pose)
+	_held_shown = -1
+
+
 func _ready() -> void:
 	rebuild()
 
