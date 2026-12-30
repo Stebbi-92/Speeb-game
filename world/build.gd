@@ -1835,7 +1835,8 @@ func _make_piece(k: String, is_ghost: bool, tier := 0, footing := true, sty := "
 			# a board on two legs, sheets pinned to it
 			for x in [-0.55, 0.55]:
 				_part(n, body, Vector3(0.1, 1.7, 0.1), Vector3(x, 0.85, 0), m.darkwood, is_ghost)
-			_part(n, null, Vector3(1.3, 0.9, 0.06), Vector3(0, 1.35, 0), m.wood, is_ghost)
+			# the board is solid too: up close the look falls on it, not on the thin legs, and the prompt must show
+			_part(n, body, Vector3(1.3, 0.9, 0.06), Vector3(0, 1.35, 0), m.wood, is_ghost)
 			var paper := StandardMaterial3D.new()
 			paper.albedo_color = Color(0.86, 0.82, 0.7)
 			for q in [[-0.33, 1.45, 0.05], [0.05, 1.38, -0.06], [0.38, 1.5, 0.08], [-0.1, 1.1, 0.03]]:
