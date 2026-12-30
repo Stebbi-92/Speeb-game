@@ -7718,6 +7718,9 @@ class Compass extends Control:
 		if w.post and not w.post.mark().is_empty():
 			var pm: Array = w.post.mark()
 			marks.append([pm[0], Color(0.55, 0.72, 0.89), 6.0, pm[1]])   # a Guild Post rider, near (0.50)
+		if w.get("wardens") and not w.wardens.mark().is_empty():
+			var wdm: Array = w.wardens.mark()
+			marks.append([wdm[0], Color(0.85, 0.8, 0.75), 6.5, wdm[1]])   # the gate the Road Wardens walk a cast-out to
 		# (0.51.1) The Sweetwater Mariachi are not marked: the town's folk say where they were last seen (WRoadshow.hint)
 		if w.towns and not w.towns.caravan_mark().is_empty():
 			var cm: Array = w.towns.caravan_mark()

@@ -32021,3 +32021,75 @@ func debug_landsounds2() -> void:
 	print("LANDSOUNDS2 beds=%s heard=%s" % [beds, heard])
 	print("LANDSOUNDS2 ok=%s beds=%s kinds=%s night_more=%s played=%s files=%s" % [beds_ok and kinds_ok and night_salt > day_salt and played and files, beds_ok, kinds_ok, night_salt > day_salt, played, files])
 	get_tree().quit()
+
+
+## Test: the Road Wardens (WWardens; bible: Peoples and factions). Three patrols keep the roads nearest the Crossing,
+## walking them by day and at a fire at night. They ask a pilgrim's town: one with a town to speak for them is let by
+## and warned, and fed at their fire; one without is sent on by day and walked to the nearest gate at night.
+func debug_wardens() -> void:
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	combat_frozen = true
+	dev.god = true
+	weather.kind = "clear"
+	wardens.lay()
+	var n_patrols: int = wardens.patrols.size()
+	var keep_rep := rep.duplicate()
+	for k in rep.keys():
+		rep[k] = 0
+	# By day, cast-out: asked, and sent on
+	clock = 11.0
+	var sp: Array = wardens.spots(0)
+	var walking: bool = bool(sp[0][2]) and (sp[0][0] as Vector3).distance_to(sp[3][0]) > WWardens.SPACE * 2.0
+	clock = 11.2
+	var moved: bool = (wardens.spots(0)[0][0] as Vector3).distance_to(sp[0][0]) > 3.0
+	player.place(wardens.spots(0)[0][0] + Vector3(4, 0.5, 0), 0.0)
+	await get_tree().create_timer(1.0).timeout
+	var nd: Dictionary = wardens._nodes.get(0, {})
+	var drawn: bool = not nd.is_empty() and (nd.figs as Array).size() == WWardens.SQUAD and not (nd.fire as Node3D).visible
+	var day_out: bool = wardens.said.has(WWardens.SAY_ASK) and wardens.said.has(WWardens.SAY_NONE)
+	# By day, vouched: let by and warned
+	wardens._met.clear()
+	wardens.said.clear()
+	rep["hesk"] = WTownRoads.HONOUR_FRIEND + 1
+	await get_tree().create_timer(1.0).timeout
+	var vouch_ok: bool = wardens.said.has(WWardens.SAY_VOUCHED % WPlaces.place_name("hesk")) and wardens.said.size() == 3
+	# At night, vouched: their fire, and supper
+	wardens.said.clear()
+	clock = weather.dusk() + 1.0
+	night = true
+	food = 50.0
+	player.place(w_camp(0) + Vector3(3, 0.5, 0), 0.0)
+	await get_tree().create_timer(1.0).timeout
+	var fire_ok: bool = wardens.said.has(WWardens.SAY_FIRE) and food >= 64.0 and is_instance_valid(nd.get("fire")) and (nd.fire as Node3D).visible \
+		and (nd.figs[0] as Figure).sit > 0.5
+	# At night, cast-out: walked to the nearest gate
+	wardens._met.clear()
+	wardens.said.clear()
+	rep["hesk"] = 0
+	await get_tree().create_timer(1.0).timeout
+	var to: String = str(wardens.escort.get("town", ""))
+	var escorted: bool = to != "" and wardens.said.has(WWardens.SAY_ESCORT % WPlaces.place_name(to)) and not wardens.mark().is_empty()
+	# They keep up: the pilgrim walks off 20 m and they are at their side
+	var p0 := player.global_position + Vector3(20, 0, 0)
+	player.place(Vector3(p0.x, terrain.height_at(p0.x, p0.z) + 0.5, p0.z), 0.0)
+	await get_tree().create_timer(5.0).timeout
+	var near_ok := false
+	if not wardens.escort.is_empty():
+		near_ok = (wardens.escort.figs[0] as Figure).global_position.distance_to(player.global_position) < 5.0
+	# At the gate: inside the ward they say so and go
+	if to != "":
+		player.place(gpos(WPlaces.spos(to)) + Vector3(0, 0.5, 3), 0.0)
+		await get_tree().create_timer(1.0).timeout
+	var gate_ok: bool = to != "" and wardens.escort.is_empty() and wardens.said.has(WWardens.SAY_GATE % WPlaces.place_name(to))
+	for k in keep_rep:
+		rep[k] = keep_rep[k]
+	night = false
+	var ok: bool = n_patrols == WWardens.PATROLS and walking and moved and drawn and day_out and vouch_ok and fire_ok and escorted and near_ok and gate_ok
+	print("WARDENS patrols=%d walking=%s moved=%s drawn=%s day_out=%s vouch=%s fire=%s escort=%s near=%s gate=%s said=%s" % [n_patrols, walking, moved, drawn, day_out, vouch_ok, fire_ok, escorted, near_ok, gate_ok, wardens.said])
+	print("WARDENS ok=%s" % ok)
+	get_tree().quit()
+
+
+func w_camp(pi: int) -> Vector3:
+	return gpos(wardens.patrols[pi].camp)
