@@ -32338,7 +32338,7 @@ func debug_unlitroad() -> void:
 ## Test: take a job, the hail's fifth answer (Peoples and factions; the road ledger's fill, "A lost member held in a
 ## town"). A drawn band that wants one of theirs back offers it in the hail; given, the pilgrim's word lets them by and
 ## the town's elder hears it; spoken there short of Kin it is not yet heard, and at Kin the lost one walks and the band
-## leaves the road.
+## is owed, still on the road.
 func debug_bandjob() -> void:
 	while not ready_world:
 		await get_tree().create_timer(1.0).timeout
@@ -32386,7 +32386,8 @@ func debug_bandjob() -> void:
 			rep[town] = WTownRoads.HONOUR_WARDEN
 			walked = str((sp[0][1] as Callable).call()) == WBands.SPOKEN[0]
 			await get_tree().process_frame
-			walked = walked and flags.has("bandjobdone_" + pick) and flags.has("bandgone_" + pick) and bands.jobs_at(town).is_empty()
+			walked = walked and flags.has("bandjobdone_" + pick) and flags.has("bandowed_" + pick) and not flags.has("bandgone_" + pick) \
+				and str(bands.rows[pick].mood) == "owed" and bands.jobs_at(town).is_empty()
 	var ok := held_n > 0 and offered and answered and asked and not_yet and walked
 	print("BANDJOB held=%d band=%s town=%s offered=%s answered=%s asked=%s not_yet=%s walked=%s" % [held_n, pick, town, offered, answered, asked, not_yet, walked])
 	print("BANDJOB ok=%s" % ok)

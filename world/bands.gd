@@ -92,9 +92,9 @@ const WANTS := {
 	"settle": {"text": "A place to settle", "fire": "Somewhere to stop. That's all I want. Somewhere to stop.", "offer": "There's room at my fire.",
 		"note": ""},
 	# (Peoples and factions: the hail's fifth answer, take a job.) One of theirs held in the nearest town: the pilgrim
-	# gives their word to speak for them there, and does, at Kin. Then the band leaves the road.
+	# gives their word to speak for them there, and does, at Kin. Then the band is owed, and stays on the road.
 	"held": {"text": "One of theirs held in a town", "fire": "They've got one of ours in the cells. We don't leave without them.",
-		"offer": "I'll speak for your lost one at %s.", "note": "%s's lost one walked free, and they left the road."},
+		"offer": "I'll speak for your lost one at %s.", "note": "%s's lost one walked free. They're owed now."},
 }
 const PICK_WANTS := ["food", "cure", "debt", "settle"]   ## what a drawn band is rolled to want (as it always was)
 const HELD_ODDS := 4   ## one drawn band in this many wants one of theirs back instead (by its id, not the roll)
@@ -405,7 +405,7 @@ func host_tick(dt: float) -> void:
 			continue
 		if r.settle and not built.has(id):
 			_settle_tick(id, r, dt)
-		if str(r.get("want", "")) == "held" and w.flags.has("bandjobdone_" + id) and not w.flags.has("bandgone_" + id):
+		if str(r.get("want", "")) == "held" and w.flags.has("bandjobdone_" + id) and not w.flags.has("bandend_%s_held" % id):
 			end_band(id, "held")   # (a joiner spoke for them)
 		var at := where(r)
 		var near := INF
@@ -965,7 +965,7 @@ func end_of(id: String, end: String) -> Dictionary:
 		if str(x.band) == id and str(x.end) == end:
 			return x
 	if rows.has(id) and not rows[id].written and str(rows[id].get("want", "")) == end and str(WANTS.get(end, {}).get("note", "")) != "":
-		return {"band": id, "end": end, "goes": "in", "note": str(WANTS[end].note) % str(rows[id].name)}
+		return {"band": id, "end": end, "goes": "owed" if end == "held" else "in", "note": str(WANTS[end].note) % str(rows[id].name)}
 	return {}
 
 
@@ -1248,7 +1248,7 @@ func jobs_at(k: String) -> Array:
 	return out
 
 
-## Spoken for at town k: at Kin the lost one walks, and the band leaves the road; else not yet.
+## Spoken for at town k: at Kin the lost one walks, and the band is owed from then on; else not yet.
 func speak_for(id: String, k: String) -> String:
 	if int(w.rep.get(k, 0)) < WTownRoads.HONOUR_WARDEN:
 		return SPOKEN[1]
