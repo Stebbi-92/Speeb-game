@@ -6357,6 +6357,11 @@ func _foe_move(delta: float, p: Node3D, dist: float, dir: Vector3, frozen: bool)
 				if kind == "unlit_blade":
 					var aim_at: bool = p == level.player and fd > 3.5 and fd < 18.0 and (-level.player.cam.global_transform.basis.z).dot(-fdir) > 0.93
 					_guard = aim_at and _wind <= 0.0
+		if human():
+			# One of the people runs clear of a grenade come down near it, and steps out of fire (FoeTactics)
+			var clear = FoeTactics.of(self).clear_want(self, speed, delta)
+			if clear != null:
+				want = clear
 		if role != "float":
 			want = FoeTactics.of(self).go_round(self, want, delta)   # round a wall, a wreck, a house: not up it
 		if role == "float":

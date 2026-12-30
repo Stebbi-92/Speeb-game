@@ -9,6 +9,8 @@ extends RefCounted
 ##   - those that fight close and go for the same prey share the ring about it out between them, each its own place,
 ##     spaced evenly and kept in the order they stand in, so a pack surrounds its prey instead of queueing in
 ##     front of it; the forms as well as the people (ring_want, ring_place);
+##   - one of the people (the Unlit, the Hearthless) runs clear of a grenade that has come down near it, and steps
+##     out of fire on the ground (clear_want); the forms, unmade, do not care, and come on through both;
 ##   - one of a band that fights close but carries only a knife or a spear (the Hearthless, "hold back") keeps back
 ##     near the band's guns until they are down, then rushes in (hold_back).
 ## Cheap by design (the raid's frame budget): nothing here looks at the world every frame. A foe looks ahead a few
@@ -465,6 +467,71 @@ func ring_want(foe: Node3D, p: Node3D, fd: float, fdir: Vector3, speed: float) -
 	if to.length() < 0.3:
 		return fdir * speed * 0.6
 	return to.normalized() * speed
+
+# ---------------------------------------------------------------- clear of a grenade, out of the fire
+
+const CLEAR_EVERY := 0.2     ## seconds between one's looks for a grenade or a fire near it
+const CLEAR_PAST := 2.0      ## it runs to this far past a grenade's burst
+const GRENADE_R := 6.0       ## a frag's burst (ArmsDB.GRENADES.frag.radius)
+const SEEN_DOWN := 6.0       ## a grenade going slower than this has come down (or near enough): it is seen
+var _clear_t := 0.0
+var _clear_from := Vector3.INF   ## what it runs from just now
+var _clear_r := 0.0
+var _clear_late := 0.0       ## the moment it takes to see it and move
+
+## One of the people near a grenade that has come down, or standing in fire: the way out of it (away from it, a
+## little aside, at a run), until it stands clear. Null when there is nothing to run from. How soon it sees a
+## grenade goes by "Enemy skill": Forgiving foes never run from one, Ruthless ones see it in the air.
+func clear_want(foe: Node3D, speed: float, delta: float) -> Variant:
+	var rule := _rule()
+	_clear_t -= delta
+	if _clear_t <= 0.0:
+		_clear_t = CLEAR_EVERY
+		var was := _clear_from
+		_clear_from = Vector3.INF
+		var at := foe.global_position
+		var best := INF
+		if rule >= 1:
+			for g in Arms.Thrown.live:
+				if not is_instance_valid(g) or not g.is_inside_tree():
+					continue
+				var gp: Vector3 = g.global_position
+				var dg := Vector2(gp.x - at.x, gp.z - at.z).length()
+				if dg > GRENADE_R + CLEAR_PAST or absf(gp.y - at.y) > 4.0:
+					continue
+				if (g.linear_velocity as Vector3).length() > SEEN_DOWN and not (rule >= 2 and g.flown() > 0.35):
+					continue   # still in the air: not yet seen where it will come down
+				if dg < best:
+					best = dg
+					_clear_from = gp
+					_clear_r = GRENADE_R + CLEAR_PAST
+		if _clear_from == Vector3.INF:
+			for f in FirePool.burning:
+				if not is_instance_valid(f) or not f.is_inside_tree():
+					continue
+				var fp: Vector3 = f.global_position
+				var df := Vector2(fp.x - at.x, fp.z - at.z).length()
+				if df < float(f.radius) + 0.8 and absf(fp.y - at.y) < 3.0 and df < best:
+					best = df
+					_clear_from = fp
+					_clear_r = float(f.radius) + 1.4
+		if _clear_from != Vector3.INF and was == Vector3.INF:
+			_clear_late = randf_range(0.15, 0.4) * (0.6 if rule >= 2 else 1.0)
+			_tally("clear")
+	if _clear_from == Vector3.INF:
+		return null
+	_clear_late -= delta
+	if _clear_late > 0.0:
+		return null
+	var off := foe.global_position - _clear_from
+	off.y = 0.0
+	if off.length() > _clear_r:
+		_clear_from = Vector3.INF
+		return null
+	var out := off.normalized() if off.length() > 0.2 else Vector3(cos(_peek_side), 0, sin(_peek_side))
+	out = (out + out.cross(Vector3.UP) * _peek_side * 0.3).normalized()
+	state = "clear"
+	return out * speed * 1.35
 
 
 # ---------------------------------------------------------------- one that fights close
