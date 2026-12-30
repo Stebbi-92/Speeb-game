@@ -501,6 +501,7 @@ check foeround debug_foeround "FOEROUND d=2[0-9] v0=8[0-9][0-9] fast=true hit=tr
 check simshots debug_simshots "SIMSHOTS missing=\\[\\] sane=true" "SIMSHOTS fall .* carries=true crack=true subsonic_quiet=true" "SIMSHOTS heard full=true" "SIMSHOTS ears bare=(9|1[0-3]) foam=0 emuffs=0 ducked=12 back=0\\.0" "SIMHITS missing=\\[\\] order=true far=true played=true"
 check earmark   debug_earmark    "EARMARK bare_shown=true told=true worn_shown=true kept=true"
 check gunfeel  debug_gunfeel "GUNFEEL sniper=1/0\\.034 revolver=1/0\\.025 mg=0 smg=0 kill=0\\.051 capped=true mg_round=0\\.0[0-9]+ mini_round=0\\.0[0-9]+ heavier=true"
+check boltscope debug_boltscope "BOLTSCOPE on_glass=true fired=true stayed=true worked=true again=true let_go=true hip=true"
 check crowdnear debug_crowdnear "CROWDNEAR all=6 two=true event=14/24 turns=a,b,c compass=true,true"
 check owed      debug_owed "OWED fresh=true paid=14 band=1 once=true kept=true"
 check rescue    debug_rescue "RESCUE behind=0 near=0 ahead=([1-9]|10) lost=300,250 kept=true gone=true"

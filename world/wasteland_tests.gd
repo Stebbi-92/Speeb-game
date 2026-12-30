@@ -6372,6 +6372,50 @@ func debug_gunfeel() -> void:
 	get_tree().quit()
 
 
+## Test: the sniper stays on the glass after its shot while the aim is held, and the bolt is worked on the next pull of
+## the trigger (which fires nothing); the pull after that fires. From the hip, or with the aim let go, it works itself.
+func debug_boltscope() -> void:
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	player.max_health = 100000.0
+	player.health = 100000.0
+	arms.owned.append("sniper")
+	arms.primary = "sniper"
+	arms.parts["sniper"] = ["scope"]
+	arms.mounts["sniper"] = ["scope"]
+	rearm()
+	await get_tree().create_timer(0.5).timeout
+	var wpn = player.weapon
+	wpn.shells = 5
+	wpn._cool = 0.0
+	wpn._reloading = false
+	wpn.debug_aim = true
+	await get_tree().create_timer(1.0).timeout
+	var on_glass: bool = wpn.scoped_now
+	wpn._try_fire()
+	var fired: bool = wpn.shells == 4 and wpn._bolt_due
+	await get_tree().create_timer(0.8).timeout
+	var stayed: bool = wpn.scoped_now and wpn._bolt_due
+	# The next pull works the bolt and fires nothing
+	wpn._try_fire()
+	var worked: bool = wpn.shells == 4 and not wpn._bolt_due and wpn._working > 0.0
+	while wpn._cool > 0.0:
+		await get_tree().process_frame
+	wpn._try_fire()
+	var again: bool = wpn.shells == 3 and wpn._bolt_due
+	# The aim let go: the bolt is worked by itself
+	wpn.debug_aim = false
+	await get_tree().create_timer(0.6).timeout
+	var let_go: bool = not wpn._bolt_due
+	while wpn._cool > 0.0:
+		await get_tree().process_frame
+	wpn._try_fire()
+	await get_tree().create_timer(0.6).timeout
+	var hip: bool = wpn.shells == 2 and not wpn._bolt_due
+	print("BOLTSCOPE on_glass=%s fired=%s stayed=%s worked=%s again=%s let_go=%s hip=%s" % [on_glass, fired, stayed, worked, again, let_go, hip])
+	get_tree().quit()
+
+
 ## Testing aid: the scans that came as one piece have their moving parts cut out (pump, slide, magazine).
 func debug_gunparts() -> void:
 	while not ready_world:
