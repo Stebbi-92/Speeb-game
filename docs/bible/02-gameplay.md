@@ -410,7 +410,7 @@ The last pieces from the base plan. The sentry and the Long Table open now, befo
 - **Long Table** (Home, second fire; 12 deadwood, 2 cloth, 1 bar iron): lay one cooked meal on it and everyone who sits down gets that meal, once each, for four hours. The one who laid it pays; the base is where an evening starts.
 - **Oil Trench** (Defence, third fire; 4 stone, 2 oil): a stone-lined ditch of lamp oil. A shot, a torch or a fire bottle lights it; it burns 30 seconds, burning what stands in it. Filling it again takes 2 oil.
 
-### Cooking by hand (0.51, proposed: needs Stefan's approval before other work builds on it)
+### Cooking by hand (0.51, approved by Stefan on 30 December)
 
 Food is power, never upkeep, and now a cook's hand shows in it. At a base kitchen a dish is cooked, not made: the pilgrim keeps the fire in its band, puts the food on, stirs the pot or turns the meat, judges when it is done through, and seasons it. Nothing else in play changes: food bought, found, smoked, given or saved before is Plain.
 

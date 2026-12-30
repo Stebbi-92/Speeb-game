@@ -51,12 +51,13 @@ const LOUD := {"revolver": 1.6, "hand_cannon": 1.6, "shotgun": 1.5, "autoshotgun
 	"pistol": 1.0, "pistol9": 0.9, "lmg": 0.9, "machine_gun": 0.6, "carbine": 0.7, "smg": 0.5, "minigun": 0.3, "flamer": 0.0}
 ## What a shot does to the sights, in mrad: [up, to the side, how slowly a hand brings it back]. A .454 leaps
 ## five times higher than a 9mm, a 12-gauge kicks with 30 joules against an assault rifle's 6 or 7, and a stocked
-## 9mm carbine barely moves. Raw muzzle figures; VIEW_SHARE is how much of it the eye behind the sights sees. (The
-## minigun's and the belt gun's are guesses: no one fires a rotary gun from the arms, and a belt gun's figure is for
-## its bipod; from the shoulder both are set to be a fight, as the bible has it.)
+## 9mm carbine barely moves. Raw muzzle figures; VIEW_SHARE is how much of it the eye behind the sights sees.
+## (0.52, the systems review W2: the Pistol is the Glock 17 its calibre row, its model and its rounds say, so it
+## kicks as a 9 mm does, a fifth of the .454, and not as the .45 it had been given.) (The minigun's and the belt
+## gun's are guesses: no one fires a rotary gun from the arms, and a belt gun's figure is for its bipod; from the shoulder both are set to be a fight, as the bible has it.)
 const KICK := {"shotgun": [70.0, 10.0, 1.3], "autoshotgun": [55.0, 8.0, 1.0], "smg": [8.0, 3.0, 0.5],
 	"machine_gun": [12.0, 3.0, 0.6], "lmg": [20.0, 5.0, 0.8], "sniper": [45.0, 5.0, 1.2], "carbine": [25.0, 4.0, 0.8],
-	"pistol": [90.0, 10.0, 1.0], "pistol9": [18.0, 8.0, 1.0], "revolver": [250.0, 20.0, 1.8], "hand_cannon": [160.0, 18.0, 1.6],
+	"pistol": [50.0, 8.0, 1.0], "pistol9": [18.0, 8.0, 1.0], "revolver": [250.0, 20.0, 1.8], "hand_cannon": [160.0, 18.0, 1.6],
 	"minigun": [12.0, 4.0, 0.3], "rocket": [10.0, 4.0, 1.0], "flamer": [0.0, 0.0, 1.0]}
 const VIEW_SHARE := {"long": 0.6, "hand": 0.35}
 

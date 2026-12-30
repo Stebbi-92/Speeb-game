@@ -4088,7 +4088,7 @@ func _discount(at: String) -> float:
 	return minf(DISCOUNT_MOST, int(w.rep.get(at, 0)) / 3 * 0.1 + 0.05 * mini(friends, 2))
 
 
-## Ammunition is priced by the lot (see _lot), to match what it does: a shell, eight pellets, is worth
+## Ammunition is priced by the lot (see _lot), to match what it does: a shell, nine pellets, is worth
 ## several rounds. Bought, it costs about half again what making it at a bench costs; sold, it fetches
 ## less than making it, so making ammunition to sell is never worth it. [buy, sell] salt per lot.
 const AMMO_PRICE := {"shells": [12, 3], "rounds": [6, 1], "rifle": [6, 1], "fuel": [4, 1]}

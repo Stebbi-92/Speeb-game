@@ -285,8 +285,8 @@ const KINDS := {
 		"weak": {"blast": 1.3}, "tough": {"shot": 0.7}, "text": "Old iron, filled with ash. Its plate turns most things; piercing rounds or a blast will open it."},
 	# The man in the coat: met alone, rarely, by those who roam the open waste at night. He speaks in riddles,
 	# and draws a shotgun on anyone who comes too close. Leave him be, and he goes his way.
-	"stranger": {"name": "The Man in the Coat", "hp": 240.0, "size": 1.0, "speed": 4.6, "bite": 7.0, "radius": 0.45, "body": "model", "role": "gun", "head_y": 0.68,
-		"sight": 24.0, "burst": 1, "aim": 0.55, "mag": 2, "pellets": 7, "keep": 7.0, "gun": "hand_cannon",
+	"stranger": {"name": "The Man in the Coat", "hp": 240.0, "size": 1.0, "speed": 4.6, "bite": 5.4, "radius": 0.45, "body": "model", "role": "gun", "head_y": 0.68,
+		"sight": 24.0, "burst": 1, "aim": 0.55, "mag": 2, "pellets": 9, "keep": 7.0, "gun": "hand_cannon",
 		"weak": {"blade": 1.2}, "tough": {}, "text": "He walks the waste at night and speaks in riddles. Keep your distance, and he lets you go."},
 	"saltrifle": {"name": "Salt Rifleman", "hp": 45.0, "size": 0.9, "speed": 4.4, "bite": 11.0, "radius": 0.4, "body": "model", "role": "gun", "head_y": 0.62,
 		"weak": {"blade": 1.6, "blast": 1.5, "shot": 1.3}, "tough": {"bullet": 0.6}, "text": "A soldier the salt kept, still holding its rifle. Bullets slip through; use shot."},
@@ -300,8 +300,8 @@ const KINDS := {
 	"hl_pistol": {"name": "Hearthless Gunman", "hp": 60.0, "size": 1.0, "speed": 4.6, "bite": 8.0, "radius": 0.45, "body": "model", "role": "gun", "head_y": 0.62,
 		"gun": "pistol", "burst": 3, "mag": 8, "aim": 0.6, "keep": 22.0, "sight": 55.0, "jam": 0.07, "vest": 50.0,
 		"weak": {"blade": 1.2}, "tough": {}, "text": "An old pistol and a patched vest. The vest stops pistol rounds, but not under the arms, and not below the ribs."},
-	"hl_shot": {"name": "Hearthless Shotgunner", "hp": 70.0, "size": 1.05, "speed": 4.4, "bite": 6.0, "radius": 0.47, "body": "model", "role": "gun", "head_y": 0.64,
-		"gun": "shotgun", "pellets": 6, "burst": 1, "mag": 2, "aim": 0.7, "keep": 9.0, "sight": 24.0, "jam": 0.06, "vest": 60.0, "helmet": 40.0,
+	"hl_shot": {"name": "Hearthless Shotgunner", "hp": 70.0, "size": 1.05, "speed": 4.4, "bite": 4.0, "radius": 0.47, "body": "model", "role": "gun", "head_y": 0.64,
+		"gun": "shotgun", "pellets": 9, "burst": 1, "mag": 2, "aim": 0.7, "keep": 9.0, "sight": 24.0, "jam": 0.06, "vest": 60.0, "helmet": 40.0,
 		"weak": {"blade": 1.2}, "tough": {}, "text": "Comes close with a sawn-off. A helmet and a vest, but the face is bare. Keep your distance and shoot low."},
 	"hl_bow": {"name": "Hearthless Bowman", "hp": 58.0, "size": 0.95, "speed": 4.5, "bite": 20.0, "radius": 0.43, "body": "model", "role": "gun", "head_y": 0.6,
 		"bow": true, "burst": 1, "mag": 99, "aim": 1.1, "keep": 35.0, "sight": 75.0, "vest": 50.0,
@@ -6515,7 +6515,9 @@ static func fire_rate(sp: Dictionary) -> float:
 static func shot_odds(sp: Dictionary, dist: float) -> float:
 	var s := (0.25 + dist * 0.006) * float(sp.get("aimed", 1.0))
 	if int(sp.get("pellets", 1)) > 1:
-		s = 0.15 + dist * 0.06
+		# the aim's miss and the pattern round it (a spread sigma counts as a box of sqrt(3) sigma)
+		var pat := float(Marksman.PELLETS.get(ArmsDB.look(str(sp.get("gun", "shotgun"))), 9.0)) * 0.001 * maxf(dist, 1.0)
+		s = sqrt(s * s + 3.0 * pat * pat)
 	var side := minf(1.0, 0.35 / s)
 	var up := (minf(0.6, 0.6 * s) + minf(1.2, 0.6 * s)) / (1.2 * s)
 	return side * up * float(sp.get("pellets", 1))
@@ -6533,18 +6535,25 @@ static func round_speed(g: String, old: float) -> float:
 	return Calibres.speed(g, []) if Calibres.has(g) else old
 
 
+const LEAD := 0.6         ## the share of the lead a gunman gives a moving pilgrim (W11)
+const LEAD_MARKS := 0.85  ## and a marksman
 static var rounds_fired := 0   ## (testing aid) every gunman's round, of every foe, since the start
 
 func _shoot_at(p: Node3D, dist: float) -> void:
 	rounds_fired += 1
 	var from: Vector3 = _fb.muzzle.global_position if _fb and _fb.muzzle else global_position + Vector3(0, 0.6, 0)
 	var at := p.global_position + Vector3(0, 1.2 - _low(p), 0)
-	var moving := 0.0
-	if p is CharacterBody3D:
-		moving = Vector2(p.velocity.x, p.velocity.z).length()
 	# A real round: it goes where the gunman aimed, at its calibre's speed (round_speed), so being hard to aim at,
 	# or stepping aside as it fires, is how it is beaten. A marksman's flies truer.
 	var aimed := float(spec.get("aimed", 1.0))
+	# (0.52, the systems review W11) It leads a pilgrim who is moving, as a shooter does: by the time its round
+	# takes to get there, but only by a share of it (LEAD; an Unlit Marksman better), so a pilgrim who turns or
+	# stops as it fires still slips the round
+	var gid := str(spec.get("gun", "shotgun" if int(spec.get("pellets", 1)) > 1 else ("sniper" if aimed < 0.8 else "lmg")))
+	if p is CharacterBody3D and not spec.get("bow", false):
+		var mv := Vector3(p.velocity.x, 0, p.velocity.z)
+		if mv.length() > 0.3:
+			at += mv * dist / maxf(round_speed(gid, 300.0), 1.0) * float(spec.get("lead", LEAD if aimed >= 0.8 else LEAD_MARKS))
 	var spread := (0.25 + dist * 0.006) * aimed * (1.0 + 2.0 * float(_carry[2]) + float(_carry[3]))   # a hurt arm shakes
 	at += Vector3(randf_range(-spread, spread), randf_range(-spread * 0.6, spread * 0.6), randf_range(-spread, spread))
 	if Vector2(velocity.x, velocity.z).length() < 0.4:
@@ -6554,11 +6563,14 @@ func _shoot_at(p: Node3D, dist: float) -> void:
 		return
 	var pellets := int(spec.get("pellets", 1))
 	if pellets > 1:
-		# A shotgun: a spray of shot, hard close up and thin far off
-		var aim_at := p.global_position + Vector3(0, 1.1 - _low(p), 0)
+		# A shotgun: a spray of shot, hard close up and thin far off. (0.52, the systems review W6) The load goes
+		# where the gunman aimed, with that aim's miss, and opens round it as the player's own does: a plain bore's
+		# pattern (Marksman.PELLETS, about 7 mrad; a sawn-off's 11). It opened eight times as wide before.
+		var aim_at := at - Vector3(0, 0.1, 0)
 		level.foe_shot(str(spec.get("gun", "shotgun")), from, true, (aim_at - from).normalized())
+		var pat := float(Marksman.PELLETS.get(ArmsDB.look(gid), 9.0)) * 0.001 * maxf(dist, 1.0)
 		for i in pellets:
-			var sp := aim_at + Vector3(randf_range(-1, 1), randf_range(-0.6, 0.6), randf_range(-1, 1)) * (0.15 + dist * 0.06)
+			var sp := aim_at + Vector3(randfn(0.0, pat), randfn(0.0, pat), randfn(0.0, pat))
 			var pb := Bolt.new()
 			pb.level = level
 			pb.look = "round"

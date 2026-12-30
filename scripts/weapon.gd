@@ -2572,9 +2572,7 @@ func _try_fire() -> void:
 		player.shake(0.05)   # a 12-gauge's boom is felt as much as heard
 	# Foes about hear it: a suppressed shot carries a short way, a bare one far across the waste
 	if lvl.has_method("noise"):
-		var heard := 140.0 if gun() in ["sniper", "revolver", "rocket"] else 110.0
-		if quiet:
-			heard = 45.0 if supp_sound(gun()) == "supp_rifle" else 15.0   # a rifle's bullet still cracks
+		var heard := alert_range(gun(), quiet)
 		if lvl.has_method("enclosed") and lvl.enclosed(player.global_position):
 			heard *= 0.6   # fired indoors: the walls hold much of it in
 		lvl.noise(player.global_position, heard)
@@ -2665,7 +2663,7 @@ func _try_fire() -> void:
 		var ex: Array[RID] = [player.get_rid()]
 		for leg in 6:
 			var gone := origin.distance_to(at)
-			var v := (v0 - Calibres.drag(gun(), v0) * gone / maxf(v0, 1.0)) * sqrt(kept)
+			var v := Calibres.speed_after(gun(), v0, gone) * sqrt(kept)
 			if gone >= near - 0.01:
 				# Past the near reach already (out of cover or a body at its edge): on it flies
 				if float(s.range) > gone:
@@ -2717,7 +2715,7 @@ func _try_fire() -> void:
 			if Calibres.has(gun()):
 				# Its harm follows the energy it still has: what the air took on the way (cover and bodies passed
 				# are in kept), against the round as it leaves a stock barrel (a long barrel's faster round more)
-				fall = Calibres.energy_k(gun(), v0 - Calibres.drag(gun(), v0) * dist / maxf(v0, 1.0))
+				fall = Calibres.energy_k(gun(), Calibres.speed_after(gun(), v0, dist))
 			elif float(s.falloff) > 0.0:
 				fall = clampf(1.4 - dist / float(s.falloff), 0.35, 1.0)
 			var dmg := float(s.dmg) * fall * dmg_m * kept
@@ -2789,6 +2787,35 @@ const HEAD_MULT := 1.6
 const NEAR := 25.0           ## within this a shot lands at once; beyond it, it takes time to arrive
 ## How fast each gun's rounds fly, in metres a second: slow enough that a far runner must be led
 ## How long each gun's muzzle flame is, in metres.
+## (0.52, the systems review F6) How far off a shot rouses foes: as far as the gun is still heard at ALERT_DB (its
+## level out of doors, side-on, GunSim's acoustic table), within ALERT_NEAR to ALERT_FAR. A can takes what it takes
+## at the ear off the whole way; a rifle's round still cracks past (ALERT_CRACK). Before, every bare gun carried a
+## flat 110 m (140 for the loud ones) and every can 15 or 45. A gun the table has not got keeps the old figures.
+const ALERT_DB := 112.0
+const ALERT_NEAR := 15.0
+const ALERT_FAR := 140.0
+const ALERT_CRACK := 45.0
+static var _alert := {}
+static func alert_range(g: String, quiet: bool) -> float:
+	var key := "%s/%s" % [g, quiet]
+	if _alert.has(key):
+		return float(_alert[key])
+	var out := 140.0 if g in ["sniper", "revolver", "rocket"] else 110.0
+	if quiet:
+		out = 45.0 if g in ["carbine", "sniper", "machine_gun", "lmg", "minigun"] else 15.0
+	if GunSim.GUNS.has(g):
+		var row: Dictionary = GunSim.GUNS[g]
+		var need := ALERT_DB + (float(row.ear) - float(row.supp) if quiet else 0.0)
+		var d := ALERT_NEAR
+		while d < ALERT_FAR and GunSim.at(g, d) > need:
+			d += 1.0
+		out = d
+		if quiet and Calibres.has(g) and Calibres.speed(g, []) > 400.0:
+			out = maxf(out, ALERT_CRACK)
+	_alert[key] = out
+	return out
+
+
 const FLASH_SIZE := {"pistol": 0.1, "pistol9": 0.1, "pistol45": 0.11, "revolver": 0.13, "shotgun": 0.24, "autoshotgun": 0.24, "smg": 0.12, "machine_gun": 0.18, "carbine": 0.21,
 	"rifle": 0.18, "lmg": 0.22, "minigun": 0.2, "sniper": 0.24}
 static var _flash_mats: Array = []
@@ -5723,7 +5750,7 @@ class Slug extends Node3D:
 		# The first NEAR metres were flown at once: count what the air and the earth did to it meanwhile, and the
 		# little the sights tipped it up
 		var t0 := Arms.NEAR / maxf(speed, 1.0)
-		var v := maxf(speed - Calibres.drag(gun_id, speed) * t0, 1.0)
+		var v := maxf(Calibres.speed_after(gun_id, speed, Arms.NEAR), 1.0)
 		vel = dir * v + Vector3.UP * speed * sin(lift) + Vector3.DOWN * grav * t0
 		global_position += Vector3.UP * Arms.NEAR * sin(lift) + Vector3.DOWN * 0.5 * grav * t0 * t0
 		var streak := Arms.light_line(1.6, Color(1.0, 0.8, 0.5, 0.6))
