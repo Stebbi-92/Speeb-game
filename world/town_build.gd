@@ -726,6 +726,7 @@ func _furnish_more(n: Node3D, W: float, D: float, flip: float, door_x: float) ->
 
 
 var _town_smokes := 0
+var jar_lamps := {}   ## k -> the Quiet Kiln's jar lamps (WTownMarks), lit on Lantern Night
 var _smoke_town := ""
 
 ## Windows tell the hour (art bible, Light and air): each house's lamp is lit from dusk until its people go
@@ -979,6 +980,10 @@ func lights_tick() -> void:
 			if pn != null and is_instance_valid(pn):
 				(pn as MeshInstance3D).material_override = _glass_lit if st == 2 else _glass_dark
 		i += 1
+	var jars_on := WCalendar.jar_lamps(w)
+	for k in jar_lamps:
+		if is_instance_valid(jar_lamps[k]) and (jar_lamps[k] as Node3D).visible != jars_on:
+			(jar_lamps[k] as Node3D).visible = jars_on
 	var cats_on := WCalendar.blink(w)
 	if not _cats.is_empty() and is_instance_valid(_cats[0]) and (_cats[0] as Node3D).visible != cats_on:
 		for ct in _cats:

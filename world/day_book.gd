@@ -410,6 +410,7 @@ const NAMED_DAYS := {
 	# the pit-head, the tower, the bell frame
 	"benedek": [[5.5, "post", "tend", "at the vats"], [6.0, "mark", "draw", "measuring the night's draw at the well-house"], [9.0, "post", "tend", "at the vats"],
 		["dusk", "edge", "watch", "walking the derricks with a covered lamp"], [23.0, "post", "tend", "at the vats"]],
+	"sister_agna": [["dawn", "post", "tend", "at her door, tending whoever comes"], ["dusk", "post", "pray", "at her door, at her prayers"]],
 	"hal": [[6.0, "post", "hammer", "at the forge"], ["dusk", "mark", "warm", "feeding the kiln himself, then sitting at its mouth"], [22.0, "post", "hammer", "at the forge"]],
 	"ione": [[5.0, "mark", "pray", "at the graves, walking the rows"], ["dusk", "mark", "pray", "lighting the lamps at the graves"], [22.0, "post", "pray", "at her door"]],
 	"corvin": [[6.0, "post", "watch", "hearing petitions at the hall"], ["dusk", "mark", "pray", "in the chapel, alone, until late"], [1.0, "post", "watch", "at the hall"]],
