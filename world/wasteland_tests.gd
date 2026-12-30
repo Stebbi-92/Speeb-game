@@ -20069,6 +20069,70 @@ func debug_npcshots() -> void:
 	get_tree().quit()
 
 
+## Cats keep out of walls and built things: your cat called from behind a wall goes round it (never in it) and
+## comes to you, a stray wanders round one too, and a built palisade stands in a cat's way as a wall does.
+func debug_catwalls() -> void:
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	clock = 12.0
+	var c: Vector3 = gpos(WPlaces.spos("cinderwick")) + Vector3(260, 0, 0)
+	c.y = terrain.height_at(c.x, c.z)
+	var wall := StaticBody3D.new()
+	wall.collision_layer = 1
+	var cs := CollisionShape3D.new()
+	var bs := BoxShape3D.new()
+	bs.size = Vector3(8.0, 3.0, 0.4)
+	cs.shape = bs
+	wall.add_child(cs)
+	add_child(wall)
+	wall.global_position = c + Vector3(0, 1.5, 0)
+	player.place(gpos(Vector2(c.x, c.z + 6.0)) + Vector3(0, 0.3, 0), 0.0)
+	await get_tree().physics_frame
+	await get_tree().physics_frame
+	if cat == null:
+		cat = WCat.new().setup(self, WCat.FACES[0], false)
+		cat.cat_name = "Ember"
+		add_child(cat)
+	cat.global_position = gpos(Vector2(c.x, c.z - 5.0))
+	cat.call_to(player)
+	var in_wall := 0
+	var t := 0.0
+	while t < 12.0 and cat._call:
+		await get_tree().process_frame
+		t += get_process_delta_time()
+		var q: Vector3 = cat.global_position - c
+		if absf(q.x) < 4.0 and absf(q.z) < 0.5:
+			in_wall += 1
+	var came: bool = Vector2(cat.global_position.x - player.global_position.x, cat.global_position.z - player.global_position.z).length() < 4.5
+	# A stray sent wandering to the far side goes round too
+	var s := WCat.new().setup(self, WCat.FACES[1], true)
+	add_child(s)
+	s.global_position = gpos(Vector2(c.x + 1.0, c.z - 4.0))
+	player.place(gpos(Vector2(c.x + 30.0, c.z + 30.0)) + Vector3(0, 0.3, 0), 0.0)   # (far off: it is not shy of you)
+	var stray_in := 0
+	t = 0.0
+	while t < 8.0:
+		s._going = c + Vector3(1.0, 0, 4.0)
+		await get_tree().process_frame
+		t += get_process_delta_time()
+		var q: Vector3 = s.global_position - c
+		if absf(q.x) < 4.0 and absf(q.z) < 0.5:
+			stray_in += 1
+	s.queue_free()
+	# A built palisade is in the way as a wall is
+	var pa: Vector3 = player.global_position + Vector3(4, 0, 0)
+	pa = gpos(Vector2(pa.x, pa.z))
+	builder._rq_build(1, "palisade", pa, 0.0)
+	await get_tree().create_timer(0.5).timeout
+	for id in pieces:
+		if pieces[id].kind == "palisade":
+			pa = pieces[id].pos
+	var built_blocks: bool = WSteer.blocked(self, pa + Vector3(0, WSteer.KNEE, -2.0), pa + Vector3(0, WSteer.KNEE, 2.0)) \
+			or WSteer.blocked(self, pa + Vector3(-2.0, WSteer.KNEE, 0), pa + Vector3(2.0, WSteer.KNEE, 0))
+	print("CATWALLS in_wall=%d came=%s stray_in=%d built_blocks=%s" % [in_wall, came, stray_in, built_blocks])
+	get_tree().quit()
+
+
 ## Test: the folk keep out of walls and each other (WSteer). A wall stood up in open ground: the way through it is
 ## shut and the way beside it open; a townsperson sent to the far side never walks into it; two walking at one
 ## another keep apart; the pilgrim cannot walk through one; a lost one walking home goes round it.
