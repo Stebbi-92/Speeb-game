@@ -537,6 +537,8 @@ func _unhandled_input(e: InputEvent) -> void:
 			butt_strike()   # the gun shouldered: the butt, not the blade
 		else:
 			strike()
+	elif e.is_action_pressed("grenade") and _quick(3):
+		pass   # a stack on the G quickslot: used or thrown (WWasteland.use_quick)
 	elif e.is_action_pressed("grenade") and not in_town:
 		throw_grenade()
 	elif e.is_action_pressed("gadget"):
@@ -3330,6 +3332,23 @@ func _back_bonus(m: Dictionary, e) -> float:
 	var to_me: Vector3 = player.global_position - e.global_position
 	to_me.y = 0
 	return float(m.back) if facing.dot(to_me.normalized()) < 0.2 else 1.0
+
+
+## Uses quickslot q, if the level has quickslots and something is on it.
+func _quick(q: int) -> bool:
+	var lv = player.get_parent()
+	return pack != null and lv != null and lv.has_method("use_quick") and lv.use_quick(q)
+
+
+## Throws one of this kind (from a quickslot), whatever kind the hand would choose.
+func throw_kind(id: String) -> void:
+	if not ArmsDB.GRENADES.has(id):
+		return
+	var was := grenade
+	grenade = id
+	throw_grenade()
+	grenade = was
+	_ui()
 
 
 func throw_grenade() -> void:

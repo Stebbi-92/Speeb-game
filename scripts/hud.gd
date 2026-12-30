@@ -2276,6 +2276,14 @@ class Hotbar extends Control:
 			[Game.key_text("grenade"), "thrown", ArmsDB.GRENADES[arms.grenade].name, false, str(arms.grenades)],
 			[Game.key_text("gadget"), "kit", ArmsDB.GADGETS[arms.gadget].name, false, str(arms.charges)],
 		]
+		# The quickslots (7, 8, 9 and G): a stack put there from the pack shows in place of what the key does when
+		# it is empty
+		if arms.pack != null:
+			for q in Inventory.QUICK:
+				var s = arms.pack.quick[q]
+				if s != null:
+					var ci: int = [6, 7, 8, 9][q]
+					cells[ci] = [cells[ci][0], "item:" + str(s.id), Items.iname(s.id), false, str(int(s.n))]
 		var name := ""
 		for i in cells.size():
 			var c: Array = cells[i]
@@ -2289,7 +2297,16 @@ class Hotbar extends Control:
 				draw_rect(Rect2(r.position.x, r.end.y - 3, r.size.x, 3), gold)
 				name = c[2]
 			draw_string(font, r.position + Vector2(4, 13), Game.key_text("slot_%d" % (i + 1)) if i < 9 else c[0], HORIZONTAL_ALIGNMENT_LEFT, -1, 11, Color(1, 1, 1, 0.55))
-			if c.size() < 6 or not _gun_icon(c[5], r):
+			if str(c[1]).begins_with("item:"):
+				var it := WGlyph.icon(str(c[1]).substr(5))
+				if it != null:
+					var isz := Vector2(r.size.x - 14, r.size.y - 14)
+					draw_texture_rect(it, Rect2(r.get_center() + Vector2(0, 2) - isz * 0.5, isz), false)
+				else:   # (no picture made for it: its colour and its first letter)
+					var col: Color = Items.info(str(c[1]).substr(5)).get("color", Color(0.7, 0.7, 0.7))
+					draw_circle(r.get_center() + Vector2(0, 3), 13.0, col)
+					draw_string(font, r.get_center() + Vector2(-5, 9), str(c[2]).substr(0, 1), HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color(0.08, 0.07, 0.06))
+			elif c.size() < 6 or not _gun_icon(c[5], r):
 				_icon(c[1], r.get_center() + Vector2(0, 3), Color(0.93, 0.92, 0.88, 0.25 if empty else 0.95))
 			if c[1] == "hands":
 				draw_rect(Rect2(r.position.x + 4, r.end.y - 6, (r.size.x - 8) * faith, 3), Color(1.0, 0.85, 0.45) if faith >= 1.0 else Color(0.7, 0.62, 0.45))

@@ -4846,6 +4846,33 @@ func smoke_journal() -> String:
 
 
 ## Eating fills the belly; the healer's things only close wounds.
+## A quickslot's key (7, 8, 9, G): uses what is on it, as a right click in the pack would, or throws it. False
+## when the slot is empty, so the key does what it did before (the milk, the claw, the censer, the chosen grenade).
+func use_quick(q: int) -> bool:
+	if inv == null or q < 0 or q >= Inventory.QUICK or inv.quick[q] == null or player == null or player.input_locked:
+		return false
+	var id: String = inv.quick[q].id
+	inv.quick_first = q
+	if ArmsDB.GRENADES.has(id):
+		if player.weapon == null or player.weapon.in_town:
+			hud.notify("Not inside the walls.")
+		else:
+			player.weapon.throw_kind(id)
+	else:
+		var kind: String = Items.info(id).kind
+		if kind == "brew":
+			alchemy.drink(id)
+		elif kind == "smoke":
+			smoke(id)
+		else:
+			eat(id)
+	inv.quick_first = -1
+	inv.changed.emit()
+	if player.weapon:
+		player.weapon._ui()
+	return true
+
+
 func eat(id: String) -> bool:
 	var info: Dictionary = Items.info(id)
 	var f := float(info.get("food", 0.0))
@@ -11854,6 +11881,10 @@ func _perish(message: String) -> void:
 		for id in inv.kit:
 			drop.append([id, int(inv.kit[id])])
 		inv.kit = {}
+		for q in Inventory.QUICK:   # the quickslots fall with the pack
+			if inv.quick[q] != null:
+				drop.append([inv.quick[q].id, int(inv.quick[q].n)])
+				inv.quick[q] = null
 	for i in inv.slots.size():
 		var s = inv.slots[i]
 		if not keep and s != null and Items.info(s.id).kind != "tool" and Items.info(s.id).kind != "quest":
@@ -12515,7 +12546,7 @@ func char_data() -> Dictionary:
 		"pos": safe_keep_pos(), "yaw": player.yaw, "revealed": Marshalls.raw_to_base64(revealed),
 		"visited": visited, "known": known_ruins, "skills": skills.to_data(), "biomes": seen_biomes, "bedroll": bedroll, "warms": arms, "food": food, "rest": rest, "kindled": my_kindled() if ready_world else (kindled if kindled != null else []), "traces": traces_seen, "surveys": surveys, "slain": slain_kinds, "lore": lore, "completed": rewards_had, "paid": steps_paid,
 		"guide": guide.step if guide else -1, "cat": cat.to_data() if cat else _cat_saved, "kit": kit.to_data() if kit else _kit_saved, "horse": horse.to_data() if horse else _horse_saved, "post": post.to_data() if post else {},
-		"meals": meals, "rested": rested, "faith": player.relics.faith if player.relics else 0.0, "power": power, "power_left": power_left, "brews": alchemy.to_data(), "spirits": spirits.to_data(), "trade": trades.to_data(), "falls": scars.to_data(), "wounds": wounds.to_data(), "aid_kit": inv.kit_data(), "cotton": true,
+		"meals": meals, "rested": rested, "faith": player.relics.faith if player.relics else 0.0, "power": power, "power_left": power_left, "brews": alchemy.to_data(), "spirits": spirits.to_data(), "trade": trades.to_data(), "falls": scars.to_data(), "wounds": wounds.to_data(), "aid_kit": inv.kit_data(), "quick": inv.quick_data(), "cotton": true,
 	}
 
 
@@ -12527,6 +12558,7 @@ func apply_char(d: Dictionary) -> void:
 	seen_biomes = d.get("biomes", {}) if d.get("biomes") is Dictionary else {}
 	inv.pouch_from(d.get("pouch", []) if d.get("pouch") is Array else [])
 	inv.kit_from(d.get("aid_kit"))   # (older saves: none)
+	inv.quick_from(d.get("quick"))   # the quickslots (older saves: none)
 	# A Pack-Cat's 8 places count only once the cat is here, and it is placed later than this: without room
 	# for them now, whatever was kept in them was cut off on every load. (The pack never shrinks in play either.)
 	var kept_inv = d.get("inv", [])
