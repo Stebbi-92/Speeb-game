@@ -788,7 +788,7 @@ const HOST_ONLY := ["_w_flock", "_w_snapshot", "_w_snap_part", "_w_rules", "_w_e
 	"_w_delve_find", "_w_door", "_w_ember", "_w_ember_end", "_w_fleet", "_w_fleet_find", "_w_fleet_gone", "_w_front",
 	"_w_fuel", "_w_gathered", "_w_grave_guard", "_w_hang", "_w_heap_found", "_w_house_hold", "_w_lair_stir", "_w_lure",
 	"_w_move", "_w_move_denied", "_w_near", "_w_nest_burst", "_w_offers", "_w_opened", "_w_piece", "_w_piece_hp",
-	"_w_plant", "_w_portal_name", "_w_qdrop", "_w_qstep", "_w_radio_quiet", "_w_rare_find", "_w_riders", "_w_rite",
+	"_w_plant", "_w_portal_name", "_w_qdrop", "_w_qstep", "_w_radio_quiet", "_w_rare_find", "_w_shed_block", "_w_riders", "_w_rite",
 	"_w_roam_great", "_w_robbed", "_w_safety_all", "_w_satchel", "_w_scavenged", "_w_sea4", "_w_settler_gone",
 	"_w_sleep_broken", "_w_sleep_count", "_w_sleep_through", "_w_smelt", "_w_smelt_taken", "_w_spend_short", "_w_style",
 	"_w_taken", "_w_tale_felled", "_w_tdoor", "_w_tier", "_w_tracer", "_w_track", "_w_tree_cut", "_w_vault_gate",
@@ -803,7 +803,7 @@ const HOST_ONLY := ["_w_flock", "_w_snapshot", "_w_snap_part", "_w_rules", "_w_e
 ## steered, a smoke lit, a mark on the map, a book read, a friend made, a guard raised, a foe's word seen
 ## by the one it fought. Sorted from every call site of each method (docs/review/network-security.md).
 const JOINER_W := [
-	"_w_beacon_out", "_w_bearer", "_w_beast_die", "_w_boat_lamp", "_w_boat_move", "_w_boat_sail", "_w_book",
+	"_w_beacon_out", "_w_bearer", "_w_beast_die", "_w_city", "_w_boat_lamp", "_w_boat_move", "_w_boat_sail", "_w_book",
 	"_w_boss_down", "_w_boss_last", "_w_boss_wroth", "_w_brand", "_w_cig", "_w_clear_marks", "_w_cont", "_w_event_end",
 	"_w_event_start", "_w_fell", "_w_flag", "_w_gallow_shot", "_w_glint", "_w_guard_up", "_w_kraken_down",
 	"_w_land_step", "_w_lean", "_w_lookout", "_w_mark", "_w_mouth_down", "_w_mouth_rise", "_w_note", "_w_note_ring",
@@ -814,7 +814,7 @@ const JOINER_W := [
 ## The world's marks (flags) a joiner may set, by the start of their names: things found, given, met or
 ## learnt by one pilgrim. Never the ending, a vow, a rite or a great one's token, which the host sets.
 const JOINER_FLAGS := ["favour_found_", "shrine_", "found_", "delvefind_", "rarefind_", "seafind_", "felled_", "cove_letter",
-	"honour_gift_", "ruth_met", "heap_", "salvtip_", "salvage_", "smokefriend:", "need_", "bandnote_", "bandturn_", "bandmoss_", "met_", "blinkcoal_"]
+	"honour_gift_", "ruth_met", "heap_", "salvtip_", "salvage_", "smokefriend:", "need_", "bandnote_", "bandturn_", "bandmoss_", "met_", "blinkcoal_", "cl_"]
 var debug_refusals := "netrefused" in OS.get_cmdline_user_args() or OS.get_environment("BRELM_NETREFUSED") != ""   ## (for the tests: say each joiner's word refused)
 
 

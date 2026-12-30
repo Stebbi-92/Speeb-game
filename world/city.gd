@@ -30,6 +30,7 @@ const SQUARES := {
 	"archive": [Vector2(-49.5, -49.5), 12.0],
 	"barracks": [Vector2(62.2, -62.2), 15.0],
 	"chapel": [Vector2(-25.4, -88.4), 14.0],
+	"house": [Vector2(-65.8, 23.9), 8.5],   # the house a pilgrim may buy (WCityLife), on its own yard between the rings
 }
 const SQUARE_NAMES := {"market": "The Market", "smiths": "The Gunwrights' Yard", "pit": "The Pit",
 	"inn": "The Inn Yard", "archive": "The Order's Archive", "barracks": "The Barracks", "chapel": "Saint Hesk's Chapel"}
@@ -140,7 +141,7 @@ static func plot_clear(b: Dictionary) -> bool:
 	for sk in SQUARES:
 		if dist_to(b, SQUARES[sk][0]) < float(SQUARES[sk][1]):
 			return false
-	return true
+	return not WSluice.in_cut(b)
 
 
 ## Whether a house stands clear of the towers in the city wall behind the lane (twelve about it, and the two
@@ -191,6 +192,25 @@ static func on_street(p: Vector2) -> bool:
 
 
 ## The street lamps: along both ring streets and the lane, off the gate streets, outside the squares.
+## What the map shows of the city, close in (WUI.MapDraw): [off the middle, name, tier, kind]. Tier 1 is named
+## from the first close look (the quarters and the attractions), tier 2 only closer still (who stands where, the gates).
+## kind: "square", "sluice", "house", "trade", "gate"; a fifth, if any, is named under it close in
+static func map_spots(owned_house: bool) -> Array:
+	var out: Array = []
+	# (who keeps a stand in a quarter is named under it, close in: too near its middle for a dot of their own)
+	var under := {"pit": "Dagny's board, Crispin's book", "market": "Percival's grille"}
+	for sk in SQUARE_NAMES:
+		out.append([SQUARES[sk][0], SQUARE_NAMES[sk], 1, "square", under.get(sk, "")])
+	out.append([WPlaces.PEOPLE.hesk_marro.off, "The Guild Exchange", 1, "trade"])
+	out.append([WSluice.axis_u() * WSluice.TOWER_R, "The Sluice", 1, "sluice"])
+	out.append([SQUARES.house[0], "Your house" if owned_house else "The Pilgrims' House", 1, "house"])
+	out.append([WSluice.axis_u() * WSluice.POOL_R, "The Sluice's pool", 2, "sluice"])
+	out.append([Vector2(0, -110), "North gate", 2, "gate"])
+	out.append([Vector2(0, 110), "South gate", 2, "gate"])
+	out.append([Vector2(0, -122), "Toll bridge", 2, "gate"])
+	return out
+
+
 static func lamp_spots() -> Array:
 	var out: Array = []
 	var lines := [[58.0, 2.5, 20.0], [82.0, 2.5, 20.0], [LANE, -1.4, 26.0]]
@@ -207,7 +227,7 @@ static func lamp_spots() -> Array:
 			for sk in SQUARES:
 				if p.distance_to(SQUARES[sk][0]) < float(SQUARES[sk][1]):
 					in_sq = true
-			if not in_sq:
+			if not in_sq and not WSluice.blocks(p):
 				out.append(p)
 	return out
 
@@ -251,6 +271,11 @@ func build() -> void:
 		if not (blk as WCityBlock).is_empty():
 			(blk as WCityBlock).commit(self, _m, _gm, 0.0, _kit_mats())
 	walls.commit(self, _m, _gm, 0.0, _kit_mats()).set_meta("joined", true)   # (the citadel's wall, its towers stand in it)
+	sluice = WSluice.new().setup(w, self)
+	add_child(sluice)
+	sluice.build()
+	if w.get("city_life") != null:
+		w.city_life.build_city(self)
 	_folk()
 
 
@@ -707,6 +732,8 @@ func _squares(blk: WCityBlock) -> void:
 	var rr := RandomNumberGenerator.new()
 	rr.seed = hash(k) + 6161
 	for sk in SQUARES:
+		if not SQUARE_NAMES.has(sk):
+			continue   # (the house's yard: WCityLife builds it)
 		var sc: Vector2 = SQUARES[sk][0]
 		var sr: float = SQUARES[sk][1]
 		var lab: Label3D = w.label3d(SQUARE_NAMES[sk], Vector3(c.x + sc.x, _ground(sc) + 5.5, c.z + sc.y), 0.55, Color(0.9, 0.84, 0.7), 0.0, true)
@@ -866,6 +893,7 @@ func _candle() -> void:
 ## the stalls, the well, the fire and the inn, full figures near a pilgrim and a cheaper crowd beyond. The
 ## stalls' keepers and their cries are WDayBook's.
 var crowd: WCityCrowd
+var sluice: WSluice   ## the water-race down to the river pool (0.52)
 
 
 func _folk() -> void:
@@ -888,6 +916,8 @@ func _hens() -> void:
 func tick(delta: float) -> void:
 	if w.player == null:
 		return
+	if sluice:
+		sluice.tick(delta)
 	if crowd:
 		crowd.tick(delta)
 	var tb := Time.get_ticks_usec() if WPerf.on else 0

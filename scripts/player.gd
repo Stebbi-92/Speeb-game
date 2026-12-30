@@ -18,6 +18,7 @@ var speed_cap := -1.0
 var tar_t := 0.0   ## seconds a Tar Crawler's spit still holds the feet (enemy.gd Bolt "tar")
 var mount = null           ## the cat being ridden (the waste), or null on foot
 var vessel = null          ## the boat the pilgrim is aboard (the waste); it carries them, and they look and shoot
+var rail = null            ## a ride that carries the pilgrim along its own way (the Sluice, WSluice): seat_pos(self) each frame
 var water_y := -INF        ## the sea's surface here when the ground is well under it (set by the land), else -INF
 var swimming := false
 var carry_slow := 1.0      ## a heavy gun in hand slows the step
@@ -297,6 +298,17 @@ func _physics_tick(delta: float) -> void:
 		else:
 			velocity = d.normalized() * minf(22.0, d.length() * 4.0 + 6.0)
 		move_and_slide()
+		_update_target(delta)
+		return
+	if rail != null and is_instance_valid(rail):
+		# On a ride (the Sluice): it carries you, and you look about
+		global_position = rail.seat_pos(self)
+		velocity = Vector3.ZERO
+		cur_speed = 0.0
+		swimming = false
+		_stamina_tick(delta, false)
+		_crouch(delta, false)
+		_eye(delta, 0.0)
 		_update_target(delta)
 		return
 	if vessel != null and is_instance_valid(vessel):

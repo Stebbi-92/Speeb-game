@@ -23190,7 +23190,8 @@ func debug_cigphys() -> void:
 
 
 ## Testing aid: the Lamp-Horse (WHorse). Wendel's Shed is planned on the salt; its strongbox is shut before four
-## fires and gives the ledger and the block after. The frame is set down, the parts go on in order, the tank takes
+## fires and gives the ledger after, and each pilgrim who opens it an engine block of their own (0.52). Its tyres
+## wear, a great one can wreck it and scrap and hide mend it (LAMPWEAR). The frame is set down, the parts go on in order, the tank takes
 ## lamp oil, it carries its rider fast on hard ground and slowly on soft, burns oil by the ground it covers, foes
 ## hear it, it stops dry, and it is kept in the save.
 func debug_lamphorse() -> void:
@@ -23206,7 +23207,22 @@ func debug_lamphorse() -> void:
 	var shut: bool = WHorse.shed_finds(self, "rare_shed_0").is_empty() and WRares.chest_find("rare_shed_0") == ""
 	flags["most_lit"] = 4
 	var opened: Array = WHorse.shed_finds(self, "rare_shed_0")
-	var finds: bool = opened == ["book_ironhorse", "wendel_block"]
+	var finds: bool = opened == ["book_ironhorse"]
+	# (0.52) Each pilgrim opening it takes a block of their own, once; one who has a block or an engine takes none
+	var got0 := wendel_got
+	wendel_got = false
+	var blocks0: int = inv.count("wendel_block")
+	_w_shed_block()
+	var mine: bool = inv.count("wendel_block") == blocks0 + 1
+	_w_shed_block()
+	var once: bool = inv.count("wendel_block") == blocks0 + 1
+	inv.take("wendel_block", 1)
+	wendel_got = false
+	inv.add("horse_engine", 1)
+	_w_shed_block()
+	var none_twice: bool = inv.count("wendel_block") == blocks0 and wendel_got
+	inv.take("horse_engine", 1)
+	wendel_got = got0
 	if keep_most == null:
 		flags.erase("most_lit")
 	else:
@@ -23279,16 +23295,34 @@ func debug_lamphorse() -> void:
 	await get_tree().process_frame
 	await get_tree().process_frame
 	var stopped: bool = player.mount == null and not h.ridden and h.fuel == 0.0
+	# (0.52) Wear: the tyres last some hours of riding; worn through it rolls on its rims; a lesser form's blow does
+	# not hurt the iron, a great one's can wreck it; scrap and hide mend both, cheaply
+	var tyres_h: float = WHorse.TYRE_HOURS
+	h.fuel = WHorse.TANK
+	h.tyres = 0.0
+	var rims: bool = h.pace(false, 0.1) < player.walk_speed * h.ground_k(h.global_position) * 0.7 and h.pace(false, 0.1) > 0.0
+	var lesser_none: bool = not h.struck(500.0, false) and h.hp == WHorse.HP_MAX
+	var wrecks: bool = not h.struck(100.0, true) and h.struck(500.0, true) and h.wrecked()
+	ride_horse()
+	var no_ride: bool = player.mount == null
+	var cost: Dictionary = h.tend_cost()
+	var cheap: bool = int(cost.get("scrap", 0)) <= 8 and int(cost.get("hide", 0)) <= 3 and not cost.is_empty()
+	for k in cost:
+		inv.add(k, int(cost[k]))
+	var mended: bool = h.tend() and h.hp == WHorse.HP_MAX and h.tyres == 1.0 and not h.wrecked()
+	var wear_ok: bool = tyres_h >= 4.0 and rims and lesser_none and wrecks and no_ride and cheap and mended
+	print("LAMPWEAR mine=%s once=%s none_twice=%s hours=%.1f rims=%s lesser=%s wrecks=%s no_ride=%s cost=%s mended=%s ok=%s" % [mine, once, none_twice, tyres_h, rims, lesser_none, wrecks, no_ride, cost, mended, wear_ok and mine and once and none_twice])
 	# Kept in the save, and placed again
+	h.tyres = 0.4
 	h.fuel = 1.5
 	var d: Dictionary = char_data()
-	var kept: bool = d.has("horse") and d.horse.parts == WHorse.PARTS and is_equal_approx(float(d.horse.fuel), 1.5)
+	var kept: bool = d.has("horse") and d.horse.parts == WHorse.PARTS and is_equal_approx(float(d.horse.fuel), 1.5) and is_equal_approx(float(d.horse.tyres), 0.4) and d.has("wendel_got")
 	horse.queue_free()
 	horse = null
 	await get_tree().process_frame
 	_horse_saved = d.horse
 	await get_tree().create_timer(0.3).timeout
-	var back: bool = horse != null and horse.complete() and is_equal_approx(horse.fuel, 1.5)
+	var back: bool = horse != null and horse.complete() and is_equal_approx(horse.fuel, 1.5) and is_equal_approx(horse.tyres, 0.4)
 	if horse:
 		horse.queue_free()
 		horse = null
@@ -31390,3 +31424,239 @@ func debug_landways2() -> void:
 	var ok := have and tar_ok and pool > 4.0 and hide_ok and WLands.WAY.has("marsh") and WLands.WAY.has("basalt")
 	print("LANDWAYS2 ok=", ok, " have=", have, " tar=", tar_ok, " pool=", snappedf(pool, 0.01), " hide=", reach)
 	get_tree().quit()
+
+
+## Test: the city's attractions (0.52; WCityLife, WSluice). The new people stand in the city; the Exchange's slate
+## pays over the odds for a wanted good and less with each lot, never past a stall's price; the pit's ladder climbs
+## and pays everyone in it; Crispin's card and back bets pay; Dagny's bounty pays once a week; the house is sold at
+## standing 8 and its four pieces set down, its bed resting as an inn's; the Sluice rides lip to pool, faster lean
+## than none, pays the pot on a new best, is shut on the Seventh and free on the Hesk; Cloth-day brings far goods.
+func debug_citylife() -> void:
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	combat_frozen = true
+	dev.god = true
+	weather.kind = "clear"
+	var k := town_build.city_key()
+	var c := gpos(WPlaces.spos(k))
+	player.place(c + Vector3(0, 0.5, -14), 0.0)
+	await get_tree().create_timer(2.0).timeout
+	rep[k] = 0
+	rep["cinderwick"] = 12   # (the little towns have spoken: the quarters serve)
+	var cl := city_life
+	var people_ok := true
+	for pid in ["crispin", "dagny", "percival", "corrigan", "old_mag"]:
+		if not people.has(pid):
+			people_ok = false
+			print("CITYLIFE missing %s" % pid)
+	# The Exchange
+	day = 8
+	clock = 10.0
+	var b := cl.board()
+	var wid: String = b.wanted[0]
+	var gid: String = b.glut[0]
+	var base: int = ui.sell_price(wid)
+	var p1 := cl.exch_price(wid)
+	inv.take(wid, inv.count(wid))   # (a pack that already held some, e.g. cloth, would leave an odd few unsold)
+	inv.add(wid, 10)
+	var salt0 := inv.count("salt")
+	var said := cl.sell(wid)
+	var got := inv.count("salt") - salt0
+	var p2 := cl.exch_price(wid)
+	var glut_low: bool = cl.exch_price(gid) <= ui.sell_price(gid)
+	var capped: bool = p1 <= ui._made_cap(wid)
+	var exch_ok: bool = b.wanted.size() == 3 and b.glut.size() == 2 and p1 >= base and got > 0 and p2 <= p1 and glut_low and capped and inv.count(wid) == 0
+	print("CITYLIFE exchange wanted=%s glut=%s base=%d p1=%d p2=%d got=%d said=%s" % [b.wanted, b.glut, base, p1, p2, got, said.substr(0, 40)])
+	# The pit ladder: a win climbs it and pays all who were in the ring
+	flags.erase("cl_pit_rung")
+	var coin0 := inv.count("coin")
+	cl.bets["back"] = {"stake": 10, "rung": 0}
+	cl.pit_won(0)
+	cl.pit_over(true, 0, [Net.me()])
+	var pit_paid := inv.count("coin") - coin0
+	var climbed := cl.rung() == 1 and cl.next_rung() == 1
+	var foes_grow := WCityLife.pit_foes(3, 9) > WCityLife.pit_foes(3, 0)
+	day = 14   # (a Seventh)
+	nights = 13
+	var shut7: bool = towns.pit_ask().contains("Seventh")
+	day = 8
+	nights = 7
+	var pit_ok := climbed and pit_paid == cl.purse(0) + int(round(10 * WCityLife.back_odds(0))) and foes_grow and shut7 and not cl.bets.has("back")
+	print("CITYLIFE pit rung=%d paid=%d foes=%d..%d shut7=%s" % [cl.rung(), pit_paid, WCityLife.pit_foes(1, 0), WCityLife.pit_foes(3, 9), shut7])
+	# Crispin's card: a coin on the winner pays after five
+	var cd := cl.card()
+	inv.add("coin", 20)
+	clock = 12.0
+	cl.bet_card(int(cd[3]))
+	clock = 17.5
+	var coin1 := inv.count("coin")
+	var won_line := cl.collect_card()
+	var card_ok: bool = inv.count("coin") > coin1 and not cl.bets.has("card")
+	print("CITYLIFE card %s -> %s" % [cl.card_text(), won_line.substr(0, 50)])
+	# Dagny's board: the week's great one, down this week, pays once
+	var g := cl.great_wanted()
+	flags["lair_" + g] = day
+	var coin2 := inv.count("coin")
+	cl.claim_great()
+	var once := cl.claim_great().contains("Paid already")
+	var po := cl.pelt_order()
+	inv.add(po[0], int(po[1]))
+	cl.fill_pelts()
+	var dagny_ok: bool = g != "" and inv.count("coin") - coin2 == WCityLife.BOUNTY_GREAT_COIN + WCityLife.PELT_COIN * int(po[1]) and once
+	inv.add("t_ash", 1)
+	var salt1 := inv.count("salt")
+	cl.sell_trophy("t_ash")
+	dagny_ok = dagny_ok and inv.count("salt") - salt1 == int(Items.info("t_ash").value)
+	print("CITYLIFE dagny great=%s pelt=%s board=%s" % [g, po, cl.board_dagny().substr(0, 60)])
+	# The house: not to a stranger; sold at standing 8, its pieces set down
+	rep[k] = 3
+	var refused := cl.house_talk().contains("hardly knows")
+	rep[k] = 8
+	inv.add("salt", 400)
+	var n_before := pieces.size()
+	cl.house_talk()
+	await get_tree().create_timer(0.5).timeout
+	var kinds: Array = []
+	for pid in pieces:
+		if (pieces[pid].pos as Vector3).distance_to(cl.house_at) < 9.0:
+			kinds.append(str(pieces[pid].kind))
+	kinds.sort()
+	var house_ok: bool = refused and cl.house_owned() and pieces.size() - n_before == 4 and kinds == ["armoury", "bed", "chest", "trophy_hall"] and comfort(cl.house_bed()) == 8
+	print("CITYLIFE house at=%s kinds=%s comfort=%d" % [cl.house_at - c, kinds, comfort(cl.house_bed())])
+	# Cloth-day: the far goods of the lands one has walked
+	nights = 5   # (day 6 of the week)
+	seen_biomes["frost"] = true
+	var cloth: bool = cl.cloth_day() and cl.far_today().has("ice_iron") and not cl.far_today().has("sunglass")
+	inv.add("salt", cl.far_price("ice_iron"))
+	cl.buy_far("ice_iron")
+	cloth = cloth and inv.count("ice_iron") >= WCityLife.FAR_LOT and cl.buy_far("ice_iron").contains("One lot")
+	var stock := cl.percival_stock()
+	cloth = cloth and stock.size() == 2 and cl.board_text().contains("far goods")
+	print("CITYLIFE cloth far=%s grille=%s" % [cl.far_today(), stock])
+	nights = 7
+	# The Sluice
+	var sl: WSluice = city.sluice
+	var ideal := sl.ideal_time()
+	print("CITYLIFE sluice length=%.1f ideal=%.2f best=%s top=%s pool=%s bridge=%s" % [sl.length, ideal, sl.best(), sl.top - c, sl.pool - c, sl.bridge - c])
+	clock = 11.0
+	day = 8
+	var salt2 := inv.count("salt")
+	sl.ride()
+	var paid_ok := salt2 - inv.count("salt") == WSluice.PRICE and sl.riding and sl.pot() == 1
+	# Ridden leaning into each bend (a perfect hand), then with no hand at all
+	var t_lean := _sluice_run(sl, true)
+	var good_pos := player.global_position.distance_to(sl.pool) < 3.0
+	var best_now: Array = sl.best()
+	sl.start()
+	var t_none := _sluice_run(sl, false)
+	var rails_none := sl.rails
+	var new_best: bool = float(best_now[0]) <= t_lean + 0.11 and str(best_now[1]) == Net.my_name()
+	day = 14
+	nights = 13
+	var shut_7 := sl.shut_why() != ""
+	day = 6   # (the Hesk: nothing tolled)
+	nights = 5
+	var free := sl.price_now() == 0
+	day = 8
+	nights = 7
+	clock = 23.0
+	var shut_night := sl.shut_why() != ""
+	var sluice_ok: bool = sl.length > 40.0 and paid_ok and t_lean > 3.0 and t_lean < 15.0 and t_none > t_lean and rails_none > 0 and good_pos and new_best and shut_7 and free and shut_night and not sl.riding and player.rail == null
+	print("CITYLIFE sluice lean=%.2f none=%.2f rails=%d new_best=%s free=%s shut=%s/%s" % [t_lean, t_none, rails_none, new_best, free, shut_7, shut_night])
+	if not exch_ok:
+		print("CITYLIFE exchange why: p1=%d base=%d got=%d p2=%d glut_low=%s capped=%s left=%d" % [p1, base, got, p2, glut_low, capped, inv.count(wid)])
+	print("CITYLIFE people=%s exchange=%s pit=%s card=%s dagny=%s house=%s cloth=%s sluice=%s" % [people_ok, exch_ok, pit_ok, card_ok, dagny_ok, house_ok, cloth, sluice_ok])
+	print("CITYLIFE ok=%s" % [people_ok and exch_ok and pit_ok and card_ok and dagny_ok and house_ok and cloth and sluice_ok])
+	get_tree().quit()
+
+
+## Ride the Sluice down to the pool at a steady 60 frames a second: leaning against each bend's throw (or not at all).
+## The time taken.
+func _sluice_run(sl: WSluice, lean: bool) -> float:
+	var dt := 1.0 / 60.0
+	var guard := 0
+	while sl.riding and guard < 6000:
+		var steer := 0.0
+		if lean:
+			var want := -sl.curve(sl.s) * sl.v * sl.v * WSluice.PUSH / WSluice.STEER
+			steer = clampf(want - sl.x * 4.0, -1.0, 1.0)
+		sl.tick(dt, steer)
+		guard += 1
+	return sl.last_time
+
+
+## (Pictures, not a check) the city's new places: the Sluice from the ring street and from its lip, the river pool,
+## the toll bridge, the house, Dagny's board. SHOT_OUT names the files.
+func debug_citylife_shots() -> void:
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	combat_frozen = true
+	var k := town_build.city_key()
+	var c := gpos(WPlaces.spos(k))
+	clock = 11.0
+	weather.kind = "clear"
+	var sl: WSluice = city.sluice
+	var at := func(p: Vector2, h: float) -> Vector3: return Vector3(c.x + p.x, terrain.height_at(c.x + p.x, c.z + p.y) + h, c.z + p.y)
+	var u := WSluice.axis_u()
+	var ring := func(r: float, da: float, h: float) -> Vector3: return at.call(Vector2.from_angle(WSluice.AXIS + da) * r, h)
+	var looks := [
+		[at.call(u * 95.5, 3.0), at.call(u * 62.0, 7.0)],
+		[ring.call(82.0, 0.16, 1.7), ring.call(82.0, 0.0, 2.6)],
+		[sl.top + Vector3(0, 13.8, 0) - Vector3(u.x, 0, u.y) * 2.0, at.call(u * 80.0, 0.0)],
+		[ring.call(91.5, -0.085, 2.2), sl.pool],
+		[at.call(Vector2(9, -131), 2.5), sl.bridge],
+		[at.call(WCity.SQUARES["house"][0] * 0.84, 1.8), city_life.house_at + Vector3(0, 2.5, 0)],
+		[at.call(WPlaces.PEOPLE["dagny"].off + Vector2(-5, -4), 1.7), at.call(WPlaces.PEOPLE["dagny"].off, 1.4)],
+		[c + Vector3(u.x * 150.0 + 60.0, 80.0, u.y * 150.0), at.call(u * 75.0, 0.0)],
+	]
+	for n in get_tree().root.find_children("*", "CanvasLayer", true, false):
+		(n as CanvasLayer).visible = false
+	var cam := Camera3D.new()
+	add_child(cam)
+	cam.far = 3000.0
+	cam.fov = 70.0
+	var only := OS.get_environment("CL_SHOTS")   # (e.g. "0,3": only those looks)
+	for i in looks.size():
+		if only != "" and not str(i) in only.split(","):
+			continue
+		player.place(c + Vector3(0, 1.0, 300), 0.0)
+		cam.global_position = looks[i][0]
+		cam.look_at(looks[i][1], Vector3.UP)
+		cam.current = true
+		RenderingServer.render_loop_enabled = false   # (no GPU here: frames are drawn only for the picture; needs --fixed-fps)
+		await get_tree().create_timer(3.0).timeout
+		RenderingServer.render_loop_enabled = true
+		for f in 5:
+			await get_tree().process_frame
+		get_viewport().get_texture().get_image().save_png("%s_%d.png" % [OS.get_environment("SHOT_OUT"), i])
+		print("CITYSHOT %d" % i)
+	get_tree().quit()
+
+
+## Pictures of the map (SHOT_OUT): far out (only the land and its towns), the first look, and close in on Saint
+## Hesk's Crossing (its quarters, then its lesser places). Not a check: for looking at.
+func debug_citymap_shots() -> void:
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	combat_frozen = true
+	var c := gpos(WPlaces.spos(town_build.city_key()))
+	visited["hesk"] = true
+	player.place(c + Vector3(30, 1.0, 140), 0.0)
+	toggle_mark(c + Vector3(600, 0, 300), 1.0)
+	var i := 0
+	var zooms: Array = [1.6, 3.0, 24.0, 40.0] if OS.get_environment("MAP_Z") == "" else Array(OS.get_environment("MAP_Z").split(",")).map(func(v): return float(v))
+	for z in zooms:
+		ui.open_map()
+		ui._map_zoom = z
+		ui._map_center_on(c)
+		RenderingServer.render_loop_enabled = false   # (no GPU here: frames are drawn only for the picture)
+		await get_tree().create_timer(1.0).timeout
+		RenderingServer.render_loop_enabled = true
+		for f in 5:
+			await get_tree().process_frame
+		get_viewport().get_texture().get_image().save_png("%s_%d.png" % [OS.get_environment("SHOT_OUT"), i])
+		print("MAPSHOT %d" % i)
+		i += 1
+		ui.close_all()
+	get_tree().quit()
+

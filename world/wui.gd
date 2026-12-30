@@ -5539,6 +5539,10 @@ var _map_canvas: Control
 var _map_fog: Control
 var _map_drag := false
 const MAP_VIEW := 640.0
+const MAP_ZOOM_MAX := 40.0     ## close enough to read the city's quarters
+const MARKS_ZOOM := 2.5        ## further out than this the map shows only the land, its towns and the fellowship
+const CITY_ZOOM := 24.0        ## from here the city is drawn: walls, streets, quarters and attractions
+const CITY_ZOOM2 := 32.0       ## and from here its lesser places too
 
 
 func _draw_map() -> void:
@@ -5613,7 +5617,7 @@ func _draw_map() -> void:
 	if Net.online:
 		side.add_child(_label("○   a friend not heard from lately, where last seen", 16, DIM))
 	side.add_child(_gap(6))
-	side.add_child(_wrap("Scroll to zoom, drag to move. The walking keys move it too, and + and - zoom; on a pad, the left stick and the triggers. Right click marks a spot for everyone, on the map and the compass (Y on a pad marks the middle). Right click a mark, or Y over it, takes it away.", 16, PALE, 330))
+	side.add_child(_wrap("Scroll to zoom, drag to move. The walking keys move it too, and + and - zoom; on a pad, the left stick and the triggers. Right click marks a spot for everyone, on the map and the compass (Y on a pad marks the middle). Right click a mark, or Y over it, takes it away. Far out the map shows only the towns and the fellowship; close in on Saint Hesk's Crossing to read its quarters.", 16, PALE, 330))
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 6)
 	row.add_child(_chip("Find me", false, func(): _map_center_on(w.player.global_position)))
@@ -5669,7 +5673,7 @@ func _map_input(e: InputEvent) -> void:
 	if e is InputEventMouseButton and e.pressed and e.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN]:
 		var at: Vector2 = e.position
 		var before := (at - _map_off) / _map_zoom
-		_map_zoom = clampf(_map_zoom * (1.25 if e.button_index == MOUSE_BUTTON_WHEEL_UP else 0.8), 1.0, 12.0)
+		_map_zoom = clampf(_map_zoom * (1.25 if e.button_index == MOUSE_BUTTON_WHEEL_UP else 0.8), 1.0, MAP_ZOOM_MAX)
 		_map_off = at - before * _map_zoom
 		_map_layout()
 		accept_event()
@@ -5705,7 +5709,7 @@ func _map_keys(d: float) -> void:
 	if z != 0.0:
 		var mid := Vector2(MAP_VIEW, MAP_VIEW) * 0.5
 		var before := (mid - _map_off) / _map_zoom
-		_map_zoom = clampf(_map_zoom * exp(z * d * 1.6), 1.0, 12.0)
+		_map_zoom = clampf(_map_zoom * exp(z * d * 1.6), 1.0, MAP_ZOOM_MAX)
 		_map_off = mid - before * _map_zoom
 	_map_off -= mv * d * 420.0
 	_map_layout()
@@ -7794,6 +7798,8 @@ class MapDraw extends Control:
 		if w == null or w.player == null:
 			return
 		var font := ThemeDB.fallback_font
+		# Far out, only the land, its towns and the fellowship: the rest comes back nearer (WUI.MARKS_ZOOM)
+		var near := zoom >= WUI.MARKS_ZOOM
 		# A faint grid, one square to a kilometre
 		var km := 1000.0 / (WIsles.MAP_HALF * 2.0) * size.x
 		if km > 14.0:
@@ -7812,6 +7818,111 @@ class MapDraw extends Control:
 				continue
 			var ip := _to(Vector3(il.c.x, 0, il.c.y))
 			draw_string(font, ip + Vector2(-80, -float(il.r) / (WIsles.MAP_HALF * 2.0) * size.x - 6.0), il.name, HORIZONTAL_ALIGNMENT_CENTER, 160, 15, Color(0.85, 0.9, 0.92, 0.9))
+		if near:
+			_marks_ground(font)
+		for k in WPlaces.SETTLEMENTS:
+			var s: Dictionary = WPlaces.SETTLEMENTS[k]
+			var p3: Vector3 = w.gpos(WPlaces.spos(k))
+			if w.visited.has(k) or w.is_revealed(p3):
+				var p := _to(p3)
+				# How safe its roads are, as a soft ring of colour: red, amber, green, pale gold
+				if w.visited.has(k) and w.staged("standing"):
+					var sv: int = w.town_roads.safety_of(k)
+					var tint := Game.safety_tint(sv)
+					var rad: float = (_to(p3 + Vector3(WTownRoads.SAFETY_REACH, 0, 0)) - p).length()
+					draw_circle(p, rad, Color(tint, 0.13))
+					draw_arc(p, rad, 0.0, TAU, 48, Color(tint, 0.5), 1.5)
+				if s.get("city", false) and zoom >= WUI.CITY_ZOOM and w.city:
+					# Close in, the city draws itself (_city): its name over its north wall
+					var wr: float = (_to(p3 + Vector3(float(s.radius), 0, 0)) - p).length()
+					draw_string(font, p + Vector2(-160, -wr - 30.0), s.name, HORIZONTAL_ALIGNMENT_CENTER, 320, 16, Color(0.95, 0.9, 0.8))
+					continue
+				draw_circle(p, 6.0, Color(0.85, 0.6, 0.35))
+				draw_string(font, p + Vector2(9, 5), s.name, HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color(0.95, 0.9, 0.8))
+		if w.isle_folk:
+			# The near isles' few dwellings: smaller than a town, once seen
+			for hk in w.isle_folk.at:
+				var hp3: Vector3 = w.gpos(w.isle_folk.at[hk])
+				if w.visited.has(hk) or w.is_revealed(hp3):
+					var hp2 := _to(hp3)
+					draw_circle(hp2, 4.0, Color(0.85, 0.65, 0.4))
+					draw_string(font, hp2 + Vector2(7, 4), str(WIsleFolk.HAMLETS[hk].name), HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color(0.92, 0.86, 0.74))
+		if w.city and (w.visited.has("hesk") or w.is_revealed(w.city.c)) and zoom >= WUI.CITY_ZOOM:
+			_city(font)
+		if near:
+			_marks_tasks(font)
+		for id in w.avatars:
+			var a = w.avatars[id]
+			if is_instance_valid(a) and a.visible:
+				var ap := _to(a.global_position)
+				draw_circle(ap, 7.0, Color(0, 0, 0, 0.7))
+				draw_circle(ap, 5.0, Net.color_of(id))
+				draw_string(font, ap + Vector2(9, 5), Net.name_of(id), HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Net.color_of(id).lightened(0.3))
+			elif is_instance_valid(a) and a is Companion and a.placed() and Net.players.has(id):
+				# Gone quiet (a stall, a bad link): an open ring where they were last heard from, until they truly leave
+				var ap := _to(a.global_position)
+				draw_circle(ap, 7.0, Color(0, 0, 0, 0.5))
+				draw_arc(ap, 5.0, 0.0, TAU, 20, Color(Net.color_of(id), 0.75), 1.5)
+				draw_string(font, ap + Vector2(9, 5), "%s (last seen)" % Net.name_of(id), HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color(Net.color_of(id).lightened(0.3), 0.6))
+		if near:
+			_marks_ours(font)
+		var me := _to(w.player.global_position)
+		if w.lost:
+			# The map cannot find you: only somewhere on the grass
+			var lr := (_to(w.player.global_position + Vector3(400, 0, 0)) - me).length()
+			var off := Vector2(sin(w.day * 1.7), cos(w.day * 2.3)) * lr * 0.5
+			draw_circle(me + off, lr, Color(1, 1, 1, 0.08))
+			draw_arc(me + off, lr, 0.0, TAU, 40, Color(1, 1, 1, 0.35), 1.5)
+			draw_string(font, me + off + Vector2(-30, 4), "Lost", HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color(1, 1, 1, 0.7))
+			return
+		var f: Vector3 = -w.player.global_transform.basis.z
+		var dir := Vector2(f.x, f.z).normalized()
+		var side := Vector2(-dir.y, dir.x)
+		draw_colored_polygon(PackedVector2Array([me + dir * 10.0, me - dir * 6.0 + side * 6.0, me - dir * 6.0 - side * 6.0]), Color(1, 1, 1))
+
+	## Saint Hesk's Crossing close in: its walls and streets, and its quarters and attractions by name
+	## (WCity.map_spots); the lesser ones only closer still.
+	func _city(font: Font) -> void:
+		var cc: Vector3 = w.city.c
+		var o := _to(cc)
+		var ppm: float = (_to(cc + Vector3(100, 0, 0)) - o).length() / 100.0
+		var line := Color(0.86, 0.80, 0.66, 0.55)
+		draw_arc(o, float(WPlaces.SETTLEMENTS.hesk.radius) * ppm, 0.0, TAU, 96, Color(0.86, 0.80, 0.66, 0.85), 3.0)
+		draw_arc(o, WCity.CITADEL * ppm, 0.0, TAU, 64, Color(0.86, 0.80, 0.66, 0.7), 2.0)
+		for rs in WCity.RINGS:
+			draw_arc(o, float(rs) * ppm, 0.0, TAU, 80, Color(line, 0.3), maxf(1.0, WCity.RING_HALF * 2.0 * ppm))
+		draw_line(o + Vector2(0, -float(WPlaces.SETTLEMENTS.hesk.radius) * ppm), o + Vector2(0, float(WPlaces.SETTLEMENTS.hesk.radius) * ppm), Color(line, 0.3), maxf(1.0, WCity.GATE_HALF * 2.0 * ppm))
+		# The Sluice's race, tower to pool, in its water's blue
+		var race := PackedVector2Array()
+		for pt in WSluice.plan():
+			race.append(o + (pt[0] as Vector2) * ppm)
+		draw_polyline(race, Color(0.45, 0.75, 0.85, 0.9), maxf(2.0, ppm * 1.4))
+		var close := zoom >= WUI.CITY_ZOOM2
+		for sp in WCity.map_spots(w.flags.has("cl_house")):
+			if int(sp[2]) > 1 and not close:
+				continue
+			var p: Vector2 = o + (sp[0] as Vector2) * ppm
+			var col: Color = {"square": Color(0.95, 0.82, 0.5), "sluice": Color(0.55, 0.85, 0.95), "house": Color(1.0, 0.9, 0.55),
+				"trade": Color(0.9, 0.7, 0.5), "gate": Color(0.8, 0.76, 0.68)}[sp[3]]
+			var rad := 5.0 if int(sp[2]) == 1 else 3.5
+			draw_circle(p, rad + 1.5, Color(0, 0, 0, 0.7))
+			if sp[3] == "house":
+				draw_colored_polygon(PackedVector2Array([p + Vector2(-5, 4), p + Vector2(-5, -1), p + Vector2(0, -6), p + Vector2(5, -1), p + Vector2(5, 4)]), col)
+			else:
+				draw_circle(p, rad, col)
+			var fs := 13 if int(sp[2]) == 1 else 11
+			# (outside the wall, the name goes to the left: the gate's own is to the right, just inside)
+			var lp := p + Vector2(rad + 4, 4)
+			if (sp[0] as Vector2).length() > float(WPlaces.SETTLEMENTS.hesk.radius) + 2.0:
+				lp = p + Vector2(-rad - 4 - font.get_string_size(str(sp[1]), HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x, 4)
+			draw_string_outline(font, lp, str(sp[1]), HORIZONTAL_ALIGNMENT_LEFT, -1, fs, 3, Color(0, 0, 0, 0.75))
+			draw_string(font, lp, str(sp[1]), HORIZONTAL_ALIGNMENT_LEFT, -1, fs, col.lightened(0.25))
+			if close and sp.size() > 4 and str(sp[4]) != "":
+				draw_string_outline(font, p + Vector2(rad + 4, 17), str(sp[4]), HORIZONTAL_ALIGNMENT_LEFT, -1, 11, 3, Color(0, 0, 0, 0.75))
+				draw_string(font, p + Vector2(rad + 4, 17), str(sp[4]), HORIZONTAL_ALIGNMENT_LEFT, -1, 11, Color(0.85, 0.78, 0.66))
+
+	## Far out these are hidden (WUI.MARKS_ZOOM): ruins and lairs.
+	func _marks_ground(font: Font) -> void:
 		for r in w.ruins:
 			if w.known_ruins.has(r.id) or w.is_revealed(r.pos):
 				var p := _to(r.pos)
@@ -7826,28 +7937,9 @@ class MapDraw extends Control:
 				draw_line(p + Vector2(-6, 6), p + Vector2(6, -6), lc, 2.5)
 				draw_circle(p, 3.0, lc)
 				draw_string(font, p + Vector2(9, 4), l.name, HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color(0.9, 0.6, 0.55, 0.9))
-		for k in WPlaces.SETTLEMENTS:
-			var s: Dictionary = WPlaces.SETTLEMENTS[k]
-			var p3: Vector3 = w.gpos(WPlaces.spos(k))
-			if w.visited.has(k) or w.is_revealed(p3):
-				var p := _to(p3)
-				# How safe its roads are, as a soft ring of colour: red, amber, green, pale gold
-				if w.visited.has(k) and w.staged("standing"):
-					var sv: int = w.town_roads.safety_of(k)
-					var tint := Game.safety_tint(sv)
-					var rad: float = (_to(p3 + Vector3(WTownRoads.SAFETY_REACH, 0, 0)) - p).length()
-					draw_circle(p, rad, Color(tint, 0.13))
-					draw_arc(p, rad, 0.0, TAU, 48, Color(tint, 0.5), 1.5)
-				draw_circle(p, 6.0, Color(0.85, 0.6, 0.35))
-				draw_string(font, p + Vector2(9, 5), s.name, HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color(0.95, 0.9, 0.8))
-		if w.isle_folk:
-			# The near isles' few dwellings: smaller than a town, once seen
-			for hk in w.isle_folk.at:
-				var hp3: Vector3 = w.gpos(w.isle_folk.at[hk])
-				if w.visited.has(hk) or w.is_revealed(hp3):
-					var hp2 := _to(hp3)
-					draw_circle(hp2, 4.0, Color(0.85, 0.65, 0.4))
-					draw_string(font, hp2 + Vector2(7, 4), str(WIsleFolk.HAMLETS[hk].name), HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color(0.92, 0.86, 0.74))
+
+	## Far out these are hidden: the sea's places, festivals, notices, beacons, the lights, bed, cat, what you left, your task.
+	func _marks_tasks(font: Font) -> void:
 		if w.open_sea:
 			# The open sea's own (WOpenSea): the Grey Ferry and the sea's rare places, once seen or charted
 			for sm in w.open_sea.marks():
@@ -7914,19 +8006,9 @@ class MapDraw extends Control:
 				var p := _to(t)
 				var pulse := 7.0 + sin(Time.get_ticks_msec() * 0.006) * 2.0
 				draw_colored_polygon(PackedVector2Array([p + Vector2(0, -pulse), p + Vector2(pulse, 0), p + Vector2(0, pulse), p + Vector2(-pulse, 0)]), Color(0.95, 0.82, 0.5))
-		for id in w.avatars:
-			var a = w.avatars[id]
-			if is_instance_valid(a) and a.visible:
-				var ap := _to(a.global_position)
-				draw_circle(ap, 7.0, Color(0, 0, 0, 0.7))
-				draw_circle(ap, 5.0, Net.color_of(id))
-				draw_string(font, ap + Vector2(9, 5), Net.name_of(id), HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Net.color_of(id).lightened(0.3))
-			elif is_instance_valid(a) and a is Companion and a.placed() and Net.players.has(id):
-				# Gone quiet (a stall, a bad link): an open ring where they were last heard from, until they truly leave
-				var ap := _to(a.global_position)
-				draw_circle(ap, 7.0, Color(0, 0, 0, 0.5))
-				draw_arc(ap, 5.0, 0.0, TAU, 20, Color(Net.color_of(id), 0.75), 1.5)
-				draw_string(font, ap + Vector2(9, 5), "%s (last seen)" % Net.name_of(id), HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color(Net.color_of(id).lightened(0.3), 0.6))
+
+	## Far out these are hidden: bases, signals and marked spots.
+	func _marks_ours(font: Font) -> void:
 		for bs in w.bases_on_map():
 			# The fellowship's bases (0.51): a little house with its fire in the door, ember for a camp, gold for a
 			# named place; faint while no fire there burns
@@ -7950,16 +8032,3 @@ class MapDraw extends Control:
 			draw_circle(mp, 2.5, Color(0.95, 0.92, 0.85))
 			var dist := int(Vector2(m[0].x - w.player.global_position.x, m[0].z - w.player.global_position.z).length())
 			draw_string(font, mp + Vector2(13, -6), "%d m" % dist, HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color(0.95, 0.92, 0.85, 0.9))
-		var me := _to(w.player.global_position)
-		if w.lost:
-			# The map cannot find you: only somewhere on the grass
-			var lr := (_to(w.player.global_position + Vector3(400, 0, 0)) - me).length()
-			var off := Vector2(sin(w.day * 1.7), cos(w.day * 2.3)) * lr * 0.5
-			draw_circle(me + off, lr, Color(1, 1, 1, 0.08))
-			draw_arc(me + off, lr, 0.0, TAU, 40, Color(1, 1, 1, 0.35), 1.5)
-			draw_string(font, me + off + Vector2(-30, 4), "Lost", HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color(1, 1, 1, 0.7))
-			return
-		var f: Vector3 = -w.player.global_transform.basis.z
-		var dir := Vector2(f.x, f.z).normalized()
-		var side := Vector2(-dir.y, dir.x)
-		draw_colored_polygon(PackedVector2Array([me + dir * 10.0, me - dir * 6.0 + side * 6.0, me - dir * 6.0 - side * 6.0]), Color(1, 1, 1))

@@ -90,12 +90,12 @@ The raft stays free from the start, so the near isles and Lena's ferry tales sta
 
 **The Lamp-Horse (canon, approved 25 December 2026).** The waste's last engine: a two-wheeled iron horse that burns lamp oil. It was built by **Wendel Brand**, the younger brother of Cogwright's Engine-Master Ottilie Brand. When the Wrights sailed for the waste, Wendel jumped ship on the salt coast. He had no faith, like every Wright, but he had watched the dark take the oil carriers on foot. So he built a shed on the hard white salt flats and set out to make a horse of iron that could carry beacon oil faster than any cat. He finished the engine and one wheel. He lies under a cairn of salt blocks behind the shed, with a lamp on top that someone still fills. He was already gone when his sister locked the Engine Vault without looking back.
 
-- **When and where.** It opens at **four fires**, with the salt and the marsh. **Wendel's Shed** is a ruin story on the salt flats. It holds *The Ledger of the Iron Horse*, Wendel's engine block, and the half-built frame, which can be seen from the road.
+- **When and where.** It opens at **four fires**, with the salt and the marsh. **Wendel's Shed** is a ruin story on the salt flats. It holds *The Ledger of the Iron Horse*, Wendel's crate of engine blocks, and the half-built frame, which can be seen from the road. Wendel found the blocks together before the fall, bored alike for one great piston: each pilgrim who opens his strongbox takes one, so every pilgrim of a fellowship can build a Lamp-Horse of their own (0.52, Stefan's choice on 30 December).
 - **Built piece by piece.** The ledger teaches five parts made at the workbench:
   - the frame (red iron, scrap iron);
   - two wheels (heartwood rims, iron spokes, hide tyres that wear and are remade);
   - the tank (scrap iron sheet sealed with tar, holding three flasks of lamp oil);
-  - the engine (Wendel's engine block, which is found and never made, plus clockwork and lamp oil);
+  - the engine (one of Wendel's engine blocks, which are found and never made, plus clockwork and lamp oil);
   - the seat and bags (hide and cloth, carrying a few stacks).
 
   The machine stands in the shed, or at the camp once the frame is carried home, and grows as each part goes on.
@@ -104,7 +104,8 @@ The raft stays free from the start, so the near isles and Lena's ferry tales sta
   - A flask of lamp oil lasts a few kilometres. Running dry leaves it where it stands.
   - It is loud. Foes hear it from far off, and at night the engine drowns out the road's warnings, so the quiet cat stays the better ride in the dark.
   - It never goes through waystones, on boats or into deep water. It is a land machine for the home lands.
-  - In co-op it carries a rider and one behind. A great one can wreck it, the bench repairs it, and nothing is lost for good.
+  - Each pilgrim rides their own. (A seat for one behind is for later.)
+  - It is good for several hours of riding and cheap to keep (0.52, Stefan's choice on 30 December). The hide tyres last about six hours of riding; worn through, it rolls on its rims at a little over half its pace. Only a great one's blows hurt the iron, and enough of them wreck it. Both are mended where it stands, from the pack: 2 hide for new tyres, at most 8 scrap and a hide for a wreck. Nothing is lost for good.
 - **Its name.** Wendel's ledger calls it the Iron Horse. The road calls it the Lamp-Horse. A line from the ledger: "Ottilie says an engine needs a stoker. Mine needs a fool to hold on. I am the fool. Day nine: the wheel holds."
 
 **The Rag-Bag (canon, approved 26 December 2026).** A makeshift airship: a small boat's hull hung under a bag of patched grey sailcloth, lifted by a lamp-oil burner. Nobody who sees it believes it will fly.
@@ -132,6 +133,8 @@ The raft stays free from the start, so the near isles and Lena's ferry tales sta
   - It may go only where the road has opened the sea: short of the far sea before the fifth fire, and never over the Far Shores before the seventh. Past that, the wind drives it back.
   - It never goes through waystones. The Grey Wyrm cannot reach it in the air.
 - **Its name.** The book calls it the Lift-Barge. The road calls it the Rag-Bag, and so does the game. A line from the book: "Dren asks how high it goes. High enough to see what is coming. He did not like that answer."
+
+**The city's attractions (canon, approved 30 December 2026).** Saint Hesk's Crossing is the one place where effort on the road turns into things nowhere else has: the Guild Exchange's weekly slate, the pit's ten-rung ladder and Crispin's book, Dagny's bounty board, the Pilgrims' House a fellowship can buy at standing 8, Cloth-day's far goods and Percival's grille, and the Sluice, a 2-salt water-race down to the river pool. Each pays into the road or the night, shows in the world, and can be shared by friends. The rules and numbers are in the Day books tab, Saint Hesk's Crossing, "The city's attractions".
 
 **The Guild Post (canon, approved 27 December 2026).** Riders of Saint Hesk's Crossing on lamp-horses, who carry wares from the city to a pilgrim's camp. Each wears a cube-shaped bag of dune-blue cloth on their back.
 
