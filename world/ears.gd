@@ -38,6 +38,7 @@ var ring := 0.0            ## seconds until the ringing has cleared
 var ring_len := 0.0        ## how long this ringing was at its longest (the fade is measured on it)
 var ring_dose := 0.0       ## the dose it began with
 var clock := 0.0           ## seconds these ears have been here (the tests set it on)
+var _told_carried := false   ## the pilgrim has been told once that the protection they carry is not in
 var _loud_at := -100.0     ## when the last loud sound reached them ...
 var _pull_at := -100.0     ## ... when the last that counted did, and what it gave
 var _pull := 0.0
@@ -117,6 +118,13 @@ func heard_db(g: String, l: float, own: bool) -> void:
 		l += float(prot.get(id, 0.0))
 	if l < 130.0:
 		return
+	if id == "" and not _told_carried and Game.main and Game.main.hud:
+		# (0.52) Protection carried in the pack's Ears place is not worn until it is put in: said at the first loud
+		# shot, as the HUD's mark shows, so carried muffs are not taken for worn ones (Stefan's sniper rang his ears)
+		var hint := _carried_hint()
+		if hint.contains("Press"):
+			_told_carried = true
+			Game.main.hud.notify("Your ears are bare." + hint)
 	var braced := clock - _loud_at < BRACED_S
 	_loud_at = clock
 	var d := pow(10.0, (l - 160.0) / 10.0) * (ROOM if indoors else 1.0)
@@ -193,9 +201,10 @@ func _begin_tone() -> void:
 
 
 ## When the ears are bare but hearing protection is carried (a new pilgrim's cotton, in the pouch): what to press.
-static func _carried_hint() -> String:
-	var w = Game.wasteland
-	if w == null or not is_instance_valid(w) or w.get("arms") == null or str(w.arms.get("wear", {}).get("ears", "")) != "":
+## (0.52: it read Game.wasteland, which is only whether this is the waste, so it never said anything)
+func _carried_hint() -> String:
+	var w = level
+	if not Game.wasteland or w == null or not is_instance_valid(w) or w.get("arms") == null or w.get("inv") == null or str(w.arms.get("wear", {}).get("ears", "")) != "":
 		return ""
 	var id := WArms.ears_pick(w.arms, func(i): return w.inv.count(i))
 	if id == "":

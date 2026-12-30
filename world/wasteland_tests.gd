@@ -31712,3 +31712,47 @@ func debug_moving() -> void:
 	print("MOVING lamps=%d usual=%d half=%d gone=%d dawn=%d back=%d folk=%s said=%s panel=%s" % [n, usual, half, gone, still_dark, back, folk_ok, said_ok, panel_ok])
 	print("MOVING ok=%s" % [lamps_ok and folk_ok and said_ok and panel_ok])
 	get_tree().quit()
+
+
+## (0.52) Hearing protection carried in the pack's Ears place is not worn: the mark by the bars shows bare ears
+## (struck through) until it is put in, and the first loud shot with it carried says so and names the key. Worn
+## electronic muffs keep a sniper rifle's dozen shots from ringing the ears.
+func debug_earmark() -> void:
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	clock = 12.0
+	night = false
+	combat_frozen = true
+	Game.ear_ringing = true
+	Game.hearing = 0
+	arms.owned.append("sniper")
+	arms.primary = "sniper"
+	arms.wear.erase("ears")
+	inv.add("electronic_earmuffs", 1)
+	rearm()
+	await get_tree().create_timer(0.5).timeout
+	var mark: WUI.EarsMark = ui._ears_mark
+	var bare_shown: bool = mark != null and mark.worn == ""
+	var ears := WEars.of(self)
+	ears.clear()
+	var wpn = player.weapon
+	wpn.shells = 5
+	wpn._cool = 0.0
+	wpn._reloading = false
+	wpn._try_fire()
+	await get_tree().create_timer(0.3).timeout
+	var told: bool = ears._told_carried
+	# Put in: the mark shows them, and a dozen shots do not ring the ears
+	toggle_ears()
+	await get_tree().create_timer(0.3).timeout
+	var worn_shown: bool = mark.worn == "electronic_earmuffs"
+	ears.clear()
+	for k in 12:
+		wpn.shells = 5
+		wpn._cool = 0.0
+		wpn._reloading = false
+		wpn._try_fire()
+		await get_tree().create_timer(1.6).timeout
+	var kept: bool = ears.ring <= 0.0 and ears.dose < WEars.RING_AT * 0.1
+	print("EARMARK bare_shown=%s told=%s worn_shown=%s kept=%s dose=%.2f" % [bare_shown, told, worn_shown, kept, ears.dose])
+	get_tree().quit()

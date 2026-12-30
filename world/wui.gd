@@ -163,6 +163,12 @@ func _ready() -> void:
 		_pin(l, 0.0, 1.0, Rect2(36 + k[2] * 134, -30, 126, 18))
 		add_child(l)
 		_needs[k[0]] = [b, l, bf, k[1]]
+	# (0.52) Whether hearing protection is in: a pair of cups right of the Rest bar, bright when worn, dim and
+	# struck through when not (the key toggles it, so it is easy to have taken off without knowing)
+	_ears_mark = EarsMark.new()
+	_pin(_ears_mark, 0.0, 1.0, Rect2(304, -46, 22, 22))
+	_ears_mark.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(_ears_mark)
 	# The rows over the bars are stacked in stack_left(), each on its own row above the health bar
 	_boons = _label("", 14, Color(0.92, 0.82, 0.55, 0.9))
 	_boons.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -191,6 +197,7 @@ func _ready() -> void:
 
 var _saved: Label
 var _needs := {}
+var _ears_mark: EarsMark
 var _boons: Label
 var _boon_bits: Array = []
 
@@ -216,6 +223,33 @@ func set_wound(t: String, deep: bool) -> void:
 		return
 	_wound.text = t
 	_wound.modulate.a = 0.6 + 0.4 * absf(sin(Time.get_ticks_msec() * 0.004)) if deep else 1.0
+
+
+## (0.52) What is in the Ears slot now ("" for bare ears), for the mark beside the bars.
+func set_ears(id: String) -> void:
+	if _ears_mark and _ears_mark.worn != id:
+		_ears_mark.worn = id
+		_ears_mark.queue_redraw()
+
+
+## The ears mark: two cups on a band, in the colour of what is worn; bare ears, dim and struck through.
+class EarsMark extends Control:
+	var worn := "-"
+	func _draw() -> void:
+		var on := worn != "" and worn != "-"
+		var c := Color(0.62, 0.86, 0.6, 0.95) if on else Color(0.6, 0.58, 0.55, 0.55)
+		if worn in ["cotton_plugs", "earplugs"]:
+			# plugs: two small rounds, no band
+			draw_circle(Vector2(6, 13), 4.0, c)
+			draw_circle(Vector2(16, 13), 4.0, c)
+		else:
+			draw_arc(Vector2(11, 12), 8.0, PI * 1.05, PI * 1.95, 12, c, 2.0)
+			draw_rect(Rect2(1, 10, 5, 9), c)
+			draw_rect(Rect2(16, 10, 5, 9), c)
+			if worn == "electronic_earmuffs":
+				draw_circle(Vector2(18.5, 9), 1.5, c)   # its listening piece
+		if not on:
+			draw_line(Vector2(2, 20), Vector2(20, 2), Color(0.9, 0.35, 0.3, 0.9), 2.0)
 
 
 func set_boons(meals: Dictionary, rested: float, wounds: Array = []) -> void:

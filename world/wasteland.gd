@@ -5542,6 +5542,7 @@ func _meals_tick(delta: float) -> void:
 			hud.notify("You are no longer rested.")
 	if is_instance_valid(ui):
 		ui.set_boons(meals, rested, scars.status_bits() + (["Ears dulled"] if WEars.mark(self) else []))
+		ui.set_ears(str(arms.wear.get("ears", "")))
 
 
 ## Health and breath from the meals now eaten.
