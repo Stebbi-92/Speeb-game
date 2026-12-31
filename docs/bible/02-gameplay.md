@@ -371,7 +371,7 @@ A town teaches the fellowship its way of building the first time the roads about
 
 As the road goes on the fellowship should be able to raise a marvellous place for themselves and their friends, not only a snug camp (Stefan, 31 December: "a marvellous palace or village for himself and friends"). Drawn from what works elsewhere: Satisfactory's row placing, Enshrouded's and Minecraft's copied buildings, Valheim's and Enshrouded's comfort, and Speeb himself, who "adores symmetry".
 
-- **Rows (Z while building):** two clicks lay a block of floors, roofs or paving (up to 8 by 8, level with the first) or a run of walls, fences, hedges or columns (up to 12), paid at once.
+- **Rows (Z while building):** two clicks lay a block of floors, roofs or paving (up to 8 by 8, level with the first, stepping up a rising hillside) or a run of walls, fences, hedges or columns (up to 12), paid at once; short of makings, as many as can be paid for, nearest the start.
 - **Balance (T):** a line set where the pilgrim aims; every piece set is set again mirrored across it, and paid for again.
 - **Plans (H):** a building is copied whole into a plan and set down anywhere, turned, for the makings of all its pieces. Plans are kept with the world for the fellowship and in each pilgrim's own book, so they go to every world. A plan copies looks, not steps.
 - **Five storeys** (three before), for towers and halls.

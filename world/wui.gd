@@ -1153,7 +1153,11 @@ func set_build_bar(k: String, sel: int) -> void:
 	var tl: WBuildTools = w.builder.tools
 	if tl.plan_active():
 		_build_title.text = "Plan: %s" % str(tl.plan.name)
-		_build_hint.text = "[center]%s\n[color=#8d877b]%d pieces    [%s] set it down here    [%s] turn it    [%s] put the plan away[/color][/center]" % [cost_bb(tl.plan_cost()), tl.plan.pieces.size(), Game.key_text("fire"), Game.key_text("reload"), Game.key_text("aim")]
+		var fit: Array = tl.plan_fit()
+		var fits := "%d pieces, all can stand here" % int(fit[1]) if int(fit[0]) == int(fit[1]) else "%d of %d pieces can stand here" % [int(fit[0]), int(fit[1])]
+		if int(fit[0]) * 2 < int(fit[1]):
+			fits = "[color=#d0665a]only %d of %d pieces can stand here: too much is in the way[/color]" % [int(fit[0]), int(fit[1])]
+		_build_hint.text = "[center]%s\n[color=#8d877b]%s    [%s] set it down here    [%s] turn it    [%s] put the plan away[/color][/center]" % [cost_bb(tl.plan_cost()), fits, Game.key_text("fire"), Game.key_text("reload"), Game.key_text("aim")]
 		return
 	if tl.copying:
 		_build_title.text = "Copy a building"
@@ -1187,7 +1191,12 @@ func set_build_bar(k: String, sel: int) -> void:
 	var tools_line := "[%s] rows: %s    [%s] balance: %s    [%s] copy a building into a plan" % [Game.key_text("melee"), "on" if tl.rows else "off", Game.key_text("gadget"), "on" if tl.mirror else "off", Game.key_text("streak")]
 	if tl.anchored(k):
 		var ri: Array = tl.row_info()
-		_build_hint.text = "[center]%s\n[color=#8d877b]A row of %d %s.    [%s] lay the row    [%s] start again[/color]\n[color=#8d877b]%s[/color][/center]" % [cost_bb(ri[1]), int(ri[0]), pc.name, Game.key_text("fire"), Game.key_text("aim"), tools_line]
+		var row := "A row of %d %s" % [int(ri[0]), WBuildTools._plural(pc.name) if int(ri[0]) != 1 else pc.name.to_lower()]
+		if int(ri[0]) < int(ri[2]):
+			row += " (%d more cannot stand where they would go)" % (int(ri[2]) - int(ri[0]))
+		if int(ri[3]) < int(ri[0]):
+			row += ". [color=#d0665a]Makings for %d: those nearest the start are laid[/color]" % int(ri[3])
+		_build_hint.text = "[center]%s\n[color=#8d877b]%s.    [%s] lay the row    [%s] start again[/color]\n[color=#8d877b]%s[/color][/center]" % [cost_bb(ri[1]), row, Game.key_text("fire"), Game.key_text("aim"), tools_line]
 		return
 	_build_hint.text = "[center]%s\n[color=#8d877b]‹ %s      %s      %s ›[/color]\n[color=#8d877b][%s] choose a piece    %s on a hurt piece: mend it; on a wall or floor: build it up    [%s] move a piece    [%s] take pieces down%s[/color]\n[color=#8d877b]%s[/color][/center]" % [cost_bb(w.builder.piece_cost(k)), prev, pc.text, next, Game.key_text("pack"), Game.key_text("interact"), Game.key_text("grenade"), Game.key_text("aim"), look, tools_line]
 

@@ -34858,6 +34858,26 @@ func debug_grand() -> void:
 	var c0: Vector3 = player.global_position + f * 16.0
 	var ci := floori(c0.x / g)
 	var cj := floori(c0.z / g)
+	# on level ground (a hall's rows on a slope step up it, and this hall is built as if level)
+	var best_fall := INF
+	var best := Vector2i(ci, cj)
+	for r in 12:
+		for t in 8:
+			var oc := Vector2i(ci + roundi(cos(TAU * t / 8.0) * r * 2.0), cj + roundi(sin(TAU * t / 8.0) * r * 2.0))
+			var lo := INF
+			var hi := -INF
+			for i in range(-1, 7):
+				for j in range(-4, 6):
+					var h: float = terrain.height_at((oc.x + i) * g, (oc.y + j) * g)
+					lo = minf(lo, h)
+					hi = maxf(hi, h)
+			if hi - lo < best_fall:
+				best_fall = hi - lo
+				best = oc
+		if best_fall < 0.6:
+			break
+	ci = best.x
+	cj = best.y
 	player.place(Vector3((ci + 2.5) * g, terrain.height_at((ci + 2.5) * g, (cj - 3.0) * g) + 1.0, (cj - 3.0) * g), 0.0)
 	await get_tree().create_timer(0.5).timeout
 	var n0: int = pieces.size()
@@ -34981,14 +35001,86 @@ func debug_grand() -> void:
 	for pid in data.pieces:
 		kinds_saved[str(data.pieces[pid][0])] = true
 	var saved: bool = data.has("plans") and (data.plans as Array).size() == 1 and kinds_saved.has("dome") and kinds_saved.has("high_seat") and kinds_saved.has("column")
+	# 7. A row cut short by its makings: wood for three floors lays the three nearest where it began
+	var sc := Vector3((ci - 12) * g, 0, (cj + 1) * g)
+	player.place(sc + Vector3(0, terrain.height_at(sc.x, sc.z) + 1.0, -6.0), 0.0)
+	await get_tree().create_timer(0.3).timeout
+	inv.take("wood", inv.count("wood"))
+	var w_per: int = int(b.piece_cost("floor").get("wood", 4))
+	inv.add("wood", w_per * 3 + 1)
+	tl.rows = true
+	var sa: Dictionary = b.place_at("floor", sc + Vector3(0.5 * g, 0, 0.5 * g), {}, 60.0)
+	tl._anchor = sa
+	var short_row: Array = tl.row_plans("floor", b.place_at("floor", sc + Vector3(3.5 * g, 0, 3.5 * g), {}, 60.0))
+	var short_can: int = short_row.filter(func(p): return p.ok).size()
+	var ns: int = pieces.size()
+	var before_short: Dictionary = {}
+	for pid in pieces:
+		before_short[pid] = true
+	var short_laid: int = tl.build("floor", short_row)
+	await get_tree().process_frame
+	var nearest := true
+	for pid in pieces:
+		if not before_short.has(pid):
+			nearest = nearest and Vector2(pieces[pid].pos.x - sa.pos.x, pieces[pid].pos.z - sa.pos.z).length() < g * 1.5
+	var short_ok: bool = short_can >= 4 and short_laid == mini(3, short_can) and pieces.size() - ns == short_laid and nearest and inv.count("wood") == 1
+	tl.rows = false
+	tl._anchor = {}
+	# 8. A row on a hillside steps up it: a block of floors begun at the foot of a slope
+	var hill := Vector2i(999999, 0)
+	for r in range(4, 30):
+		for t in 12:
+			var hc := Vector2i(ci + roundi(cos(TAU * t / 12.0) * r * 2.0), cj + roundi(sin(TAU * t / 12.0) * r * 2.0))
+			var hs0: Array = []
+			for i in 4:
+				for j in 4:
+					hs0.append(terrain.height_at((hc.x + i) * g, (hc.y + j) * g))
+			if float(hs0.max()) - float(hs0.min()) > 1.4 and float(hs0.max()) - float(hs0.min()) < 2.8:
+				hill = hc
+				break
+		if hill.x != 999999:
+			break
+	var terraced: int = 0
+	var hill_ok := true
+	var hill_note := "none near"
+	if hill.x != 999999:
+		# the foot: the lowest of the block's squares
+		var foot := Vector3.ZERO
+		var foot_h := INF
+		for i in 3:
+			for j in 3:
+				var hc3 := Vector3((hill.x + i + 0.5) * g, 0, (hill.y + j + 0.5) * g)
+				var hh: float = terrain.height_at(hc3.x, hc3.z)
+				if hh < foot_h:
+					foot_h = hh
+					foot = hc3
+		player.place(foot + Vector3(0, foot_h + 1.5, 0), 0.0)
+		await get_tree().create_timer(0.3).timeout
+		inv.add("wood", 200)
+		tl.rows = true
+		var ha: Dictionary = b.place_at("floor", foot, {}, 60.0)
+		tl._anchor = ha
+		var far := Vector3((hill.x + 1.5) * g, 0, (hill.y + 1.5) * g) * 2.0 - foot
+		var hrow: Array = tl.row_plans("floor", b.place_at("floor", far, {}, 60.0))
+		var hgood: int = hrow.filter(func(p): return p.ok).size()
+		terraced = hrow.filter(func(p): return p.ok and float(p.pos.y) > float(ha.pos.y) + 0.05).size()
+		var hn: int = pieces.size()
+		var hlaid: int = tl.build("floor", hrow, true)
+		await get_tree().process_frame
+		hill_ok = terraced >= 1 and hgood >= hrow.size() - 2 and hlaid == hgood and pieces.size() - hn == hlaid
+		hill_note = "%d of %d, %d stepped up" % [hgood, hrow.size(), terraced]
+		tl.rows = false
+		tl._anchor = {}
 	print("GRAND pieces drawn=%d/%d ghosts=%d/%d open=%d/%d" % [drawn, news.size(), ghosts_clean, news.size(), opened, news.size()])
 	print("GRAND rows floors=%s (%d of %d) walls=%s (%d)" % [floors_ok, laid, block.size(), walls_ok, run.size()])
+	print("GRAND hillside %s ok=%s" % [hill_note, hill_ok])
+	print("GRAND short laid=%d of %d nearest=%s ok=%s" % [short_laid, short_can, nearest, short_ok])
 	print("GRAND balance mirror=%s mirrored=%d/%d score=%d word=%s share=%.2f balanced=%s" % [mirror_ok, mirrored, run.size(), int(gr.score), gr.word, float(gr.balance), balanced])
 	print("GRAND plan kept=%s pieces=%d hall=%d set=%d of %d turned=%s ok=%s" % [kept, plan_n, hall_n, set_n, spots.size(), turned, plan_ok])
 	print("GRAND steps before=%s step=%d score=%d word=%s hold=%s palace=%s comfort=%d" % [str(before_hold), step, int(g2.score), g2.word, str(why_hold), str(why_palace), cf_bonus])
 	print("GRAND saved=%s pieces=%d" % [saved, n_all])
 	var ok: bool = drawn == news.size() and ghosts_clean == news.size() and opened == news.size() and floors_ok and walls_ok and mirror_ok and mirrored == run.size() \
-		and balanced and kept and plan_ok and turned and saved and int(g2.score) > int(gr.score)
+		and balanced and kept and plan_ok and turned and saved and int(g2.score) > int(gr.score) and short_ok and hill_ok
 	print("GRAND ok=%s" % ok)
 	get_tree().quit()
 

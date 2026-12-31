@@ -195,6 +195,8 @@ func _run() -> void:
 	await _shot("row_b", Vector3(30.0, 3.5, -9.0), Vector3(30.0, 1.2, 0))
 	await _shot("row_close", Vector3(4.0, 2.2, -4.5), Vector3(4.0, 1.0, 0))
 	await _shot("row_seat", Vector3(28.0, 1.8, -3.5), Vector3(28.0, 1.0, 0))
+	await _shot("row_seat_front", Vector3(28.6, 1.9, 3.6), Vector3(28.0, 1.1, 0))
+	await _shot("row_hedge", Vector3(15.0, 1.8, -4.0), Vector3(16.0, 0.8, 0))
 	await _shot("hall_front", Vector3(7.5, 2.2, hz - 16.0), Vector3(7.5, 2.5, hz))
 	await _shot("hall_corner", Vector3(26.0, 9.0, hz - 10.0), Vector3(7.5, 3.0, hz + 6.0))
 	await _shot("hall_inside", Vector3(7.5, 2.0, hz + 1.0), Vector3(7.5, 1.4, hz + 12.0))

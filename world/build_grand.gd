@@ -263,6 +263,33 @@ static func pale(key := "pale", col := Color(0.9, 0.88, 0.84)) -> Material:
 	return m
 
 
+## Clipped leaves: a fine, broken green, darker in its hollows, so a hedge's face reads as leaf, not as a box.
+static func leafy(key: String, col: Color) -> Material:
+	if _mats.has(key):
+		return _mats[key]
+	var m := StandardMaterial3D.new()
+	var nz := FastNoiseLite.new()
+	nz.seed = 17
+	nz.noise_type = FastNoiseLite.TYPE_CELLULAR
+	nz.frequency = 0.09
+	var tex := NoiseTexture2D.new()
+	tex.noise = nz
+	tex.seamless = true
+	tex.width = 128
+	tex.height = 128
+	var ramp := Gradient.new()
+	ramp.set_color(0, col.darkened(0.3))
+	ramp.set_color(1, col.lightened(0.12))
+	tex.color_ramp = ramp
+	m.albedo_texture = tex
+	m.uv1_triplanar = true
+	m.uv1_world_triplanar = true
+	m.uv1_scale = Vector3.ONE * 1.4
+	m.roughness = 1.0
+	_mats[key] = m
+	return m
+
+
 static func gold() -> StandardMaterial3D:
 	return _mat("gold", Color(0.86, 0.68, 0.3), 0.4, 0.6)
 
@@ -325,9 +352,10 @@ static func draw(b, n: Node3D, body: StaticBody3D, k: String, is_ghost: bool, fo
 				b._part(n, null, Vector3(GRID_W, 1.0, 0.52), Vector3(0, -0.5, 0), st, is_ghost)   # on the ground: a footing
 			b._part(n, body, Vector3(GRID_W, 0.55, 0.5), Vector3(0, 0.275, 0), st, is_ghost)
 			b._part(n, null, Vector3(GRID_W + 0.04, 0.08, 0.58), Vector3(0, 0.58, 0), pale(), is_ghost)
-			for x in [-1.15, 0.0, 1.15]:
-				b._part(n, body, Vector3(0.7, 0.62, 0.5), Vector3(x, 0.93, 0), st, is_ghost)
-				b._part(n, null, Vector3(0.76, 0.07, 0.56), Vector3(x, 1.27, 0), pale(), is_ghost)
+			# spaced so the crenels between pieces in a row are as wide as those within one: an even parapet
+			for x in [-1.0, 0.0, 1.0]:
+				b._part(n, body, Vector3(0.55, 0.62, 0.5), Vector3(x, 0.93, 0), st, is_ghost)
+				b._part(n, null, Vector3(0.61, 0.07, 0.56), Vector3(x, 1.27, 0), pale(), is_ghost)
 			body.set_meta("hard", true)
 		"spire":
 			# a steep four-sided roof of dark slate over its square, a gold finial at its point
@@ -387,17 +415,29 @@ static func draw(b, n: Node3D, body: StaticBody3D, k: String, is_ghost: bool, fo
 			var dk: Material = m.darkwood
 			var wd: Material = m.wood
 			var red := _mat("seat_red", Color(0.5, 0.12, 0.1), 1.0)
-			b._part(n, body, Vector3(1.7, 0.22, 1.5), Vector3(0, 0.11, 0), pale(), is_ghost)
+			b._part(n, body, Vector3(1.7, 0.22, 1.5), Vector3(0, 0.11, 0), pale("pale_dais", Color(0.8, 0.78, 0.74)), is_ghost)
 			b._part(n, null, Vector3(1.3, 0.12, 1.1), Vector3(0, 0.28, 0.05), pale("pale_dark", Color(0.7, 0.68, 0.64)), is_ghost)
 			b._part(n, body, Vector3(1.0, 0.42, 0.8), Vector3(0, 0.55, 0.05), wd, is_ghost)
 			b._part(n, null, Vector3(1.04, 0.06, 0.84), Vector3(0, 0.36, 0.05), dk, is_ghost)
 			b._part(n, null, Vector3(0.84, 0.1, 0.7), Vector3(0, 0.81, 0.08), red, is_ghost)
 			b._part(n, body, Vector3(1.0, 1.9, 0.16), Vector3(0, 1.25, -0.3), wd, is_ghost)
 			b._part(n, null, Vector3(0.74, 1.3, 0.04), Vector3(0, 1.38, -0.21), red, is_ghost)
-			# its back, for those who come in behind it: a framed panel, gold-edged
-			b._part(n, null, Vector3(0.8, 1.4, 0.03), Vector3(0, 1.3, -0.39), dk, is_ghost)
+			# its back, for those who come in behind it: two carved panels of the paler wood in a dark frame,
+			# gold-edged, and the pawprint again between them
+			for y in [0.92, 1.68]:
+				b._part(n, null, Vector3(0.7, 0.6, 0.03), Vector3(0, y, -0.39), dk, is_ghost)
+				b._part(n, null, Vector3(0.56, 0.46, 0.02), Vector3(0, y, -0.41), wd, is_ghost)
+			b._part(n, null, Vector3(0.84, 0.05, 0.035), Vector3(0, 1.3, -0.395), gold(), is_ghost)
 			for y in [0.6, 2.0]:
 				b._part(n, null, Vector3(0.84, 0.04, 0.035), Vector3(0, y, -0.395), gold(), is_ghost)
+			var bp: MeshInstance3D = b._cyl(n, 0.07, 0.02, Vector3(0, 1.68, -0.425), gold(), is_ghost)
+			if bp:
+				bp.rotation.x = PI * 0.5
+			for t in 4:
+				var ba := -0.9 + t * 0.6
+				var btoe: MeshInstance3D = b._cyl(n, 0.03, 0.02, Vector3(sin(ba) * 0.11, 1.68 + cos(ba) * 0.11, -0.425), gold(), is_ghost)
+				if btoe:
+					btoe.rotation.x = PI * 0.5
 			for s in [-1.0, 1.0]:
 				b._part(n, null, Vector3(0.04, 1.44, 0.035), Vector3(s * 0.42, 1.3, -0.395), gold(), is_ghost)
 				b._part(n, null, Vector3(0.14, 0.42, 0.8), Vector3(s * 0.52, 0.97, 0.05), dk, is_ghost)
@@ -447,8 +487,8 @@ static func draw(b, n: Node3D, body: StaticBody3D, k: String, is_ghost: bool, fo
 			n.add_child(hoop)
 			for i in 8:
 				var a := TAU * float(i) / 8.0
-				b._cyl(n, 0.035, 0.16, Vector3(sin(a) * 0.59, 2.4, cos(a) * 0.59), _mat("wax", Color(0.92, 0.88, 0.76), 0.8), is_ghost)
-				var fl: MeshInstance3D = b._cone(n, 0.025, 0.07, Vector3(sin(a) * 0.59, 2.51, cos(a) * 0.59), m.flame, is_ghost)
+				b._cyl(n, 0.035, 0.16, Vector3(sin(a) * 0.59, 2.4, cos(a) * 0.59), _mat("wax_lit", Color(0.95, 0.9, 0.78), 0.8, 0.0, 0.35), is_ghost)   # (lit from within, as a burning candle is)
+				var fl: MeshInstance3D = b._cone(n, 0.034, 0.11, Vector3(sin(a) * 0.59, 2.535, cos(a) * 0.59), m.flame, is_ghost)
 				if fl:
 					fl.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			_hit(b, n, body, Vector3(1.3, 0.3, 1.3), Vector3(0, 2.35, 0), is_ghost)
@@ -456,8 +496,8 @@ static func draw(b, n: Node3D, body: StaticBody3D, k: String, is_ghost: bool, fo
 				b._glow(n, Vector3(0, 2.3, 0), 2.2, 12.0)
 		"hedge":
 			# a clipped hedge on a floor's or the ground's edge, waist high and a little more
-			var leaf := _mat("hedge", Color(0.3, 0.42, 0.2), 1.0)
-			var leaf2 := _mat("hedge2", Color(0.35, 0.47, 0.23), 1.0)
+			var leaf := leafy("hedge", Color(0.34, 0.47, 0.22))
+			var leaf2 := leafy("hedge2", Color(0.39, 0.52, 0.25))
 			# its roots: soil a little proud of the ground, down into it where the ground falls away
 			var root := 1.0 if footing else 0.0
 			b._part(n, null, Vector3(GRID_W - 0.1, 0.14 + root, 0.6), Vector3(0, -0.04 - root * 0.5, 0), m.soil, is_ghost)
@@ -472,6 +512,18 @@ static func draw(b, n: Node3D, body: StaticBody3D, k: String, is_ghost: bool, fo
 					sm.radial_segments = 10
 					sm.rings = 5
 					lump.mesh = sm
+			# and its faces bulge a little between clippings, as a living hedge does
+			for sd in [-1.0, 1.0]:
+				for i in 7:
+					var bulge: MeshInstance3D = b._cyl(n, 0.3, 0.3, Vector3(-1.2 + i * 0.4 + sd * 0.07, 0.55 + 0.22 * float((i * 3 + int(sd > 0.0)) % 3), sd * 0.31), leaf2 if i % 2 == 0 else leaf, is_ghost)
+					if bulge:
+						var bs := SphereMesh.new()
+						bs.radius = 0.24
+						bs.height = 0.42
+						bs.radial_segments = 10
+						bs.rings = 5
+						bulge.mesh = bs
+						bulge.scale = Vector3(1.0, 1.0, 0.3)
 		"flower_bed":
 			# a kerb of pale stone round dark soil, ash-bloom in it and a few ember-red heads
 			var st := pale()
