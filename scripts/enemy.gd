@@ -2210,11 +2210,13 @@ func _build_scan(cs: CollisionShape3D) -> void:
 ## the hit layer that follows its pose): the post is only what it stands and is pushed by, so a shot that would meet it
 ## in the air beside a man, above a beast's back or beside a Box Cat flies on to the body itself, or past it (0.52:
 ## measured by debug_anataudit, a man was struck some 32 cm before his skin, and a shot a hand beside him still struck).
-## Its legs and arms are struck by its frame's limbs (Anatomy.leg_ray), as before.
-static func past_posts(space: PhysicsDirectSpaceState3D, q: PhysicsRayQueryParameters3D) -> Dictionary:
+## Its legs and arms are struck by its frame's limbs (Anatomy.leg_ray), as before. blow: a swing of a blade or a club,
+## which sweeps where its one ray does not, still meets a lesser form's post; only a great one's is passed over.
+static func past_posts(space: PhysicsDirectSpaceState3D, q: PhysicsRayQueryParameters3D, blow := false) -> Dictionary:
 	var r := space.intersect_ray(q)
 	for i in 4:
-		if r.is_empty() or not (r.collider is LesserSpeeb) or not (r.collider as LesserSpeeb)._struck_by_parts():
+		if r.is_empty() or not (r.collider is LesserSpeeb) or not (r.collider as LesserSpeeb)._struck_by_parts() \
+				or (blow and (r.collider as LesserSpeeb).boss == ""):
 			return r
 		var ex := q.exclude
 		ex.append((r.collider as LesserSpeeb).get_rid())
