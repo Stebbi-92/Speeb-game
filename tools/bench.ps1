@@ -261,7 +261,13 @@ function Get-RoadmapLines($results) {
     }
     $out += "", "### Loading", ""
     foreach ($k in @("towns-new", "raid-alone")) {
-        if ($by.ContainsKey($k) -and $by[$k].load_stages) {
+        if ($by.ContainsKey($k) -and $by[$k].load_spent) {
+            # (0.53) the time spent in each stage, as the game measured it
+            $steps = @($by[$k].load_spent.PSObject.Properties | ForEach-Object { [pscustomobject]@{ n = $_.Name; d = [double]$_.Value } })
+            $slow = ($steps | Sort-Object d -Descending | Select-Object -First 3 | ForEach-Object { "{0} {1:N1} s" -f $_.n, $_.d }) -join ", "
+            $out += "- ${k}: the world ready in $($by[$k].world_ready_s) s; the longest stages: $slow"
+        } elseif ($by.ContainsKey($k) -and $by[$k].load_stages) {
+            # (a summary from before 0.53: each stretch between two stages' last times, named for the later one)
             $st = $by[$k].load_stages.PSObject.Properties | Sort-Object { [double]$_.Value }
             $prev = 0.0; $steps = @()
             foreach ($p in $st) { $steps += [pscustomobject]@{ n = $p.Name; d = [double]$p.Value - $prev }; $prev = [double]$p.Value }

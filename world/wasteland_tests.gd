@@ -33714,3 +33714,87 @@ func debug_longline() -> void:
 	print("LONGLINE route=%s rest=%s drawn=%s met=%s marked=%s paid=%s turned=%s asked=%s through=%s orla=%s broke=%s" % [route, rest, drawn, met, marked, paid, turned, asked, through, orla, broke])
 	print("LONGLINE ok=%s" % ok)
 	get_tree().quit()
+
+
+## Testing aid (call=debug_world_sum, 0.53): a fingerprint of the raised world, to show a change to how it is raised
+## left it the same: every node under the waste (its kind and place), every mesh's arrays, every shape's makings,
+## every light and label, and the lists the game keeps (nodes, ruins, crates). Prints "WORLDSUM <part> <hash>".
+func debug_world_sum() -> void:
+	var t0 := Time.get_ticks_msec()
+	var parts := {"tree": 0, "mesh": 0, "shape": 0, "light": 0}
+	var counts := {"nodes": 0, "meshes": 0, "verts": 0}
+	var seen_mesh := {}
+	var out := FileAccess.open(OS.get_environment("WORLDSUM_OUT"), FileAccess.WRITE) if OS.get_environment("WORLDSUM_OUT") != "" else null
+	var stack: Array = [self]
+	while not stack.is_empty():
+		var n: Node = stack.pop_back()
+		counts.nodes += 1
+		var line := n.get_class()
+		if n is Node3D:
+			var t: Transform3D = (n as Node3D).global_transform
+			line += " %.3f %.3f %.3f %.3f %.3f %.3f %.3f %.3f %.3f %.3f %.3f %.3f %s" % [t.origin.x, t.origin.y, t.origin.z, t.basis.x.x, t.basis.x.y, t.basis.x.z, t.basis.y.x, t.basis.y.y, t.basis.y.z, t.basis.z.x, t.basis.z.y, t.basis.z.z, str((n as Node3D).visible)]
+		if n is GeometryInstance3D:
+			var g := n as GeometryInstance3D
+			line += " r%.2f s%d" % [g.visibility_range_end, g.cast_shadow]
+			if g.material_override is StandardMaterial3D:
+				line += " m" + str((g.material_override as StandardMaterial3D).albedo_color)
+		if n is MeshInstance3D and (n as MeshInstance3D).mesh != null:
+			var m: Mesh = (n as MeshInstance3D).mesh
+			counts.meshes += 1
+			var mh: int
+			if seen_mesh.has(m):
+				mh = seen_mesh[m]
+			else:
+				var acc := m.get_class()
+				for s in m.get_surface_count():
+					var a := m.surface_get_arrays(s)
+					for k in [Mesh.ARRAY_VERTEX, Mesh.ARRAY_NORMAL, Mesh.ARRAY_TANGENT, Mesh.ARRAY_COLOR, Mesh.ARRAY_TEX_UV, Mesh.ARRAY_TEX_UV2, Mesh.ARRAY_INDEX]:
+						if a[k] != null:
+							acc += ":" + str(hash(a[k]))
+					if a[Mesh.ARRAY_VERTEX] != null:
+						counts.verts += (a[Mesh.ARRAY_VERTEX] as PackedVector3Array).size()
+					var sm := m.surface_get_material(s)
+					if sm is StandardMaterial3D:
+						acc += " sm" + str((sm as StandardMaterial3D).albedo_color)
+				mh = acc.hash()
+				seen_mesh[m] = mh
+			parts.mesh = hash([parts.mesh, mh])
+		if n is CollisionShape3D and (n as CollisionShape3D).shape != null:
+			var sh: Shape3D = (n as CollisionShape3D).shape
+			var sl := sh.get_class()
+			if sh is BoxShape3D: sl += str((sh as BoxShape3D).size)
+			elif sh is CylinderShape3D: sl += "%.3f %.3f" % [(sh as CylinderShape3D).radius, (sh as CylinderShape3D).height]
+			elif sh is SphereShape3D: sl += "%.3f" % (sh as SphereShape3D).radius
+			elif sh is ConvexPolygonShape3D: sl += str(hash((sh as ConvexPolygonShape3D).points))
+			elif sh is ConcavePolygonShape3D: sl += str(hash((sh as ConcavePolygonShape3D).get_faces()))
+			parts.shape = hash([parts.shape, sl])
+		if n is CollisionObject3D:
+			line += " L%d M%d" % [(n as CollisionObject3D).collision_layer, (n as CollisionObject3D).collision_mask]
+		if n is Light3D:
+			parts.light = hash([parts.light, line, (n as Light3D).light_color, (n as Light3D).light_energy])
+		if n is Label3D:
+			line += " " + (n as Label3D).text
+		parts.tree = hash([parts.tree, line])
+		if out:
+			out.store_line(line)
+		var kids := n.get_children()
+		kids.reverse()
+		stack.append_array(kids)
+	print("WORLDSUM counts %s" % str(counts))
+	for k in parts:
+		print("WORLDSUM %s %d" % [k, parts[k]])
+	var lists := []
+	for nd in nodes:
+		lists.append([nd.id, nd.kind, nd.pos])
+	print("WORLDSUM nodes %d" % hash(str(lists)))
+	print("WORLDSUM ruins %d" % hash(str(ruins.map(func(r): return [r.id, r.kind, r.pos]))))
+	var cl := []
+	for id in crates:
+		var row := [id]
+		for k in crates[id]:
+			if not crates[id][k] is Object:
+				row.append([k, crates[id][k]])
+		cl.append(row)
+	print("WORLDSUM crates %d" % hash(str(cl)))
+	print("WORLDSUM took %d ms" % (Time.get_ticks_msec() - t0))
+	get_tree().quit()
