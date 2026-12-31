@@ -165,4 +165,6 @@ static func rumours(w, k: String) -> Array:
 				var first: bool = fs.kept().filter(func(x): return str(x.town) == str(h.town)).size() == 1
 				out.append("Bunting at %s. First in years." % mid(WPlaces.place_name(str(h.town))) if first
 					else "Bunting at %s again. They're getting good at it." % mid(WPlaces.place_name(str(h.town))))
+	# How a written band's story ended: its own town at once, the two nearest the next day
+	out.append_array(WBandTalk.heard(w, k))
 	return out

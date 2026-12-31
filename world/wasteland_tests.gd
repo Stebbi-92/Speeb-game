@@ -32270,6 +32270,75 @@ func debug_rumours() -> void:
 	get_tree().quit()
 
 
+## Test: how a written band's story ended is talked of in town (WBandTalk; the Calendar, section 7): heard in its
+## own town the day it ends, in the two nearest the next day and not farther, gone after a season; the day kept from
+## the first time the end is marked; the forest's ends found by the band's own place; told by the folk and at the inn.
+func debug_bandtalk() -> void:
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	combat_frozen = true
+	var k := "cinderwick"
+	player.place(gpos(WPlaces.spos(k)) + Vector3(0, 0.5, 4), 0.0)
+	for t in 60:
+		await get_tree().create_timer(0.5).timeout
+		if day_book.settled(k):
+			break
+	var towns_ok := true
+	for f in WBandTalk.TALK:
+		var e: Dictionary = WBandTalk.TALK[f]
+		towns_ok = towns_ok and str(f).begins_with("bandend_") and str(e.line) != "" and (not e.has("town") or WPlaces.SETTLEMENTS.has(str(e.town)))
+	day = 10
+	nights = 9
+	var f0 := "bandend_cold_pans_inside"
+	var line: String = WBandTalk.TALK[f0].line
+	flags.erase(f0)
+	_w_flag(f0)
+	var near: Array = WNews.near_towns(k)
+	var far_k := ""
+	for o in WPlaces.SETTLEMENTS:
+		if o != k and not o in near:
+			far_k = o
+			break
+	var own_now: bool = WNews.rumours(self, k).has(line)
+	var near_not_yet: bool = not WNews.rumours(self, str(near[0])).has(line)
+	day = 11
+	_w_flag(f0)   # marked again: still the day it first came
+	var near_next: bool = near.all(func(o): return WNews.rumours(self, str(o)).has(line))
+	var far_none: bool = not WNews.rumours(self, far_k).has(line)
+	var kept: bool = WNews.since(self, f0) == 1
+	# Told by the folk of the town
+	var told := false
+	var chat: WChatter = WChatter.ensure(self)
+	for f in get_tree().get_nodes_in_group("townsfolk"):
+		if f is WTownsfolk and f.town == k and not f.crowd.is_empty():
+			for i in 8:
+				if chat.pick_line(f) == line:
+					told = true
+			if told:
+				break
+	# And at the inn's tables
+	town_people.inn_talk(k)
+	await get_tree().create_timer(0.3).timeout
+	var inn: bool = ui.is_open() and str(ui._meet.get("say", "")).contains(line)
+	ui.close_all()
+	day = 10 + WNews.RUMOUR_DAYS + 1
+	var gone: bool = not WNews.rumours(self, k).has(line)
+	# The Quiet Choir's end, heard first in the town nearest their camp
+	day = 30
+	var fq := "bandend_quiet_choir_talk"
+	flags.erase(fq)
+	_w_flag(fq)
+	if not quiet_choir._laid:
+		quiet_choir.lay()
+	var tq := WBandTalk.town_of(self, WBandTalk.TALK[fq])
+	var choir: bool = quiet_choir.road.is_empty() or tq != "" and WNews.rumours(self, tq).has(str(WBandTalk.TALK[fq].line))
+	flags.erase(f0)
+	flags.erase(fq)
+	print("BANDTALK towns=%s own=%s near_not_yet=%s near_next=%s far=%s kept=%s told=%s inn=%s gone=%s choir=%s (%s)" % [towns_ok, own_now, near_not_yet, near_next, far_none, kept, told, inn, gone, choir, tq])
+	print("BANDTALK ok=%s" % [towns_ok and own_now and near_not_yet and near_next and far_none and kept and told and inn and gone and choir])
+	get_tree().quit()
+
+
 ## Test: the lone houses in the open waste (WShells.lone_barns, building step 4): each drawn from the nearest town's
 ## kit, standing (a body to walk into), with no lamp lit in it and no door the town's folk walk to, and nothing of
 ## the old bought shells left to load.

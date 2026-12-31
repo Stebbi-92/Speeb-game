@@ -7023,6 +7023,8 @@ func _w_news(kind: String, town: String) -> void:
 
 
 func _w_flag(f: String) -> void:
+	if f.begins_with("bandend_") and not flags.has(f):
+		WNews.note(self, f)   # the day a band's story ended, for the towns' talk of it (WBandTalk)
 	flags[f] = true
 	if f.begins_with("shrine_"):
 		for sb in shrine_bowls:
