@@ -84,6 +84,7 @@ check bandends debug_bandends "BANDENDS none=true untrusted=true pinned=true ins
 check bands    debug_bands    "BANDS far=true" "BANDS road=true" "BANDS off=true written=1[01] drawn=[1-9][0-9]* clear=true hours=true" "BANDS built=true held=true asked=true outcomes=paid,fed,fight,fight" "BANDS paid=true fed=true fought=true silent=true broken=true left=true kept=true fresh=true" "BANDS dressed=true owed=true thrice=true fire=true at_fire=true talk=true letter=true paper=true"
 check news     debug_news     "NEWS quiet=true lit=true/true/true lost=true held=true mourned=true caravans=true seventh=true face=true first=true between=true to_face=true talk=(true|none) kept=[1-9][0-9][0-9][0-9]+ kinds=17"
 check people   debug_people   "PEOPLE none=true met=true hours=true drawn=true old=true joiner=true"
+check journalfull debug_journalfull "JOURNALFULL ok=true"
 check uirule    debug_uirule   "UIRULE all=true off_sizes=0"
 check ahead     debug_ahead    "AHEAD every=true fresh_next=true none_lit=true greyed=[1-9][0-9]* hidden=true third_next=true first_open=true sides=true"
 check skillfit  debug_skillfit "SKILLFIT all=true"
