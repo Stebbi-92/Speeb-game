@@ -4,6 +4,7 @@ Brelm is in alpha. Each version is on the [Releases page](https://github.com/Ste
 
 ## 0.52.0 (a land of their own)
 
+- **The chest window fits a deep pack:** with a big pack the chest window ran off the bottom of the screen, hiding its buttons. The pack (and a big chest) now scrolls inside the window, the pouch sits under its own name as on the pack screen, and a button's note on the right ("Adds to stacks in the chest") no longer runs past its edge.
 - **Great ones are struck where they are:** each great one's body is struck along its whole shape as it moves (the Sand Choir along its length and at its mouth), not on a post through its middle.
 - **Every great one has a way in:** shells that turn rounds and gaps that do not (a worm's mouth, a golem's joints, a hound's belly), and harm each fears: the Tar Mother burns, glass shatters to shot, stone breaks to heavy blows and blasts. Piercing rounds get through shells better. The bestiary says how.
 - **Great ones have insides:** rounds meet their organs and limbs, wounds bleed them, a skull or spine strike makes one reel, and a vital strike costs it an eighth of its life. None falls to one shot.

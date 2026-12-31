@@ -3461,6 +3461,66 @@ func debug_chestname() -> void:
 	get_tree().quit()
 
 
+## Testing aid: a chest opened with a deep pack (46 places and the pouch), saved to SHOT_OUT, and how the screen
+## sits: CHESTUI fits=true when the pack scrolls inside the window and every button is inside it.
+func debug_chestshot() -> void:
+	var shot := OS.get_environment("SHOT_OUT")
+	if shot != "":
+		# Nothing is drawn while it waits (the picture needs --fixed-fps 60; take this out if the game gets GPU particles)
+		RenderingServer.render_loop_enabled = false
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	inv.grow(46)
+	for id in ["wood", "scrap", "cloth", "bandage", "bone"]:
+		inv.add(id, 9)
+	inv.add("wood", 40)
+	builder._rq_build(1, "chest", player.global_position + Vector3(3, 0, 0), 0.0)
+	await get_tree().create_timer(0.5).timeout
+	var pid := -1
+	for k in pieces:
+		if pieces[k].kind == "chest":
+			pid = k
+	_rq_open(1, "p%d" % pid)
+	await get_tree().create_timer(0.8).timeout
+	# Each UI size, the largest last (it is the one left on screen for the picture)
+	var line := ""
+	var all_fit := true
+	for sc in Game.UI_SCALES.size():
+		Game.ui_scale = sc
+		Game.apply_display()
+		ui._redraw()
+		for i in 3:
+			await get_tree().process_frame
+		var vr := get_viewport().get_visible_rect()
+		var vp := Rect2(Vector2.ZERO, Vector2(vr.size.x, vr.size.x * 9.0 / 16.0))
+		var fr: Rect2 = ui._frame.get_global_rect()
+		var out := 0
+		for c in ui._frame.find_children("*", "Button", true, false):
+			if not (c as Control).is_visible_in_tree():
+				continue
+			var clipped := false
+			var p: Node = c.get_parent()
+			while p != null and p != ui._frame:
+				clipped = clipped or p is ScrollContainer
+				p = p.get_parent()
+			if not clipped and not fr.grow(1.0).encloses((c as Control).get_global_rect()):
+				out += 1
+		var fits := fr.size.y <= vp.size.y + 1.0 and fr.size.x <= vp.size.x + 1.0 and out == 0
+		var tall := 0
+		for c in ui._frame.find_children("*", "ScrollContainer", true, false):
+			tall = maxi(tall, int((c as Control).size.y))
+		fits = fits and tall >= 400   # the pack shows a good part of itself, not two rows
+		all_fit = all_fit and fits
+		line += " %d:%s" % [sc, "ok" if fits else "frame=%dx%d,out=%d,scroll=%d" % [int(fr.size.x), int(fr.size.y), out, tall]]
+	print("CHESTUI fits=%s slots=%d%s" % [all_fit, inv.slots.size(), line])
+	if shot != "":
+		RenderingServer.render_loop_enabled = true
+		for i in 5:
+			await RenderingServer.frame_post_draw
+		get_viewport().get_texture().get_image().save_png(shot)
+	get_tree().quit()
+
+
 func debug_skillshot() -> void:
 	while not ready_world:
 		await get_tree().create_timer(1.0).timeout

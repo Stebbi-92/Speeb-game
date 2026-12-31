@@ -1518,6 +1518,8 @@ func _action(t: String, cb: Callable, key := "", c := PALE) -> Button:
 		k.offset_right = -12
 		k.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 		k.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		# A longer word on the right ("Adds to stacks in the chest") grows leftward, not out past the button's edge
+		k.ready.connect(func(): k.offset_left = -12 - maxf(148.0, k.get_combined_minimum_size().x))
 		b.add_child(k)
 	b.pressed.connect(cb)
 	return b
@@ -3535,6 +3537,8 @@ func _rail_btn(t: String, n: int, on: bool, cb: Callable) -> Button:
 		k.offset_right = -10
 		k.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 		k.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		# A longer word on the right ("Adds to stacks in the chest") grows leftward, not out past the button's edge
+		k.ready.connect(func(): k.offset_left = -12 - maxf(148.0, k.get_combined_minimum_size().x))
 		b.add_child(k)
 	b.pressed.connect(cb)
 	return b
@@ -3803,24 +3807,43 @@ func _draw_container() -> void:
 	bag.from_data(w.containers[_cont_id])
 	var hb := HBoxContainer.new()
 	hb.add_theme_constant_override("separation", 28)
+	hb.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	var left := VBoxContainer.new()
 	left.add_theme_constant_override("separation", 8)
 	left.add_child(_label("In the " + name.to_lower() if cpid < 0 else name, 20, GOLD))
 	if town != "" and bag.slots.all(func(x): return x == null):
 		left.add_child(_label("Empty. Click a thing in your pack to put it in.", 15, DIM))
-	left.add_child(_slot_grid(bag, func(i, r): _take(bag, i, r), 4, -1, [], 80))
+	# A deep pack (or a big chest) scrolls inside the window, the buttons under it always in reach
+	left.add_child(_grid_scroll(_slot_grid(bag, func(i, r): _take(bag, i, r), 4, -1, [], 80), 4))
 	left.add_child(_action("Take everything", func(): _take_all(), "[%s]" % Game.key_text("reload")))
 	hb.add_child(left)
 	var right := VBoxContainer.new()
 	right.add_theme_constant_override("separation", 8)
 	right.add_child(_label("Your pack", 20, GOLD))
-	right.add_child(_slot_grid(w.inv, func(i, r): _put(i, r), 6, -1, [], 80, 0, w.inv.slots.size()))
+	var pack := VBoxContainer.new()
+	pack.add_theme_constant_override("separation", 8)
+	pack.add_child(_slot_grid(w.inv, func(i, r): _put(i, r), 6, -1, [], 80))
+	if w.inv.pouch > 0:
+		# The pouch under its own name, as on the pack screen, not run on as the pack's last row
+		pack.add_child(_label("Pouch", 16, DIM))
+		pack.add_child(_slot_grid(w.inv, func(i, r): _put(i, r), 6, -1, [], 80, w.inv.general_size(), w.inv.slots.size()))
+	right.add_child(_grid_scroll(pack, 6))
 	if cpid >= 0 or town != "":
 		right.add_child(_action("Store what's already here", func(): _store_matching(), "Adds to stacks in the " + ("coffer" if town != "" else "chest")))
 	if cpid >= 0:
 		right.add_child(_action("Stow all materials", func(): w.stow_materials(_cont_id), "Here, then the base's other chests"))
 	hb.add_child(right)
 	_body.add_child(hb)
+
+
+## A column of square slots `cols` wide (80 each) that scrolls up and down when it is taller than the room left.
+func _grid_scroll(inner: Control, cols: int) -> ScrollContainer:
+	var sc := ScrollContainer.new()
+	sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	sc.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	sc.custom_minimum_size = Vector2(cols * 80 + (cols - 1) * 6 + 14, 2 * 80 + 6)
+	sc.add_child(inner)
+	return sc
 
 
 const MOVE_CHOICES := [[0, "All"], [-2, "Half"], [10, "10"], [1, "1"]]
