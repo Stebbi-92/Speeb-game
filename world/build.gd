@@ -1,7 +1,8 @@
 class_name WBuilder
 extends Node3D
 ## Shelter against the night. Floors and roofs sit on a grid of three paces; walls stand on its edges.
-## [B] takes up the work. Click to set a piece, [R] or the wheel to turn or choose it, right click to take one down.
+## [B] takes up the work. Click to set a piece, [R] or the wheel to turn or choose it. Right click turns to taking
+## pieces down (a mode of its own, so no stray click pulls down a wall), where a click takes down the piece marked red.
 
 const GRID := 3.0
 const REACH := 9.0
@@ -83,6 +84,15 @@ var _bell_t := {}     ## bell piece -> seconds until it may ring again
 var moving := -1          ## the piece carried, or -1
 var pick_to_move := false ## the next click takes up the piece aimed at
 var _ignore := -1         ## the piece left out of where-things-stand while it is carried
+## Taking down (0.52): a mode of its own, so no stray click pulls down a piece. Right click (or the build guide's
+## Take down button) turns to it; the piece in sight is marked red, and a click takes it down. A piece that holds
+## something (goods, a furnace's work, the bedroll you wake at) asks a second click on it to be sure.
+var taking := false
+var _sure := -1           ## the piece clicked once in taking-down mode, that a second click takes down
+var _sure_t := 0          ## when that first click was, in ticks
+const SURE_MS := 3000
+var _mark: Node3D         ## the red mark over the piece in sight while taking down
+var _mark_pid := -1
 
 
 func _ready() -> void:
@@ -117,6 +127,7 @@ func take_up(pid: int) -> void:
 	if not w.pieces.has(pid):
 		return
 	pick_to_move = false
+	set_taking(false)
 	moving = pid
 	_ignore = pid
 	rot = 0
@@ -140,6 +151,7 @@ func toggle() -> void:
 	active = not active
 	if not active:
 		cancel_move()
+		set_taking(false)
 	if not active and ghost:
 		ghost.queue_free()
 		ghost = null
@@ -151,7 +163,84 @@ func toggle() -> void:
 
 func choose(d: int) -> void:
 	sel = step(sel, d)
+	set_taking(false)   # choosing a piece means building again
 	_hint()
+
+
+## Turns taking-down mode on or off.
+func set_taking(on: bool) -> void:
+	if on:
+		cancel_move()
+	if taking == on:
+		return
+	taking = on
+	_sure = -1
+	_set_mark(-1)
+	if w and w.ui:
+		w.ui.set_upgrade_tip("", 0)
+	_hint()
+
+
+## Marks the piece `pid` red (or none, at -1).
+func _set_mark(pid: int) -> void:
+	if pid == _mark_pid and (pid < 0 or is_instance_valid(_mark)):
+		if pid >= 0:
+			_mark.global_position = w.pieces[pid].pos
+		return
+	if is_instance_valid(_mark):
+		_mark.queue_free()
+	_mark = null
+	_mark_pid = pid
+	if pid < 0 or not w.pieces.has(pid):
+		_mark_pid = -1
+		return
+	var pc: Dictionary = w.pieces[pid]
+	_mark = _make(pc.kind, true, 0, true, str(pc.get("style", "camp")))
+	add_child(_mark)
+	_mark.global_position = pc.pos
+	_mark.rotation.y = pc.yaw
+	_mark.scale = Vector3.ONE * 1.03
+	for mi in _mark.find_children("*", "MeshInstance3D", true, false):
+		mi.material_override = _bad_m
+
+
+## What taking down `pid` would cost beyond its makings, in words, or "" if nothing: what it holds or does.
+func holds(pid: int) -> String:
+	if not w.pieces.has(pid):
+		return ""
+	var pc: Dictionary = w.pieces[pid]
+	var cid := "p%d" % pid
+	if w.containers.has(cid):
+		for s in w.containers[cid]:
+			if s != null:
+				return "What is in it spills out on the ground."
+	if pc.kind == "furnace" and not w.smelt_job(pid).is_empty():
+		return "Its fire is raked out: the work comes back half done."
+	if acts(pc.kind) == "bedroll" and w.bedroll is Vector3 and (w.bedroll as Vector3).distance_to(pc.pos) < 0.5:
+		return "You will no longer wake here if you fall."
+	for other in w.pieces.keys():
+		if w.pieces[other].key == "door:%d" % pid:
+			return "Its door comes down with it."
+	return ""
+
+
+## A click in taking-down mode: takes down the piece in sight (or `pid`, for the checks), or, if it holds something, asks a second click.
+func take_down(pid := -2) -> void:
+	if pid == -2:
+		pid = aimed()
+	if pid < 0:
+		w.sfx("deny", -10)
+		return
+	var why := holds(pid)
+	if why != "" and not (_sure == pid and Time.get_ticks_msec() - _sure_t <= SURE_MS):
+		_sure = pid
+		_sure_t = Time.get_ticks_msec()
+		w.hud.notify("Take down the %s? %s Click again to be sure." % [Items.PIECES[w.pieces[pid].kind].name, why])
+		w.sfx("deny", -14)
+		return
+	_sure = -1
+	w.sfx("carve", -6, w.pieces[pid].pos, 0.8)
+	w.shared("_rq_unbuild", [Net.me(), pid])
 
 
 ## The next piece along that this world may build (the wheel passes over what is still barred).
@@ -196,8 +285,18 @@ func _hint() -> void:
 func _process(_delta: float) -> void:
 	if not active or w.player == null:
 		return
-	# Aimed at a wall or floor: what building it up gives and costs, under the crosshair
 	var ap := aimed()
+	if taking:
+		# Taking down: no ghost, the piece in sight marked red, and what it gives back under the crosshair
+		if ghost:
+			ghost.visible = false
+		_set_mark(ap)
+		if ap >= 0:
+			w.ui.set_take_tip(w.pieces[ap].kind, int(w.pieces[ap].get("tier", 0)), holds(ap), _sure == ap and Time.get_ticks_msec() - _sure_t <= SURE_MS)
+		else:
+			w.ui.set_upgrade_tip("", 0)
+		return
+	# Aimed at a wall or floor: what building it up gives and costs, under the crosshair
 	if ap >= 0 and hurt(ap):
 		w.ui.set_mend_tip(w.pieces[ap].kind, w.pieces[ap].hp, max_hp(ap), w.skills.cost(mend_cost(ap)))
 	elif ap >= 0 and _restyles(ap):
@@ -835,6 +934,9 @@ func _piece_from(hit: Dictionary) -> int:
 
 
 func place() -> void:
+	if taking:
+		take_down()
+		return
 	if pick_to_move and moving < 0:
 		move_key()
 		return
@@ -886,17 +988,14 @@ func place() -> void:
 		w.autosave_soon(2.0)
 
 
+## Right click while building: puts back a piece being moved, else turns taking-down mode on or off. It never
+## takes a piece down by itself (a click in the mode does).
 func dismantle() -> void:
 	if moving >= 0 or pick_to_move:
 		cancel_move()
 		return
-	var cam: Camera3D = w.player.cam
-	var q := PhysicsRayQueryParameters3D.create(cam.global_position, cam.global_position - cam.global_transform.basis.z * REACH, 1 | 16)
-	q.exclude = [w.player.get_rid()]
-	var pid := _piece_from(get_world_3d().direct_space_state.intersect_ray(q))
-	if pid < 0:
-		return
-	w.shared("_rq_unbuild", [Net.me(), pid])
+	set_taking(not taking)
+	w.sfx("carve", -16, w.player.global_position, 1.6 if taking else 1.2)
 
 
 ## The built piece in sight and within reach, or -1.
@@ -910,6 +1009,8 @@ func aimed() -> int:
 
 ## Builds the wall or floor in sight up a tier: timber to stone, stone to iron. False if nothing is in sight.
 func upgrade() -> bool:
+	if taking:
+		return false
 	var pid := aimed()
 	if pid < 0:
 		return false

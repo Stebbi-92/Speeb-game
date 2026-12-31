@@ -2728,7 +2728,7 @@ func _try_fire() -> void:
 			var q := PhysicsRayQueryParameters3D.create(at, origin + dir * near, 1 | 2 | SculptForm.HIT_LAYER)
 			q.exclude = ex
 			q.collide_with_areas = false
-			var r := _or_leg(lvl, space.intersect_ray(q), at, origin + dir * near, passed)
+			var r := _or_leg(lvl, LesserSpeeb.past_posts(space, q), at, origin + dir * near, passed)
 			if r.is_empty():
 				if fly > near:
 					if leg == 0:
@@ -3298,7 +3298,7 @@ func _melee_hit(m: Dictionary, heavy := false, blade := true) -> void:
 		m.dmg = float(m.dmg) * float(sk.use_bonus("blade").dmg)
 	var q := PhysicsRayQueryParameters3D.create(origin, origin + fwd * float(m.reach), 1 | 2 | SculptForm.HIT_LAYER)
 	q.exclude = [player.get_rid()]
-	var r := get_world_3d().direct_space_state.intersect_ray(q)
+	var r := LesserSpeeb.past_posts(get_world_3d().direct_space_state, q)
 	var struck = SculptForm.foe_of(r.collider) if not r.is_empty() else null
 	if struck is Node and struck.has_method("hurt"):
 		hits[struck] = float(m.dmg) * damage_mult * _back_bonus(m, struck)
@@ -5860,7 +5860,7 @@ class Slug extends Node3D:
 			if is_instance_valid(p) and p is CollisionObject3D:
 				ex.append_array(SculptForm.rids_of(p))
 		q.exclude = ex
-		var r := Arms._or_leg(get_parent(), get_world_3d().direct_space_state.intersect_ray(q), from, from + dir * step, passed)
+		var r := Arms._or_leg(get_parent(), LesserSpeeb.past_posts(get_world_3d().direct_space_state, q), from, from + dir * step, passed)
 		if r.is_empty():
 			global_position = from + dir * step
 			if left <= 0.0:

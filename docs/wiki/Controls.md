@@ -13,7 +13,7 @@ Every control can be changed in **Settings**. These are the defaults.
 | Crouch | Ctrl or C |
 | Interact | E |
 | Fire, use, or build | Left mouse |
-| Aim, or take down a built piece | Right mouse |
+| Aim, or turn to taking down pieces while building | Right mouse |
 | Reload, clear a jam, or turn a piece | R (tap) |
 | Feel how many rounds are left | R (hold) |
 | Unload the gun into the pack | R (hold 1.5 seconds) |
@@ -62,7 +62,7 @@ A controller works too: the left stick walks, the right stick looks.
 | Sprint | Left stick press |
 | Interact | X |
 | Fire, use, or build | RT |
-| Aim, or take down a built piece | LT |
+| Aim, or turn to taking down pieces while building | LT |
 | Reload, or turn a piece | Y |
 | Change gun | RB |
 | Melee | Right stick press |

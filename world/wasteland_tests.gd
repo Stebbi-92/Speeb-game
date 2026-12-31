@@ -4286,6 +4286,163 @@ func debug_greatones() -> void:
 	get_tree().quit()
 
 
+## Test (0.52): a great one has its listed health (times its hp_k), and a prayer only takes HANDS_GREAT of it and
+## makes it reel, while a lesser form beside it is undone.
+func debug_prayergreat() -> void:
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	await _debug_home()
+	clock = 12.0
+	player.health = 999999.0
+	player.max_health = 999999.0
+	var fwd := -player.cam.global_transform.basis.z
+	fwd.y = 0.0
+	fwd = fwd.normalized()
+	var b := spawn_at("boss_ash", player.global_position + fwd * 14.0 + Vector3(0, 2, 0))
+	b.set_meta("raid", true)
+	var e := spawn_at("rusher", player.global_position + fwd * 9.0 + Vector3(2, 1, 0))
+	e.set_meta("raid", true)
+	await get_tree().physics_frame
+	combat_frozen = true
+	var listed := float(LesserSpeeb.BOSSES.boss_ash.hp) * LesserSpeeb.HP_K * Game.difficulty_scale("hp") * WCrowd.boss(self)
+	var health_ok: bool = is_equal_approx(b.max_hp, listed * float(LesserSpeeb.BOSSES.boss_ash.get("hp_k", 1.0)))
+	var h0: float = b.hp
+	player.relics._pray(self)
+	await get_tree().create_timer(1.3).timeout
+	var lost: float = (h0 - b.hp) / b.max_hp if is_instance_valid(b) else 1.0
+	print("PRAYERGREAT health=%s great_alive=%s lost=%.2f reeled=%s lesser_undone=%s" % [health_ok, is_instance_valid(b) and b.is_alive(),
+		lost, is_instance_valid(b) and b._stagger > 0.0, not is_instance_valid(e) or not e.is_alive()])
+	get_tree().quit()
+
+
+## Test (0.52): every great one with a scanned body is struck on its body: rays from all round at its middle height
+## strike its hit parts (not its post), and a ray through the air beside its post, where no body is, strikes nothing.
+func debug_greathits() -> void:
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	await _debug_home()
+	clock = 12.0
+	player.health = 999999.0
+	player.max_health = 999999.0
+	var out := []
+	var all_ok := true
+	for k in LesserSpeeb.BOSSES:
+		if not LesserSpeeb.SCANS.has(k):
+			continue
+		var at := player.global_position + Vector3(0, 2, -30)
+		var e := spawn_at(k, at)
+		e.set_meta("raid", true)
+		for i in 20:
+			await get_tree().physics_frame
+		combat_frozen = true
+		await get_tree().physics_frame
+		var space := get_world_3d().direct_space_state
+		var parts: int = e._bone_hits.size()
+		# Rays at the middle of each capsule from outside, from eight ways round: each must land on its hit parts
+		var on := 0
+		var tried := 0
+		for h in e._bone_hits:
+			var mid: Vector3 = (h[0] as Node3D).global_position
+			for w in 2:
+				var a := TAU * randf()
+				var from := mid + Vector3(cos(a), 0.3, sin(a)) * 40.0
+				var q := PhysicsRayQueryParameters3D.create(from, mid + (mid - from).normalized() * 2.0, 2 | SculptForm.HIT_LAYER)
+				var r := LesserSpeeb.past_posts(space, q)
+				tried += 1
+				if not r.is_empty() and SculptForm.foe_of(r.collider) == e:
+					on += 1
+		var share := float(on) / maxf(tried, 1.0)
+		var ok := parts >= 3 and share > 0.7
+		all_ok = all_ok and ok
+		out.append("%s=%d/%.2f" % [k, parts, share])
+		combat_frozen = false
+		e.die(false)
+		await get_tree().create_timer(0.5).timeout
+	print("GREATHITS ok=%s %s" % [all_ok, " ".join(out)])
+	get_tree().quit()
+
+
+## Test (0.52): each great one asks for its own way in. A round on the Sand Choir's rings or the Basalt Idol's bulk is
+## turned, one into the Choir's mouth or the Idol's joints bites more; piercing rounds go through more of the shell;
+## a blast is not turned; the Tar Mother burns; the Lantern-Breaker wears plate.
+func debug_greatshell() -> void:
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	await _debug_home()
+	clock = 12.0
+	player.health = 999999.0
+	player.max_health = 999999.0
+	var out := []
+	for k in ["boss_dunes", "boss_basalt", "boss_ash"]:
+		var e := spawn_at(k, player.global_position + Vector3(0, 2, -30))
+		e.set_meta("raid", true)
+		for i in 20:
+			await get_tree().physics_frame
+		combat_frozen = true
+		await get_tree().physics_frame
+		var sh: Dictionary = e.spec.shell
+		var back := Vector3(sin(e.head.rotation.y), 0, cos(e.head.rotation.y))   # (struck from behind: the Idol turns shots off its face)
+		var on_k := []
+		var gap_k := []
+		var pierce_k := []
+		for h in e._bone_hits:
+			var tags: Array = h[5]
+			var mid: Vector3 = (h[0] as Node3D).global_position
+			for pierce in [1.0, 2.0]:
+				e.hp = e.max_hp
+				LesserSpeeb.harm_kind = "bullet"
+				LesserSpeeb.harm_pierce = pierce
+				LesserSpeeb.harm_ways = {e: [[mid, back, 0.5, 1.0]]}
+				e.hurt(100.0, back)
+				var took: float = (e.max_hp - e.hp) / 100.0
+				if LesserSpeeb._has_any(tags, sh.gap):
+					if pierce == 1.0:
+						gap_k.append(took)
+				elif LesserSpeeb._has_any(tags, sh.on):
+					(on_k if pierce == 1.0 else pierce_k).append(took)
+		LesserSpeeb.harm_ways = {}
+		LesserSpeeb.harm_pierce = 1.0
+		e.hp = e.max_hp
+		LesserSpeeb.harm_kind = "blast"
+		e.hurt(100.0, back)
+		var blast: float = (e.max_hp - e.hp) / (100.0 * LesserSpeeb.HP_K)
+		# Its insides: a frame from its capsules, and a round through its head meets what is there
+		var fr_ok: bool = not e.great_frame().is_empty() and not Anatomy.frame_of(e).is_empty()
+		Anatomy.struck = {}
+		var v0 := LesserSpeeb.great_vitals
+		var wp: Array = e.weak_point()
+		var hp0: float = e.hp
+		LesserSpeeb.harm_kind = "bullet"
+		for n in 6:
+			LesserSpeeb.harm_ways = {e: [[wp[0] - back * float(wp[1]) * 0.9, back, 2.0, 1.0]]}
+			LesserSpeeb.harm_head = true
+			e.hurt(60.0, back)
+		LesserSpeeb.harm_head = false
+		LesserSpeeb.harm_ways = {}
+		out.append("%s_frame=%s organs=%s reeled=%s" % [k, fr_ok, not Anatomy.struck.is_empty(), e._stagger > 0.0])
+		LesserSpeeb.harm_kind = ""
+		var avg := func(a: Array) -> float: return a.reduce(func(x, y): return x + y, 0.0) / maxf(a.size(), 1.0)
+		out.append("%s on=%.2f gap=%.2f pierce=%.2f blast=%.2f n=%d/%d" % [k, avg.call(on_k), avg.call(gap_k), avg.call(pierce_k), blast, on_k.size(), gap_k.size()])
+		combat_frozen = false
+		e.die(false)
+		await get_tree().create_timer(0.3).timeout
+	var tar := spawn_at("boss_marsh", player.global_position + Vector3(0, 2, -30))
+	tar.set_meta("raid", true)
+	await get_tree().physics_frame
+	LesserSpeeb.harm_kind = "fire"
+	tar.hurt(100.0, Vector3(0, 0, -1))
+	LesserSpeeb.harm_kind = ""
+	out.append("marsh_fire=%.2f" % ((tar.max_hp - tar.hp) / (100.0 * LesserSpeeb.HP_K)))
+	tar.die(false)
+	var lb := spawn_at("boss_domes", player.global_position + Vector3(0, 2, -30))
+	lb.set_meta("raid", true)
+	await get_tree().physics_frame
+	out.append("breaker_plate=%d" % int(lb.plate))
+	lb.die(false)
+	print("GREATSHELL " + " ".join(out))
+	get_tree().quit()
+
+
 ## Test: the great ones fight in learnable loops; their worst tricks (the Idol's rings, the Disc's line,
 ## the Watcher's ambush) are each shown before they land.
 func debug_patterns() -> void:
@@ -9200,7 +9357,7 @@ func debug_danger5() -> void:
 	# (every form has HP_K more health since 0.45)
 	var foe_ok: bool = e != null and is_equal_approx(e.max_hp, float(LesserSpeeb.KINDS.rusher.hp) * LesserSpeeb.HP_K * TIER_HP[4] * WCrowd.hp(self))
 	var b := spawn_at("boss_frost", shore + Vector3(5, 2, 0))
-	var boss_ok: bool = b != null and b.max_hp < float(LesserSpeeb.BOSSES.boss_frost.get("hp", b.max_hp)) * LesserSpeeb.HP_K * TIER_HP[4] * 0.99
+	var boss_ok: bool = b != null and b.max_hp < float(LesserSpeeb.BOSSES.boss_frost.get("hp", b.max_hp)) * LesserSpeeb.HP_K * float(LesserSpeeb.BOSSES.boss_frost.get("hp_k", 1.0)) * TIER_HP[4] * 0.99
 	print("DANGER5 before=%d after=%d waste_max=%d foe=%s boss=%s lists=%s" % [before, after, waste_max, foe_ok, boss_ok, TIER_HP.size() == 5 and TIER_HARM.size() == 5 and WDread.TIER_RATE.size() == 5 and WSpirits.TIER_BITE.size() == 5])
 	get_tree().quit()
 
@@ -22986,6 +23143,64 @@ func debug_storeys() -> void:
 	get_tree().quit()
 
 
+## Test: taking down is a mode of its own (0.52). Right click while building turns to it and takes nothing down;
+## a click then takes down a bare wall at once, but a chest with goods in it only on a second click, and its goods
+## spill into a satchel that keeps; right click again, or the wheel, is building once more.
+func debug_takedown() -> void:
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	clock = 12.0
+	var g := WBuilder.GRID
+	var b: WBuilder = builder
+	var f: Vector3 = -player.global_transform.basis.z
+	f.y = 0.0
+	f = f.normalized()
+	var c0: Vector3 = player.global_position + f * 8.0
+	var ci := floori(c0.x / g)
+	var cj := floori(c0.z / g)
+	var at := func(i: int, j: int) -> Vector3: return Vector3((i + 0.5) * g, terrain.height_at((i + 0.5) * g, (j + 0.5) * g), (j + 0.5) * g)
+	b._rq_build(1, "campfire", at.call(ci, cj), 0.0)
+	b._rq_build(1, "chest", at.call(ci + 2, cj), 0.0)
+	await get_tree().process_frame
+	var fire := -1
+	var chest := -1
+	for pid in pieces:
+		if pieces[pid].kind == "campfire":
+			fire = pid
+		elif pieces[pid].kind == "chest":
+			chest = pid
+	containers["p%d" % chest] = [["wood", 7]]
+	var n0: int = pieces.size()
+	if not b.active:
+		b.toggle()
+	b.dismantle()   # right click
+	await get_tree().process_frame
+	var mode_on: bool = b.taking and pieces.size() == n0
+	b.take_down(fire)
+	await get_tree().process_frame
+	var bare_gone: bool = not pieces.has(fire)
+	var asks: String = b.holds(chest)
+	b.take_down(chest)
+	await get_tree().process_frame
+	var first_kept: bool = pieces.has(chest)
+	var s0: int = satchels.size()
+	b.take_down(chest)
+	await get_tree().process_frame
+	var second_gone: bool = not pieces.has(chest)
+	var spilled := false
+	for sid in satchels:
+		if bool(satchels[sid].get("keep", false)) and str(containers.get(sid, [])).contains("wood"):
+			spilled = true
+	spilled = spilled and satchels.size() == s0 + 1
+	b.dismantle()
+	var off_click: bool = not b.taking
+	b.set_taking(true)
+	b.choose(1)
+	var off_wheel: bool = not b.taking
+	print("TAKEDOWN mode_on=%s bare_gone=%s asks=%s first_kept=%s second_gone=%s spilled=%s off_click=%s off_wheel=%s" % [mode_on, bare_gone, asks != "", first_kept, second_gone, spilled, off_click, off_wheel])
+	get_tree().quit()
+
+
 ## Test: Saint Hesk's crowd (overhaul Phase 2, folk in three tiers; bible: Day books, Saint Hesk's Crossing).
 ## The drawn roll is out of doors by the bible's hours (many by day, few at night); in the market at mid-morning
 ## the near ones are full townspeople within 48 m and the rest a crowd drawn from afar, none beyond 150 m; the
@@ -32447,6 +32662,70 @@ func debug_wardens() -> void:
 
 func w_camp(pi: int) -> Vector3:
 	return gpos(wardens.patrols[pi].camp)
+
+
+## Testing aid (a picture, not a check): towns' palisades and south gates. SHOTS: a list of town:view[:shut]
+## (cinderwick:out); views: out (on the road before the gate), in (inside, looking out), side (along the palisade),
+## far, close; shut bars the gates (at night). Saves SHOT_OUT_town_view[_shut].png for each, then quits.
+func debug_gateshot() -> void:
+	# No frames drawn while it waits (run with --fixed-fps 60; remove if the game gets GPU particles)
+	RenderingServer.render_loop_enabled = false
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	var list := (OS.get_environment("SHOTS") if OS.get_environment("SHOTS") != "" else "cinderwick:out").split(",")
+	var out := OS.get_environment("SHOT_OUT") if OS.get_environment("SHOT_OUT") != "" else "user://gate"
+	player.set_physics_process(false)
+	for item in list:
+		var parts := item.split(":")
+		var k := parts[0]
+		var view := parts[1] if parts.size() > 1 else "out"
+		var shut := parts.size() > 2 and parts[2] == "shut"
+		var c := gpos(WPlaces.spos(k))
+		var r: float = ward_r(k)
+		var g := c + Vector3(0, 0, r)
+		g.y = terrain.height_at(g.x, g.z)
+		var eye := g + Vector3(2.5, 1.7, 9.0)
+		var aim := g + Vector3(0, 2.4, 0)
+		match view:
+			"in":
+				eye = g + Vector3(-1.5, 1.7, -9.0)
+			"side":
+				var a := PI * 0.5 + 0.45
+				var p := c + Vector3(cos(a), 0, sin(a)) * (r + 7.0)
+				eye = Vector3(p.x, terrain.height_at(p.x, p.z) + 1.7, p.z)
+				aim = g + Vector3(0, 1.8, 0)
+			"far":
+				eye = g + Vector3(10.0, 6.0, 26.0)
+				aim = g + Vector3(0, 1.0, -6.0)
+			"close":
+				eye = g + Vector3(1.2, 1.7, 3.2)
+				aim = g + Vector3(-0.5, 2.0, 0)
+			"rail":
+				var a := PI * 0.5 + 0.3
+				var p := c + Vector3(cos(a), 0, sin(a)) * (r - 4.0)
+				eye = Vector3(p.x, terrain.height_at(p.x, p.z) + 1.7, p.z)
+				var q := c + Vector3(cos(a + 0.25), 0, sin(a + 0.25)) * r
+				aim = Vector3(q.x, terrain.height_at(q.x, q.z) + 1.5, q.z)
+		eye.y = maxf(eye.y, terrain.height_at(eye.x, eye.z) + 1.7)
+		player.place(eye, 0.0)
+		night = shut
+		clock = 21.5 if shut else 10.0
+		town_roads._gate_open_t.clear()
+		_debug_aim(aim)
+		for i in 150:
+			await get_tree().process_frame
+			_debug_aim(aim)
+		for gg in town_roads.gates.get(k, []):
+			gg.leaf.visible = shut
+			if gg.get("open") is Node3D:
+				gg.open.visible = not shut
+		RenderingServer.render_loop_enabled = true
+		for i in 30:
+			await get_tree().process_frame
+		get_viewport().get_texture().get_image().save_png("%s_%s_%s%s.png" % [out, k, view, "_shut" if shut else ""])
+		RenderingServer.render_loop_enabled = false
+		print("GATESHOT %s %s saved" % [k, view])
+	get_tree().quit()
 
 
 ## Test: the Unlit by the road (WUnlitRoad; bible: Peoples and factions, "The Unlit"). On their day they stand by a
