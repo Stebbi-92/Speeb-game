@@ -2270,7 +2270,14 @@ func _fitting(n: Node3D, body: StaticBody3D, k: String, is_ghost: bool) -> void:
 		"gargoyle":
 			_fit_kit(n, body, "is-ruin/gargoyle", 1.2, is_ghost)
 		"fountain":
-			_fit_kit(n, body, "is-town/fountain-round", 1.6, is_ghost)
+			# the round kit basin, 2.8 m across with its rim at the knee, and its water (WFountain)
+			var bs := _kit(n, "is-town/fountain-round", Vector3(1.4, 2.0, 1.4), Vector3.ZERO, 0.0)
+			if is_ghost:
+				for mi in bs.find_children("*", "MeshInstance3D", true, false):
+					(mi as MeshInstance3D).material_override = _ok_m
+			if not is_ghost:
+				_part(n, body, Vector3(2.6, 0.56, 2.6), Vector3(0, 0.28, 0), null, false)
+			WFountain.dress(n, 1.4, 0.56, is_ghost, _ok_m, body)
 		"paw_stone":
 			# a smooth pale stone, a little leaning, Speeb's pawprint painted on its face in gold (art bible: never worn off)
 			var pale_c := StandardMaterial3D.new()
