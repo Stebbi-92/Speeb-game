@@ -116,7 +116,7 @@ static func _caravan_in(w, town: String) -> bool:
 	if t == null or not t.has_method("caravan_today"):
 		return false
 	var c: Dictionary = t.caravan_today()
-	return not c.is_empty() and str(c.to) == town and t.caravan_along(c) >= float(c.len) - 0.5
+	return not c.is_empty() and str(c.to) == town and t.caravan_along(c) >= float(c.len) - 0.5 and not (t.has_method("is_lost") and t.is_lost(c))
 
 
 ## Rumours (bible: the Calendar, section 7, "Rumours and how far they travel"): what happened in one town, heard in

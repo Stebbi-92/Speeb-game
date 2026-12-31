@@ -38,6 +38,14 @@ const CREW_LAST := 900.0
 const MIRROR_NEAR := 30.0
 ## Horse thieves run round a ring like Old Tarkhan's herd (WBowls HERD_*): ride close for a few seconds to stop them.
 const THIEF_RING := 80.0
+## (Caravan overhaul) A caravan set upon is somebody's: a named master, carts of what the town it left makes, bound
+## for the town it was going to (WTowns.CARGO, MASTERS). Its wagon holds out while its attackers live: the whole band
+## takes it in CV_HOLD seconds, fewer of them longer. Taken, its town goes without; saved, the load comes in.
+const CV_KINDS := ["caravan", "convoy", "dustwall"]
+const CV_HOLD := 240.0
+const CV_LAST := 900.0      ## a backstop: it is over by then, whatever is left of the wagon
+const CV_ROAD := 40.0       ## a caravan set upon is on an old road when one runs this near where it rises
+const CV_BY := {"caravan": "forms", "convoy": "Unlit gunmen", "dustwall": "things out of the dust"}
 ## A fight whose foes could not rise at all (the waste already full) is won by a pilgrim coming this near it.
 const EMPTY_NEAR := 25.0
 
@@ -156,13 +164,19 @@ func host_tick(delta: float) -> void:
 		if e.left <= 0.0:
 			w.shared("_w_event_end", [id, false, -1])
 			if e.kind in ["caravan", "swarm", "convoy", "dustwall"] and _alive(e) > 0:
-				var tn: String = w.town_roads.town_near(e.pos, WTownRoads.SAFETY_REACH + 200.0)
-				if tn != "":
-					w.shared("_w_safety", [tn, -WTownRoads.SAFETY_FLED, ""])
-					if e.kind in ["caravan", "convoy", "dustwall"]:
-						w.shared("_w_news", ["cvlost", tn])   # the town hears its caravan was left to them
-				_dig_in(e.pos)
+				_left_to_them(e)
 			continue
+		if e.kind in CV_KINDS and not e.get("foes", []).is_empty():
+			# The wagon is worn down while they live; at nothing they have it, and it is lost
+			var n0 := maxi(1, int(e.get("n0", e.foes.size())))
+			e.cond = maxf(0.0, float(e.get("cond", 100.0)) - 100.0 / CV_HOLD * float(_alive(e)) / float(n0) * delta)
+			if e.cond <= 0.0 and _alive(e) > 0:
+				w.shared("_w_event_end", [id, false, -1])
+				_left_to_them(e)
+				continue
+			if float(e.get("cond_told", 100.0)) - e.cond >= 5.0:
+				e.cond_told = e.cond
+				w.shared("_w_event_step", [id, "cond", [e.cond]])
 		if e.kind in ["caravan", "swarm", "camp", "convoy", "geysers", "lightsout", "hatches", "herd", "dustwall", "thieves"] and e.has("foes"):
 			if e.foes.size() > 0 and _alive(e) == 0:
 				w.shared("_w_event_end", [id, true, -1])
@@ -197,6 +211,14 @@ func host_tick(delta: float) -> void:
 						if f:
 							e.foes.append(f)
 					w.shared("_w_event_step", [id, "caught", [hp]])
+
+
+## Host: an event left to its foes: the nearest town's roads the less safe, and they dig in where it was.
+func _left_to_them(e: Dictionary) -> void:
+	var tn: String = w.town_roads.town_near(e.pos, WTownRoads.SAFETY_REACH + 200.0)
+	if tn != "":
+		w.shared("_w_safety", [tn, -WTownRoads.SAFETY_FLED, ""])
+	_dig_in(e.pos)
 
 
 func _alive(e: Dictionary) -> int:
@@ -262,6 +284,12 @@ func _start_one(near = null) -> void:
 		var d := randf_range(140.0, 300.0)
 		var x: float = from.x + cos(a) * d
 		var z: float = from.z + sin(a) * d
+		if kind == "caravan" and attempt < 12:
+			# Caravans keep to the old roads: on one, where one runs near enough
+			var rs := _road_spot(from, attempt)
+			if rs != Vector2.INF:
+				x = rs.x
+				z = rs.y
 		if kind == "convoy":
 			# On the road between the two towns, somewhere along it
 			var q: Vector2 = (route[0] as Vector2).lerp(route[1], randf_range(0.25, 0.75))
@@ -287,6 +315,7 @@ func _start_one(near = null) -> void:
 					var f = w._spawn_one(roster[randi() % roster.size()], p, 4.0, 14.0, true)
 					if f:
 						e.foes.append(f)
+				e.n0 = e.foes.size()
 			"swarm":
 				for k in WCrowd.scale_near(w, p, randi_range(4, 6), NEAR_EVENT):
 					var f = w._spawn_one("box_cat", p, 3.0, 12.0, true)
@@ -325,6 +354,7 @@ func _start_one(near = null) -> void:
 					var f = w._spawn_one(dust[k % dust.size()], p, 12.0, 22.0, true)
 					if f:
 						e.foes.append(f)
+				e.n0 = e.foes.size()
 			"crew":
 				# The fog's own come at the crew; put them down, and the crew get up to walk
 				for k in WCrowd.scale_near(w, p, randi_range(3, 5), NEAR_EVENT):
@@ -530,6 +560,21 @@ func start(id: int, kind: String, p: Vector3) -> void:
 			extra.ang = rr2.randf() * TAU
 			extra.dir = 1.0 if rr2.randf() < 0.5 else -1.0
 			extra.centre = p
+	if kind in CV_KINDS:
+		extra.cv = caravan_of(id, p)
+		extra.cond = 100.0
+		extra.cond_told = 100.0
+		extra.carters = _carters(n, id, p, str(extra.cv.from))
+		var lbl := Label3D.new()
+		lbl.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+		lbl.pixel_size = 0.008
+		lbl.font_size = 40
+		lbl.outline_size = 8
+		lbl.position = Vector3(0, 3.4, 0)
+		lbl.visibility_range_end = 90.0
+		lbl.modulate = Color(0.95, 0.85, 0.6)
+		n.add_child(lbl)
+		extra.label = lbl
 	if kind == "convoy":
 		# One may rob it instead: rich pickings, but both towns hear of it
 		var cid := id
@@ -543,13 +588,19 @@ func start(id: int, kind: String, p: Vector3) -> void:
 		var a: Area3D = w.interact_area(p + Vector3(0, 0.6, 0), 1.2 if kind == "star" else 0.95, "Take it" if kind == "star" else "Open the cache", func():
 			w.shared("_w_event_end", [eid, true, Net.me()]), 0.6, false)
 		n.set_meta("area", a)
-	active[id] = {"kind": kind, "pos": p, "left": CAMP_LAST if kind == "camp" else (CREW_LAST if kind == "crew" else LAST), "node": n, "done": false, "t": 0.0}
+	active[id] = {"kind": kind, "pos": p, "left": CAMP_LAST if kind == "camp" else (CREW_LAST if kind == "crew" else (CV_LAST if kind in CV_KINDS else LAST)), "node": n, "done": false, "t": 0.0}
 	active[id].merge(extra)
+	if kind in CV_KINDS:
+		_cv_label(active[id])
 	if kind == "thieves":
 		_herd_place(active[id])
 	var me: Vector3 = w.player.global_position
 	if not Net.dedicated:
-		w.hud.notify("%s, %d m %s." % [say_for(kind, p, id), int(Vector2(p.x - me.x, p.z - me.z).length()), WPlaces.dir_word(Vector2(me.x, me.z), Vector2(p.x, p.z))])
+		var said := "%s, %d m %s." % [say_for(kind, p, id), int(Vector2(p.x - me.x, p.z - me.z).length()), WPlaces.dir_word(Vector2(me.x, me.z), Vector2(p.x, p.z))]
+		if kind in CV_KINDS:
+			var cv: Dictionary = active[id].cv
+			said += " %s's %s, bound for %s, set upon by %s. Save the wagon before they take it." % [cv.master, WTowns.carts_of(cv.cargo), WPlaces.place_name(cv.to), CV_BY[kind]]
+		w.hud.notify(said)
 		w.sfx("bell", -10, null, 1.3)
 
 
@@ -653,6 +704,15 @@ func step(id: int, what: String, a: Array) -> void:
 	var e: Dictionary = active[id]
 	var near: bool = not Net.dedicated and w.player and w.player.global_position.distance_to(e.pos) < 150.0
 	match what:
+		"cond":
+			var was := float(e.get("cond", 100.0))
+			e.cond = float(a[0])
+			_cv_label(e)
+			if near and e.has("cv"):
+				if was > 50.0 and e.cond <= 50.0:
+					w.hud.notify("%s's wagon is half broken. The carters are shouting for help." % e.cv.master)
+				elif was > 25.0 and e.cond <= 25.0:
+					w.hud.notify("%s's wagon will not hold much longer!" % e.cv.master)
 		"follow":
 			e.follow = true
 			if near:
@@ -732,6 +792,20 @@ func end(id: int, won: bool, by: int) -> void:
 	# (Standing is the fellowship's, kept in the host's world: every machine adds it, wherever its pilgrim stands.
 	# It used to be added only where the pilgrim was near, so the host's saved standing missed a friend's rescue.)
 	var here: bool = not Net.dedicated and w.player != null and w.player.global_position.distance_to(e.pos) < 120.0
+	var cv: Dictionary = e.get("cv", {})
+	if not cv.is_empty() and w.towns:
+		# Saved, its load comes in where it was bound, and is sold cheaper there; taken (or robbed), the town goes without
+		if won and by != -2:
+			w.towns.cargo_in(str(cv.to), str(cv.cargo))
+			if e.kind != "convoy":   # (a convoy's two towns are glad of it below)
+				var rb2 := int(w.rep.get(cv.to, 0))
+				w.rep[cv.to] = rb2 + 1
+				if not Net.dedicated:
+					w.town_roads._honour_check(str(cv.to), rb2)
+		else:
+			w.towns.cargo_lost(str(cv.to))
+			if here and by != -2:
+				w.hud.notify("They have %s's wagon, load and all. %s will go short this week." % [cv.master, WPlaces.place_name(cv.to)])
 	if won and e.kind == "convoy" and by != -2:
 		# Saved: both towns are glad of it
 		for tn in w.convoy_towns(e.pos):
@@ -760,10 +834,16 @@ func end(id: int, won: bool, by: int) -> void:
 	if not near:
 		return
 	var out := gives_for(str(e.kind), w.tier_at(e.pos), w.far_find(e.pos))
+	if not cv.is_empty():
+		var whole := float(e.get("cond", 100.0)) >= 75.0
+		out.append([str(cv.cargo), WTowns.cargo_share(str(cv.cargo)) + (1 if whole else 0)])
 	w.give(out)
 	w.award("quest", 0.5)
 	w.sfx("jingle_find", -6)
-	w.hud.notify("%s: done." % KINDS[e.kind].name)
+	if not cv.is_empty():
+		w.hud.notify("%s: \"%s\" The load goes on to %s, and will be sold cheaper there." % [cv.master, thanks_for(e), WPlaces.place_name(cv.to)])
+	else:
+		w.hud.notify("%s: done." % KINDS[e.kind].name)
 
 
 ## The nearest event to a place, for What now and the compass; empty if none.
@@ -776,3 +856,105 @@ func nearest(p: Vector3) -> Dictionary:
 			bd = d
 			best = active[id]
 	return best
+
+
+# ------------------------------------------------------------------ caravans set upon
+
+## Whose a caravan set upon is, what it carries, and where it was going: {master, cargo, from, to}. Worked out from
+## its id and place alone, so every machine knows it without being told. On an old road, it is going from one of the
+## road's towns to the other; off the roads, between the two towns nearest.
+func caravan_of(id: int, p: Vector3) -> Dictionary:
+	var a := ""
+	var b := ""
+	var bd := CV_ROAD
+	var q := Vector2(p.x, p.z)
+	for r in WPlaces.roads:
+		var pts := PackedVector2Array(r[2])
+		for i in pts.size() - 1:
+			var d := Geometry2D.get_closest_point_to_segment(q, pts[i], pts[i + 1]).distance_to(q)
+			if d < bd:
+				bd = d
+				a = str(r[0])
+				b = str(r[1])
+	if a == "" or not WPlaces.SETTLEMENTS.has(a) or not WPlaces.SETTLEMENTS.has(b):
+		var two: Array = w.convoy_towns(p)
+		a = str(two[0])
+		b = str(two[1]) if two.size() > 1 else str(two[0])
+	if id % 2 == 1:
+		var t := a
+		a = b
+		b = t
+	var ff: String = w.far_find(p)
+	var cargo: String = ff if ff != "" else WTowns.cargo_of(w, a)
+	if not Items.DB.has(cargo):
+		cargo = "cloth"
+	return {"master": WTowns.master_for(land_key(p), hash("cvmaster:%d" % id)), "cargo": cargo, "from": a, "to": b}
+
+
+## A spot on an old road 140 to 300 m from a place, or INF where none runs near enough.
+func _road_spot(from: Vector3, attempt: int) -> Vector2:
+	var q := Vector2(from.x, from.z)
+	var spots: Array = []
+	for r in WPlaces.roads:
+		var pts := PackedVector2Array(r[2])
+		for i in pts.size() - 1:
+			var seg := pts[i].distance_to(pts[i + 1])
+			var n := maxi(1, int(seg / 20.0))
+			for k in n:
+				var s2 := pts[i].lerp(pts[i + 1], (float(k) + 0.5) / float(n))
+				var d := s2.distance_to(q)
+				if d >= 140.0 and d <= 300.0:
+					spots.append(s2)
+	if spots.is_empty():
+		return Vector2.INF
+	return spots[(randi() + attempt) % spots.size()]
+
+
+## The two carters crouched by the wagon, in their town's dress. They take no shots and stop none.
+func _carters(n: Node3D, id: int, p: Vector3, town: String) -> Array:
+	var out: Array = []
+	for c2 in 2:
+		var at2 := p + Vector3(-1.7 - c2 * 0.9, 0, -0.6 + c2 * 1.5)
+		at2.y = w.terrain.height_at(at2.x, at2.z)
+		var dressed := Figure.new().setup(Figure.townsman(id * 11 + c2, town))
+		dressed.arms_forward = c2 == 0   # one with a gun up over the wagon, one keeping down
+		n.add_child(dressed)
+		dressed.global_position = at2
+		dressed.rotation.y = randf() * TAU
+		out.append(dressed)
+	return out
+
+
+## The words over the wagon: whose it is, where it is bound, and what is left of it.
+func _cv_label(e: Dictionary) -> void:
+	var lbl = e.get("label")
+	if not is_instance_valid(lbl) or not e.has("cv"):
+		return
+	var c := float(e.get("cond", 100.0))
+	(lbl as Label3D).text = "%s's caravan, for %s\nWagon %d%%" % [e.cv.master, WPlaces.place_name(e.cv.to), int(ceil(c))]
+	(lbl as Label3D).modulate = Color(0.95, 0.85, 0.6) if c > 50.0 else (Color(1.0, 0.6, 0.3) if c > 25.0 else Color(1.0, 0.35, 0.25))
+
+
+## What an event is called on the map and in What now: a caravan set upon by whose it is.
+func title_of(e: Dictionary) -> String:
+	if e.has("cv"):
+		return "%s's caravan, set upon" % e.cv.master
+	return str(KINDS[e.kind].name)
+
+
+## What What now says of it: for a caravan, where it was bound and how long its wagon will hold.
+func goal_text(e: Dictionary) -> String:
+	if e.has("cv"):
+		return "%s for %s, set upon by %s. The wagon holds at %d%%: kill them before they take it." % [
+			WTowns.carts_of(e.cv.cargo).capitalize(), WPlaces.place_name(e.cv.to), CV_BY.get(e.kind, "raiders"), int(ceil(float(e.get("cond", 100.0))))]
+	return "Go now: it will not wait long."
+
+
+const THANKS := ["You came. Most don't.", "I'll tell them at the gate who kept the road.", "Take your share. You earned it twice.",
+	"Another wagon home. Speeb saw that.", "I had my knife out for the last of them. Thank you."]
+
+func thanks_for(e: Dictionary) -> String:
+	var c := float(e.get("cond", 100.0))
+	if c < 25.0:
+		return "Held together with rope and prayer, but it rolls. Thank you."
+	return str(THANKS[absi(hash(str(e.cv.master)) + int(w.day)) % THANKS.size()])

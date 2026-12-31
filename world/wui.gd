@@ -4375,6 +4375,8 @@ const AMMO_PRICE := {"shells": [12, 3], "rounds": [6, 1], "rifle": [6, 1], "fuel
 ## The price of one (or of one lot, for ammunition).
 func buy_price(id: String, at: String) -> int:
 	var road: float = w.town_roads.price_mult_at(at)   # dearer where the roads are dangerous
+	if w.towns:
+		road *= w.towns.caravan_price(at, id)   # a caravan's load in is cheaper; a caravan lost makes all dearer
 	if AMMO_PRICE.has(id):
 		return maxi(1, ceili(AMMO_PRICE[id][0] * (1.0 - _discount(at)) * w.skills.buy_mult() * road))
 	return maxi(1, ceili(Items.info(id).value * 2.0 * (1.0 - _discount(at)) * w.skills.buy_mult() * road))
@@ -7932,7 +7934,7 @@ class Compass extends Control:
 		if w.events:
 			for id in w.events.active:
 				var ev: Dictionary = w.events.active[id]
-				marks.append([ev.pos, Color(1.0, 0.85, 0.35), 6.5, WEvents.KINDS[ev.kind].name])
+				marks.append([ev.pos, Color(1.0, 0.85, 0.35), 6.5, w.events.title_of(ev)])
 		if w.open_sea and not w.open_sea.ev.is_empty():
 			# A sea event under way (WOpenSea), and where the castaways are to be brought
 			marks.append([w.open_sea.ev.pos, Color(0.7, 0.9, 1.0), 6.5, WOpenSea.KINDS[w.open_sea.ev.kind].name])
@@ -7955,6 +7957,9 @@ class Compass extends Control:
 		if w.get("long_line") and not w.long_line.mark().is_empty():
 			var llm: Array = w.long_line.mark()
 			marks.append([llm[0], Color(0.9, 0.62, 0.55), 6.0, llm[1]])   # Orla's Long Line on the road, near
+		if w.get("dark_sailers") and not w.dark_sailers.mark().is_empty():
+			var dsm: Array = w.dark_sailers.mark()
+			marks.append([dsm[0], Color(0.72, 0.76, 0.82), 6.5, dsm[1]])   # the nearest dark light on Edda's chart
 		if w.get("wardens") and not w.wardens.mark().is_empty():
 			var wdm: Array = w.wardens.mark()
 			marks.append([wdm[0], Color(0.85, 0.8, 0.75), 6.5, wdm[1]])   # the gate the Road Wardens walk a cast-out to

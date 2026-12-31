@@ -135,6 +135,7 @@ Mother Ruth’s people, who would see the beacons put out. Their doctrine is in 
 ### Caravans and pilgrims
 
 - **Caravans.** Orla’s line and the far caravans (Asha Redwater’s on the Sunward Reach). Each caravan now has a named master, and a caravan lost is felt in town prices for a week. Caravan hands are tired, superstitious and generous with what is not theirs. They hate raiders and love anyone who walked with them once.
+- **The day’s caravans and caravans set upon (Dec 31).** Each carries what its town makes (salt from Cinderwick, oil from the Lantern Well, iron from the Kiln, cloth from the Crossing, glacier iron from Hearthholm, sunglass from the Reach) to a named town, under a named master. Home lands: Hadda Venn, Corm Ashby, Liss Tanner, Wil Harrow, Brannock Dale, Ysolde Marsh, Tam Cobble, Merrin Coldwater. Frostmark: Hrefna Sledwright, Ulf Kettil, Ingrid Ice-Road. Sunward Reach: Tarik Ben Sadi, Marisa Ochoa, Nuno Sandoval. Pale Steppe: Arslan of the Grass, Saule Two-Horse, Temir Long-Rein. Quietglass: Vell Glasscart, Ione Lenner, Osk the Lamp. The Thousand Domes: Halim Hatchward, Neve Steelcart, Kalan Duneson. A wagon taken makes its town’s prices a seventh dearer for a week; a load brought in sells a quarter cheaper there for three days.
 - **Pilgrims.** The faithful still walk Brelm’s road between the beacons, mostly in small groups with a lamp. Since the fires began to burn again, more of them walk. They pray aloud, which the Order never did. They hate nobody and are robbed by everybody.
 
 ### Hunters, scavengers, squatters and hermits

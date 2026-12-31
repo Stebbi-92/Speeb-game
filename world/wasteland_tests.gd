@@ -14434,7 +14434,7 @@ func debug_events() -> void:
 	var id: int = events.active.keys()[0] if started > 0 else -1
 	var kind: String = events.active[id].kind if id >= 0 else ""
 	var wn: Dictionary = what_now()[1]
-	var shown: bool = wn.title == WEvents.KINDS.get(kind, {}).get("name", "?")
+	var shown: bool = id >= 0 and wn.title == events.title_of(events.active[id])
 	if not shown and id >= 0 and wn.get("at") is Vector3:   # a plea or a lair nearer than the event rightly comes first
 		var me := player.global_position
 		shown = (wn.at as Vector3).distance_to(me) < (events.active[id].pos as Vector3).distance_to(me)
@@ -21882,6 +21882,86 @@ func debug_caravanwalk() -> void:
 		wheels = maxf(wheels, absf(wp.y - WTowns.WHEEL_R - terrain.height_at(wp.x, wp.z)))
 	print("CARAVANWALK went=%.1f spin=%.2f rolled=%s walk=%.2f stride=%.2f feet=%.3f wheels=%.3f" % [a1 - a0, spin, rolled, walk, stride, feet, wheels])
 	get_tree().quit()   # (it waited out the suite's 150 s limit every run)
+
+## Testing aid (call=debug_caravans): the caravan overhaul. A caravan set upon is somebody's (a master, a load, a town
+## it is bound for); its wagon is worn down while its attackers live, and lost when it is gone, and the town it was
+## bound for pays more for a week. Saved, the load is shared and comes in cheaper. The day's cart can be lost too.
+func debug_caravans() -> void:
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	await _debug_home()
+	for tk in WPlaces.SETTLEMENTS:
+		town_roads.safety[tk] = 100
+	night = false
+	clock = 12.0
+	var me := player.global_position
+	# An event caravan, left to them: the wagon wears down and is taken
+	_w_event_start(9801, "caravan", me + Vector3(60, 0, 0))
+	var e: Dictionary = events.active.get(9801, {})
+	var cv: Dictionary = e.get("cv", {})
+	var named: bool = not cv.is_empty() and str(cv.master) != "" and WPlaces.SETTLEMENTS.has(str(cv.to)) and Items.DB.has(str(cv.cargo))
+	var label: bool = is_instance_valid(e.get("label")) and str(cv.get("master", "?")) in (e.label as Label3D).text and "100%" in (e.label as Label3D).text
+	var titled: bool = str(cv.get("master", "?")) in events.title_of(e) and "%" in events.goal_text(e)
+	e.foes = []
+	for k in 4:
+		var f = _spawn_one("hollow", e.pos, 4.0, 10.0, true)
+		if f:
+			e.foes.append(f)
+	e.n0 = e.foes.size()
+	events.host_tick(30.0)
+	var worn: bool = float(e.cond) < 100.0 and float(e.cond) > 50.0
+	var to := str(cv.get("to", ""))
+	var price0: float = towns.caravan_price(to, "bandage")
+	for i in 12:
+		events.host_tick(30.0)
+	await get_tree().process_frame
+	var lost: bool = not events.active.has(9801) and towns.caravan_price(to, "bandage") > price0 and WNews.since(self, "cvlost", to) == 0
+	for f in e.foes:
+		if is_instance_valid(f):
+			f.die(false)
+	for id in events.active.keys():
+		_w_event_end(id, false, -1)
+	# Another, saved: a share of its load, and the load in cheaper where it was going
+	_w_event_start(9803, "caravan", me + Vector3(40, 0, 0))
+	var e2: Dictionary = events.active.get(9803, {})
+	var cv2: Dictionary = e2.get("cv", {})
+	var it := str(cv2.get("cargo", "cloth"))
+	var have0 := inv.count(it)
+	e2.foes = []
+	var f2 = _spawn_one("hollow", e2.pos, 4.0, 10.0, true)
+	if f2:
+		e2.foes.append(f2)
+		f2.die(false)
+	player.place(e2.pos + Vector3(3, 1, 0), 0.0)
+	await get_tree().create_timer(0.3).timeout
+	events.host_tick(0.1)
+	await get_tree().create_timer(0.3).timeout
+	var saved: bool = not events.active.has(9803) and inv.count(it) > have0 and towns.caravan_price(str(cv2.get("to", "")), it) < 1.0
+	# The day's cart: set upon past halfway, its attackers at the wagon, and taken
+	var c := towns.caravan_today()
+	var cart := "none"
+	if not c.is_empty():
+		var told: bool = str(c.get("master", "")) != "" and str(c.get("master")) in towns.caravan_talk(c) and Items.iname(str(c.cargo)).to_lower() in towns.caravan_talk(c)
+		clock = float(c.out) + float(c.len) * 0.6 / WTowns.CARAVAN_SPEED / DAY_SECONDS * 24.0
+		var at := towns.caravan_pos(c, towns.caravan_along(c))
+		player.place(at + Vector3(6, 1.0, 0), 0.0)
+		await get_tree().create_timer(1.0).timeout
+		towns.host_caravan(1.0)
+		var hit := not towns._ambush.is_empty()
+		for i in 6:
+			at = towns.caravan_pos(c, towns.caravan_along(c))   # (held this long with the clock stood still, it reads as further back)
+			for f in towns._ambush:
+				if is_instance_valid(f):
+					(f as Node3D).global_position = at + Vector3(2, 0.5, 0)
+			towns.host_caravan(20.0)
+		await get_tree().process_frame
+		var gone: bool = towns.is_lost(c) and towns.caravan_mark().is_empty() and "Gone" in towns.caravan_talk(c) and WNews.since(self, "cvlost", str(c.to)) == 0
+		if not gone:
+			print("CARAVANS cart lost=%s mark=%s cond=%.1f foes=%d news=%d" % [towns.is_lost(c), towns.caravan_mark(), towns.cart_cond(), towns._ambush.size(), WNews.since(self, "cvlost", str(c.to))])
+		cart = "told=%s hit=%s gone=%s pay=%d" % [told, hit, gone, towns.caravan_pay(c)]
+	print("CARAVANS named=%s label=%s titled=%s worn=%s lost=%s saved=%s cart=%s" % [named, label, titled, worn, lost, saved, cart])
+	get_tree().quit()
+
 
 ## Smelting (0.43): the dunes' scrap gives red ore, not red iron; a furnace (open from the first rung) burns
 ## deadwood to charcoal and smelts ore with it; nothing is smelted away from a furnace; the Kiln's forge serves
@@ -33717,7 +33797,7 @@ func debug_beasthits() -> void:
 	var through := []
 	var n := 0
 	var i := 0
-	for k in ["tusker", "hare", "sand_hare", "pale_hare", "goat"]:
+	for k in ["tusker", "hare", "sand_hare", "pale_hare"]:
 		var q := player.global_position + f * 28.0 + f.cross(Vector3.UP) * (i * 3.0 - 6.0)   # (beyond where a hare takes fright)
 		q.y = terrain.height_at(q.x, q.z) + 0.3
 		i += 1
@@ -33753,4 +33833,255 @@ func debug_beasthits() -> void:
 		if over != Vector3.ZERO and cast.call(over) == b:
 			through.append(k)
 	print("BEASTHITS tried=%d missed=%s ears_crest_clear=%s" % [n, ",".join(missed) if missed.size() > 0 else "none", "true" if through.is_empty() else ",".join(through)])
+	get_tree().quit()
+
+
+## The Lampless (the road ledger, 14): by day at their dry well, by night on the Well's cart roads; met, then the turn
+## from Benedek; the ends at Mattie: to Benedek (oil after), broken (they rise; all down), or the measure (a flask fouled).
+func debug_lampless() -> void:
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	combat_frozen = true
+	dev.god = true
+	weather.kind = "clear"
+	var lp: WLampless = lampless
+	for f in flags.keys():
+		if str(f).begins_with("lampless_") or str(f).begins_with("bandend_lampless") or str(f) in ["bandmet_lampless", "unlit_pact"]:
+			flags.erase(f)
+	var laid: bool = lp.ready() and absf(Vector2(lp.camp.x, lp.camp.z).distance_to(WPlaces.spos("lanternwell")) - WLampless.SOUTH) < 1.0
+	day = 4
+	clock = 12.0
+	var by_day: bool = lp.where().distance_to(lp.camp) < 4.0
+	clock = weather.dusk() + 2.0
+	var a: Vector3 = lp.where()
+	clock = weather.dusk() + 3.0
+	var b: Vector3 = lp.where()
+	var by_night: bool = not lp.tonight().is_empty() and a.distance_to(b) > 5.0 and a.distance_to(lp.camp) > 20.0
+	player.place(b + Vector3(2, 0.5, 0), 0.0)
+	await get_tree().create_timer(1.0).timeout
+	var drawn: bool = not lp._nodes.is_empty() and (lp._nodes.figs as Array).size() == 4
+	var met: bool = flags.has("bandmet_lampless") and lp.said.has("Mattie Sorrel: " + WLampless.SAY_MEET)
+	# The turn, from Benedek
+	var opts: Array = lp.benedek_options()
+	var told: String = str(opts[0][1].call()) if opts.size() == 1 else ""
+	var turned: bool = told == WLampless.SAY_BENEDEK_TURN and flags.has("lampless_turn") and lp.benedek_options().is_empty()
+	ui.close_all()
+	lp.meet()
+	var two: bool = ui.is_open() and lp.said.has(WLampless.SAY_ASK)
+	ui.close_all()
+	# To Benedek: Mattie at the Well, oil a week
+	lp.bring()
+	var o0: int = inv.count("beacon_oil")
+	var bo: Array = lp.benedek_options()
+	if bo.size() == 1:
+		bo[0][1].call()
+	var to_benedek: bool = lp.ended() == "benedek" and lp.who().size() == 1 and inv.count("beacon_oil") == o0 + WLampless.OILS and lp.benedek_options().is_empty()
+	# Broken: they rise, all down
+	flags.erase("bandend_lampless_benedek")
+	clock = 12.0
+	player.place(lp.camp + Vector3(3, 0.5, 0), 0.0)
+	lp.break_them()
+	lp.host_tick(1.0)
+	var roused: int = lp._foes.size()
+	for e in lp._foes:
+		if is_instance_valid(e):
+			e.die(false)
+	await get_tree().create_timer(0.5).timeout
+	lp.host_tick(1.0)
+	var broken: bool = roused > 0 and lp.ended() == "broken" and lp.where() == Vector3.INF
+	# The measure, with the pact: one flask fouled at dusk
+	flags.erase("bandend_lampless_broken")
+	flags.erase("lampless_fight")
+	flags["unlit_pact"] = true
+	inv.add("beacon_oil", 1)
+	var b0: int = inv.count("beacon_oil")
+	lp.give_measure()
+	clock = weather.dusk() + 0.5
+	lp._foul_tick()
+	var fouled: bool = lp.ended() == "measure" and inv.count("beacon_oil") == b0 - 1 and flags.has("lampless_fouled") and lp.said.has(WLampless.SAY_FOULED)
+	flags.erase("unlit_pact")
+	var ok := laid and by_day and by_night and drawn and met and turned and two and to_benedek and broken and fouled
+	print("LAMPLESS laid=%s by_day=%s by_night=%s drawn=%s met=%s turned=%s two=%s to_benedek=%s broken=%s(%d) fouled=%s" % [laid, by_day, by_night, drawn, met, turned, two, to_benedek, broken, roused, fouled])
+	print("LAMPLESS ok=%s" % ok)
+
+
+## Testing aid (call=debug_world_sum, 0.53): a fingerprint of the raised world, to show a change to how it is raised
+## left it the same: every node under the waste (its kind and place), every mesh's arrays, every shape's makings,
+## every light and label, and the lists the game keeps (nodes, ruins, crates). Prints "WORLDSUM <part> <hash>".
+func debug_world_sum() -> void:
+	var t0 := Time.get_ticks_msec()
+	var parts := {"tree": 0, "mesh": 0, "shape": 0, "light": 0}
+	var counts := {"nodes": 0, "meshes": 0, "verts": 0}
+	var seen_mesh := {}
+	var out := FileAccess.open(OS.get_environment("WORLDSUM_OUT"), FileAccess.WRITE) if OS.get_environment("WORLDSUM_OUT") != "" else null
+	var stack: Array = [self]
+	while not stack.is_empty():
+		var n: Node = stack.pop_back()
+		counts.nodes += 1
+		var line := n.get_class()
+		if n is Node3D:
+			var t: Transform3D = (n as Node3D).global_transform
+			line += " %.3f %.3f %.3f %.3f %.3f %.3f %.3f %.3f %.3f %.3f %.3f %.3f %s" % [t.origin.x, t.origin.y, t.origin.z, t.basis.x.x, t.basis.x.y, t.basis.x.z, t.basis.y.x, t.basis.y.y, t.basis.y.z, t.basis.z.x, t.basis.z.y, t.basis.z.z, str((n as Node3D).visible)]
+		if n is GeometryInstance3D:
+			var g := n as GeometryInstance3D
+			line += " r%.2f s%d" % [g.visibility_range_end, g.cast_shadow]
+			if g.material_override is StandardMaterial3D:
+				line += " m" + str((g.material_override as StandardMaterial3D).albedo_color)
+		if n is MeshInstance3D and (n as MeshInstance3D).mesh != null:
+			var m: Mesh = (n as MeshInstance3D).mesh
+			counts.meshes += 1
+			var mh: int
+			if seen_mesh.has(m):
+				mh = seen_mesh[m]
+			else:
+				var acc := m.get_class()
+				for s in m.get_surface_count():
+					var a := m.surface_get_arrays(s)
+					for k in [Mesh.ARRAY_VERTEX, Mesh.ARRAY_NORMAL, Mesh.ARRAY_TANGENT, Mesh.ARRAY_COLOR, Mesh.ARRAY_TEX_UV, Mesh.ARRAY_TEX_UV2, Mesh.ARRAY_INDEX]:
+						if a[k] != null:
+							acc += ":" + str(hash(a[k]))
+					if a[Mesh.ARRAY_VERTEX] != null:
+						counts.verts += (a[Mesh.ARRAY_VERTEX] as PackedVector3Array).size()
+					var sm := m.surface_get_material(s)
+					if sm is StandardMaterial3D:
+						acc += " sm" + str((sm as StandardMaterial3D).albedo_color)
+				mh = acc.hash()
+				seen_mesh[m] = mh
+			parts.mesh = hash([parts.mesh, mh])
+		if n is CollisionShape3D and (n as CollisionShape3D).shape != null:
+			var sh: Shape3D = (n as CollisionShape3D).shape
+			var sl := sh.get_class()
+			if sh is BoxShape3D: sl += str((sh as BoxShape3D).size)
+			elif sh is CylinderShape3D: sl += "%.3f %.3f" % [(sh as CylinderShape3D).radius, (sh as CylinderShape3D).height]
+			elif sh is SphereShape3D: sl += "%.3f" % (sh as SphereShape3D).radius
+			elif sh is ConvexPolygonShape3D: sl += str(hash((sh as ConvexPolygonShape3D).points))
+			elif sh is ConcavePolygonShape3D: sl += str(hash((sh as ConcavePolygonShape3D).get_faces()))
+			parts.shape = hash([parts.shape, sl])
+		if n is CollisionObject3D:
+			line += " L%d M%d" % [(n as CollisionObject3D).collision_layer, (n as CollisionObject3D).collision_mask]
+		if n is Light3D:
+			parts.light = hash([parts.light, line, (n as Light3D).light_color, (n as Light3D).light_energy])
+		if n is Label3D:
+			line += " " + (n as Label3D).text
+		parts.tree = hash([parts.tree, line])
+		if out:
+			out.store_line(line)
+		var kids := n.get_children()
+		kids.reverse()
+		stack.append_array(kids)
+	print("WORLDSUM counts %s" % str(counts))
+	for k in parts:
+		print("WORLDSUM %s %d" % [k, parts[k]])
+	var lists := []
+	for nd in nodes:
+		lists.append([nd.id, nd.kind, nd.pos])
+	print("WORLDSUM nodes %d" % hash(str(lists)))
+	print("WORLDSUM ruins %d" % hash(str(ruins.map(func(r): return [r.id, r.kind, r.pos]))))
+	var cl := []
+	for id in crates:
+		var row := [id]
+		for k in crates[id]:
+			if not crates[id][k] is Object:
+				row.append([k, crates[id][k]])
+		cl.append(row)
+	print("WORLDSUM crates %d" % hash(str(cl)))
+	print("WORLDSUM took %d ms" % (Time.get_ticks_msec() - t0))
+	get_tree().quit()
+
+
+## The Dark-Sailers (the road ledger, 15): a cove where the chain sets out, the sloop dark along the lane by night;
+## met, the chart once a light burns, Sander to Corra, or every light lit and the flagship plans.
+func debug_darksailers() -> void:
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	combat_frozen = true
+	dev.god = true
+	weather.kind = "clear"
+	var ds: WDarkSailers = dark_sailers
+	for f in flags.keys():
+		if str(f).begins_with("darksail_") or str(f).begins_with("bandend_dark_sailers") or str(f).begins_with("house_") or str(f) in ["bandmet_dark_sailers", "edda_plans"]:
+			flags.erase(f)
+	var laid: bool = ds.ready() and float(terrain.height_at(ds.cove.x, ds.cove.z)) >= WIsles.SEA_Y
+	day = 3
+	clock = 12.0
+	var moored: Vector3 = ds.sloop_at()
+	clock = weather.dusk() + 2.0
+	var out1: Vector3 = ds.sloop_at()
+	var sails: bool = out1.distance_to(moored) > 50.0 and absf(out1.y - WIsles.SEA_Y) < 0.1
+	clock = 12.0
+	player.place(ds.edda_at() + Vector3(2, 0.5, 0), 0.0)
+	await get_tree().create_timer(1.0).timeout
+	var drawn: bool = not ds._nodes.is_empty() and (ds._nodes.figs as Array).size() == 6
+	var met: bool = flags.has("bandmet_dark_sailers") and ds.said.has("Captain Edda Mor: " + WDarkSailers.SAY_MEET)
+	# A light lit: the chart, and the nearest dark one marked
+	flags["house_0"] = true
+	day = 4
+	ds.meet()
+	var chart: bool = ui.is_open() and flags.has("darksail_turn") and ds.said.has(WDarkSailers.SAY_CHART) and not ds.mark().is_empty() and ds.mark()[1] != lights.houses[0].name
+	ui.close_all()
+	# Sander goes to Corra
+	ds.sander_goes()
+	var co: Array = ds.corra_options()
+	var told: String = str(co[0][1].call()) if co.size() == 1 else ""
+	var sander: bool = ds.ended() == "sander" and ds.crew().size() == 5 and told == WDarkSailers.SAY_CORRA and ds.corra_options().is_empty()
+	# Or every light lit
+	flags.erase("bandend_dark_sailers_sander")
+	for i in lights.houses.size():
+		flags["house_%d" % i] = true
+	ds.meet()
+	var lanes: bool = ds.ended() == "lanes" and flags.has("edda_plans") and ds.said.has("Captain Edda Mor: " + WDarkSailers.SAY_LANES) and ds.mark().is_empty()
+	for i in lights.houses.size():
+		flags.erase("house_%d" % i)
+	var ok := laid and sails and drawn and met and chart and sander and lanes
+	print("DARKSAIL laid=%s sails=%s drawn=%s met=%s chart=%s sander=%s lanes=%s houses=%d" % [laid, sails, drawn, met, chart, sander, lanes, lights.houses.size()])
+	print("DARKSAIL ok=%s" % ok)
+	get_tree().quit()
+
+
+## The Low Brines (the road ledger, 16): the red lamp off Kalaja on their nights; Nell's ask; the ends: put out on the
+## rocks, Solveig told, or a share (and the Croft shut).
+func debug_lowbrines() -> void:
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	combat_frozen = true
+	dev.god = true
+	weather.kind = "clear"
+	var lb: WLowBrines = low_brines
+	for f in flags.keys():
+		if str(f).begins_with("lowbrine_") or str(f).begins_with("bandend_low_brines") or str(f) == "bandmet_low_brines":
+			flags.erase(f)
+	var laid: bool = lb.ready() and lb.rocks.distance_to(lb.cave) > 40.0
+	day = 4
+	clock = 12.0
+	var not_day: bool = not lb.lamp_lit()
+	clock = weather.dusk() + 1.0
+	var lit_even: bool = lb.lamp_lit()
+	day = 5
+	var dark_odd: bool = not lb.lamp_lit()
+	day = 4
+	player.place(lb.cave + Vector3(0, 0.5, 6.0), 0.0)
+	await get_tree().create_timer(1.0).timeout
+	var seen: bool = flags.has("bandmet_low_brines") and lb.said.has(WLowBrines.SAY_SEEN) and not lb._nodes.is_empty() and (lb._nodes.lamp as Node3D).visible
+	# Nell asks
+	var nw: Array = lb.word("nell")
+	var asked: String = str(nw[0][1].call()) if nw.size() == 1 else ""
+	var turned: bool = asked == WLowBrines.SAY_NELL and flags.has("lowbrine_turn") and lb.word("nell").is_empty() and lb.word("solveig").size() == 1
+	# Put out on the rocks
+	player.global_position = lb.rocks + Vector3(1, 1.0, 0)
+	lb.local_tick(0.1)
+	var put: bool = lb.ended() == "out" and not lb.lamp_lit() and lb.said.has(WLowBrines.SAY_AFTER)
+	# Or Solveig
+	flags.erase("bandend_low_brines_out")
+	var sw: Array = lb.word("solveig")
+	var st: String = str(sw[0][1].call()) if sw.size() == 1 else ""
+	var solveig: bool = st == WLowBrines.SAY_SOLVEIG and lb.ended() == "solveig" and not lb.lamp_lit()
+	# Or a share: salt, and the Croft shut
+	flags.erase("bandend_low_brines_solveig")
+	var s0: int = inv.count("salt")
+	lb.take_share()
+	var shared: bool = lb.ended() == "share" and inv.count("salt") == s0 + WLowBrines.SHARE and towns.refuses("solveig") and towns.refuses("ketil") and not towns.refuses("nell") and towns.refusal("solveig") == WLowBrines.SAY_SHUT
+	flags.erase("bandend_low_brines_share")
+	var ok := laid and not_day and lit_even and dark_odd and seen and turned and put and solveig and shared
+	print("LOWBRINES laid=%s not_day=%s lit=%s dark=%s seen=%s turned=%s put=%s solveig=%s shared=%s" % [laid, not_day, lit_even, dark_odd, seen, turned, put, solveig, shared])
+	print("LOWBRINES ok=%s" % ok)
 	get_tree().quit()

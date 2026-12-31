@@ -47,7 +47,10 @@ var _csv: FileAccess
 var _hitch: FileAccess
 var _hitches := 0
 var _last_nodes := 0
-var _load := {}            ## load stage -> seconds since launch
+var _load := {}            ## load stage -> seconds since launch (when it was last reached)
+var _load_spent := {}      ## load stage -> seconds spent in it, from each time it was reached to the next stage's (0.53)
+var _load_was := ""        ## (the stage last reached, and when)
+var _load_was_s := 0.0
 var _ready_s := -1.0
 var _mem_rows: Array = []  ## [seconds, static MB, rss MB] once a minute while soaking
 var _arms_ms := {}
@@ -152,10 +155,25 @@ func costs(top := 32) -> Array:
 	return rows.slice(0, top)
 
 
+## What each load stage took, in seconds (to the tenth).
+func _spent_rounded() -> Dictionary:
+	var out := {}
+	for k in _load_spent:
+		out[k] = snappedf(float(_load_spent[k]), 0.1)
+	return out
+
+
 ## A load stage reached (seconds since launch).
 static func stage(what: String) -> void:
 	if on and _inst:
-		_inst._load[what] = Time.get_ticks_msec() / 1000.0
+		var now := Time.get_ticks_msec() / 1000.0
+		_inst._load[what] = now
+		# (0.53) What each stage took: the bench's report had told it from the stages' last times in order, which
+		# put each stretch under the name of the stage that ended it ("Stores are hidden" was the lairs and nodes)
+		var was := _inst._load_was if _inst._load_was != "" else "(starting, and the world planned)"
+		_inst._load_spent[was] = float(_inst._load_spent.get(was, 0.0)) + now - _inst._load_was_s
+		_inst._load_was = what
+		_inst._load_was_s = now
 		mark("load:" + what)
 
 
@@ -909,7 +927,7 @@ func _finish(w: Wasteland) -> void:
 		"mode": mode, "seed": w.world_seed, "engine": Engine.get_version_info().string, "renderer": str(ProjectSettings.get_setting("rendering/renderer/rendering_method")) + " " + RenderingServer.get_video_adapter_api_version(),
 		"gpu": RenderingServer.get_video_adapter_name(), "cpu": OS.get_processor_name(), "os": OS.get_name(),
 		"window": str(get_viewport().get_visible_rect().size), "world_ready_s": snappedf(_ready_s, 0.1),
-		"load_stages": _load, "frames": s.size(), "avg_ms": snappedf(sum / maxf(s.size(), 1), 0.01),
+		"load_stages": _load, "load_spent": _spent_rounded(), "frames": s.size(), "avg_ms": snappedf(sum / maxf(s.size(), 1), 0.01),
 		"p95_ms": snappedf(pct(s, 0.95), 0.01), "p99_ms": snappedf(pct(s, 0.99), 0.01), "max_ms": snappedf(s[s.size() - 1] if s.size() else 0.0, 0.01),
 		"hitches_over_50ms": over, "static_mb_end": snappedf(Performance.get_monitor(Performance.MEMORY_STATIC) / 1048576.0, 0.1),
 		"static_mb_peak": snappedf(Performance.get_monitor(Performance.MEMORY_STATIC_MAX) / 1048576.0, 0.1),
