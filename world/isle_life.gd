@@ -342,7 +342,13 @@ func _fen(il: Dictionary, rr: RandomNumberGenerator) -> void:
 	for k in 5:
 		var a := TAU * k / 5.0 + rr.randf_range(-0.3, 0.3)
 		var q := heart + Vector2(cos(a), sin(a)) * rr.randf_range(24.0, 48.0)
-		piece("grave", ["crypt-small", "crypt-large", "crypt"][k % 3], _ground(q) - Vector3(0, 0.3, 0), -a, 4.6, true)
+		# the drowned families' tombs, of Gallowmere's dark stone (the fen's), green with the water's line
+		var sz: Array = [[3.1, 3.2, 4.6, 1.6, 3.0], [4.25, 5.5, 4.6, 2.2, 3.2], [1.65, 2.57, 3.37, 1.1, 2.1]][k % 3]
+		var sh := WRuinKit.begin("gallowmere", rr, "tomb")
+		sh.col = (sh.col as Color) * Color(0.86, 0.94, 0.84)
+		sh.m.col = sh.col
+		WRuinKit.tomb(sh, Transform3D(), sz[0], sz[1], sz[2], sz[3], sz[4], -1.0)
+		WRuinKit.finish(sh, self, to_local(_ground(q) - Vector3(0, 0.3, 0)), -a, "FenTomb")
 	for k in 22:
 		var a := TAU * k / 22.0
 		var q := heart + Vector2(cos(a), sin(a)) * 66.0
@@ -370,31 +376,64 @@ func _kala(il: Dictionary, rr: RandomNumberGenerator) -> void:
 	var heart: Vector2 = w.terrain.isle_heart(il)
 	var c: Vector2 = il.c
 	var toward := -c.normalized()
-	# Four towers about the keep, joined by a curtain wall, all in the old kit's stone
+	# Four towers about the keep, joined by a curtain wall, of Last Light's pale stone (the Kalaja's own builders'
+	# way is lost; this is the nearest), one shell for the whole keep
+	var sh := WRuinKit.begin("lastlight", rr, "kala")
+	var origin := _ground(heart)
+	var loc := func(g: Vector3) -> Vector3: return g - origin
 	var corners: Array = []
 	for k in 4:
 		var a := TAU * k / 4.0 + PI * 0.25 + atan2(toward.y, toward.x)
 		corners.append(heart + Vector2(cos(a), sin(a)) * 22.0)
 	for k in 4:
 		var q: Vector2 = corners[k]
-		var g := _ground(q) - Vector3(0, 1.0, 0)
-		var s := 5.0
-		piece("castle", "tower-square-base", g, 0.0, s, true)
-		piece("castle", "tower-square-mid", g + Vector3(0, s, 0), 0.0, s, true)
-		piece("castle", "tower-square-mid-windows", g + Vector3(0, s * 2.0, 0), 0.0, s, true)
-		piece("castle", "tower-square-top-roof", g + Vector3(0, s * 3.0, 0), 0.0, s)
-		piece("castle", "flag-banner-long", g + Vector3(2.6, s * 2.2, 0), 0.0, 3.0)
+		var g: Vector3 = loc.call(_ground(q) - Vector3(0, 1.0, 0))
+		var half := 2.6
+		var hgt := 15.2
+		var xf := Transform3D(Basis(), g)
+		# its door toward the yard, slits up every side, a window under the roof
+		var to_in := (heart - q).normalized()
+		var door_side := 0
+		var best := -INF
+		for i in 4:
+			var n_i: Vector2 = [Vector2(0, -1), Vector2(1, 0), Vector2(0, 1), Vector2(-1, 0)][i]
+			if n_i.dot(to_in) > best:
+				best = n_i.dot(to_in)
+				door_side = i
+		var opens: Array = []
+		for i in 4:
+			var o: Array = [[half - 0.2, 4.6, 0.4, 1.2], [half - 0.2, 9.0, 0.4, 1.2], [half - 0.45, 12.6, 0.9, 1.4]]
+			if i == door_side:
+				o.append([half - 0.6, 1.0, 1.2, 2.3])
+			opens.append(o)
+		WRuinKit.tower_square(sh, xf, half, 0.7, WRuinKit.level(hgt), opens, -0.4, [], 0.35)
+		for i in 4:
+			var cn := [Vector3(-half, 0, -half), Vector3(half, 0, -half), Vector3(half, 0, half), Vector3(-half, 0, half)]
+			var a: Vector3 = cn[i]
+			var b: Vector3 = cn[(i + 1) % 4]
+			WRuinKit.merlons(sh, xf, a, b, Vector3(-(a.x + b.x), 0, -(a.z + b.z)).normalized(), 0.6, hgt, 0.8)
+		WRuinKit.spire(sh, xf, half + 0.35, hgt + 0.8, 5.2)
+		piece("castle", "flag-banner-long", _ground(q) - Vector3(0, 1.0, 0) + Vector3(half + 0.1, hgt * 0.7, 0), 0.0, 3.0)
 	for k in 4:
 		var a: Vector2 = corners[k]
 		var b: Vector2 = corners[(k + 1) % 4]
 		var run := a.distance_to(b)
 		var dir := (b - a) / run
+		var inn2 := (heart - (a + b) * 0.5).normalized()
 		var n := int(run / 5.0)
 		for i in range(1, n):
 			if k == 0 and i == n / 2:
 				continue   # the gate gap, toward the sea and the waste
+			# a length of wall of its own on its own ground, as the kit's pieces stood, with merlons on its walk
 			var q := a + dir * (i * 5.0)
-			piece("castle", "wall", _ground(q) - Vector3(0, 0.8, 0), atan2(dir.x, dir.y) + PI * 0.5, 5.0, true)
+			var g: Vector3 = loc.call(_ground(q) - Vector3(0, 0.8, 0))
+			var pa := Vector3(-dir.x * 2.5 - inn2.x * 0.6, 0, -dir.y * 2.5 - inn2.y * 0.6)
+			var pb := Vector3(dir.x * 2.5 - inn2.x * 0.6, 0, dir.y * 2.5 - inn2.y * 0.6)
+			var inn3 := Vector3(inn2.x, 0, inn2.y)
+			var xf := Transform3D(Basis(), g)
+			WRuinKit.wall(sh, xf, pa, pb, inn3, 1.2, WRuinKit.level(6.4), [], 0.0, 0.0, -0.5, i * 5.0 + k * 40.0, 0.1)
+			WRuinKit.merlons(sh, xf, pa, pb, inn3, 0.5, 6.4, 0.85)
+	WRuinKit.finish(sh, self, to_local(origin), 0.0, "Kalaja")
 	# Siege engines on the slopes, all facing out to sea; most fell to weather, not war
 	for k in 10:
 		var p := spot(il, rr, 0.35, 0.8)

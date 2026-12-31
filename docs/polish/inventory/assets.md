@@ -136,7 +136,6 @@ Per subfolder:
 | assets/models/nature/wooden_bucket_01 | 5 | 0.3 MB |
 | assets/models/nature/wooden_crate_02 | 5 | 0.3 MB |
 | assets/models/nature/wooden_lantern_01 | 8 | 0.4 MB |
-| assets/models/ruins | 5 | 23.6 MB |
 | assets/models/survival | 9 | 0.2 MB |
 | assets/models/survival/Textures | 1 | 0.0 MB |
 | assets/models/trees | 38 | 33.6 MB |
@@ -236,7 +235,6 @@ Licence column for Sketchfab rows: each .glb's embedded Sketchfab metadata says 
 | models/arms/rpg | rocket launcher | credited to "Shivansh Singh", https://skfb.ly/osVyW | CC-BY 4.0 | OK-CC-BY | FIX CREDIT: embedded author "DoobiDooba", source https://sketchfab.com/3d-models/rpg-2719592d101143c6addbaa4a584a0fcb |
 | models/arms/sawedoff | Hand Cannon | Berk Gedik | CC-BY 4.0 | OK-CC-BY | |
 | models/boats/raft.glb | raft | Le Moustick | CC-BY 4.0 | OK-CC-BY | |
-| models/ruins/ruins_falk.glb | rubble | "City Ruins Environment", falk lochmann | CC-BY 4.0 | OK-CC-BY | |
 | models/isles/ruin/gargoyle.glb | stone watchers | "Gargoyle (8.5K Tris)", adamvfc | CC-BY 4.0 | OK-CC-BY | |
 | models/trees/mountain_trees.glb | trees | Jagobo | CC-BY 4.0 | OK-CC-BY | |
 | models/trees/conifer.glb | trees | Sereib | CC-BY 4.0 | OK-CC-BY | |

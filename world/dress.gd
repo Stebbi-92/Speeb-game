@@ -20,68 +20,58 @@ static func kp(parent: Node3D, kit: String, model: String, local: Vector3, yaw :
 	return n
 
 
-## "City Ruins Environment" (falk lochmann, CC BY 4.0): five heaps of a fallen concrete building, its bars showing.
-const RUINS := "res://assets/models/ruins/ruins_falk.glb"
-const HEAPS := 5
-static var _ruins: PackedScene
-static var _heap_faces := {}   ## each heap's drawn surface in metres, set on its base at the middle
-static var _heap_box := {}
+## A heap of a later fallen building, drawn of its land's stone (WRuinKit.heap): a mound you can climb, a wall of it
+## still standing with its window, snapped beams and bent bars. Solid where it is drawn. (Until 0.6x it was a bought
+## scan of fallen concrete.) s scales it: 0.65 is about 7 m across and 3 m high.
+static func heap(w, parent: Node3D, land: String, rr: RandomNumberGenerator, local: Vector3, yaw: float, s: float) -> Node3D:
+	var sh := WRuinKit.begin(WRuinKit.kit_of(land), rr, "heap")
+	WRuinKit.heap(sh, Transform3D(Basis(), Vector3.ZERO), 3.6 * s / 0.65, 2.8 * s / 0.65)
+	return WRuinKit.finish(sh, parent, local, yaw, "Heap")
 
 
-## A rubble heap, solid where it is drawn (you can climb it, hide behind its walls and shoot through its gaps).
-static func heap(parent: Node3D, i: int, local: Vector3, yaw: float, s: float) -> Node3D:
-	if _ruins == null:
-		_ruins = load(RUINS)
-	var inst: Node3D = _ruins.instantiate()
-	var keep: Node3D = null
-	var pieces := inst.find_children("ruim_*", "Node3D", true, false).filter(func(x): return not x is MeshInstance3D)
-	pieces.sort_custom(func(a, b): return str(a.name) < str(b.name))
-	keep = pieces[i % pieces.size()]
-	for p in pieces:
-		if p != keep:
-			p.get_parent().remove_child(p)
-			p.free()
-	var meshes := keep.find_children("*", "MeshInstance3D", true, false)
-	if not _heap_box.has(i):
-		var bb := AABB()
-		var first := true
-		var faces := PackedVector3Array()
-		for mi in meshes:
-			var tr := Arms._chain(mi, inst)
-			var a: AABB = tr * (mi as MeshInstance3D).get_aabb()
-			bb = a if first else bb.merge(a)
-			first = false
-			for f in (mi as MeshInstance3D).mesh.get_faces():
-				faces.append(tr * f)
-		_heap_box[i] = bb
-		var base := Vector3(bb.get_center().x, bb.position.y, bb.get_center().z)
-		for k in faces.size():
-			faces[k] = (faces[k] - base) * 0.1
-		var sh := ConcavePolygonShape3D.new()
-		sh.set_faces(faces)
-		_heap_faces[i] = sh
-	var b: AABB = _heap_box[i]
-	var n := Node3D.new()
-	parent.add_child(n)
-	n.position = local
-	n.rotation.y = yaw
-	n.scale = Vector3.ONE * s
-	# Tenth-metres to metres, and set on its base at the middle
-	var mid := Node3D.new()
-	mid.transform = Transform3D(Basis.from_scale(Vector3.ONE * 0.1), -Vector3(b.get_center().x, b.position.y, b.get_center().z) * 0.1)
-	n.add_child(mid)
-	mid.add_child(inst)
-	for mi in meshes:
-		(mi as GeometryInstance3D).visibility_range_end = NEAR
-	var body := StaticBody3D.new()
-	body.collision_layer = 1
-	body.collision_mask = 0
-	var cs := CollisionShape3D.new()
-	cs.shape = _heap_faces[i]
-	body.add_child(cs)
-	Calibres.mark_as(body, "stone", true)   # broken concrete: rounds come only through its gaps
-	n.add_child(body)
-	return n
+## Where the ground lies under a spot of a shell put down at base (n-local) turned by yaw: a function of the shell's
+## own spot, giving its height in the shell's space (for the stones about its foot).
+static func ground_fn(w, n: Node3D, base: Vector3, yaw: float) -> Callable:
+	return func(p: Vector3) -> float:
+		var off := base + Vector3(p.x, 0, p.z).rotated(Vector3.UP, yaw)
+		return ground(w, n, off).y - base.y
+
+
+## The lowest the ground falls within r of a spot (n-local), relative to that spot: a shell's foot goes below it.
+static func low_under(w, n: Node3D, at: Vector3, r: float) -> float:
+	var lo := 0.0
+	var g0 := ground(w, n, at).y
+	for k in 8:
+		var a := TAU * k / 8.0
+		lo = minf(lo, ground(w, n, at + Vector3(cos(a), 0, sin(a)) * r).y - g0)
+	return lo
+
+
+## A broken wall of the shell s from a to b (n-local spots, on the ground), t thick, about hgt high where it stands,
+## following the ground along its foot; its inside toward inn. Openings as WRuinKit.wall's.
+static func ground_wall(w, n: Node3D, s: Dictionary, a: Vector3, b: Vector3, inn: Vector3, t: float, hgt: float, drop: float, opens := [], quoins := true) -> void:
+	var L := Vector2(a.x, a.z).distance_to(Vector2(b.x, b.z))
+	var steps := maxi(2, int(L / 0.5) + 1)
+	var gs: Array = []
+	var lo := INF
+	for i in steps + 1:
+		var q := a.lerp(b, float(i) / steps)
+		var g := ground(w, n, q).y
+		gs.append(g)
+		lo = minf(lo, g)
+	var y0 := lo - 0.5
+	var prof := WRuinKit.ragged(s.rr, L, hgt, drop, minf(0.6, hgt * 0.5), 0.15)
+	var tops := func(x: float) -> float:
+		var f := clampf(x / L, 0.0, 1.0) * steps
+		var i := mini(int(f), steps - 1)
+		return lerpf(float(gs[i]), float(gs[i + 1]), f - i) - y0 + float(prof.call(x))
+	var A := Vector3(a.x, 0, a.z)
+	var B := Vector3(b.x, 0, b.z)
+	var o2: Array = []
+	for o in opens:
+		var gx := lerpf(float(gs[0]), float(gs[-1]), float(o[0]) / L) - y0
+		o2.append([o[0], float(o[1]) + gx, o[2], o[3]])
+	WRuinKit.wall(s, Transform3D(Basis(), Vector3(0, y0, 0)), A, B, inn, t, tops, o2, 0.0, 0.0, 0.0, A.x * 0.37, 0.15, true, quoins)
 
 
 ## A stone gargoyle on its plinth ("Gargoyle" by adamvfc, CC BY 4.0), solid as plinth and beast: a column you can
@@ -335,7 +325,7 @@ static func _cover_body(w, mid: Vector3, ts: Array, bb: AABB, model: String, cut
 
 ## A ruin of the kits, in the ruin's own node n (at its middle, turned). Its crates are set apart.
 static func ruin(w, kind: String, n: Node3D, rr: RandomNumberGenerator, land: String, look := 0) -> void:
-	if look > 0 and ruin_look(w, kind, look, n, rr):
+	if look > 0 and ruin_look(w, kind, look, n, rr, land):
 		scatter(w, n, land, rr, 4, 7.0, 12.0)
 		return
 	match kind:
@@ -364,18 +354,30 @@ static func ruin(w, kind: String, n: Node3D, rr: RandomNumberGenerator, land: St
 				kp(n, pick[0], pick[1], ground(w, n, off), rr.randf() * TAU, pick[2], true, Vector3(rr.randf_range(-0.08, 0.08), 0, rr.randf_range(-0.08, 0.08)))
 		"tower":
 			# A keep's tower, its top fallen, its stones about its foot; a heap of a later fallen building beside it,
-			# and a stone watcher left on its plinth
+			# a length of its curtain wall still standing, and a stone watcher left on its plinth
+			var sh := WRuinKit.begin(WRuinKit.kit_of(land), rr, "tower")
 			var base := ground(w, n, Vector3.ZERO)
-			heap(n, rr.randi() % HEAPS, ground(w, n, Vector3(-9.0, 0, rr.randf_range(-3, 3))), rr.randf() * TAU, rr.randf_range(0.55, 0.75))
+			var yaw := rr.randf() * TAU
+			var r := 2.55
+			var side_l := 2.0 * r * sin(PI / 8.0)
+			var hgt := 9.2 if rr.randf() < 0.6 else 6.6
+			var foot := low_under(w, n, Vector3.ZERO, r) - 0.4
+			var xf := Transform3D(Basis(Vector3.UP, yaw), base)
+			# a door at its foot, slits up it, a window where its upper room was
+			var opens := {2: [[side_l * 0.5 - 0.55, 0.0, 1.1, 2.2]], 0: [[side_l * 0.5 - 0.18, 2.6, 0.36, 1.1]], 5: [[side_l * 0.5 - 0.18, 3.4, 0.36, 1.1]],
+				3: [[side_l * 0.5 - 0.4, 5.6, 0.8, 1.4]], 7: [[side_l * 0.5 - 0.4, 5.8, 0.8, 1.4]]}
+			WRuinKit.tower_round(sh, xf, r, 8, 0.6, WRuinKit.ragged(rr, side_l * 8.0, hgt, hgt * 0.45, 1.6, 0.22), opens, foot)
+			WRuinKit.rubble(sh, Transform3D(Basis(Vector3.UP, yaw), base), Vector3.ZERO, r + 0.3, 6.5, 12, 1.0, ground_fn(w, n, base, yaw))
+			heap(w, n, land, rr, ground(w, n, Vector3(-10.5, 0, rr.randf_range(-3, 3))), rr.randf() * TAU, rr.randf_range(0.55, 0.75))
 			gargoyle(n, ground(w, n, Vector3(4.5, 0, 4.5)), rr.randf_range(-0.5, 0.5) + PI * 0.25, rr.randf_range(1.2, 1.4))
-			kp(n, "castle", "tower-hexagon-base", base, rr.randf() * TAU, 5.0, true)
-			if rr.randf() < 0.6:
-				kp(n, "castle", "tower-hexagon-mid", base + Vector3(0, 6.55, 0), rr.randf() * TAU, 5.0, false)
 			for k in 7:
 				var a := rr.randf() * TAU
 				var off := Vector3(cos(a), 0, sin(a)) * rr.randf_range(4.5, 8.5)
 				kp(n, "scan", "namaqualand_boulder_05" if k % 2 == 0 else "namaqualand_boulder_02", ground(w, n, off), rr.randf() * TAU, rr.randf_range(0.8, 1.5), k % 3 == 0)
-			kp(n, "castle", "wall-half", ground(w, n, Vector3(5.5, 0, -1.5)), rr.randf() * TAU, 3.0, true, Vector3(0, 0, 0.12))
+			# what is left of the curtain wall that ran from it
+			var wa := rr.randf_range(-0.4, 0.4)
+			ground_wall(w, n, sh, Vector3(6.6, 0, -3.0).rotated(Vector3.UP, wa), Vector3(6.6, 0, 0.6).rotated(Vector3.UP, wa), Vector3(-1, 0, 0).rotated(Vector3.UP, wa), 0.7, 2.6, 1.6)
+			WRuinKit.finish(sh, n, Vector3.ZERO, 0.0, "Tower")
 		"barrow":
 			# A turf mound over a stone passage: the door to the front, the burial room at the back,
 			# a little torchlight left burning by whoever still keeps it
@@ -457,16 +459,11 @@ static func ruin(w, kind: String, n: Node3D, rr: RandomNumberGenerator, land: St
 			order_keep(w, n, rr, land)
 		"camp":
 			# Tents about a cold fire, the camp's things left as they were
+			var tents: Array = []
 			for k in 3:
 				var a := TAU * k / 3 + 0.4
-				var tent := MeshInstance3D.new()
-				var pm := PrismMesh.new()
-				pm.size = Vector3(2.6, 1.8, 3.0)
-				tent.mesh = pm
-				tent.material_override = w._m.cloth
-				n.add_child(tent)
-				tent.position = ground(w, n, Vector3(cos(a) * 4, 0, sin(a) * 4)) + Vector3(0, 0.9, 0)
-				tent.rotation.y = -a
+				tents.append([Vector3(cos(a) * 4, 0, sin(a) * 4), -a, Vector3(2.6, 1.8, 3.0)])
+			_tents(w, n, land, rr, tents)
 			kp(n, "grave", "fire-basket", ground(w, n, Vector3.ZERO), 0.0, 2.6)
 			kp(n, "food", "pot", ground(w, n, Vector3(0.9, 0, 0.3)), rr.randf() * TAU, 1.5)
 			kp(n, "grave", "bench-damaged", ground(w, n, Vector3(0, 0, -2.0)), 0.0, 2.2, true)
@@ -476,7 +473,7 @@ static func ruin(w, kind: String, n: Node3D, rr: RandomNumberGenerator, land: St
 			kp(n, "scan", "wooden_bucket_01", ground(w, n, Vector3(1.3, 0, -0.9)), rr.randf() * TAU, 1.0)
 		"vault":
 			# A tomb of the Order sunk in the ground, its door to the front
-			vault_crypt(w, n)
+			vault_crypt(w, n, land, rr)
 			for side in [-1.0, 1.0]:
 				kp(n, "grave", "pillar-obelisk", ground(w, n, Vector3(side * 2.6, 0, 1.6)), 0.0, 4.0, true)
 				kp(n, "grave", "lantern-candle", ground(w, n, Vector3(side * 1.4, 0, 2.4)), 0.0, 1.8)
@@ -493,10 +490,24 @@ static func ruin(w, kind: String, n: Node3D, rr: RandomNumberGenerator, land: St
 	scatter(w, n, land, rr, 4, 7.0, 12.0)
 
 
+## A camp's tents, drawn of the awnings' cloth in one shell (WRuinKit.tent): [spot (n-local), yaw, size], each
+## sitting on the ground at its middle, the cloth sun-bleached and dusty, each tent a little its own.
+static func _tents(w, n: Node3D, land: String, rr: RandomNumberGenerator, tents: Array) -> void:
+	var sh := WRuinKit.begin(WRuinKit.kit_of(land), rr, "camp")
+	var dust: Color = {"ash": Color(0.62, 0.58, 0.52), "dunes": Color(0.78, 0.68, 0.52), "salt": Color(0.8, 0.78, 0.72), "forest": Color(0.5, 0.52, 0.42),
+		"basalt": Color(0.5, 0.46, 0.42), "marsh": Color(0.46, 0.47, 0.4)}.get(land, Color(0.62, 0.58, 0.52))
+	for t in tents:
+		var at := ground(w, n, t[0])
+		var sz: Vector3 = t[2]
+		var tint := dust.darkened(rr.randf_range(0.0, 0.2)).lerp(Color(0.55, 0.42, 0.32), rr.randf_range(0.0, 0.3))
+		WRuinKit.tent(sh, Transform3D(Basis(Vector3.UP, float(t[1])), at), sz.x, sz.y, sz.z, tint)
+	WRuinKit.finish(sh, n, Vector3.ZERO, 0.0, "Tents")
+
+
 ## The waste's six old kinds of ruin each have more than one look (WWaste.ruin_look, by the place's own id, and
 ## never the same as a near neighbour of its kind): look 0 is the first, built above; 1 and 2 are these. Nothing
 ## solid stands where a chest may (4 to 6 m out), and a vault keeps its tomb, so its chests are where they were.
-static func ruin_look(w, kind: String, look: int, n: Node3D, rr: RandomNumberGenerator) -> bool:
+static func ruin_look(w, kind: String, look: int, n: Node3D, rr: RandomNumberGenerator, land := "ash") -> bool:
 	match [kind, look]:
 		["wreck", 1]:
 			# The laager: the wagons drawn into a ring, upright, the oxen's bones inside it, a cold fire in the middle
@@ -538,7 +549,9 @@ static func ruin_look(w, kind: String, look: int, n: Node3D, rr: RandomNumberGen
 			return true
 		["shrine", 2]:
 			# A grave-garden about a little tomb: rows of stones, a broken iron fence, urns, the altar small and low
-			kp(n, "grave", "crypt-small", ground(w, n, Vector3(0, 0, -2.0)), 0.0, 2.4, true)
+			var sh := WRuinKit.begin(WRuinKit.kit_of(land), rr, "tomb")
+			WRuinKit.tomb(sh, Transform3D(), 1.62, 1.68, 2.4, 0.9, 1.75, low_under(w, n, Vector3(0, 0, -2.0), 2.4) - 0.3)
+			WRuinKit.finish(sh, n, ground(w, n, Vector3(0, 0, -2.0)), 0.0, "Tomb")
 			kp(n, "grave", "altar-stone", ground(w, n, Vector3(0, 0, 1.4)), 0.0, 1.8, true)
 			kp(n, "grave", "candle-multiple", ground(w, n, Vector3(0, 0, 1.4)) + Vector3(0, 0.85, 0), 0.0, 1.4)
 			for row in 3:
@@ -555,12 +568,21 @@ static func ruin_look(w, kind: String, look: int, n: Node3D, rr: RandomNumberGen
 				kp(n, "grave", "urn-round", ground(w, n, Vector3(x, 0, 1.2)), 0.0, 1.6)
 			return true
 		["tower", 1]:
-			# A square watch-tower, its upper floor still standing with its windows, a stone stair fallen from its side
+			# A square watch-tower, its upper floor's walls still standing with their windows, the beams' stubs where
+			# its floor burnt out, a stone stair fallen from its side
+			var sh := WRuinKit.begin(WRuinKit.kit_of(land), rr, "tower")
 			var base := ground(w, n, Vector3.ZERO)
-			var tb := kp(n, "castle", "tower-square-base", base, rr.randi() % 4 * PI * 0.5, 4.2, true)
-			if rr.randf() < 0.7:
-				var th: float = WIsleLife.bounds("castle/tower-square-base", tb).end.y * 4.2
-				kp(n, "castle", "tower-square-mid-windows", base + Vector3(0, th, 0), tb.rotation.y, 4.2, false)
+			var yaw := rr.randi() % 4 * PI * 0.5
+			var half := 2.2
+			var L := half * 2.0
+			var hgt := 8.6 if rr.randf() < 0.7 else 4.8
+			var foot := low_under(w, n, Vector3.ZERO, half * 1.4) - 0.4
+			var win := func(y: float) -> Array: return [L * 0.5 - 0.4, y, 0.8, 1.3]
+			var opens := [[win.call(5.4)], [[L * 0.5 - 0.17, 1.6, 0.34, 1.0], win.call(5.4)], [[L * 0.5 - 0.55, 0.0, 1.1, 2.2], win.call(5.4)], [win.call(5.4), [L * 0.5 - 0.17, 2.2, 0.34, 1.0]]]
+			var xf := Transform3D(Basis(Vector3.UP, yaw), base)
+			WRuinKit.tower_square(sh, xf, half, 0.55, WRuinKit.ragged(rr, L * 4.0, hgt, hgt * 0.35, 1.8, 0.2), opens, foot, [4.3])
+			WRuinKit.rubble(sh, Transform3D(Basis(Vector3.UP, yaw), base), Vector3.ZERO, half + 0.6, 6.8, 10, 1.0, ground_fn(w, n, base, yaw))
+			WRuinKit.finish(sh, n, Vector3.ZERO, 0.0, "Tower")
 			kp(n, "castle", "stairs-stone", ground(w, n, Vector3(-7.0, 0, 2.0)), rr.randf() * TAU, 2.4, true, Vector3(0, 0, 0.3))
 			kp(n, "castle", "flag-banner-long", ground(w, n, Vector3(3.0, 0, 3.4)), rr.randf() * TAU, 2.0, false, Vector3(0.3, 0, 0))
 			for k in 6:
@@ -568,15 +590,26 @@ static func ruin_look(w, kind: String, look: int, n: Node3D, rr: RandomNumberGen
 				kp(n, "castle", "rocks-large" if k % 2 == 0 else "rocks-small", ground(w, n, Vector3(cos(a), 0, sin(a)) * rr.randf_range(7.4, 9.6)), rr.randf() * TAU, rr.randf_range(1.6, 2.6), k % 2 == 0)
 			return true
 		["tower", 2]:
-			# The fallen tower: its stump, and its upper half lying full length in the ash where it came down
+			# The fallen tower: its stump, and its upper drum lying full length in the ash where it came down, its
+			# broken end toward the stump, its stones strewn along the fall
+			var sh := WRuinKit.begin(WRuinKit.kit_of(land), rr, "tower")
 			var base := ground(w, n, Vector3.ZERO)
-			kp(n, "castle", "tower-hexagon-base", base, rr.randf() * TAU, 5.0, true)
-			# (laid on its side, a piece reaches back from where it stands by its own height: it lies clear of the chests)
-			var mid := kp(n, "castle", "tower-hexagon-mid", Vector3.ZERO, 0.0, 4.4, true, Vector3(0, 0, PI * 0.5))
-			var mb: AABB = WIsleLife.bounds("castle/tower-hexagon-mid", mid)
-			var x0 := 6.8 + mb.end.y * 4.4
-			mid.position = ground(w, n, Vector3(x0 - mb.end.y * 2.2, 0, 0)) + Vector3(mb.end.y * 2.2, maxf(mb.size.x, mb.size.z) * 2.0, 0)
-			kp(n, "castle", "tower-hexagon-top", ground(w, n, Vector3(x0 + 3.0, 0, 0.6)) + Vector3(0, 1.4, 0), rr.randf() * TAU, 3.6, false, Vector3(0.4, 0, -PI * 0.5))
+			var r := 2.5
+			var side_l := 2.0 * r * sin(PI / 8.0)
+			var foot := low_under(w, n, Vector3.ZERO, r) - 0.4
+			var yaw := rr.randf() * TAU
+			WRuinKit.tower_round(sh, Transform3D(Basis(Vector3.UP, yaw), base), r, 8, 0.6, WRuinKit.ragged(rr, side_l * 8.0, 4.6, 2.2, 1.4, 0.25),
+				{2: [[side_l * 0.5 - 0.55, 0.0, 1.1, 2.2]]}, foot)
+			# (laid along +x from 7 m out, clear of the chests; its foot end out, its broken end in)
+			var ln := 6.0
+			var x0 := 7.0
+			var gy := ground(w, n, Vector3(x0 + ln * 0.5, 0, 0)).y
+			var ap := r * cos(PI / 8.0)
+			var lie := Basis(Vector3(0, 0, 1), PI * 0.5) * Basis(Vector3.UP, rr.randf_range(0.0, PI / 4.0))
+			WRuinKit.drum(sh, Transform3D(lie, Vector3(x0 + ln, gy + ap - 0.35, rr.randf_range(-0.6, 0.6))), r, 8, 0.6, ln)
+			WRuinKit.rubble(sh, Transform3D(), Vector3(x0 - 1.5, 0, 0), 0.0, 3.0, 8, 1.0, func(p: Vector3) -> float: return ground(w, n, p).y)
+			WRuinKit.rubble(sh, Transform3D(Basis(Vector3.UP, yaw), base), Vector3.ZERO, r + 0.3, 3.8, 6, 0.8, ground_fn(w, n, base, yaw))
+			WRuinKit.finish(sh, n, Vector3.ZERO, 0.0, "Tower")
 			kp(n, "castle", "siege-ballista-demolished", ground(w, n, Vector3(-7.4, 0, rr.randf_range(-3.0, 3.0))), rr.randf() * TAU, 2.0, true)
 			for k in 8:
 				var off := Vector3(rr.randf_range(6.5, 15.0), 0, rr.randf_range(-3.0, 3.0))
@@ -584,16 +617,11 @@ static func ruin_look(w, kind: String, look: int, n: Node3D, rr: RandomNumberGen
 			return true
 		["camp", 1]:
 			# A family's camp by a cart: two tents, washing on a line, bedrolls round a cold fire
+			var tents: Array = []
 			for k in 2:
 				var a := PI * 0.35 + k * PI * 0.6
-				var tent := MeshInstance3D.new()
-				var pm := PrismMesh.new()
-				pm.size = Vector3(2.2, 1.6, 2.6)
-				tent.mesh = pm
-				tent.material_override = w._m.cloth
-				n.add_child(tent)
-				tent.position = ground(w, n, Vector3(cos(a) * 3.4, 0, sin(a) * 3.4)) + Vector3(0, 0.8, 0)
-				tent.rotation.y = -a
+				tents.append([Vector3(cos(a) * 3.4, 0, sin(a) * 3.4), -a, Vector3(2.2, 1.6, 2.6)])
+			_tents(w, n, land, rr, tents)
 			kp(n, "town", "cart", ground(w, n, Vector3(-7.2, 0, -1.0)), PI * 0.5 + rr.randf_range(-0.3, 0.3), 2.4, true)
 			kp(n, "grave", "fire-basket", ground(w, n, Vector3.ZERO), 0.0, 2.2, false, Vector3(0.05, 0, 0))
 			for k in 4:
@@ -609,14 +637,10 @@ static func ruin_look(w, kind: String, look: int, n: Node3D, rr: RandomNumberGen
 			return true
 		["camp", 2]:
 			# A camp that dug in: its tents in a row behind a low bank of sand-bags, oil barrels set out, a spade left
+			var tents: Array = []
 			for k in 3:
-				var tent := MeshInstance3D.new()
-				var pm := PrismMesh.new()
-				pm.size = Vector3(2.4, 1.7, 2.8)
-				tent.mesh = pm
-				tent.material_override = w._m.cloth
-				n.add_child(tent)
-				tent.position = ground(w, n, Vector3(-3.2 + k * 3.2, 0, -2.6)) + Vector3(0, 0.85, 0)
+				tents.append([Vector3(-3.2 + k * 3.2, 0, -2.6), 0.0, Vector3(2.4, 1.7, 2.8)])
+			_tents(w, n, land, rr, tents)
 			_sandbags(w, n, Vector3.ZERO, 7.2, 0.2, PI - 0.2, rr)
 			for k in 4:
 				var a := -0.4 - k * 0.7
@@ -627,7 +651,7 @@ static func ruin_look(w, kind: String, look: int, n: Node3D, rr: RandomNumberGen
 			return true
 		["vault", 1]:
 			# The vault let go: its coffins dragged out before the door, dead trees about it, the fence down
-			vault_crypt(w, n)
+			vault_crypt(w, n, land, rr)
 			for x in [-3.4, 3.4]:
 				kp(n, "grave", "coffin-old", ground(w, n, Vector3(x, 0, 6.6)), rr.randf_range(-0.6, 0.6), 2.0, false, Vector3(0, 0, rr.randf_range(-0.2, 0.2)))
 			kp(n, "grave", "crypt-door", ground(w, n, Vector3(1.6, 0, 7.2)), rr.randf() * TAU, 2.4, false, Vector3(PI * 0.5, 0, 0))
@@ -639,7 +663,7 @@ static func ruin_look(w, kind: String, look: int, n: Node3D, rr: RandomNumberGen
 			return true
 		["vault", 2]:
 			# The vault still kept: an iron fence whole about its yard, lamp-posts at the door, urns, the graves in rows
-			vault_crypt(w, n)
+			vault_crypt(w, n, land, rr)
 			for side in [-1.0, 1.0]:
 				kp(n, "grave", "lightpost-single", ground(w, n, Vector3(side * 2.2, 0, 1.4)), 0.0, 2.2, true)
 				kp(n, "grave", "urn-round", ground(w, n, Vector3(side * 1.2, 0, 1.2)), 0.0, 1.6)
@@ -673,89 +697,71 @@ static func ruin_look(w, kind: String, look: int, n: Node3D, rr: RandomNumberGen
 	return false
 
 ## The Order's tomb of a sealed vault (every look of it has the same, so its chests stand where they always did):
-## its walls solid, its door open, a roof of dark slate.
-static func vault_crypt(w, n: Node3D) -> void:
-	# Its walls are solid but its door is open, and it has a roof of dark slate again
-	var at := ground(w, n, Vector3(0, -0.2, -4.0))
-	kp(n, "grave", "crypt-large", at, 0.0, 4.0, false)
-	var body := StaticBody3D.new()
-	body.collision_layer = 1
-	n.add_child(body)
-	var hx := 0.925 * 4.0
-	var hz := 1.2 * 4.0
-	var hy := 4.0
-	for wall in [[Vector3(0, hy * 0.5, -hz + 0.2), Vector3(hx * 2.0, hy, 0.4)],
-			[Vector3(-hx + 0.2, hy * 0.5, 0), Vector3(0.4, hy, hz * 2.0)], [Vector3(hx - 0.2, hy * 0.5, 0), Vector3(0.4, hy, hz * 2.0)],
-			[Vector3(-(hx + 1.1) * 0.5, hy * 0.5, hz - 0.2), Vector3(hx - 1.1, hy, 0.4)], [Vector3((hx + 1.1) * 0.5, hy * 0.5, hz - 0.2), Vector3(hx - 1.1, hy, 0.4)],
-			[Vector3(0, hy * 0.5 + 1.55, hz - 0.2), Vector3(2.2, hy - 3.1, 0.4)], [Vector3(0, hy + 0.15, 0), Vector3(hx * 2.0 + 0.4, 0.3, hz * 2.0 + 0.4)]]:
-		var cs := CollisionShape3D.new()
-		var bs := BoxShape3D.new()
-		bs.size = wall[1]
-		cs.shape = bs
-		cs.position = at + (wall[0] as Vector3)
-		body.add_child(cs)
-	var slab := MeshInstance3D.new()
-	var sm := BoxMesh.new()
-	sm.size = Vector3(hx * 2.0 + 0.6, 0.3, hz * 2.0 + 0.6)
-	slab.mesh = sm
-	slab.material_override = w._m.darkstone
-	n.add_child(slab)
-	slab.position = at + Vector3(0, hy + 0.15, 0)
-	var gable := MeshInstance3D.new()
-	var pm := PrismMesh.new()
-	pm.size = Vector3(hx * 2.0 + 0.6, 1.8, hz * 2.0 + 0.6)
-	gable.mesh = pm
-	gable.material_override = w._m.darkstone
-	n.add_child(gable)
-	gable.position = at + Vector3(0, hy + 1.2, 0)
+## its walls of the land's stone, its door open and its iron gate swung back, a roof of dark slate, dark inside.
+static func vault_crypt(w, n: Node3D, land := "ash", rr: RandomNumberGenerator = null) -> void:
+	if rr == null:
+		rr = RandomNumberGenerator.new()
+		rr.seed = hash(n.position)
+	var at := ground(w, n, Vector3(0, 0, -4.0))
+	var sh := WRuinKit.begin(WRuinKit.kit_of(land), rr, "tomb")
+	WRuinKit.tomb(sh, Transform3D(Basis(), Vector3.ZERO), 3.7, 4.8, 4.0, 2.2, 3.1, low_under(w, n, Vector3(0, 0, -4.0), 5.5) - 0.4, 1.8)
+	WRuinKit.finish(sh, n, at, 0.0, "Tomb")
 
 
-## An Order keep (see WWaste._plan_keeps): walls of plain blocks in the land's own stone, a tower stump and a stair,
-## a dozen pieces in all (they are batched with the rest of the ruin). The yard's middle is clear for the chest.
+## An Order keep (see WWaste._plan_keeps): broken curtain walls of the land's own stone about a 16 m yard, following
+## the ground, their quoins at the gaps; a square tower cut down to its stump in the back corner, its floor beams'
+## stubs left in it; a stair of the same stone up onto the back wall; the gate's two posts. One shell, and the
+## keepers' bench and lantern. The yard's middle is clear for the chest.
 static func order_keep(w, n: Node3D, rr: RandomNumberGenerator, land: String) -> void:
-	var m: Material = w._m.darkstone if land == "basalt" else (w._m.salt if land == "salt" else w._m.stone)
+	var sh := WRuinKit.begin(WRuinKit.kit_of(land), rr, "keep")
 	var h0 := 8.0   # the wall's half-width: the yard is 16 m across
 	# [from, to along the wall, which wall (0 back, 1 front, 2 left, 3 right), height]
 	for seg in [[-8.0, -1.0, 0, 2.6], [1.5, 8.0, 0, 1.4], [-8.0, -2.0, 1, 1.8], [2.0, 8.0, 1, 2.4],
 			[-8.0, 3.0, 2, 2.2], [5.0, 8.0, 2, 0.9], [-8.0, -2.0, 3, 3.0], [2.5, 8.0, 3, 1.1]]:
 		var a: float = seg[0]
 		var b: float = seg[1]
-		var mid := (a + b) * 0.5
 		var hgt: float = float(seg[3]) * rr.randf_range(0.85, 1.15)
-		var at: Vector3
-		var size: Vector3
+		var pa: Vector3
+		var pb: Vector3
+		var inn: Vector3
+		# (each wall's outer face on the yard's edge, half its thickness out)
 		match int(seg[2]):
 			0:
-				at = Vector3(mid, 0, -h0)
-				size = Vector3(b - a, hgt + 0.8, 0.9)
+				pa = Vector3(a, 0, -h0 - 0.45)
+				pb = Vector3(b, 0, -h0 - 0.45)
+				inn = Vector3(0, 0, 1)
 			1:
-				at = Vector3(mid, 0, h0)
-				size = Vector3(b - a, hgt + 0.8, 0.9)
+				pa = Vector3(a, 0, h0 + 0.45)
+				pb = Vector3(b, 0, h0 + 0.45)
+				inn = Vector3(0, 0, -1)
 			2:
-				at = Vector3(-h0, 0, mid)
-				size = Vector3(0.9, hgt + 0.8, b - a)
+				pa = Vector3(-h0 - 0.45, 0, a)
+				pb = Vector3(-h0 - 0.45, 0, b)
+				inn = Vector3(1, 0, 0)
 			_:
-				at = Vector3(h0, 0, mid)
-				size = Vector3(0.9, hgt + 0.8, b - a)
-		var g := ground(w, n, at)
-		_block(w, n, g + Vector3(0, size.y * 0.5 - 0.8, 0), size, m, true)
+				pa = Vector3(h0 + 0.45, 0, a)
+				pb = Vector3(h0 + 0.45, 0, b)
+				inn = Vector3(-1, 0, 0)
+		ground_wall(w, n, sh, pa, pb, inn, 0.9, hgt, hgt * 0.4)
 	# Fallen stones from the walls, about their feet
-	for k in 5:
-		var a := rr.randf() * TAU
-		var off := Vector3(cos(a), 0, sin(a)) * rr.randf_range(9.0, 10.5)
-		var sz := rr.randf_range(0.6, 1.1)
-		_block(w, n, ground(w, n, off) + Vector3(0, sz * 0.3, 0), Vector3(sz, sz * 0.8, sz * 1.3), m, false, Vector3(rr.randf_range(-0.3, 0.3), rr.randf() * TAU, rr.randf_range(-0.3, 0.3)))
-	# The tower, cut down to its stump in the back corner, and a stair up onto the back wall beside it
-	kp(n, "castle", "tower-square-base", ground(w, n, Vector3(-5.0, 0, -5.0)) + Vector3(0, -0.4, 0), 0.0, 4.4, true)
+	WRuinKit.rubble(sh, Transform3D(), Vector3.ZERO, 9.0, 10.8, 9, 1.1, func(p: Vector3) -> float: return ground(w, n, p).y)
+	# The tower, cut down to its stump in the back corner, its door to the yard, and a stair up onto the back wall beside it
+	var tp := Vector3(-5.0, 0, -5.0)
+	var tb := ground(w, n, tp)
+	var half := 2.2
+	WRuinKit.tower_square(sh, Transform3D(Basis(), tb), half, 0.55, WRuinKit.ragged(rr, half * 8.0, 4.2, 1.8, 1.4, 0.2),
+		[[], [[half - 0.55, 0.0, 1.1, 2.1]], [[half - 0.17, 1.4, 0.34, 0.9]], []], low_under(w, n, tp, half * 1.4) - 0.4, [3.1])
 	var top := ground(w, n, Vector3(4.6, 0, -h0)).y + 1.4 * 0.85 - 0.1
 	var foot := ground(w, n, Vector3(4.6, 0, -3.0)).y
-	_stair(w, n, 4.6, 1.6, -3.0, foot, -h0 + 0.5, maxf(top, foot + 0.6), foot - 0.6, m)
+	_stair(w, n, 4.6, 1.6, -3.0, foot, -h0 + 0.5, maxf(top, foot + 0.6), foot - 0.6, null, sh)
 	# Where the keepers sat: a bench, a cold lantern, and the gate's two posts
 	kp(n, "grave", "bench-damaged", ground(w, n, Vector3(-1.2, 0, -1.6)), PI * 0.5, 2.2, true)
 	kp(n, "grave", "lantern-candle", ground(w, n, Vector3(2.4, 0, 0.6)), rr.randf() * TAU, 1.8)
 	for side in [-1.0, 1.0]:
 		var gp := ground(w, n, Vector3(side * 2.4, 0, h0 + 0.2))
-		_block(w, n, gp + Vector3(0, 1.1, 0), Vector3(1.0, 3.0, 1.0), m, true)
+		var post := Transform3D(Basis(), Vector3(side * 2.4, gp.y - 0.6, h0 + 0.2))
+		WRuinKit.wall(sh, post, Vector3(-0.5, 0, 0.5), Vector3(0.5, 0, 0.5), Vector3(0, 0, -1), 1.0, WRuinKit.level(3.2 + rr.randf_range(-0.3, 0.2)), [], 0.0, 0.0, 0.0, side, 0.0, true, true)
+	WRuinKit.finish(sh, n, Vector3.ZERO, 0.0, "Keep")
 
 
 ## Crate or iron chest: the kit's own, with a loose board for a lid that is pushed off when searched.
@@ -2124,7 +2130,7 @@ static func _drift(w, n: Node3D, at: Vector3, r: float, yaw: float) -> void:
 
 ## A flight of steps from a low end to a high one along z, at x xc and wd wide: stone blocks to look at, and a
 ## smooth slope under them to walk (a pilgrim does not climb steps, only slopes).
-static func _stair(w, n: Node3D, xc: float, wd: float, z_lo: float, y_lo: float, z_hi: float, y_hi: float, foot: float, m: Material) -> void:
+static func _stair(w, n: Node3D, xc: float, wd: float, z_lo: float, y_lo: float, z_hi: float, y_hi: float, foot: float, m: Material, sh := {}) -> void:
 	var rise := y_hi - y_lo
 	var run := absf(z_hi - z_lo)
 	var sgn := signf(z_hi - z_lo)
@@ -2134,7 +2140,13 @@ static func _stair(w, n: Node3D, xc: float, wd: float, z_lo: float, y_lo: float,
 		var z0 := z_lo + sgn * run * i / steps
 		var z1 := z_lo + sgn * run * (i + 1) / steps
 		var hgt := top - foot
-		_block(w, n, Vector3(xc, foot + hgt * 0.5, (z0 + z1) * 0.5), Vector3(wd, hgt, run / steps + 0.02), m, false)
+		if sh.is_empty():
+			_block(w, n, Vector3(xc, foot + hgt * 0.5, (z0 + z1) * 0.5), Vector3(wd, hgt, run / steps + 0.02), m, false)
+		else:
+			# (drawn into a shell: the steps in its own stone)
+			sh.m.col = (sh.col as Color).darkened(0.04 * (i % 2))
+			WCityWall.sbox(sh.m, Transform3D(Basis(), Vector3(xc, foot + hgt * 0.5, (z0 + z1) * 0.5)), Vector3(wd, hgt, run / steps + 0.02), float(i) * 0.37, 0.15, "wall")
+			sh.m.col = sh.col
 	var body := StaticBody3D.new()
 	body.collision_layer = 1
 	n.add_child(body)
