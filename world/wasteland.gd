@@ -331,6 +331,7 @@ var world_gen := GEN
 ## Raises the whole waste from its seed: the land and its six biomes, then the places upon it.
 func _make_world(sd: int, gen := GEN, steps := false) -> void:
 	_steps = steps
+	WBatch.begin_reading()   # (0.53) each shared mesh is read back from the card once while the world is raised
 	world_seed = sd
 	world_gen = gen
 	WPlaces.set_scale(WIDE if gen >= GEN_WIDE else 1.0)
@@ -396,9 +397,11 @@ func _make_world(sd: int, gen := GEN, steps := false) -> void:
 	for i in WPlaces.BEACONS.size():
 		_build_beacon(i)
 	var before := get_child_count()
+	var ri := -1   # (each ruin's place in the list, counted: finding it there each time compared it with all before it)
 	for r in ruins:
-		if ruins.find(r) % 6 == 5:
-			await _step("The ruins are set", 0.43 + 0.24 * ruins.find(r) / ruins.size())
+		ri += 1
+		if ri % 6 == 5:
+			await _step("The ruins are set", 0.43 + 0.24 * ri / ruins.size())
 		var r0 := get_child_count()
 		_build_ruin(r)
 		_batch_since(r0)
@@ -505,6 +508,7 @@ func _make_world(sd: int, gen := GEN, steps := false) -> void:
 	spawn_pos = gpos(WPlaces.start) + Vector3(0, 0.2, 0)
 	spawn_yaw = yaw_to(spawn_pos, gpos(WPlaces.spos("cinderwick")))
 	_progress(1.0)
+	WBatch.forget()
 	_steps = false
 
 
