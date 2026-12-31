@@ -4276,6 +4276,87 @@ func debug_greathits() -> void:
 	get_tree().quit()
 
 
+## Test (0.52): each great one asks for its own way in. A round on the Sand Choir's rings or the Basalt Idol's bulk is
+## turned, one into the Choir's mouth or the Idol's joints bites more; piercing rounds go through more of the shell;
+## a blast is not turned; the Tar Mother burns; the Lantern-Breaker wears plate.
+func debug_greatshell() -> void:
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	await _debug_home()
+	clock = 12.0
+	player.health = 999999.0
+	player.max_health = 999999.0
+	var out := []
+	for k in ["boss_dunes", "boss_basalt", "boss_ash"]:
+		var e := spawn_at(k, player.global_position + Vector3(0, 2, -30))
+		e.set_meta("raid", true)
+		for i in 20:
+			await get_tree().physics_frame
+		combat_frozen = true
+		await get_tree().physics_frame
+		var sh: Dictionary = e.spec.shell
+		var back := Vector3(sin(e.head.rotation.y), 0, cos(e.head.rotation.y))   # (struck from behind: the Idol turns shots off its face)
+		var on_k := []
+		var gap_k := []
+		var pierce_k := []
+		for h in e._bone_hits:
+			var tags: Array = h[5]
+			var mid: Vector3 = (h[0] as Node3D).global_position
+			for pierce in [1.0, 2.0]:
+				e.hp = e.max_hp
+				LesserSpeeb.harm_kind = "bullet"
+				LesserSpeeb.harm_pierce = pierce
+				LesserSpeeb.harm_ways = {e: [[mid, back, 0.5, 1.0]]}
+				e.hurt(100.0, back)
+				var took: float = (e.max_hp - e.hp) / 100.0
+				if LesserSpeeb._has_any(tags, sh.gap):
+					if pierce == 1.0:
+						gap_k.append(took)
+				elif LesserSpeeb._has_any(tags, sh.on):
+					(on_k if pierce == 1.0 else pierce_k).append(took)
+		LesserSpeeb.harm_ways = {}
+		LesserSpeeb.harm_pierce = 1.0
+		e.hp = e.max_hp
+		LesserSpeeb.harm_kind = "blast"
+		e.hurt(100.0, back)
+		var blast: float = (e.max_hp - e.hp) / (100.0 * LesserSpeeb.HP_K)
+		# Its insides: a frame from its capsules, and a round through its head meets what is there
+		var fr_ok: bool = not e.great_frame().is_empty() and not Anatomy.frame_of(e).is_empty()
+		Anatomy.struck = {}
+		var v0 := LesserSpeeb.great_vitals
+		var wp: Array = e.weak_point()
+		var hp0: float = e.hp
+		LesserSpeeb.harm_kind = "bullet"
+		for n in 6:
+			LesserSpeeb.harm_ways = {e: [[wp[0] - back * float(wp[1]) * 0.9, back, 2.0, 1.0]]}
+			LesserSpeeb.harm_head = true
+			e.hurt(60.0, back)
+		LesserSpeeb.harm_head = false
+		LesserSpeeb.harm_ways = {}
+		out.append("%s_frame=%s organs=%s reeled=%s" % [k, fr_ok, not Anatomy.struck.is_empty(), e._stagger > 0.0])
+		LesserSpeeb.harm_kind = ""
+		var avg := func(a: Array) -> float: return a.reduce(func(x, y): return x + y, 0.0) / maxf(a.size(), 1.0)
+		out.append("%s on=%.2f gap=%.2f pierce=%.2f blast=%.2f n=%d/%d" % [k, avg.call(on_k), avg.call(gap_k), avg.call(pierce_k), blast, on_k.size(), gap_k.size()])
+		combat_frozen = false
+		e.die(false)
+		await get_tree().create_timer(0.3).timeout
+	var tar := spawn_at("boss_marsh", player.global_position + Vector3(0, 2, -30))
+	tar.set_meta("raid", true)
+	await get_tree().physics_frame
+	LesserSpeeb.harm_kind = "fire"
+	tar.hurt(100.0, Vector3(0, 0, -1))
+	LesserSpeeb.harm_kind = ""
+	out.append("marsh_fire=%.2f" % ((tar.max_hp - tar.hp) / (100.0 * LesserSpeeb.HP_K)))
+	tar.die(false)
+	var lb := spawn_at("boss_domes", player.global_position + Vector3(0, 2, -30))
+	lb.set_meta("raid", true)
+	await get_tree().physics_frame
+	out.append("breaker_plate=%d" % int(lb.plate))
+	lb.die(false)
+	print("GREATSHELL " + " ".join(out))
+	get_tree().quit()
+
+
 ## Test: the great ones fight in learnable loops; their worst tricks (the Idol's rings, the Disc's line,
 ## the Watcher's ambush) are each shown before they land.
 func debug_patterns() -> void:
