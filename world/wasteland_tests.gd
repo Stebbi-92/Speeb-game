@@ -34045,3 +34045,54 @@ func debug_lowbrines() -> void:
 	print("LOWBRINES laid=%s not_day=%s lit=%s dark=%s seen=%s turned=%s put=%s solveig=%s shared=%s" % [laid, not_day, lit_even, dark_odd, seen, turned, put, solveig, shared])
 	print("LOWBRINES ok=%s" % ok)
 	get_tree().quit()
+
+
+## The Gull Stack Hermit (the road ledger, 24): a stack off the Quietglass lane; met from below; once the Star is lit,
+## rowed to Lens Camp (gone by morning, his page) or told (a lamp on the stack by night).
+func debug_gullstack() -> void:
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	combat_frozen = true
+	dev.god = true
+	weather.kind = "clear"
+	var gs: WGullStack = gull_stack
+	var had_star: bool = flags.has("done_star3")
+	for f in flags.keys():
+		if str(f).begins_with("bandend_gull_stack") or str(f) in ["bandmet_gull_stack", "ambrin_page_given", "done_star3"]:
+			flags.erase(f)
+	var laid: bool = gs.ready() and float(terrain.height_at(gs.foot.x, gs.foot.z)) < WIsles.SEA_Y - 3.0
+	day = 3
+	clock = 12.0
+	player.global_position = gs.foot + Vector3(12, 1.0, 0)
+	gs.local_tick(0.1)
+	var drawn: bool = not gs._nodes.is_empty() and (gs._nodes.ambrin as Figure).global_position.y > gs.foot.y + WGullStack.TALL - 2.0
+	var met: bool = flags.has("bandmet_gull_stack") and gs.said.has("Ambrin: " + WGullStack.SAY_MEET)
+	gs.meet()
+	var waits: bool = not ui.is_open() and gs.said.has("Ambrin: " + WGullStack.SAY_AGAIN)
+	# The Star lit
+	flags["done_star3"] = true
+	gs.meet()
+	var asked: bool = ui.is_open() and gs.said.has(WGullStack.SAY_STAR)
+	ui.close_all()
+	# Told: a lamp at night
+	gs.tell()
+	clock = weather.dusk() + 1.0
+	gs._draw()
+	var told: bool = gs.ended() == "told" and (gs._nodes.lamp as Node3D).visible
+	# Rowed: by the Star, then gone, a page
+	flags.erase("bandend_gull_stack_told")
+	gs.row()
+	var bs: Vector3 = gs.by_star()
+	var p0: int = inv.count("ambrin_page")
+	var rowed := false
+	if bs != Vector3.INF:
+		player.place(bs + Vector3(3, 0.5, 0), 0.0)
+		await get_tree().create_timer(1.0).timeout
+		rowed = gs.ended() == "rowed" and inv.count("ambrin_page") == p0 + 1 and gs.said.has(WGullStack.SAY_GONE) and flags.has("ambrin_page_given")
+	var star_site: bool = bs != Vector3.INF
+	if not had_star:
+		flags.erase("done_star3")
+	var ok := laid and drawn and met and waits and asked and told and rowed
+	print("GULLSTACK laid=%s drawn=%s met=%s waits=%s asked=%s told=%s rowed=%s site=%s" % [laid, drawn, met, waits, asked, told, rowed, star_site])
+	print("GULLSTACK ok=%s" % ok)
+	get_tree().quit()
