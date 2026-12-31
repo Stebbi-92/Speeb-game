@@ -53,6 +53,8 @@ var _bog_t := 0.0
 var _engine: AudioStreamPlayer3D
 var _lamp: SpotLight3D
 var _last := Vector3.ZERO
+var _settle_t := 0.0
+var lift_t := 0.0  ## (set on loading) seconds it may still be lifted onto a floor the camp sets down under it
 var heard_n := 0           ## (for the checks) times foes were told they heard it
 
 
@@ -262,10 +264,15 @@ func _process(delta: float) -> void:
 		_ride_tick(delta)
 	else:
 		_speed = 0.0
-		# Set down, it rests on the ground
-		var g: float = w.terrain.height_at(global_position.x, global_position.z)
-		if absf(global_position.y - g) > 0.05:
-			global_position.y = g
+		# Set down, it rests on the ground, or on a base's floor (by the land alone it sank through one)
+		_settle_t -= delta
+		if _settle_t <= 0.0:
+			_settle_t = 0.5
+			lift_t = maxf(0.0, lift_t - 0.5)
+			var skip: Array = [w.player.get_rid()] if is_instance_valid(w.player) else []
+			var g: float = WSteer.stand_y(w, global_position, skip, 3.0 if lift_t > 0.0 else WSteer.FLOOR_UP)
+			if absf(global_position.y - g) > 0.05:
+				global_position.y = g
 	_roll += _speed * delta / 0.55
 	for wh in _wheels:
 		(wh as Node3D).get_child(0).rotation.x = -_roll

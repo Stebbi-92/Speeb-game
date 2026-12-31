@@ -20633,6 +20633,74 @@ func debug_catwalls() -> void:
 	get_tree().quit()
 
 
+## Test: a cat got down from on a base's floor stands on it (by the land alone it sank through), stays on it
+## called across it, and one loaded under a floor the camp then sets down is lifted onto it. The Lamp-Horse, set
+## down on a floor, rests on it too.
+func debug_catfloor() -> void:
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	clock = 12.0
+	var o: Vector3 = player.global_position + Vector3(30, 0, 30)
+	var ci := floori(o.x / WBuilder.GRID)
+	var cj := floori(o.z / WBuilder.GRID)
+	var c := Vector3((ci + 0.5) * WBuilder.GRID, 0, (cj + 0.5) * WBuilder.GRID)
+	var land: float = terrain.height_at(c.x, c.z)
+	# Two floors side by side, a metre up, as a base on posts stands
+	for d in [0, 1]:
+		var cc := c + Vector3(d * WBuilder.GRID, 0, 0)
+		builder._rq_build(1, "floor", Vector3(cc.x, builder._cell_base(ci, cj) + 1.0, cc.z), 0.0)
+	await get_tree().create_timer(0.5).timeout
+	var top: float = builder._floor_top(ci, cj)
+	player.place(Vector3(c.x, top + 0.3, c.z), 0.0)
+	for i in 30:
+		await get_tree().physics_frame
+	var stand: float = player.global_position.y
+	if cat == null:
+		cat = WCat.new().setup(self, WCat.FACES[0], false)
+		cat.cat_name = "Ember"
+		add_child(cat)
+	cat.global_position = Vector3(c.x, stand, c.z)
+	ride()
+	var rode: bool = player.mount == cat
+	for i in 10:
+		await get_tree().physics_frame
+	dismount()
+	await get_tree().create_timer(1.5).timeout
+	var on_floor: bool = absf(cat.global_position.y - stand) < 0.3 and cat.global_position.y > land + 0.5
+	print("CATFLOOR_AT cat=%.2f stand=%.2f land=%.2f top=%.2f" % [cat.global_position.y, stand, land, top])
+	# Called across the floor: it trots over it, not under it
+	player.place(Vector3(c.x + WBuilder.GRID, stand + 0.1, c.z + 0.6), 0.0)
+	await get_tree().create_timer(0.3).timeout
+	cat.global_position = Vector3(c.x - 0.8, cat.global_position.y, c.z - 0.8)
+	cat._call = true
+	var low := INF
+	var t := 0.0
+	while t < 5.0 and cat._call:
+		await get_tree().process_frame
+		t += get_process_delta_time()
+		low = minf(low, cat.global_position.y)
+	var walked: bool = low > land + 0.5 and not cat._call
+	# Loaded by the land alone under the floor, before the camp stood: lifted onto it
+	cat.global_position = Vector3(c.x, land, c.z)
+	cat.lift_t = 30.0
+	await get_tree().create_timer(1.2).timeout
+	var lifted: bool = absf(cat.global_position.y - stand) < 0.3
+	# The Lamp-Horse set down on the floor rests on it
+	var hs := false
+	if horse == null:
+		horse = WHorse.new().setup(self)
+		add_child(horse)
+	horse.global_position = Vector3(c.x, stand + 0.2, c.z)
+	await get_tree().create_timer(1.2).timeout
+	hs = absf(horse.global_position.y - stand) < 0.3
+	horse.global_position = Vector3(c.x, land, c.z)   # (loaded under it)
+	horse.lift_t = 30.0
+	await get_tree().create_timer(1.2).timeout
+	hs = hs and absf(horse.global_position.y - stand) < 0.3
+	print("CATFLOOR rode=%s on_floor=%s walked=%s lifted=%s horse=%s" % [rode, on_floor, walked, lifted, hs])
+	get_tree().quit()
+
+
 ## Test: the folk keep out of walls and each other (WSteer). A wall stood up in open ground: the way through it is
 ## shut and the way beside it open; a townsperson sent to the far side never walks into it; two walking at one
 ## another keep apart; the pilgrim cannot walk through one; a lost one walking home goes round it.
