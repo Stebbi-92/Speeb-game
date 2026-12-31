@@ -189,6 +189,9 @@ func inn_talk(k: String) -> void:
 	var said: Array = [_inn_talk_one(k)]
 	if w.night:
 		said.append(_inn_talk_one(k))   # the talk is better after dark, over the second cup (0.41)
+	var bands: Array = WBandTalk.heard(w, k)   # and of how a band's story ended, nearby (the road ledger, 1)
+	if not bands.is_empty():
+		said.append("At the next table: \"%s\"" % bands[randi() % bands.size()])
 	if Net.dedicated or w.get("ui") == null or not w.ui.has_method("open_meeting"):
 		for l in said:
 			w.hud.notify(l)
