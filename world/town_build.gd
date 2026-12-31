@@ -112,6 +112,12 @@ func _build_settlement(k: String) -> void:
 		lg.rotation.y = i * TAU / 5.0
 		lg.rotation.x = 0.3
 	var fl := w.omni(c + Vector3(0, 2.0, 0), Color(1.0, 0.6, 0.3), 2.6, 22.0, true)
+	# Its light reaches as far as the lamps' (LAMP_FADE), its shadows only to the near streets (0.52, towns bench:
+	# each town's hearth in view had its shadows drawn from any distance); and by day none (lights_tick)
+	fl.distance_fade_enabled = true
+	fl.distance_fade_begin = Wasteland.LAMP_FADE
+	fl.distance_fade_shadow = 60.0
+	fl.distance_fade_length = 20.0
 	var fire := WFire.make(1.9, true, false).with_light(fl)
 	fire.position = c + Vector3(0, 0.2, 0)
 	w.add_child(fire)
@@ -1025,6 +1031,14 @@ func lights_tick() -> void:
 			if pn != null and is_instance_valid(pn):
 				(pn as MeshInstance3D).material_override = _glass_lit if st == 2 else _glass_dark
 		i += 1
+	# The hearths cast shadows only while the sun is low: by day theirs are lost under the sun's, and each is six
+	# shadow faces of all within 22 m, drawn again every frame someone walks by (the towns bench, 0.52: in Saint
+	# Hesk's, the hearth's shadows were near half of all the city's draw calls at noon)
+	var sun_low := h < float(w.weather.dawn()) + 1.0 or h > float(w.weather.dusk()) - 1.0
+	for k in w.settle_nodes:
+		var hl = w.settle_nodes[k].get("light")
+		if hl is OmniLight3D and is_instance_valid(hl) and (hl as OmniLight3D).shadow_enabled != sun_low:
+			(hl as OmniLight3D).shadow_enabled = sun_low
 	var jars_on := WCalendar.jar_lamps(w)
 	for k in jar_lamps:
 		if is_instance_valid(jar_lamps[k]) and (jar_lamps[k] as Node3D).visible != jars_on:

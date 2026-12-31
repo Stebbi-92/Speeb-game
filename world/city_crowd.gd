@@ -657,10 +657,15 @@ func _show(p: Dictionary, seen: bool) -> void:
 	mid_n += 1
 	var at: Vector3 = p.pos
 	var sep: Vector3 = p.get("sep", Vector3.ZERO)
-	if sep != Vector3.ZERO:
-		at += sep
-		at.y = w.terrain.height_at(at.x, at.z)
-	mi.global_transform = Transform3D(Basis(Vector3.UP, float(p.yaw)).scaled(Vector3.ONE * float(p.size)), at)
+	# (one standing where they stand is not placed again: most of the crowd at any hour, and each placing is a
+	# height looked up and the renderer told the body moved; the towns bench, 0.52)
+	var put := Vector4(at.x + sep.x, at.y, at.z + sep.z, float(p.yaw))
+	if put != p.get("put", Vector4.INF):
+		p.put = put
+		if sep != Vector3.ZERO:
+			at += sep
+			at.y = w.terrain.height_at(at.x, at.z)
+		mi.global_transform = Transform3D(Basis(Vector3.UP, float(p.yaw)).scaled(Vector3.ONE * float(p.size)), at)
 	var act: String = p.act if p.state == "at" else ""
 	var pose := Vector4(1.0 if p.moving else 0.0, 1.0 if act == "sit" else 0.0, float(p.speed) * 5.5, float(p.phase))
 	if pose != p.get("pose"):

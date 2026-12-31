@@ -424,6 +424,12 @@ func _process(delta: float) -> void:
 	# The lantern burns while carried lit, whatever is in hand
 	_lamp.light_energy = lerpf(_lamp.light_energy, 2.6 if lantern_lit else 0.0, delta * 6.0)
 	_lamp.light_energy *= 1.0 + sin(Time.get_ticks_msec() * 0.023) * 0.02
+	# Out while the lantern is dark: a light at no strength is still a light to the renderer, and this one casts
+	# shadows and goes where the player goes, so its six shadow faces were drawn again every frame (in a town,
+	# all within 15 m: over a thousand draw calls a frame for nothing; the towns bench, 0.52)
+	var lit := _lamp.light_energy > 0.02
+	if _lamp.visible != lit:
+		_lamp.visible = lit
 	var flame: MeshInstance3D = _models["lantern"].get_node("flame")
 	flame.visible = lantern_lit
 	# The halo brightens as faith gathers
