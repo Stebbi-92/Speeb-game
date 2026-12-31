@@ -33996,3 +33996,52 @@ func debug_darksailers() -> void:
 	print("DARKSAIL laid=%s sails=%s drawn=%s met=%s chart=%s sander=%s lanes=%s houses=%d" % [laid, sails, drawn, met, chart, sander, lanes, lights.houses.size()])
 	print("DARKSAIL ok=%s" % ok)
 	get_tree().quit()
+
+
+## The Low Brines (the road ledger, 16): the red lamp off Kalaja on their nights; Nell's ask; the ends: put out on the
+## rocks, Solveig told, or a share (and the Croft shut).
+func debug_lowbrines() -> void:
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	combat_frozen = true
+	dev.god = true
+	weather.kind = "clear"
+	var lb: WLowBrines = low_brines
+	for f in flags.keys():
+		if str(f).begins_with("lowbrine_") or str(f).begins_with("bandend_low_brines") or str(f) == "bandmet_low_brines":
+			flags.erase(f)
+	var laid: bool = lb.ready() and lb.rocks.distance_to(lb.cave) > 40.0
+	day = 4
+	clock = 12.0
+	var not_day: bool = not lb.lamp_lit()
+	clock = weather.dusk() + 1.0
+	var lit_even: bool = lb.lamp_lit()
+	day = 5
+	var dark_odd: bool = not lb.lamp_lit()
+	day = 4
+	player.place(lb.cave + Vector3(0, 0.5, 6.0), 0.0)
+	await get_tree().create_timer(1.0).timeout
+	var seen: bool = flags.has("bandmet_low_brines") and lb.said.has(WLowBrines.SAY_SEEN) and not lb._nodes.is_empty() and (lb._nodes.lamp as Node3D).visible
+	# Nell asks
+	var nw: Array = lb.word("nell")
+	var asked: String = str(nw[0][1].call()) if nw.size() == 1 else ""
+	var turned: bool = asked == WLowBrines.SAY_NELL and flags.has("lowbrine_turn") and lb.word("nell").is_empty() and lb.word("solveig").size() == 1
+	# Put out on the rocks
+	player.global_position = lb.rocks + Vector3(1, 1.0, 0)
+	lb.local_tick(0.1)
+	var put: bool = lb.ended() == "out" and not lb.lamp_lit() and lb.said.has(WLowBrines.SAY_AFTER)
+	# Or Solveig
+	flags.erase("bandend_low_brines_out")
+	var sw: Array = lb.word("solveig")
+	var st: String = str(sw[0][1].call()) if sw.size() == 1 else ""
+	var solveig: bool = st == WLowBrines.SAY_SOLVEIG and lb.ended() == "solveig" and not lb.lamp_lit()
+	# Or a share: salt, and the Croft shut
+	flags.erase("bandend_low_brines_solveig")
+	var s0: int = inv.count("salt")
+	lb.take_share()
+	var shared: bool = lb.ended() == "share" and inv.count("salt") == s0 + WLowBrines.SHARE and towns.refuses("solveig") and towns.refuses("ketil") and not towns.refuses("nell") and towns.refusal("solveig") == WLowBrines.SAY_SHUT
+	flags.erase("bandend_low_brines_share")
+	var ok := laid and not_day and lit_even and dark_odd and seen and turned and put and solveig and shared
+	print("LOWBRINES laid=%s not_day=%s lit=%s dark=%s seen=%s turned=%s put=%s solveig=%s shared=%s" % [laid, not_day, lit_even, dark_odd, seen, turned, put, solveig, shared])
+	print("LOWBRINES ok=%s" % ok)
+	get_tree().quit()

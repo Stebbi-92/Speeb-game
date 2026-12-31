@@ -56,6 +56,7 @@ var rook_brothers: WRookBrothers   ## two hunters and their dogs at the forest's
 var long_line: WLongLine     ## Orla's three wagons, round the home towns in eight days (the road ledger, 12)
 var lampless: WLampless      ## Mattie Sorrel's Unlit on the Well's cart roads (the road ledger, 14)
 var dark_sailers: WDarkSailers   ## Edda Mor's sloop, sailing the Lighthouse chain dark (the road ledger, 15)
+var low_brines: WLowBrines   ## Cobb Brine's wreckers and their false lamp off Kalaja (the road ledger, 16)
 var wardens: WWardens     ## the Road Wardens: the Crossing's patrols on the roads near it (Peoples and factions)
 var post: WPost           ## the Guild Post: Orla's riders, who bring bundles of goods to a camp (0.50)
 var city_life: WCityLife  ## the city's attractions: the Exchange, the pit ladder, Dagny's board, the house (0.52)
@@ -197,6 +198,7 @@ func build() -> void:
 	long_line = WLongLine.new(self)
 	lampless = WLampless.new(self)
 	dark_sailers = WDarkSailers.new(self)
+	low_brines = WLowBrines.new(self)
 	city_life = WCityLife.new(self)
 	roadshow = WRoadshow.new(self)
 	chart = WChart.new(self)
@@ -858,6 +860,8 @@ func _process_ticks(delta: float) -> void:
 			lampless.local_tick(delta)
 		if dark_sailers:
 			dark_sailers.local_tick(delta)
+		if low_brines:
+			low_brines.local_tick(delta)
 		if post:
 			post.local_tick(delta)
 			if city:
