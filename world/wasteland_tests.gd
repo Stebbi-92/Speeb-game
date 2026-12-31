@@ -32339,6 +32339,52 @@ func debug_bandtalk() -> void:
 	get_tree().quit()
 
 
+## Test: the Calendar's other rumours (section 7), once they stop being news: a beacon lit and a beacon lost, heard
+## everywhere; a great one fallen, everywhere, by its land; a pilgrim's grave sat upon or robbed, in the nearest town
+## only; all gone after a season.
+func debug_calrumours() -> void:
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	combat_frozen = true
+	var k := "cinderwick"
+	day = 20
+	nights = 19
+	var keep := flags.duplicate()
+	for f in flags.keys():
+		if str(f).begins_with("news:") or str(f).begins_with("lair_"):
+			flags.erase(f)
+	var none_first: bool = WNews.rumours(self, k).is_empty()
+	flags[WNews.key("lit")] = 17
+	flags[WNews.key("dark")] = 16
+	var l: Dictionary = lairs[0]
+	flags["lair_" + str(l.id)] = 17
+	var p: Vector3 = gpos(WPlaces.spos(k)) + Vector3(60, 0, 0)
+	_w_grave_guard(p)
+	_w_scavenged("nobody", p)
+	var far_k := ""
+	for o in WPlaces.SETTLEMENTS:
+		if o != k and not WNews.near_towns(k).has(o):
+			far_k = o
+			break
+	var r: Array = WNews.rumours(self, k)
+	var rf: Array = WNews.rumours(self, far_k)
+	var boss: String = WNews.mid(str(LesserSpeeb.BOSSES[str(l.boss)].name))
+	var lit_ok: bool = r.has("The hill's white again. Which one's next?") and rf.has("The hill's white again. Which one's next?")
+	var dark_ok: bool = r.has("Bootprints at the bowl, they say. Not claws.") and rf.has("Bootprints at the bowl, they say. Not claws.")
+	var great_ok: bool = r.any(func(t): return str(t).contains(boss)) and rf.any(func(t): return str(t).contains(boss))
+	var grave_ok: bool = r.any(func(t): return str(t).begins_with("Something's sitting on a pilgrim's grave")) \
+		and r.any(func(t): return str(t).begins_with("Scavengers got at a pilgrim's grave")) \
+		and not rf.any(func(t): return str(t).contains("pilgrim's grave"))
+	print("CALRUMOURS heard: ", r)
+	day = 20 + WNews.RUMOUR_DAYS + 1
+	var gone: bool = WNews.rumours(self, k).is_empty()
+	flags = keep
+	day = 20
+	print("CALRUMOURS none_first=%s lit=%s dark=%s great=%s grave=%s gone=%s" % [none_first, lit_ok, dark_ok, great_ok, grave_ok, gone])
+	print("CALRUMOURS ok=%s" % [none_first and lit_ok and dark_ok and great_ok and grave_ok and gone])
+	get_tree().quit()
+
+
 ## Test: the lone houses in the open waste (WShells.lone_barns, building step 4): each drawn from the nearest town's
 ## kit, standing (a body to walk into), with no lamp lit in it and no door the town's folk walk to, and nothing of
 ## the old bought shells left to load.

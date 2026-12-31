@@ -8444,6 +8444,7 @@ func _check_satchel(id: String) -> void:
 
 ## (0.42) Scavengers at a grave, at dusk: word to the one who fell there.
 func _w_scavenged(by: String, p: Vector3) -> void:
+	WNews.note(self, "graverobbed", WNews.town_near(self, p))   # talked of in the nearest town (the Calendar, section 7)
 	if Net.dedicated or (by != "" and by != Net.my_name()):
 		return
 	var at := player.global_position
@@ -8453,6 +8454,7 @@ func _w_scavenged(by: String, p: Vector3) -> void:
 
 ## (0.42) Something has come to sit on a grave in the dark.
 func _w_grave_guard(p: Vector3) -> void:
+	WNews.note(self, "gravesat", WNews.town_near(self, p))
 	if Net.dedicated or player.global_position.distance_to(p) > WFalls.GUARD_NEAR + 20.0:
 		return
 	hud.notify("Something sits on the belongings of the fallen, and does not mean to move.")

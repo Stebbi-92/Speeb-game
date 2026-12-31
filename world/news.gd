@@ -167,4 +167,59 @@ static func rumours(w, k: String) -> Array:
 					else "Bunting at %s again. They're getting good at it." % mid(WPlaces.place_name(str(h.town))))
 	# How a written band's story ended: its own town at once, the two nearest the next day
 	out.append_array(WBandTalk.heard(w, k))
+	# A beacon lit, heard everywhere, and a beacon lost: talked of for the rest of the season, once they stop being news
+	var lit := since(w, "lit")
+	if lit >= 2 and lit <= RUMOUR_DAYS:
+		out.append("The hill's white again. Which one's next?")
+	var dark := since(w, "dark")
+	if dark > LATELY and dark <= RUMOUR_DAYS:
+		out.append("Bootprints at the bowl, they say. Not claws.")
+	# A great one fallen, heard everywhere
+	var gl := great_fallen(w)
+	if not gl.is_empty() and int(gl.ago) > LATELY and int(gl.ago) <= RUMOUR_DAYS:
+		var nm := mid(str(gl.boss))
+		out.append("%s Never known it quiet. They say %s fell." % [QUIET.get(str(gl.land), "It's quiet out there."), nm] if QUIET.has(str(gl.land))
+			else "They say %s fell. Nobody believed it at first." % nm)
+	# A pilgrim's grave sat upon or robbed: the nearest town
+	if since(w, "gravesat", k) <= RUMOUR_DAYS:
+		out.append("Something's sitting on a pilgrim's grave out past the walls. Nobody's going near it.")
+	if since(w, "graverobbed", k) <= RUMOUR_DAYS:
+		out.append("Scavengers got at a pilgrim's grave out there. Picked it clean.")
 	return out
+
+
+## How each land sounds once its great one is gone (the Calendar, section 7: "The marsh is quiet. Never known it quiet.").
+const QUIET := {"ash": "The plains are quiet.", "dunes": "The dunes are quiet.", "forest": "The forest is quiet.",
+	"salt": "The flats are quiet.", "marsh": "The marsh is quiet.", "basalt": "The heights are quiet."}
+
+## The great one that fell last: {land, boss (its name), ago (days)}, or {} if none has.
+static func great_fallen(w) -> Dictionary:
+	var best := {}
+	var f = w.get("flags")
+	var ls = w.get("lairs")
+	if f == null or ls == null:
+		return best
+	for l in ls:
+		var v = f.get("lair_" + str(l.id))
+		if not (v is int or v is float):
+			continue
+		var ago := int(w.day) - int(v)
+		if best.is_empty() or ago < int(best.ago):
+			var b: Dictionary = LesserSpeeb.BOSSES.get(str(l.get("boss", "")), {})
+			best = {"land": str(l.land), "boss": str(b.get("name", "the great one")), "ago": ago}
+	return best
+
+
+## The town nearest a place in the world (by the map), or "" for no place.
+static func town_near(w, p) -> String:
+	if not p is Vector3 or not (p as Vector3).is_finite():
+		return ""
+	var best := ""
+	var best_d := INF
+	for k in WPlaces.SETTLEMENTS:
+		var q: Vector3 = w.gpos(WPlaces.spos(k))
+		var d := Vector2(q.x - p.x, q.z - p.z).length()
+		if d < best_d:
+			best_d = d
+			best = k
+	return best

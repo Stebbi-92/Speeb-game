@@ -68,17 +68,7 @@ static func town_of(w, e: Dictionary) -> String:
 		var m = w.get(str(e.at[0]))
 		if m != null:
 			p = m.call(str(e.at[1])) if m.has_method(str(e.at[1])) else m.get(str(e.at[1]))
-	if not p is Vector3 or not (p as Vector3).is_finite():
-		return ""
-	var best := ""
-	var best_d := INF
-	for k in WPlaces.SETTLEMENTS:
-		var q: Vector3 = w.gpos(WPlaces.spos(k))
-		var d := Vector2(q.x - p.x, q.z - p.z).length()
-		if d < best_d:
-			best_d = d
-			best = k
-	return best
+	return WNews.town_near(w, p)
 
 
 ## What the folk of town k have heard of the bands' ends.
