@@ -726,6 +726,15 @@ func _input(e: InputEvent) -> void:
 	elif e.is_action_pressed("grenade") and w.builder.active and _panel == null:
 		w.builder.move_key()
 		accept_event()
+	elif e.is_action_pressed("melee") and w.builder.active and _panel == null:
+		w.builder.tools.toggle_rows()
+		accept_event()
+	elif e.is_action_pressed("gadget") and w.builder.active and _panel == null:
+		w.builder.tools.toggle_mirror()
+		accept_event()
+	elif e.is_action_pressed("streak") and w.builder.active and _panel == null:
+		w.builder.tools.copy_key()
+		accept_event()
 	elif _panel_name in ["talk", "meet"] and e is InputEventKey and e.pressed and not e.echo and e.physical_keycode >= KEY_1 and e.physical_keycode <= KEY_9 \
 			and is_instance_valid(_talk_keys) and _talk_keys.is_inside_tree():
 		# Number keys choose what to say
@@ -1141,6 +1150,15 @@ func set_build_bar(k: String, sel: int) -> void:
 		_build_hint.text = ""
 		return
 	var pc: Dictionary = Items.PIECES[k]
+	var tl: WBuildTools = w.builder.tools
+	if tl.plan_active():
+		_build_title.text = "Plan: %s" % str(tl.plan.name)
+		_build_hint.text = "[center]%s\n[color=#8d877b]%d pieces    [%s] set it down here    [%s] turn it    [%s] put the plan away[/color][/center]" % [cost_bb(tl.plan_cost()), tl.plan.pieces.size(), Game.key_text("fire"), Game.key_text("reload"), Game.key_text("aim")]
+		return
+	if tl.copying:
+		_build_title.text = "Copy a building"
+		_build_hint.text = "[center][color=#8d877b]Aim at any piece of a building and press [%s]: it and every piece joined to it go into a plan.    [%s] never mind[/color][/center]" % [Game.key_text("fire"), Game.key_text("aim")]
+		return
 	if w.builder.moving >= 0:
 		_build_title.text = "Moving: %s" % pc.name
 		_build_hint.text = "[center][color=#8d877b][%s] set it down here    [%s] turn it    [%s] or [%s] put it back where it was[/color][/center]" % [Game.key_text("fire"), Game.key_text("reload"), Game.key_text("grenade"), Game.key_text("aim")]
@@ -1159,7 +1177,19 @@ func set_build_bar(k: String, sel: int) -> void:
 	if WBuildStyles.takes(k):
 		look = "    [%s] the look: %s" % [Game.key_text("swap_gun"), WBuildStyles.name_of(w.builder.style_for(k))]
 	_build_title.text = "%s" % pc.name if not WBuildStyles.takes(k) or w.builder.style_for(k) == "camp" else "%s, %s" % [pc.name, WBuildStyles.name_of(w.builder.style_for(k))]
-	_build_hint.text = "[center]%s\n[color=#8d877b]‹ %s      %s      %s ›[/color]\n[color=#8d877b][%s] choose a piece    %s on a hurt piece: mend it; on a wall or floor: build it up    [%s] move a piece    [%s] take pieces down%s[/color][/center]" % [cost_bb(w.builder.piece_cost(k)), prev, pc.text, next, Game.key_text("pack"), Game.key_text("interact"), Game.key_text("grenade"), Game.key_text("aim"), look]
+	var modes: Array = []
+	if tl.rows:
+		modes.append("in rows")
+	if tl.mirror:
+		modes.append("in balance")
+	if not modes.is_empty():
+		_build_title.text += "  (%s)" % " and ".join(modes)
+	var tools_line := "[%s] rows: %s    [%s] balance: %s    [%s] copy a building into a plan" % [Game.key_text("melee"), "on" if tl.rows else "off", Game.key_text("gadget"), "on" if tl.mirror else "off", Game.key_text("streak")]
+	if tl.anchored(k):
+		var ri: Array = tl.row_info()
+		_build_hint.text = "[center]%s\n[color=#8d877b]A row of %d %s.    [%s] lay the row    [%s] start again[/color]\n[color=#8d877b]%s[/color][/center]" % [cost_bb(ri[1]), int(ri[0]), pc.name, Game.key_text("fire"), Game.key_text("aim"), tools_line]
+		return
+	_build_hint.text = "[center]%s\n[color=#8d877b]‹ %s      %s      %s ›[/color]\n[color=#8d877b][%s] choose a piece    %s on a hurt piece: mend it; on a wall or floor: build it up    [%s] move a piece    [%s] take pieces down%s[/color]\n[color=#8d877b]%s[/color][/center]" % [cost_bb(w.builder.piece_cost(k)), prev, pc.text, next, Game.key_text("pack"), Game.key_text("interact"), Game.key_text("grenade"), Game.key_text("aim"), look, tools_line]
 
 
 # ------------------------------------------------------------------ the pack, and making things
@@ -6567,6 +6597,21 @@ func ask_rest(kind := "fire", pid := -1) -> void:
 	_draw_rest()
 
 
+## At a fire (0.53): how grand the place is, and whether it stands in balance; the High Seat tells it in full.
+func _grand_row(fire: int) -> void:
+	if not w.pieces.has(fire) or w.pieces[fire].kind != "campfire":
+		return
+	var g := WBuildGrand.grandeur(w, fire)
+	var ln := "Grandeur %d: %s." % [int(g.score), str(g.word)]
+	ln += " It stands in balance." if bool(g.balanced) else " %d in a hundred of it mirrored (%d to stand in balance)." % [roundi(float(g.balance) * 100.0), roundi(WBuildGrand.BALANCE_AT * 100.0)]
+	if int(g.rank) >= WBuildGrand.SNUG_RANK:
+		ln += " Snugger for it."
+	var lb := _wrap(ln, 16, DIM, 900)
+	lb.tooltip_text = WBuildGrand.reckoning(w, fire)
+	lb.mouse_filter = Control.MOUSE_FILTER_PASS
+	_body.add_child(lb)
+
+
 ## At a fire with settlers (0.50): what the place is, what it lacks to grow, what it is short of, and its name.
 func _town_rows(fire: int) -> void:
 	var st: WSettlers = w.settlers
@@ -6610,6 +6655,7 @@ func _draw_rest() -> void:
 	if _rest_kind == "fire" and _rest_pid >= 0:
 		_body.add_child(_fuel_row(_rest_pid))
 		_town_rows(_rest_pid)
+		_grand_row(_rest_pid)
 		if not w.burning(_rest_pid):
 			_body.add_child(_wrap("Add wood before you rest.", 20, PALE))
 			return
@@ -7582,6 +7628,7 @@ func _draw_build_guide() -> void:
 		side.add_child(_upgrade_box(chosen))
 	side.add_child(_move_button())
 	side.add_child(_take_down_button())
+	side.add_child(_plans_box())
 
 
 ## Under the build guide's side: Move, to take up a piece already built and set it down elsewhere, for nothing.
@@ -7596,6 +7643,52 @@ func _move_button() -> Control:
 		w.builder._hint(), UiKit.LABEL, PALE)
 	b.tooltip_text = "Take up a piece you have built and set it down somewhere else, for nothing. A chest keeps what is in it. While building, [%s] on a piece does the same." % Game.key_text("grenade")
 	return b
+
+
+## Under the build guide's side (0.53): the plans, the fellowship's and the pilgrim's own, each to set down or
+## forget, and a button to copy a building into a new one.
+func _plans_box() -> Control:
+	var tl: WBuildTools = w.builder.tools
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", 3)
+	var head := _label("Plans", UiKit.LABEL, GOLD)
+	head.tooltip_text = "A plan is a building copied whole: set it down anywhere, turned as you like, for the makings of all its pieces. The fellowship's plans are kept with the world; your own go with you to every world."
+	head.mouse_filter = Control.MOUSE_FILTER_PASS
+	v.add_child(head)
+	var start := func():
+		close_all()
+		if not w.builder.active:
+			w.builder.toggle()
+			w.player.set_armed(false)
+	var cb := _btn("Copy a building", func():
+		start.call()
+		tl.cancel()
+		tl.copying = true
+		w.builder._hint(), UiKit.LABEL, PALE)
+	cb.tooltip_text = "Aim at any piece of a building and click: it and every piece joined to it go into a plan. While building, [%s] on a piece does the same." % Game.key_text("streak")
+	v.add_child(cb)
+	var plans: Array = tl.all_plans()
+	if plans.is_empty():
+		v.add_child(_wrap("No plans yet. Build a house you like and copy it.", UiKit.SMALL, DIM, 220))
+	for p in plans.slice(maxi(0, plans.size() - 8)):
+		var row := HBoxContainer.new()
+		row.add_theme_constant_override("separation", 4)
+		var nm := _label("%s (%d)" % [str(p.name), (p.pieces as Array).size()], UiKit.SMALL, PALE)
+		nm.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		nm.clip_text = true
+		nm.custom_minimum_size.x = 130
+		nm.tooltip_text = "%s, copied by %s: %d pieces." % [str(p.name), str(p.by), (p.pieces as Array).size()]
+		nm.mouse_filter = Control.MOUSE_FILTER_PASS
+		row.add_child(nm)
+		var id := str(p.id)
+		row.add_child(_btn("Build", func():
+			start.call()
+			tl.take_plan(id), UiKit.SMALL, PALE))
+		row.add_child(_btn("Forget", func():
+			tl.forget_plan(id)
+			_redraw(), UiKit.SMALL, DIM))
+		v.add_child(row)
+	return v
 
 
 ## Under the Move button: Take down, to turn to taking pieces down (a click then takes down the piece marked red).

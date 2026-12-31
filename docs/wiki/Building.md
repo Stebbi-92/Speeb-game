@@ -4,9 +4,17 @@ _This page is made from the game's own data by `tools/wiki.gd`. Edit the game, n
 
 Press **B** to build. Scroll to choose a piece, left click to place it, **R** to turn it, right click to take a built piece down (you get most of it back). A campfire makes a base: chests within it are used when you make or build there.
 
-Floors, walls and roofs stack up to three storeys: aim at the floor you stand on and the piece goes on that storey. A floor may reach one square out from an upper storey as a balcony, and a roof may reach over a square beside a floor as a porch. Press **G** on a built piece (or **Move a piece** in the build menu) to take it up and set it down elsewhere for nothing; a chest keeps what is in it. Nothing rises in a base: not on its floors, not within 15 paces of anything you have built, and not within 40 of a campfire, lit or not. What would rise there rises past the edge and must walk in. Deadwood, stone and trees under a building are gone while it stands.
+Floors, walls and roofs stack up to five storeys: aim at the floor you stand on and the piece goes on that storey. A floor may reach one square out from an upper storey as a balcony, and a roof may reach over a square beside a floor as a porch. Press **G** on a built piece (or **Move a piece** in the build menu) to take it up and set it down elsewhere for nothing; a chest keeps what is in it. Nothing rises in a base: not on its floors, not within 15 paces of anything you have built, and not within 40 of a campfire, lit or not. What would rise there rises past the edge and must walk in. Deadwood, stone and trees under a building are gone while it stands.
 
 While building, the pack key (**I**) opens the pieces to pick from. Rain and snow stop under a roof, and a sealed base keeps a storm's haze out.
+
+## Rows, balance and plans
+
+Three tools for a great house or a village, each turned on while building:
+
+- **Rows (Z):** click where a row begins, then where it ends, and the whole row goes down at once, paid at once. Floors, roofs, tower roofs, domes and paving cover a block of squares up to 8 by 8, laid level with the first; walls, fences, hedges, archways and battlements run along an edge, up to 12; posts and columns run along a line. What cannot stand is left out. Right click starts the row again.
+- **Balance (T):** sets a line on the ground where you aim, running away from you. Everything you set down is set again across the line, mirrored, and paid for again. Press T again to stop. Speeb adores symmetry: a place in balance is grander (below).
+- **Plans (H):** aim at any piece of a building and press H (or **Copy a building** in the build menu). It and every piece joined to it go into a plan. Choose the plan under **Plans** in the build menu to set it down whole anywhere, turned with **R**, for the makings of all its pieces. The fellowship's plans are kept with the world, so friends can build from yours; your own also go with you to every world. A plan copies the look of each piece, not its step: build it up again after.
 
 ## What opens when
 
@@ -16,11 +24,12 @@ New to a camp, planters, coops or waystones? A tale walks you through each, step
 
 | Opens with | Pieces |
 |---|---|
-| The start | Campfire, Torch, Bedroll, Storage Chest, Workbench, Floor, Timber Wall, Doorway, Door, Roof, Spike Barricade, Pitched Roof, Gable End, Low Wall, Ledger Board, Cartography Table |
-| Light the first fire | Cooking Station, Canvas Tent, Barrel, Window Wall, Stairs, Stone Wall, Table, Chair, Rug, Railing, Post, Candle Stand, Pawprint Stone, Yard Gate, Cat Basket, Tripwire Flare |
-| Light the second fire | Bed, Shelf, Oil Lamp, Standing Lamp, Iron Stove, Grill, Palisade, Iron Brazier, Strongbox, Watchtower, Iron Fence, Well, Cat Wheel |
+| The start | Campfire, Torch, Bedroll, Storage Chest, Workbench, Floor, Timber Wall, Doorway, Door, Roof, Spike Barricade, Pitched Roof, Gable End, Low Wall, Ledger Board, Cartography Table, Paving |
+| Light the first fire | Cooking Station, Canvas Tent, Barrel, Window Wall, Stairs, Stone Wall, Table, Chair, Rug, Railing, Post, Candle Stand, Pawprint Stone, Yard Gate, Cat Basket, Tripwire Flare, Stone Column, Stone Archway, Carpet Runner, Hedge, Flower Bed |
+| Light the second fire | Bed, Shelf, Oil Lamp, Standing Lamp, Iron Stove, Grill, Palisade, Iron Brazier, Strongbox, Watchtower, Iron Fence, Well, Cat Wheel, Tower Roof, Battlement, Chandelier |
 | Light the third fire | Planter Box, Curing Rack, Coop, Feather Bedroll, Anvil, Bake Oven, Fellowship Banner, Iron-bound Barricade, Keepsake Shelf, Fountain, Smokehouse |
 | Light the fourth fire | Waystone, Tar Lamp-post |
+| Light the fifth fire | Watch-fire, White Dome, High Seat |
 | Fell a great one | Trophy Shrine |
 | Fell 3 great ones | Trophy Hall |
 | Light the seventh fire | Lens Lamp, Dome-steel Barricade (the Far Lights) |
@@ -68,7 +77,23 @@ A hamlet wants food in its chests (one for each settler), wood for its fires and
 
 A hamlet of six that has a **Watch-fire**, a gate and a wall about it (twelve lengths of wall, palisade, barricade or fence within the fire's ground) is a **village** and keeps up to ten. No foe rises within 60 paces of a Watch-fire and the night does not come into its ground, as in a town's watch; a raid still comes.
 
+A village grows on by what is built in it. A village of ten with a **High Seat** in it that is **grand** (below) is a **hold** and keeps up to fourteen. A hold of fourteen that is **marvellous**, stands **in balance**, and is crowned with a **White Dome** or a **Tower Roof** is a **palace** and keeps up to eighteen.
+
 A hamlet draws **farmers**, and a village also draws **guards** and **traders**. A farmer takes in every ripe planter about the fire at dawn, puts the crop in the chests and sows it again, and brings a little grain. A guard walks the wall at night and shoots at whatever comes within 40 paces of the fire; worn down by foes at the fire, a guard is knocked down until dawn, never killed. A trader's caravan comes in every seventh dawn and leaves its goods in the chest; the Ledger Board says how many dawns off it is.
+
+## Grandeur
+
+Everything built within a fire's ground counts toward the place's **grandeur**: each piece by what it is (a dome or the High Seat far more than a timber wall), more for walls and floors built up or built in a town's way, more for each upper storey's floor, and more for every kind of fine thing in it (a fountain, a chandelier, a bell frame, a banner...). A place whose pieces are mostly mirrored about one line through its middle (seven in ten or more, north to south or east to west) **stands in balance**, and is a quarter grander again.
+
+| Grandeur | Word | What it gives |
+|---|---|---|
+| 0 | bare | |
+| 30 | kept | |
+| 90 | handsome | Snugger by one: you sleep longer there |
+| 200 | grand | Settlers bring a quarter more; a village may become a hold |
+| 400 | marvellous | Settlers bring half again; a hold may become a palace |
+
+The fire's panel says how grand a place is and how much of it is mirrored. Sit in the **High Seat** to hear it reckoned in full.
 
 ## Stowing
 
@@ -136,6 +161,11 @@ Look at a wall, window, doorway or floor and press **E** to build it up a step.
 | **Low Wall** | 3 Deadwood | 220 | A wall to the waist, on a floor's edge, for a porch or a yard. You can shoot over it. |
 | **Railing** | 2 Deadwood | 120 | Posts and rails on a floor's edge, so nobody walks off a high floor. |
 | **Post** | 3 Deadwood | 260 | A squared post on a corner of the grid, to hold up a porch roof. |
+| **Paving** | 3 Stone | 400 | Flagstones laid on the ground over a square, following its slope: a yard, a street, a square before a hall. Lay them in rows. |
+| **Stone Column** | 8 Stone | 600 | A round column of pale stone a storey high, on a corner of the grid, to hold up a porch, a gallery or a hall's roof. |
+| **Stone Archway** | 12 Stone, 2 Deadwood | 800 | A round arch of pale stone on a floor's or the ground's edge, wide enough for two abreast. It counts as a wall, and walls and battlements stand on it. |
+| **Tower Roof** | 6 Deadwood, 2 Stone | 300 | A steep four-sided roof of dark slate over a square, with a gold finial: the top of a tower. |
+| **White Dome** | 18 Stone, 1 Salt Crystal, 1 Red Iron | 900 | A white dome on a low drum over a square, a ring of gold pawprints round its foot. It crowns a palace. Fifth fire. |
 
 ## Home
 
@@ -157,6 +187,8 @@ Look at a wall, window, doorway or floor and press **E** to build it up a step.
 | **Cat Wheel** | 12 Deadwood, 2 Bar Iron, 2 Hide | 220 | Set your cat running in it. Fed, it runs until winded, rests, and runs again, and its breath grows deeper for good, up to half again (150 from 100). A hungry cat only sits in it. Whistle or ride to take it out. Two days of the world without a run and the trained breath fades back to 100. Second fire. |
 | **Long Table** | 12 Deadwood, 2 Cloth, 1 Bar Iron (three times over unless you are a cook) | 220 | Lay one cooked meal on it: everyone who sits down to it gets that meal, once each, and only you pay for it. Cleared four hours after it is laid. Second fire. |
 | **Pelt Bed** | 6 Deadwood, 2 White Pelt, 1 Steppe Wolf Pelt, 1 Steppe Horn | 220 | Sleep here; you wake here if you fall, and rested twenty minutes longer. Eighth fire. |
+| **High Seat** | 10 Deadwood, 6 Stone, 4 Cloth, 2 Red Iron | 400 | A high-backed seat on a stone dais, Speeb's pawprint in gold on its crest. Sit in it to hear how grand the place is. A hold needs one. Fifth fire. |
+| **Carpet Runner** | 5 Cloth, 1 Hide | 60 | A long red carpet with a gold border, for a hall's floor. Makes a place snug. |
 
 ## Fittings
 
@@ -170,6 +202,9 @@ Look at a wall, window, doorway or floor and press **E** to build it up a step.
 | **Gargoyle** | 8 Stone, 1 Obsidian | 300 | A stone watcher for a roof's edge, carved in Gallowmere's dark way. |
 | **Fountain** | 14 Stone, 2 Scrap Iron | 600 | Water in a round stone basin. Makes a place snug. |
 | **Awning** | 4 Cloth, 3 Deadwood | 150 | Striped cloth on two poles, as over Shadewell's doors. What stands under it keeps out of the rain and the sun. |
+| **Chandelier** | 2 Bar Iron, 1 Lamp Oil, 1 Scrap Iron | 120 | An iron ring of candles hung on a chain from the ceiling: set it on a floor with a roof or a floor over it. A bright light for a hall. |
+| **Hedge** | 2 Deadwood, 1 Ash-bloom | 150 | A clipped hedge on a floor's or the ground's edge, chest high: for a garden, a walk, a yard. |
+| **Flower Bed** | 3 Stone, 2 Ash-bloom | 100 | Ash-bloom and a few red heads in a kerb of pale stone. Makes a place snug. |
 
 ## Defence
 
@@ -185,6 +220,7 @@ Look at a wall, window, doorway or floor and press **E** to build it up a step.
 | **Yard Gate** | 5 Deadwood, 1 Scrap Iron | 260 | A braced timber gate on a floor's or the ground's edge, for a way through a yard's palisade or fence. It opens and shuts like a door. |
 | **Iron Fence** | 4 Scrap Iron, 2 Stone | 500 | Iron railings on a stone kerb, on a floor's edge. You can see and shoot through it. |
 | **Dome-steel Barricade** | 3 Dome Steel, 6 Scrap Iron, 4 Stone | 2000 | Curved dome plate on a floor's edge. Nearly twice an iron-bound barricade, and it cuts what presses on it. Seventh fire. |
+| **Battlement** | 8 Stone | 700 | A parapet of three merlons, on a wall's top or a floor's edge. Stand behind it and shoot through the gaps. |
 
 ## Settlers
 

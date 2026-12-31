@@ -156,6 +156,7 @@ var _banner_on := false
 var _vigil_t := 0.0
 var _gen := RandomNumberGenerator.new()
 var _m := {}
+var build_plans: Array = []   ## the fellowship's plans of buildings, kept with the world (WBuildTools)
 
 
 # ================================================================== the land
@@ -5668,7 +5669,7 @@ func comfort(at: Vector3) -> int:
 	var walls := 0
 	for pid in pieces:
 		var pc: Dictionary = pieces[pid]
-		if pc.kind in ["wall", "window", "doorway", "stonewall", "palisade", "barricade", "dome_barricade"] and pc.pos.distance_to(at) < 8.0:
+		if pc.kind in ["wall", "window", "doorway", "stonewall", "palisade", "barricade", "dome_barricade", "archway"] and pc.pos.distance_to(at) < 8.0:
 			walls += 1
 	if walls >= 3:
 		c += 1
@@ -5682,6 +5683,7 @@ func comfort(at: Vector3) -> int:
 		if pieces[pid].kind in ["wall", "window", "doorway"] and int(pieces[pid].get("tier", 0)) > 0 and pieces[pid].pos.distance_to(at) < 8.0:
 			c += 1
 			break
+	c += WBuildGrand.comfort_bonus(self, at)   # a handsome place or grander is snugger by one (0.53)
 	return mini(c, 8)
 
 
@@ -12653,7 +12655,7 @@ func world_data() -> Dictionary:
 	return {
 		"v": SAVE_FORMAT, "made_by": game_version(), "gen": world_gen, "uid": world_uid, "seed": world_seed, "day": day, "clock": clock, "ledger": ledger, "nights": nights, "night": night, "lit": lit, "flags": flags, "rep": rep, "safety": town_roads.safety, "deeds": town_roads.deeds,
 		"pleas": town_roads.pleas, "plea_day": town_roads.plea_day,
-		"mined": mined, "fell": woodcut.to_data(), "pieces": pcs, "piece_next": piece_next, "containers": containers, "crates": crate_days, "settlers": settlers.to_data(),
+		"mined": mined, "fell": woodcut.to_data(), "pieces": pcs, "piece_next": piece_next, "containers": containers, "crates": crate_days, "settlers": settlers.to_data(), "plans": build_plans,
 		"satchels": sat, "satchel_next": satchel_next, "quests": quests.to_data(), "tracked": quests.tracked,
 		"marks": map_marks, "rules": rules, "boats": _boats_data(), "boat_next": boat_next,
 		"weather": [weather.kind, weather.left, sea.wind_ang if sea else 0.0],
@@ -12722,6 +12724,7 @@ func apply_world(d: Dictionary) -> void:
 	piece_next = int(d.get("piece_next", 1))
 	containers = d.get("containers", {})
 	settlers.from_data(d.get("settlers", []))
+	_w_plans(d.get("plans", []))   # (older worlds have none)
 	if d.get("ledger") is Dictionary and d.ledger.get("lines") is Array:
 		ledger = {"day": int(d.ledger.get("day", -1)), "lines": (d.ledger.lines as Array).filter(func(l): return l is String)}
 	births.from_data(d.get("births", {}))   # (older worlds have none: no child yet)
@@ -13156,6 +13159,37 @@ func _rq_build(by: int, k: String, p: Vector3, yaw: float, hm := 1.0, paid = nul
 
 func _rq_unbuild(by: int, pid: int) -> void:
 	builder._rq_unbuild(by, pid)
+
+
+## (host) A pilgrim copied a building into a plan: kept with the world for the whole fellowship (0.53).
+func _rq_plan_keep(_by: int, plan) -> void:
+	if not Net.authority():
+		return
+	var c := WBuildTools.clean_plan(plan)
+	if c.is_empty() or str(c.id) == "":
+		return
+	var kept: Array = build_plans.filter(func(p): return str(p.id) != str(c.id))
+	kept.append(c)
+	while kept.size() > WBuildTools.PLANS_KEPT:
+		kept.pop_front()
+	shared("_w_plans", [kept])
+
+
+func _rq_plan_forget(_by: int, id) -> void:
+	if not Net.authority():
+		return
+	shared("_w_plans", [build_plans.filter(func(p): return str(p.id) != str(id))])
+
+
+func _w_plans(list) -> void:
+	build_plans = []
+	if list is Array:
+		for p in list:
+			var c := WBuildTools.clean_plan(p)
+			if not c.is_empty():
+				build_plans.append(c)
+	if ready_world:
+		autosave_soon(5.0)
 
 
 func _w_piece(pid: int, k: String, p: Vector3, yaw: float, hp: float, sty := "camp") -> void:
