@@ -17,7 +17,7 @@ const LOOK := {
 	# The Far Shores: the Frostmark's air cold and clear, a storm seen an hour before it comes, steam lying low on the
 	# lava; the Reach's thin and dry, red dust at the edge of long views; the Steppe's pale, grass-dust gold
 	"frost": {"fog": Color(0.74, 0.82, 0.9), "thick": 0.8, "drift": [Color(0.95, 0.97, 1.0, 0.8), 0.03, 40, -0.1, 0.4, false]},
-	"sun": {"fog": Color(0.9, 0.64, 0.46), "thick": 0.6, "drift": [Color(0.8, 0.5, 0.3, 0.5), 0.04, 60, -0.1, 2.0, false]},
+	"sun": {"fog": Color(0.84, 0.72, 0.62), "thick": 0.5, "drift": [Color(0.8, 0.5, 0.3, 0.5), 0.04, 60, -0.1, 2.0, false]},
 	"steppe": {"fog": Color(0.8, 0.78, 0.68), "thick": 0.9, "drift": [Color(0.9, 0.88, 0.75, 0.6), 0.04, 50, 0.0, 1.5, false]},
 }
 ## The low mist's own colour by land: the forest's and the marsh's damp grey-green, the Frostmark's white steam.

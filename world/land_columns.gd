@@ -3,8 +3,8 @@ extends RefCounted
 ## The Basalt Heights' own shape on the skyline (each land its own world, the audit of 31 December): stands of
 ## six-sided basalt columns where the old flows cooled and cracked, packed side by side like organ pipes, some
 ## stepped up in a stair, some broken short. Blue-black, a little lichen on their tops (WDress.STONE.basalt). A
-## walker finds cover among them and a high place to look out from. Drawn in code, one batch for all, and laid from
-## the world's seed alone (the same on every machine); each column solid. A stand that would stand where a pilgrim
+## walker finds cover among them and a high place to look out from. Drawn in code and laid from
+## the world's seed alone (the same on every machine), a batch for each stand; each column solid. A stand that would stand where a pilgrim
 ## has built is left out once the world is loaded (clear_for_pieces), as the dunes' stones are.
 
 const STANDS := 26
@@ -17,7 +17,7 @@ var w
 var columns: Array = []       ## each: {at: Vector3 (its foot), r, h, tilt: Vector2, yaw, stand, i}
 var stands: Array = []        ## each stand's middle (flat)
 var cleared := 0              ## how many columns were left out for a pilgrim's building (a testing aid too)
-var _batch: MultiMeshInstance3D
+var _batches: Array = []      ## MultiMeshInstance3D, one for each stand
 var _bodies: Array = []       ## StaticBody3D, one for each column
 
 
@@ -108,25 +108,38 @@ func _basis(c: Dictionary) -> Basis:
 	return b.scaled(Vector3(float(c.r), float(c.h), float(c.r)))
 
 
+## One batch for each stand, standing at its middle, so each is shown by how far it is (see WLandMarks._draw).
 func _draw() -> void:
-	var mm := MultiMesh.new()
-	mm.transform_format = MultiMesh.TRANSFORM_3D
-	mm.mesh = mesh()
-	mm.instance_count = columns.size()
-	for i in columns.size():
-		var c: Dictionary = columns[i]
-		c.i = i
-		mm.set_instance_transform(i, Transform3D(_basis(c), c.at))
-	_batch = MultiMeshInstance3D.new()
-	_batch.name = "BasaltColumns"
-	_batch.multimesh = mm
 	var mat := paint()
-	if mat:
-		_batch.material_override = mat
-	_batch.visibility_range_end = VIEW
-	_batch.visibility_range_end_margin = 60.0
-	_batch.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
-	w.add_child(_batch)
+	for si in stands.size():
+		var mine: Array = []
+		for i in columns.size():
+			if int(columns[i].stand) == si:
+				mine.append(i)
+		if mine.is_empty():
+			continue
+		var mid := Vector3(stands[si].x, 0.0, stands[si].y)
+		mid.y = columns[mine[0]].at.y
+		var mm := MultiMesh.new()
+		mm.transform_format = MultiMesh.TRANSFORM_3D
+		mm.mesh = mesh()
+		mm.instance_count = mine.size()
+		for j in mine.size():
+			var c: Dictionary = columns[mine[j]]
+			c.batch = _batches.size()
+			c.i = j
+			mm.set_instance_transform(j, Transform3D(_basis(c), c.at - mid))
+		var mmi := MultiMeshInstance3D.new()
+		mmi.name = "BasaltColumns%d" % si
+		mmi.position = mid
+		mmi.multimesh = mm
+		if mat:
+			mmi.material_override = mat
+		mmi.visibility_range_end = VIEW
+		mmi.visibility_range_end_margin = 60.0
+		mmi.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
+		w.add_child(mmi)
+		_batches.append(mmi)
 
 
 ## The columns' paint: the basalt's own blue-black, its grain laid by the world (the columns are stretched to their
@@ -176,8 +189,8 @@ func clear_for_pieces(pieces: Dictionary) -> void:
 				cleared += 1
 				if is_instance_valid(_bodies[i]):
 					_bodies[i].queue_free()
-				if _batch and c.has("i"):
-					_batch.multimesh.set_instance_transform(int(c.i), Transform3D(Basis().scaled(Vector3.ONE * 0.001), Vector3(0, -500, 0)))
+				if c.has("batch") and _batches.size() > int(c.batch):
+					(_batches[int(c.batch)] as MultiMeshInstance3D).multimesh.set_instance_transform(int(c.i), Transform3D(Basis().scaled(Vector3.ONE * 0.001), Vector3(0, -500, 0)))
 				break
 
 

@@ -64,7 +64,7 @@ func _lay() -> void:
 			var rad := h * float(sz[2]) * r.randf_range(0.85, 1.2)
 			# Set into the sand on its lowest side, so no foot hangs over a slope
 			var y := minf(w.terrain.height_at(p.x - rad, p.y), minf(w.terrain.height_at(p.x + rad, p.y), minf(w.terrain.height_at(p.x, p.y - rad), w.terrain.height_at(p.x, p.y + rad))))
-			stones.append({"at": Vector3(p.x, y - 0.6, p.y), "shape": sh, "h": h, "r": rad, "yaw": r.randf() * TAU, "lean": r.randf_range(-0.04, 0.04)})
+			stones.append({"at": Vector3(p.x, y - 0.6, p.y), "shape": sh, "h": h, "r": rad, "yaw": r.randf() * TAU, "lean": r.randf_range(-0.04, 0.04), "cl": made})
 	if Net.dedicated:
 		_solid()
 		return
@@ -97,24 +97,35 @@ func _basis(s: Dictionary) -> Basis:
 	return b.scaled(Vector3(float(s.r), float(s.h), float(s.r)))
 
 
+## One batch for each shape in each cluster, standing at the cluster's middle: a batch is shown by how far its middle
+## is (visibility range), so one batch of a shape across the whole of the dunes was hidden from anyone more than
+## VIEW from the dunes' middle, however near its stones were.
 func _draw() -> void:
 	var mat := stone_paint()
-	for sh in SHAPES.size():
+	var groups := {}   # Vector2i(cluster, shape) -> indices of its stones
+	for i in stones.size():
+		var key := Vector2i(int(stones[i].get("cl", 0)), int(stones[i].shape))
+		if not groups.has(key):
+			groups[key] = []
+		groups[key].append(i)
+	for key in groups:
+		var mine: Array = groups[key]
+		var mid := Vector3.ZERO
+		for i in mine:
+			mid += stones[i].at
+		mid /= float(mine.size())
 		var mm := MultiMesh.new()
 		mm.transform_format = MultiMesh.TRANSFORM_3D
-		mm.mesh = mesh(sh)
-		var mine: Array = []
-		for i in stones.size():
-			if int(stones[i].shape) == sh:
-				mine.append(i)
+		mm.mesh = mesh(key.y)
 		mm.instance_count = mine.size()
 		for j in mine.size():
 			var s: Dictionary = stones[mine[j]]
-			s.batch = sh
+			s.batch = _batches.size()
 			s.i = j
-			mm.set_instance_transform(j, Transform3D(_basis(s), s.at))
+			mm.set_instance_transform(j, Transform3D(_basis(s), s.at - mid))
 		var mmi := MultiMeshInstance3D.new()
-		mmi.name = "WindStones%d" % sh
+		mmi.name = "WindStones%d_%d" % [key.x, key.y]
+		mmi.position = mid
 		mmi.multimesh = mm
 		if mat:
 			mmi.material_override = mat

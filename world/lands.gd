@@ -48,7 +48,7 @@ const SKY := {
 	# The Far Shores (the art bible's table): the Frostmark's huge pale sky and long low sun, every shadow blue; the
 	# Sunward Reach's enormous saturated blue, the most saturated land in the game; the Pale Steppe wide and pale
 	"frost": {"top": Color(0.33, 0.48, 0.7), "hor": Color(0.8, 0.85, 0.9), "sun": Color(1.0, 0.86, 0.68), "sun_k": 0.86, "amb": 1.08, "exp": 0.96},
-	"sun": {"top": Color(0.19, 0.39, 0.75), "hor": Color(0.9, 0.66, 0.5), "sun": Color(1.0, 0.93, 0.78), "sun_k": 1.15, "amb": 1.04, "exp": 0.92},
+	"sun": {"top": Color(0.17, 0.38, 0.78), "hor": Color(0.7, 0.76, 0.86), "sun": Color(1.0, 0.93, 0.78), "sun_k": 1.15, "amb": 1.04, "exp": 0.92},
 	"steppe": {"top": Color(0.4, 0.52, 0.7), "hor": Color(0.86, 0.84, 0.76), "sun": Color(1.0, 0.94, 0.82), "sun_k": 1.0, "amb": 1.04, "exp": 0.98},
 }
 ## Each land's own dawn and dusk, laid over its day sky by the hour (Wasteland._apply_time; the art bible's hour

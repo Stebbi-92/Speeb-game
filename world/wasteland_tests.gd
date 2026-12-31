@@ -661,7 +661,13 @@ func debug_colours() -> void:
 		if at == Vector2.INF:
 			print("COLOURS no spot for %s" % bn)
 			continue
-		player.place(Vector3(at.x, terrain.height_at(at.x, at.y) + 1.0, at.y), atan2(at.x, at.y))
+		var face := atan2(at.x, at.y)
+		if bn == "basalt" and land_columns and not land_columns.stands.is_empty():
+			# The Basalt Heights by one of their column stands, looking at it
+			var st: Vector2 = land_columns.stands[0]
+			at = st + Vector2(34, 10)
+			face = yaw_to(gpos(at), gpos(st))
+		player.place(Vector3(at.x, terrain.height_at(at.x, at.y) + 1.0, at.y), face)
 		player.pitch = -0.08
 		for hr in hours:
 			weather.kind = "clear"
@@ -669,11 +675,14 @@ func debug_colours() -> void:
 			clock = float(hr)
 			night = clock > 20.5 or clock < 5.0
 			_apply_time(true)
+			# (on a machine with no GPU the waits are not drawn: only the frames before the picture)
+			RenderingServer.render_loop_enabled = false
 			await get_tree().create_timer(3.0).timeout
+			RenderingServer.render_loop_enabled = true
 			clock = float(hr)
 			_apply_time(true)
-			await get_tree().process_frame
-			await get_tree().process_frame
+			for f in 5:
+				await get_tree().process_frame
 			if DisplayServer.get_name() != "headless":
 				get_viewport().get_texture().get_image().save_png("user://colour_%s_%02d.png" % [bn, int(hr * 10.0)])
 			print("COLOURS %s %.1f at %s" % [bn, hr, at])
@@ -32990,10 +32999,12 @@ func debug_shoreworld() -> void:
 			lands._spot_sounds(player.global_position, 0.5)
 		var own_spots := {"frost": ["land_geyser", "land_icegroan"], "sun": ["land_canyonfall", "land_rockping"], "steppe": ["land_grassrun"]}
 		var spots_ok: bool = not lands.spots_heard.is_empty() and lands.spots_heard.keys().all(func(k): return k in own_spots[key])
+		# What grows: sixty squares about the shore's heart, each the shore's own (or nothing, off its ground)
 		var n_tufts := 0
 		var own_growth := true
-		for j in 6:
-			var cl := Vector2i(int(floor(at.x / WGrowth.CELL)) + j, int(floor(at.y / WGrowth.CELL)))
+		for j in 60:
+			var q := hc + Vector2.from_angle(j * 2.39) * float(il.r) * 0.6 * sqrt((j + 0.5) / 60.0)
+			var cl := Vector2i(int(floor(q.x / WGrowth.CELL)), int(floor(q.y / WGrowth.CELL)))
 			own_growth = own_growth and growth.own_land(Vector2((cl.x + 0.5) * WGrowth.CELL, (cl.y + 0.5) * WGrowth.CELL)) in [key, "none"]
 			n_tufts += growth.cell(cl).size() / 20
 		tufts[key] = n_tufts

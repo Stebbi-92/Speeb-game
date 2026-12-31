@@ -14,7 +14,7 @@ const REACH := 46.0
 const CELL := 8.0
 const MOST := 4200        ## the batch's size; never more tufts than this at once
 ## Per land: tufts in each square at full sway, and what they are: [kind (0 fern, 1 grass, 2 bracken, 3 spore-cap,
-## 4 thorn scrub, 5 cinderwort, 6 a low cushion of moss or lichen), weight, colour, smallest, largest, and for the land's own the accent's glow]. The colours are the bible's: grey-green bark, moss green, ochre; warm ash; sand.
+## 4 thorn scrub, 5 cinderwort), weight, colour, smallest, largest, and for the land's own the accent's glow]. The colours are the bible's: grey-green bark, moss green, ochre; warm ash; sand.
 const LANDS := {
 	"forest": [32, [[0, 5, Color(0.25, 0.34, 0.14), 0.7, 1.3], [2, 3, Color(0.4, 0.27, 0.14), 0.6, 1.1], [1, 3, Color(0.32, 0.33, 0.19), 0.5, 0.9],
 		[3, 1.2, Color(0.52, 0.47, 0.4), 0.55, 1.0, 2.2]]],
@@ -23,21 +23,21 @@ const LANDS := {
 	# The marsh: sedge, and reeds standing tall at the water, a little dead bracken
 	"marsh": [8, [[1, 3, Color(0.36, 0.4, 0.22), 0.8, 1.4], [1, 2, Color(0.3, 0.33, 0.18), 1.3, 2.1], [2, 0.6, Color(0.36, 0.26, 0.15), 0.6, 1.0]]],
 	# The salt: hardly anything, a few dead white stalks bleached by it
-	"salt": [1, [[2, 1, Color(0.72, 0.7, 0.64), 0.3, 0.6]]],
-	# The basalt: grey-green lichen in cushions on the black stone, and wiry dark grass in its cracks
-	"basalt": [3, [[6, 2, Color(0.42, 0.46, 0.38), 0.35, 0.7], [1, 1, Color(0.32, 0.32, 0.26), 0.4, 0.8]]],
-	# The Far Shores (the art bible's ruling hues): the Frostmark's green moss over black lava, in cushions, with
-	# short pale grass and a few ferns by the warm ground; the Reach's dry tufts and thorn, few and far between; the
-	# Pale Steppe's silver-grey grass taller than a pilgrim, a sea of it, shorter at its edges
-	"frost": [14, [[6, 6, Color(0.3, 0.44, 0.22), 0.4, 0.9], [1, 2, Color(0.5, 0.52, 0.36), 0.35, 0.7], [0, 0.6, Color(0.26, 0.36, 0.18), 0.5, 0.9]]],
-	"sun": [2, [[1, 2, Color(0.72, 0.52, 0.32), 0.4, 0.8], [4, 1, Color(0.46, 0.3, 0.2), 0.6, 1.1, 0.0]]],
-	"steppe": [22, [[1, 6, Color(0.66, 0.64, 0.54), 1.3, 2.3], [1, 2, Color(0.6, 0.58, 0.47), 0.6, 1.1], [2, 0.3, Color(0.55, 0.44, 0.3), 0.6, 1.0]]],
+	"salt": [1, [[2, 1, Color(0.86, 0.84, 0.78), 0.3, 0.6]]],
+	# The basalt: short grey-green tufts where lichen and grit gather, and wiry dark grass in its cracks
+	"basalt": [3, [[1, 2, Color(0.42, 0.46, 0.36), 0.25, 0.5], [1, 1, Color(0.32, 0.32, 0.26), 0.4, 0.8]]],
+	# The Far Shores (the art bible's ruling hues): the Frostmark's short moss-green grass over the lava, pale tufts
+	# and low ochre heath, a few ferns (none on the snow or the bare rock); the Reach's dry tufts and thorn, few and far
+	# between; the Pale Steppe's silver-grey grass taller than a pilgrim, a sea of it, shorter at its edges
+	"frost": [12, [[1, 6, Color(0.32, 0.46, 0.22), 0.3, 0.6], [1, 2, Color(0.5, 0.52, 0.36), 0.35, 0.7], [2, 1, Color(0.42, 0.3, 0.2), 0.3, 0.55], [0, 0.6, Color(0.26, 0.36, 0.18), 0.5, 0.9]]],
+	"sun": [2, [[1, 2, Color(0.5, 0.36, 0.22), 0.4, 0.8], [4, 1, Color(0.42, 0.27, 0.18), 0.6, 1.1, 0.0]]],
+	"steppe": [16, [[1, 6, Color(0.44, 0.42, 0.34), 1.2, 2.1], [1, 3, Color(0.4, 0.38, 0.3), 0.6, 1.1], [2, 0.3, Color(0.4, 0.31, 0.2), 0.6, 1.0]]],
 }
 ## Past the waste's rim the lands' noise means nothing: each isle and Far Shore grows its own (an isle its base land's)
 const SHORE_GROWTH := ["frost", "sun", "steppe"]
-const KINDS := 7
+const KINDS := 6
 ## Each kind's accent, where the atlas marks it (the art bible's accents: spore violet, hot yellow, ember orange)
-const ACCENT := [Color(0, 0, 0), Color(0, 0, 0), Color(0, 0, 0), Color(0.6, 0.36, 0.78), Color(0.95, 0.76, 0.19), Color(0.88, 0.46, 0.18), Color(0, 0, 0)]
+const ACCENT := [Color(0, 0, 0), Color(0, 0, 0), Color(0, 0, 0), Color(0.6, 0.36, 0.78), Color(0.95, 0.76, 0.19), Color(0.88, 0.46, 0.18)]
 
 var w
 var _cells := {}          ## Vector2i -> PackedFloat32Array (20 floats a tuft: transform, colour, its kind)
@@ -169,14 +169,6 @@ static func atlas() -> ImageTexture:
 		_line(img, s * 5, foot, foot.lerp(tip, 0.8), 0.7, 0.95)
 	for yy in 10:
 		_line(img, s * 5, Vector2(s * 0.5 - 6 + yy * 0.3, s - 1 - yy), Vector2(s * 0.5 + 6 - yy * 0.3, s - 1 - yy), 1.0, 0.9, 1.0)
-	# A cushion of moss or lichen: a low dome of short dense strokes, lit on its crown
-	for b in 70:
-		var u := r.randf_range(-1.0, 1.0)
-		var x := s * 0.5 + u * 0.42 * s
-		var top := (1.0 - u * u) * 0.34 * s + 3.0
-		var foot := Vector2(x, s - 1)
-		var tip := Vector2(x + r.randf_range(-3, 3), s - 1 - top * r.randf_range(0.7, 1.0))
-		_line(img, s * 6, foot, tip, r.randf_range(1.6, 2.6), 0.55 + 0.4 * (1.0 - absf(u)) * r.randf_range(0.8, 1.0))
 	img.generate_mipmaps()
 	_atlas = ImageTexture.create_from_image(img)
 	return _atlas
@@ -318,6 +310,9 @@ func cell(k: Vector2i) -> PackedFloat32Array:
 			if land == "dunes" and t.normal_at(x, z).y > 0.985 and r.randf() < 0.5:
 				continue
 			var y: float = t.height_at(x, z)
+			# On an isle or a Far Shore: nothing on the bare rock of its slopes, nor on the Frostmark's snow
+			if own != "" and (t.normal_at(x, z).y < 0.78 or own == "frost" and y - WIsles.SEA_Y > float(WIsles.THEMES.frost.get("snow", 999.0)) - 6.0):
+				continue
 			var s := r.randf_range(float(pick[3]), float(pick[4]))
 			var b := Basis(Vector3.UP, r.randf() * TAU).scaled(Vector3(s, s * r.randf_range(0.85, 1.2), s))
 			var col: Color = (pick[2] as Color).lerp(Color(0.5, 0.45, 0.35), r.randf_range(0.0, 0.25))
