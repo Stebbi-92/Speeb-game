@@ -44,6 +44,35 @@ const TRIM := 1.25          ## sail speed with a sail-hand at it
 const GUN_MULT := 1.33      ## the gunner's harm at the swivel
 const OAR_ADD := 0.22       ## rowing speed added by each manned oar (or second paddle)
 
+## Boat building (0.53). The sloop and the longboat are built on the shore. Their books teach a keel, made at a
+## workbench and laid down on dry ground by the water: the boat is then on the stocks. Anyone in the fellowship
+## adds the next stage from their own pack, and the boat grows as each goes on. Whole, it is launched down into
+## the water and is an ordinary boat from then on. Each boat costs what it cost made whole at a bench (the
+## stages sum to the old recipe), so the road's pace is kept; it is only spread over hands. The raft stays a
+## quick make at the bench.
+const KEEL_ITEM := {"sloop": "sloop_keel", "longboat": "longboat_keel"}
+const KEEL_OF := {"sloop_keel": "sloop", "longboat_keel": "longboat"}
+const STAGES := {
+	"sloop": [
+		{"id": "keel", "name": "the keel", "cost": {"wood": 8, "heartwood": 4}},
+		{"id": "ribs", "name": "the ribs", "cost": {"wood": 8, "heartwood": 2}},
+		{"id": "planks", "name": "the planking", "cost": {"wood": 12, "scrap": 4}},
+		{"id": "mast", "name": "the mast and rigging", "cost": {"wood": 2, "cloth": 4, "scrap": 2}},
+		{"id": "sail", "name": "the sail", "cost": {"cloth": 6}},
+	],
+	"longboat": [
+		{"id": "keel", "name": "the keel", "cost": {"wood": 12, "heartwood": 6}},
+		{"id": "ribs", "name": "the ribs", "cost": {"wood": 12, "heartwood": 4}},
+		{"id": "planks", "name": "the planking", "cost": {"wood": 18, "scrap": 6, "salt_crystal": 2}},
+		{"id": "mast", "name": "the oars, mast and rigging", "cost": {"wood": 8, "heartwood": 2, "cloth": 6, "scrap": 4}},
+		{"id": "sail", "name": "the sail", "cost": {"cloth": 8}},
+	],
+}
+const LAY_REACH := 15.0     ## a keel is laid no further than this from water deep enough to float the boat
+const LAY_DEPTH := 1.8      ## how deep that water must be
+const STOCKS_LIFT := 0.6    ## on the stocks the keel rests this high over the ground, on its cradle
+const SLIDE_S := 3.0        ## seconds a launched boat takes to slide down into the water
+
 var id := 0
 var kind := "raft"
 const RAFT := "res://assets/models/boats/raft.glb"
@@ -64,6 +93,11 @@ var _beached := false
 var _wake: GPUParticles3D
 var lamp_lit := true      ## a lit lamp at sea by night draws the Lamp-Eater up from the deep
 var _lamp: OmniLight3D
+var stocks := false       ## on the shore, being built (not yet launched)
+var built := 0            ## (on the stocks) how many of its STAGES are on
+var _stage_n: Array = []  ## the drawing of each stage, shown as it goes on
+var _cradle: Node3D
+var _slide := 0.0         ## (just launched) the time left of its slide into the water
 
 
 func setup(lvl, bid: int, k: String) -> WBoat:
@@ -119,76 +153,7 @@ func _ready() -> void:
 		oar.position = Vector3(1.5, 0.5, -0.6)
 		oar.rotation.y = 0.2
 	else:
-		var k := 1.6 if kind == "longboat" else 1.0   # the longboat is the sloop drawn out
-		var hull = w.box(Vector3.ZERO, Vector3(2.4, 1.0, 5.4 * k), WVessels.mat("planks", WVessels.DARKWOOD), false)
-		hull.reparent(_deck, false)
-		hull.position = Vector3(0, 0.1, 0)
-		var bow := MeshInstance3D.new()
-		var pm := PrismMesh.new()
-		pm.size = Vector3(2.4, 1.6, 1.0)
-		bow.mesh = pm
-		bow.material_override = WVessels.mat("planks", WVessels.DARKWOOD)
-		_deck.add_child(bow)
-		bow.position = Vector3(0, 0.1, 2.7 * k + 0.5)
-		bow.rotation = Vector3(PI * 0.5, 0, 0)
-		var deck = w.box(Vector3.ZERO, Vector3(2.2, 0.1, 5.2 * k), WVessels.mat("planks"), false)
-		deck.reparent(_deck, false)
-		deck.position = Vector3(0, 0.62, 0)
-		for side in [-1.0, 1.0]:
-			var rail = w.box(Vector3.ZERO, Vector3(0.12, 0.35, 5.2 * k), WVessels.mat("planks"), false)
-			rail.reparent(_deck, false)
-			rail.position = Vector3(side * 1.15, 0.85, 0)
-			if kind == "longboat":
-				for i in 4:
-					var oar = w.box(Vector3.ZERO, Vector3(2.2, 0.08, 0.1), WVessels.mat("planks", WVessels.DARKWOOD), false)
-					oar.reparent(_deck, false)
-					oar.position = Vector3(side * 2.0, 0.55, -2.6 + i * 1.6)
-					oar.rotation.z = side * 0.35
-		var mast = w.cyl(Vector3.ZERO, 0.12, 6.5, WVessels.mat("planks", WVessels.DARKWOOD), false, 0.09, 8)
-		mast.reparent(_deck, false)
-		mast.position = Vector3(0, 3.8, 0.6)
-		_sail_n = Node3D.new()
-		_deck.add_child(_sail_n)
-		_sail_n.position = Vector3(0, 0, 0.6)
-		var cloth = w.box(Vector3.ZERO, Vector3(0.04, 4.6, 2.8), WVessels.mat("sailcloth"), false)
-		cloth.reparent(_sail_n, false)
-		cloth.position = Vector3(0, 4.0, -1.4)
-		var boom = w.cyl(Vector3.ZERO, 0.07, 3.0, WVessels.mat("planks", WVessels.DARKWOOD), false, -1.0, 6)
-		boom.reparent(_sail_n, false)
-		boom.position = Vector3(0, 1.6, -1.4)
-		boom.rotation.x = PI * 0.5
-		# Detail (vessel kit): rub strakes and a keel, stays and shrouds from the masthead, a coil of line and a
-		# bucket on deck, and the stern lantern's iron cage
-		var dark := WVessels.mat("planks", Color(0.48, 0.43, 0.4))
-		var keel = w.box(Vector3.ZERO, Vector3(0.18, 0.16, 5.6 * k), dark, false)
-		keel.reparent(_deck, false)
-		keel.position = Vector3(0, -0.42, 0.2)
-		for side in [-1.0, 1.0]:
-			for y in [-0.05, 0.38]:
-				var strake = w.box(Vector3.ZERO, Vector3(0.06, 0.1, 5.3 * k), dark, false)
-				strake.reparent(_deck, false)
-				strake.position = Vector3(side * 1.22, y, 0)
-			WVessels.rope(w, _deck, Vector3(side * 1.15, 0.9, 0.6), Vector3(side * 0.08, 6.9, 0.6), 0.02)
-		WVessels.rope(w, _deck, Vector3(0, 0.9, 2.7 * k + 0.6), Vector3(0, 6.9, 0.65), 0.02)
-		WVessels.rope(w, _deck, Vector3(0, 0.9, -2.5 * k), Vector3(0, 6.9, 0.55), 0.02)
-		WVessels.coil(w, _deck, Vector3(-0.6, 0.68, 1.8 * k))
-		WVessels.bucket(w, _deck, Vector3(0.6, 0.67, -1.6 * k))
-		var cage: MeshInstance3D = w.cyl(Vector3.ZERO, 0.13, 0.3, WVessels.mat("iron"), false, 0.1, 6)
-		cage.reparent(_deck, false)
-		cage.position = Vector3(0, 2.0, -2.6 * k)
-		var cap: MeshInstance3D = w.cyl(Vector3.ZERO, 0.16, 0.12, WVessels.mat("iron"), false, 0.03, 6)
-		cap.reparent(_deck, false)
-		cap.position = Vector3(0, 2.21, -2.6 * k)
-		var post: MeshInstance3D = w.cyl(Vector3.ZERO, 0.04, 1.0, WVessels.mat("planks", WVessels.DARKWOOD), false, 0.04, 6)
-		post.reparent(_deck, false)
-		post.position = Vector3(0, 1.35, -2.6 * k)
-		_lamp = OmniLight3D.new()
-		_lamp.light_color = Color(1.0, 0.75, 0.45)
-		_lamp.light_energy = 1.2
-		_lamp.omni_range = 8.0
-		_lamp.position = Vector3(0, 2.0, -2.6 * k)
-		_deck.add_child(_lamp)
-		_lamp.visible = lamp_lit
+		_draw_boat()
 	# Something to look at and step aboard by
 	_body = StaticBody3D.new()
 	_body.collision_layer = 16
@@ -202,6 +167,139 @@ func _ready() -> void:
 	_deck.add_child(_body)
 	w.personal_interactable(_body, "", func(): w.boat_used(self), 0.0)
 	_refresh_prompt()
+
+
+## The sloop or the longboat, drawn in its stages (STAGES): the keel with its stem and stern posts, the ribs,
+## the planking (hull, deck, rails, strakes, a coil and a bucket), the mast with its stays and the stern lantern
+## (and the longboat's oars), then the sail. On the stocks only the stages on so far are shown, over a cradle.
+func _draw_boat() -> void:
+	var k := 1.6 if kind == "longboat" else 1.0   # the longboat is the sloop drawn out
+	_stage_n.clear()
+	for i in 5:
+		var sn := Node3D.new()
+		_deck.add_child(sn)
+		_stage_n.append(sn)
+	var keel_n: Node3D = _stage_n[0]
+	var ribs_n: Node3D = _stage_n[1]
+	var plank_n: Node3D = _stage_n[2]
+	var mast_n: Node3D = _stage_n[3]
+	var dark := WVessels.mat("planks", Color(0.48, 0.43, 0.4))
+	# The keel, and the stem and stern posts that rise from it
+	var keel = w.box(Vector3.ZERO, Vector3(0.18, 0.16, 5.6 * k), dark, false)
+	keel.reparent(keel_n, false)
+	keel.position = Vector3(0, -0.42, 0.2)
+	var stem = w.box(Vector3.ZERO, Vector3(0.16, 1.5, 0.16), dark, false)
+	stem.reparent(keel_n, false)
+	stem.position = Vector3(0, 0.25, 2.8 * k + 0.35)
+	stem.rotation.x = 0.45
+	var stern = w.box(Vector3.ZERO, Vector3(0.16, 1.3, 0.16), dark, false)
+	stern.reparent(keel_n, false)
+	stern.position = Vector3(0, 0.2, -2.6 * k)
+	stern.rotation.x = -0.15
+	# The ribs: a frame of bent timbers along the keel, as the boat's bones
+	var ribs := 5 if kind == "sloop" else 8
+	for i in ribs:
+		var z := lerpf(-2.2 * k, 2.4 * k, float(i) / float(ribs - 1))
+		var wide := 1.0 - 0.35 * pow(absf(z - 0.1) / (2.6 * k), 2.0)   # narrower toward bow and stern
+		var floor_t = w.box(Vector3.ZERO, Vector3(2.2 * wide, 0.1, 0.12), WVessels.mat("planks", WVessels.DARKWOOD), false)
+		floor_t.reparent(ribs_n, false)
+		floor_t.position = Vector3(0, -0.34, z)
+		for side in [-1.0, 1.0]:
+			var post = w.box(Vector3.ZERO, Vector3(0.1, 1.25, 0.12), WVessels.mat("planks", WVessels.DARKWOOD), false)
+			post.reparent(ribs_n, false)
+			post.position = Vector3(side * 1.08 * wide, 0.22, z)
+			post.rotation.z = -side * 0.12
+	# The planking: the hull and its deck
+	var hull = w.box(Vector3.ZERO, Vector3(2.4, 1.0, 5.4 * k), WVessels.mat("planks", WVessels.DARKWOOD), false)
+	hull.reparent(plank_n, false)
+	hull.position = Vector3(0, 0.1, 0)
+	var bow := MeshInstance3D.new()
+	var pm := PrismMesh.new()
+	pm.size = Vector3(2.4, 1.6, 1.0)
+	bow.mesh = pm
+	bow.material_override = WVessels.mat("planks", WVessels.DARKWOOD)
+	plank_n.add_child(bow)
+	bow.position = Vector3(0, 0.1, 2.7 * k + 0.5)
+	bow.rotation = Vector3(PI * 0.5, 0, 0)
+	var deck = w.box(Vector3.ZERO, Vector3(2.2, 0.1, 5.2 * k), WVessels.mat("planks"), false)
+	deck.reparent(plank_n, false)
+	deck.position = Vector3(0, 0.62, 0)
+	for side in [-1.0, 1.0]:
+		var rail = w.box(Vector3.ZERO, Vector3(0.12, 0.35, 5.2 * k), WVessels.mat("planks"), false)
+		rail.reparent(plank_n, false)
+		rail.position = Vector3(side * 1.15, 0.85, 0)
+		if kind == "longboat":
+			for i in 4:
+				var oar = w.box(Vector3.ZERO, Vector3(2.2, 0.08, 0.1), WVessels.mat("planks", WVessels.DARKWOOD), false)
+				oar.reparent(mast_n, false)
+				oar.position = Vector3(side * 2.0, 0.55, -2.6 + i * 1.6)
+				oar.rotation.z = side * 0.35
+		# Detail (vessel kit): rub strakes, a coil of line and a bucket on deck
+		for y in [-0.05, 0.38]:
+			var strake = w.box(Vector3.ZERO, Vector3(0.06, 0.1, 5.3 * k), dark, false)
+			strake.reparent(plank_n, false)
+			strake.position = Vector3(side * 1.22, y, 0)
+	WVessels.coil(w, plank_n, Vector3(-0.6, 0.68, 1.8 * k))
+	WVessels.bucket(w, plank_n, Vector3(0.6, 0.67, -1.6 * k))
+	# The mast, its stays and shrouds from the masthead, and the stern lantern's iron cage
+	var mast = w.cyl(Vector3.ZERO, 0.12, 6.5, WVessels.mat("planks", WVessels.DARKWOOD), false, 0.09, 8)
+	mast.reparent(mast_n, false)
+	mast.position = Vector3(0, 3.8, 0.6)
+	for side in [-1.0, 1.0]:
+		WVessels.rope(w, mast_n, Vector3(side * 1.15, 0.9, 0.6), Vector3(side * 0.08, 6.9, 0.6), 0.02)
+	WVessels.rope(w, mast_n, Vector3(0, 0.9, 2.7 * k + 0.6), Vector3(0, 6.9, 0.65), 0.02)
+	WVessels.rope(w, mast_n, Vector3(0, 0.9, -2.5 * k), Vector3(0, 6.9, 0.55), 0.02)
+	var cage: MeshInstance3D = w.cyl(Vector3.ZERO, 0.13, 0.3, WVessels.mat("iron"), false, 0.1, 6)
+	cage.reparent(mast_n, false)
+	cage.position = Vector3(0, 2.0, -2.6 * k)
+	var cap: MeshInstance3D = w.cyl(Vector3.ZERO, 0.16, 0.12, WVessels.mat("iron"), false, 0.03, 6)
+	cap.reparent(mast_n, false)
+	cap.position = Vector3(0, 2.21, -2.6 * k)
+	var lpost: MeshInstance3D = w.cyl(Vector3.ZERO, 0.04, 1.0, WVessels.mat("planks", WVessels.DARKWOOD), false, 0.04, 6)
+	lpost.reparent(mast_n, false)
+	lpost.position = Vector3(0, 1.35, -2.6 * k)
+	_lamp = OmniLight3D.new()
+	_lamp.light_color = Color(1.0, 0.75, 0.45)
+	_lamp.light_energy = 1.2
+	_lamp.omni_range = 8.0
+	_lamp.position = Vector3(0, 2.0, -2.6 * k)
+	mast_n.add_child(_lamp)
+	# The sail and its boom
+	_sail_n = _stage_n[4]
+	_sail_n.position = Vector3(0, 0, 0.6)
+	var cloth = w.box(Vector3.ZERO, Vector3(0.04, 4.6, 2.8), WVessels.mat("sailcloth"), false)
+	cloth.reparent(_sail_n, false)
+	cloth.position = Vector3(0, 4.0, -1.4)
+	var boom = w.cyl(Vector3.ZERO, 0.07, 3.0, WVessels.mat("planks", WVessels.DARKWOOD), false, -1.0, 6)
+	boom.reparent(_sail_n, false)
+	boom.position = Vector3(0, 1.6, -1.4)
+	boom.rotation.x = PI * 0.5
+	# The cradle it is built on: two trestles under the keel, left on the shore when it is launched
+	_cradle = Node3D.new()
+	add_child(_cradle)
+	for z in [-1.8 * k, 1.8 * k]:
+		var beam = w.box(Vector3.ZERO, Vector3(1.8, 0.14, 0.3), WVessels.mat("planks", WVessels.DARKWOOD), false)
+		beam.reparent(_cradle, false)
+		beam.position = Vector3(0, -0.57, z)
+		for side in [-1.0, 1.0]:
+			var chock = w.box(Vector3.ZERO, Vector3(0.22, 0.4, 0.3), dark, false)
+			chock.reparent(_cradle, false)
+			chock.position = Vector3(side * 0.55, -0.35, z)
+			chock.rotation.z = side * 0.5
+	_show_stages()
+
+
+## Shows the stages on so far (all of them once launched), and the cradle while it is on the stocks.
+func _show_stages() -> void:
+	var n := built if stocks else _stage_n.size()
+	for i in _stage_n.size():
+		(_stage_n[i] as Node3D).visible = i < n
+	if _stage_n.size() > 1:
+		(_stage_n[1] as Node3D).visible = n == 2   # the ribs are hidden inside the planking once it is on
+	if _cradle:
+		_cradle.visible = stocks
+	if _lamp:
+		_lamp.visible = lamp_lit and not stocks
 
 
 ## The seat this pilgrim holds aboard, in the world.
@@ -262,6 +360,9 @@ func free_seat() -> int:
 func _refresh_prompt() -> void:
 	if not is_instance_valid(_body):
 		return
+	if stocks:
+		_stocks_prompt()
+		return
 	var t := ""
 	if riders.has(Net.me()):
 		t = "Step off the %s" % str(spec.name).to_lower()
@@ -287,13 +388,13 @@ func _refresh_prompt() -> void:
 func set_lamp(on: bool) -> void:
 	lamp_lit = on
 	if _lamp:
-		_lamp.visible = on
+		_lamp.visible = on and not stocks
 	_refresh_prompt()
 
 
 ## Whether this boat shows a light on the water.
 func shows_light() -> bool:
-	return _lamp != null and lamp_lit
+	return _lamp != null and lamp_lit and not stocks
 
 
 func set_riders(r: Dictionary) -> void:
@@ -305,6 +406,16 @@ func _physics_process(delta: float) -> void:
 	var sea: WSea = w.sea
 	if sea == null:
 		return
+	if stocks:
+		# On the stocks: it rests on its cradle, still
+		rotation.y = yaw
+		_deck.position = Vector3.ZERO
+		_deck.rotation = Vector3.ZERO
+		return
+	var settle := 1.0   # (sliding down into the water) how far it has come to ride the waves
+	if _slide > 0.0:
+		_slide = maxf(0.0, _slide - delta)
+		settle = 1.0 - _slide / SLIDE_S
 	if station_of(Net.me()) == "sail":
 		_work_sail()
 	elif station_of(Net.me()) == "lookout":
@@ -317,7 +428,7 @@ func _physics_process(delta: float) -> void:
 			w.shared("_w_boat_move", [id, global_position, yaw, speed, sail])
 	else:
 		# Carried along where its pilot says it is
-		global_position = global_position.lerp(_net_to, minf(1.0, delta * 8.0))
+		global_position = global_position.lerp(_net_to, minf(1.0, delta * (1.4 if _slide > 0.0 else 8.0)))
 		yaw = lerp_angle(yaw, _net_yaw, minf(1.0, delta * 8.0))
 	rotation.y = yaw
 	# Riding the waves: up and down with them, and tipped by their slope
@@ -328,8 +439,8 @@ func _physics_process(delta: float) -> void:
 	var r := Vector3(f.z, 0, -f.x)
 	var ahead := sea.wave(x + f.x * 2.0, z + f.z * 2.0) - sea.wave(x - f.x * 2.0, z - f.z * 2.0)
 	var side := sea.wave(x + r.x * 1.2, z + r.z * 1.2) - sea.wave(x - r.x * 1.2, z - r.z * 1.2)
-	_deck.position.y = h - (0.15 if kind == "raft" else 0.35) - global_position.y + WIsles.SEA_Y
-	_deck.rotation = Vector3(-atan(ahead / 4.0), 0, atan(side / 2.4) * 0.8)
+	_deck.position.y = (h - (0.15 if kind == "raft" else 0.35) - global_position.y + WIsles.SEA_Y) * settle
+	_deck.rotation = Vector3(-atan(ahead / 4.0), 0, atan(side / 2.4) * 0.8) * settle
 	if _sail_n:
 		# The sail swings to take the wind, and is drawn up when furled
 		var rel := wrapf(sea.wind_ang - (PI * 0.5 - yaw), -PI, PI)
@@ -442,3 +553,149 @@ func net_set(p: Vector3, y: float, sp: float, sl: int) -> void:
 	speed = sp
 	if manned("sail") == 0 or station_of(Net.me()) != "sail":
 		sail = sl
+
+
+# ------------------------------------------------------------------ boat building: on the stocks
+
+## The stage it wants next (on the stocks), or {} once whole.
+func next_stage() -> Dictionary:
+	var st: Array = STAGES.get(kind, [])
+	return st[built] if stocks and built < st.size() else {}
+
+
+## Whole on the stocks: every stage on, waiting to be launched.
+func ready_to_launch() -> bool:
+	return stocks and built >= (STAGES.get(kind, []) as Array).size()
+
+
+static func cost_text(c: Dictionary) -> String:
+	var bits: Array = []
+	for k in c:
+		bits.append("%d %s" % [int(c[k]), Items.iname(k).to_lower()])
+	return ", ".join(bits)
+
+
+func _stocks_prompt() -> void:
+	var nm := str(spec.name).to_lower()
+	var t := "Launch the %s" % nm if ready_to_launch() else "Add %s to the %s (%s)" % [next_stage().name, nm, cost_text(next_stage().cost)]
+	_body.set_meta("prompt", t)
+	if _body.has_meta("on_hold"):
+		_body.remove_meta("on_hold")
+	_body.set_meta("hold_prompt", "")
+
+
+## Interact on it while it is on the stocks: add the next stage from the pack, or launch it once whole.
+func stocks_used() -> void:
+	if ready_to_launch():
+		var to := water_near(w, global_position, kind)
+		if to == Vector3.INF:
+			w.hud.notify("There is no water deep enough near it to launch it.")
+			return
+		w.shared("_rq_hull_launch", [id, to])
+		return
+	var s := next_stage()
+	if s.is_empty():
+		return
+	var short: Array = []
+	for k in s.cost:
+		var need: int = int(s.cost[k]) - int(w.inv.count(k))
+		if need > 0:
+			short.append("%d more %s" % [need, Items.iname(k).to_lower()])
+	if not short.is_empty():
+		w.hud.notify("To add %s you need %s." % [s.name, " and ".join(short)])
+		return
+	for k in s.cost:
+		w.inv.take(k, int(s.cost[k]))
+	w.shared("_rq_hull_stage", [id, kind, built, Net.me()])
+	w.sfx("carve", -5, global_position, 0.8)
+
+
+## A stage has gone on (every machine). `by` is the pilgrim who added it.
+func built_set(n: int, by: int) -> void:
+	var had := built
+	built = clampi(n, 1, (STAGES[kind] as Array).size())
+	_show_stages()
+	_refresh_prompt()
+	if built <= had or w.player == null or w.player.global_position.distance_to(global_position) > 40.0:
+		return
+	var nm := str(spec.name).to_lower()
+	var who := "You add" if by == Net.me() else "%s adds" % Net.name_of(by)
+	var done: Dictionary = STAGES[kind][built - 1]
+	if ready_to_launch():
+		w.hud.title_card("The %s" % spec.name, "Built on the shore")
+		w.hud.notify("%s %s. The %s is whole: launch it into the water with [%s]." % [who, done.name, nm, Game.key_text("interact")])
+	else:
+		w.hud.notify("%s %s. The %s wants %s next." % [who, done.name, nm, next_stage().name])
+
+
+## Launched (every machine): off the cradle and down into the water at p.
+func launch_to(p: Vector3) -> void:
+	stocks = false
+	built = (STAGES.get(kind, []) as Array).size()
+	_slide = SLIDE_S
+	_net_to = p
+	_show_stages()
+	_refresh_prompt()
+	w.sfx("splash", -6, p)
+	if w.player and w.player.global_position.distance_to(global_position) < 40.0:
+		w.hud.notify("The %s slides off the cradle and down into the water." % str(spec.name).to_lower())
+
+
+## Water deep enough to float a boat of this kind, as near p as can be found within LAY_REACH (INF if none).
+static func water_near(world, p: Vector3, k: String) -> Vector3:
+	var depth := 1.2 if k == "raft" else LAY_DEPTH
+	for ring in range(1, 7):
+		var r := ring * LAY_REACH / 6.0
+		for j in 16:
+			var a := TAU * j / 16.0
+			var q := p + Vector3(cos(a), 0, sin(a)) * r
+			if world.terrain.is_water(q.x, q.z, depth):
+				return Vector3(q.x, WIsles.SEA_Y, q.z)
+	return Vector3.INF
+
+
+## A keel from the pack, laid down on the shore before the pilgrim: a boat on the stocks begins.
+static func lay_keel(world, item: String) -> bool:
+	var k: String = KEEL_OF.get(item, "")
+	if k == "":
+		return false
+	var pl = world.player
+	if pl.mount != null or pl.vessel != null:
+		world.hud.notify("Get down first.")
+		return false
+	var at: Vector3 = pl.global_position - pl.global_transform.basis.z * 4.0
+	var len := 3.4 * (1.6 if k == "longboat" else 1.0)
+	if world.terrain.is_water(at.x, at.z, -0.1):
+		world.hud.notify("Lay the keel on dry ground at the water's edge, not in the water.")
+		return false
+	var to := water_near(world, at, k)
+	if to == Vector3.INF:
+		world.hud.notify("Lay the keel on the shore, close to water deep enough to float a %s." % k)
+		return false
+	var dir := Vector3(to.x - at.x, 0, to.z - at.z).normalized()
+	var yaw := atan2(dir.x, dir.z)   # its bow toward the water
+	var g := -INF
+	for f in [-len, 0.0, len]:
+		var q: Vector3 = at + dir * f
+		g = maxf(g, world.terrain.height_at(q.x, q.z))
+	g = maxf(g, WIsles.SEA_Y)
+	if world.inv.take(item, 1) < 1:
+		return false
+	world.shared("_rq_keel", [Net.me(), k, Vector3(at.x, g + STOCKS_LIFT, at.z), yaw])
+	world.sfx("carve", -6, at, 0.5)
+	world.hud.notify("You lay the keel down on the shore. Add the ribs, the planking, the mast and the sail to it; anyone in the fellowship can bring a stage.")
+	return true
+
+
+## What is kept of it beyond its kind, place, heading and hull: on the stocks, how far it is built.
+func extra_data() -> Dictionary:
+	return {"stocks": true, "built": built} if stocks else {}
+
+
+func extra_set(d: Dictionary) -> void:
+	var n := (STAGES.get(kind, []) as Array).size()
+	stocks = bool(d.get("stocks", false)) and n > 0
+	built = clampi(int(d.get("built", 1)), 1, n) if stocks else n
+	if is_inside_tree():
+		_show_stages()
+		_refresh_prompt()

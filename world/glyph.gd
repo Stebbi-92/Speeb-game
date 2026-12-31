@@ -469,6 +469,17 @@ func _picture(item: String, info: Dictionary, c: Color) -> void:
 			_ln([0.5, 0.1], [0.5, 0.68], Color(0.3, 0.22, 0.15), 0.05)
 			_poly([[0.53, 0.14], [0.85, 0.6], [0.53, 0.6]], Color(0.82, 0.78, 0.68))
 			_poly([[0.47, 0.22], [0.2, 0.6], [0.47, 0.6]], Color(0.72, 0.68, 0.6))
+		"sloop_keel", "longboat_keel":
+			# A keel with its stem and stern posts, and the first ribs standing on it
+			var kw := Color(0.42, 0.31, 0.21)
+			var ribs := 3 if item == "sloop_keel" else 5
+			for i in ribs:
+				var x := 0.28 + i * 0.44 / float(ribs - 1)
+				_ln([x - 0.06, 0.4], [x, 0.74], kw.darkened(0.15), 0.035)
+				_ln([x + 0.06, 0.4], [x, 0.74], kw.darkened(0.15), 0.035)
+			_box(0.1, 0.72, 0.8, 0.07, kw)
+			_ln([0.86, 0.75], [0.94, 0.34], kw, 0.06)
+			_ln([0.14, 0.75], [0.1, 0.42], kw, 0.06)
 		"tempered":
 			_poly([[0.15, 0.55], [0.7, 0.4], [0.85, 0.55], [0.3, 0.7]], c)
 			_poly([[0.15, 0.55], [0.7, 0.4], [0.72, 0.46], [0.2, 0.6]], c.lightened(0.35))

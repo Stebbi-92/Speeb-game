@@ -229,6 +229,8 @@ const DB := {
 	"raft": {"name": "Raft", "kind": "boat", "stack": 1, "value": 30, "color": Color(0.45, 0.35, 0.24), "text": "Logs and rope, ready to lash together. Launch it from the shore. Two can ride; paddle it with the walking keys."},
 	"longboat": {"name": "Longboat", "kind": "boat", "stack": 1, "value": 220, "color": Color(0.3, 0.22, 0.16), "text": "A long boat in pieces, with oars and a mast. Launch it from the shore. Eight can ride."},
 	"sloop": {"name": "Sloop", "kind": "boat", "stack": 1, "value": 120, "color": Color(0.32, 0.24, 0.18), "text": "A small boat with a mast, in pieces. Launch it from the shore. Four can ride, and it runs before the wind."},
+	"sloop_keel": {"name": "Sloop Keel", "kind": "boat", "stack": 1, "value": 30, "color": Color(0.36, 0.27, 0.19), "text": "A sloop's backbone of heartwood, with its stem and stern posts. Lay it down on the shore by deep water; then add the ribs, the planking, the mast and the sail there. Anyone may bring a stage."},
+	"longboat_keel": {"name": "Longboat Keel", "kind": "boat", "stack": 1, "value": 50, "color": Color(0.31, 0.23, 0.17), "text": "A long keel of heartwood for eight oars. Lay it down on the shore by deep water; then add the ribs, the planking, the oars and mast, and the sail there. Anyone may bring a stage."},
 	# Lost books (0.8): found in ruins, read once to teach the whole fellowship something
 	"book_frost": {"name": "The Ice-Smith's Notes", "kind": "book", "stack": 1, "value": 80, "color": Color(0.5, 0.62, 0.75), "text": "Left by the Glacier Mother. Teaches the Ice-iron War-pick."},
 	"book_sun": {"name": "The Glass-Grinder's Book", "kind": "book", "stack": 1, "value": 80, "color": Color(0.5, 0.62, 0.75), "text": "Left by the Dry River. Teaches the Sunglass Carbine."},
@@ -241,8 +243,8 @@ const DB := {
 	"book_fit_quiet": {"name": "The Lens-Cutter's Leaf", "kind": "book", "stack": 1, "value": 90, "color": Color(0.75, 0.88, 1.0), "text": "A glass-cutter's working notes. Teaches the Lens-glass Sight and the Hushed Barrel."},
 	"book_fit_domes": {"name": "Dren's Armoury Sheets", "kind": "book", "stack": 1, "value": 90, "color": Color(0.5, 0.48, 0.46), "text": "Stamped and numbered, from the Command Dome. Teaches the Dome-steel Receiver and Dome-steel Rounds."},
 	"book_quiet": {"name": "The Archive of Forging", "kind": "book", "stack": 1, "value": 80, "color": Color(0.5, 0.62, 0.75), "text": "Left by the Archivist. Teaches the fifth step of work on arms: Far-forged."},
-	"book_ship": {"name": "The Shipwright's Folio", "kind": "book", "stack": 1, "value": 40, "color": Color(0.3, 0.38, 0.5), "text": "The Sloop-wright's drawings, salt-stained. Teaches the Sloop. The fifth fire brings it."},
-	"book_longboat": {"name": "The Longboat-wright's Book", "kind": "book", "stack": 1, "value": 60, "color": Color(0.28, 0.34, 0.46), "text": "Eight oars and a long keel. Teaches the Longboat. The sixth fire brings it."},
+	"book_ship": {"name": "The Shipwright's Folio", "kind": "book", "stack": 1, "value": 40, "color": Color(0.3, 0.38, 0.5), "text": "The Sloop-wright's drawings, salt-stained. Teaches the Sloop: its keel is made at a workbench and the boat is built on the shore. The fifth fire brings it."},
+	"book_longboat": {"name": "The Longboat-wright's Book", "kind": "book", "stack": 1, "value": 60, "color": Color(0.28, 0.34, 0.46), "text": "Eight oars and a long keel. Teaches the Longboat: its keel is made at a workbench and the boat is built on the shore. The sixth fire brings it."},
 	"book_rigging": {"name": "Storm Rigging", "kind": "book", "stack": 1, "value": 40, "color": Color(0.35, 0.45, 0.55), "text": "Knots and sail plans for heavy weather. Your boats run a fifth faster."},
 	"book_furrier": {"name": "The Furrier's Pattern", "kind": "book", "stack": 1, "value": 40, "color": Color(0.5, 0.38, 0.26), "text": "How to cut and sew hides fur-side in. Teaches the Fur Coat and Fur Hood."},
 	"book_herbal": {"name": "The Herbwife's Notes", "kind": "book", "stack": 1, "value": 40, "color": Color(0.4, 0.5, 0.32), "text": "Pressed flowers and careful measures. Teaches a cheaper salve."},
@@ -442,8 +444,9 @@ const RECIPES := [
 	{"id": "ragbag_rigging", "n": 1, "cost": {"cloth": 4, "scrap": 4}, "bench": true, "needs": "book_lift"},
 	{"id": "ragbag_burner", "n": 1, "cost": {"scrap": 6, "clockwork": 1, "oil": 1}, "bench": true, "needs": "book_lift"},
 	{"id": "ragbag_screw", "n": 1, "cost": {"wood": 4, "clockwork": 1, "scrap": 2}, "bench": true, "needs": "book_lift"},
-	{"id": "sloop", "n": 1, "cost": {"wood": 30, "heartwood": 6, "cloth": 10, "scrap": 6}, "bench": true, "needs": "book_ship"},
-	{"id": "longboat", "n": 1, "cost": {"wood": 50, "heartwood": 12, "cloth": 14, "scrap": 10, "salt_crystal": 2}, "bench": true, "needs": "book_longboat"},
+	# Boat building (0.53): the books teach a keel; the rest of the boat is built on the shore (WBoat.STAGES)
+	{"id": "sloop_keel", "n": 1, "cost": {"wood": 8, "heartwood": 4}, "bench": true, "needs": "book_ship"},
+	{"id": "longboat_keel", "n": 1, "cost": {"wood": 12, "heartwood": 6}, "bench": true, "needs": "book_longboat"},
 	{"id": "beacon_oil", "n": 1, "cost": {"oil": 2, "salt": 10, "herb": 4}, "bench": true, "needs": "oilcraft"},
 	{"id": "deep_oil", "n": 1, "cost": {"oil": 2, "bell_ichor": 1}, "bench": true, "needs": "oilcraft"},
 ]
@@ -692,7 +695,17 @@ static func makings(id: String) -> Dictionary:
 	for r in RECIPES:
 		if r.id == id:
 			return {"cost": r.cost, "n": int(r.n)}
+	if OLD_MAKINGS.has(id):
+		return {"cost": OLD_MAKINGS[id], "n": 1}
 	return {}
+
+
+## Things once made whole at a bench that are made another way now, as they were made then: a sloop or a
+## longboat carried in a pack from before boat building still breaks down for half of it.
+const OLD_MAKINGS := {
+	"sloop": {"wood": 30, "heartwood": 6, "cloth": 10, "scrap": 6},
+	"longboat": {"wood": 50, "heartwood": 12, "cloth": 14, "scrap": 10, "salt_crystal": 2},
+}
 
 
 ## What breaking down q of a thing gives: an [id, n] list. At a furnace smelted iron melts back down;
