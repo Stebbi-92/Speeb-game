@@ -18,7 +18,7 @@ check() {   # name, call, then patterns that must all be in the output
 	if [[ $call == sh:* ]]; then   # a check of its own, in a script (several programs at once)
 		GODOT=$G bash tools/${call#sh:} > "$D/$name.log" 2>&1
 	else
-		XDG_DATA_HOME=$data timeout 150 "$G" --headless --path . -- level=12 call=$call > "$D/$name.log" 2>&1
+		XDG_DATA_HOME=$data timeout ${T:-150} "$G" --headless --path . -- level=12 call=$call > "$D/$name.log" 2>&1
 	fi
 	local ok=1
 	grep -q "SCRIPT ERROR" "$D/$name.log" && ok=0
@@ -29,7 +29,7 @@ check() {   # name, call, then patterns that must all be in the output
 	# second time is "flaky", counted apart, never as a pass. RERUN=0 turns it off.
 	if [ "${RERUN:-1}" != 0 ] && [[ $call != sh:* ]]; then
 		data=$(mktemp -d)
-		XDG_DATA_HOME=$data timeout 150 "$G" --headless --path . -- level=12 call=$call > "$D/$name.again.log" 2>&1
+		XDG_DATA_HOME=$data timeout ${T:-150} "$G" --headless --path . -- level=12 call=$call > "$D/$name.again.log" 2>&1
 		local ok2=1
 		grep -q "SCRIPT ERROR" "$D/$name.again.log" && ok2=0
 		for p in "$@"; do grep -qE "$p" "$D/$name.again.log" || ok2=0; done
@@ -534,5 +534,11 @@ check joinfight sh:joinfight_test.sh "JOINFIGHT ok"
 check questbot  sh:questbot_test.sh "QUESTBOT ok"
 check qbotcoop  sh:qbot_coop.sh "QBOTCOOP ok"
 check shadowlights debug_shadowlights "SHADOWLIGHTS lamp_out=true lamp_lit=true hearths=[1-9][0-9]* noon_off=true night_on=true faded=true"
+# The "complete" gate (Gameplay bible 15): folk in all 17 towns fit the hour and weather; one stranger's whole day;
+# a band ended is heard of in a town; and (GATE=1 only: about 50 minutes and 14 GB) the long co-op soak.
+T=1500 check gatetowns debug_gatetowns "GATETOWNS ok=true"
+T=900 check strangerday debug_strangerday "STRANGERDAY ok=true"
+check bandheard debug_bandheard "BANDHEARD ok=true"
+[ "$GATE" = 1 ] && check gatesoak sh:gate_soak.sh "SOAKGATE agree=([0-9]+)/\\1" "SOAK bots=.* ok=true"
 echo "$pass passed, $fail failed$([ $flaky -gt 0 ] && echo ", $flaky flaky (failed once, passed on a second run)")"
 [ $fail = 0 ]
