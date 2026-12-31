@@ -34283,3 +34283,78 @@ func debug_gullstack() -> void:
 	print("GULLSTACK laid=%s drawn=%s met=%s waits=%s asked=%s told=%s rowed=%s site=%s" % [laid, drawn, met, waits, asked, told, rowed, star_site])
 	print("GULLSTACK ok=%s" % ok)
 	get_tree().quit()
+
+
+## The Ninth's men on the Far Shores (the road ledger, 17 to 19): each band by its bowl rises when come near; beaten,
+## what it carried; the ends at the townsfolk; Arslan let go with the kit.
+func debug_ninthbands() -> void:
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	combat_frozen = true
+	dev.god = true
+	weather.kind = "clear"
+	var nb: WNinthBands = ninth_bands
+	var had_fed: bool = flags.has("bowlfed_sun")
+	for f in flags.keys():
+		var fs := str(f)
+		if fs.begins_with("ninth") or fs.begins_with("bandend_bell_followers") or fs.begins_with("bandend_dry_hands") or fs.begins_with("bandend_ottilies_riders") or fs in ["bandmet_bell_followers", "bandmet_dry_hands", "bandmet_ottilies_riders"]:
+			flags.erase(f)
+	var folk_ok: bool = people.has("thora") and people.has("idris") and people.has("bair")
+	day = 4
+	clock = 12.0
+	var placed := true
+	for id in WNinthBands.BANDS:
+		placed = placed and nb.camp(id) != Vector3.INF
+	# The Bell-Followers rise, are beaten, and the letter
+	var c: Vector3 = nb.camp("bell_followers")
+	player.place(c + Vector3(20, 0.5, 0), 0.0)
+	await get_tree().create_timer(1.0).timeout
+	var rose: bool = flags.has("ninthfight_bell_followers") and flags.has("bandmet_bell_followers") and nb.said.has(WNinthBands.SAY_RISE.bell_followers)
+	nb.host_tick(1.0)
+	var n_up: int = (nb._foes.get("bell_followers", []) as Array).size()
+	for e in nb._foes.get("bell_followers", []):
+		if is_instance_valid(e):
+			e.die(false)
+	await get_tree().create_timer(0.5).timeout
+	nb.host_tick(1.0)
+	await get_tree().create_timer(1.0).timeout
+	var letter: bool = n_up > 0 and nb.beaten("bell_followers") and inv.count("hakon_letter") == 1 and ui.is_open()
+	ui.close_all()
+	var tw: Array = towns.talk_options("thora").filter(func(o): return str(o[0]) == WNinthBands.SAY_THORA_ASK)
+	var thora: bool = tw.size() == 1 and str(tw[0][1].call()) == WNinthBands.SAY_THORA and nb.ended("bell_followers") == "thora" and inv.count("hakon_letter") == 0
+	# Burned instead
+	flags.erase("bandend_bell_followers_thora")
+	inv.add("hakon_letter", 1)
+	nb.burn_letter()
+	var burned: bool = nb.ended("bell_followers") == "burned" and inv.count("hakon_letter") == 0
+	# The Dry Hands: beaten (set), Nur's skin to Ennis or Idris
+	flags["ninthbeaten_dry_hands"] = true
+	nb.took("dry_hands")
+	var skin: bool = inv.count("nur_skin") == 1
+	var r0: int = int(rep.get("shadewell", 0))
+	var iw: Array = towns.talk_options("idris").filter(func(o): return str(o[0]) == WNinthBands.SAY_IDRIS_ASK)
+	var idris: bool = iw.size() == 1 and str(iw[0][1].call()) == WNinthBands.SAY_IDRIS and nb.ended("dry_hands") == "idris" and int(rep.get("shadewell", 0)) == r0 + WNinthBands.REACH_REP
+	flags.erase("bandend_dry_hands_idris")
+	inv.add("nur_skin", 1)
+	var ew: Array = towns.talk_options("ennis").filter(func(o): return str(o[0]) == WNinthBands.SAY_ENNIS_ASK)
+	var ennis: bool = ew.size() == 1 and str(ew[0][1].call()) == WNinthBands.SAY_ENNIS and flags.has("bowlfed_sun")
+	if not had_fed:
+		flags.erase("bowlfed_sun")
+	# Ottilie's Riders: Bair's kit, shown at the charge
+	flags["bandmet_ottilies_riders"] = true
+	var bw: Array = towns.talk_options("bair").filter(func(o): return str(o[0]) == WNinthBands.SAY_BAIR_ASK)
+	var kit: bool = bw.size() == 1 and str(bw[0][1].call()) == WNinthBands.SAY_BAIR and inv.count("arslan_kit") == 1
+	var rc: Vector3 = nb.camp("ottilies_riders")
+	player.place(rc + Vector3(20, 0.5, 0), 0.0)
+	await get_tree().create_timer(1.0).timeout
+	var let_go: bool = nb.ended("ottilies_riders") == "kit" and not flags.has("ninthfight_ottilies_riders") and inv.count("arslan_kit") == 0 and nb.said.has(WNinthBands.SAY_KIT)
+	# Or beaten: the saddle to Ileana
+	flags.erase("bandend_ottilies_riders_kit")
+	flags["ninthbeaten_ottilies_riders"] = true
+	nb.took("ottilies_riders")
+	var lw: Array = towns.talk_options("ileana").filter(func(o): return str(o[0]) == WNinthBands.SAY_ILEANA_ASK)
+	var saddle: bool = lw.size() == 1 and str(lw[0][1].call()) == WNinthBands.SAY_ILEANA and nb.ended("ottilies_riders") == "saddle" and inv.count("arslan_saddle") == 0
+	var ok := folk_ok and placed and rose and letter and thora and burned and skin and idris and ennis and kit and let_go and saddle
+	print("NINTH people=%s placed=%s rose=%s letter=%s(%d) thora=%s burned=%s skin=%s idris=%s ennis=%s kit=%s let_go=%s saddle=%s" % [folk_ok, placed, rose, letter, n_up, thora, burned, skin, idris, ennis, kit, let_go, saddle])
+	print("NINTH ok=%s" % ok)
+	get_tree().quit()
