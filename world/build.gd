@@ -1432,7 +1432,7 @@ func _w_piece(pid: int, k: String, p: Vector3, yaw: float, hp: float, sty := "ca
 		"campfire":
 			w.personal_interactable(body, "Sit by the fire", func(): w.ui.ask_rest("fire", pid))
 		"cookpot":
-			w.personal_interactable(body, {"grill": "Cook at the grill", "oven": "Bake at the oven", "stove": "Cook at the stove"}.get(k, "Cook"), func(): w.ui.open_inventory("craft"))
+			w.personal_interactable(body, {"grill": "Cook at the grill", "oven": "Bake at the oven", "stove": "Cook at the stove"}.get(k, "Cook"), func(): w.ui.open_kitchen())
 		"furnace":
 			w.personal_interactable(body, "Work the furnace", func(): w.ui.open_furnace())
 		"torch":
