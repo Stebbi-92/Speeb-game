@@ -14448,7 +14448,7 @@ func debug_events() -> void:
 	var id: int = events.active.keys()[0] if started > 0 else -1
 	var kind: String = events.active[id].kind if id >= 0 else ""
 	var wn: Dictionary = what_now()[1]
-	var shown: bool = wn.title == WEvents.KINDS.get(kind, {}).get("name", "?")
+	var shown: bool = id >= 0 and wn.title == events.title_of(events.active[id])
 	if not shown and id >= 0 and wn.get("at") is Vector3:   # a plea or a lair nearer than the event rightly comes first
 		var me := player.global_position
 		shown = (wn.at as Vector3).distance_to(me) < (events.active[id].pos as Vector3).distance_to(me)
@@ -21896,6 +21896,86 @@ func debug_caravanwalk() -> void:
 		wheels = maxf(wheels, absf(wp.y - WTowns.WHEEL_R - terrain.height_at(wp.x, wp.z)))
 	print("CARAVANWALK went=%.1f spin=%.2f rolled=%s walk=%.2f stride=%.2f feet=%.3f wheels=%.3f" % [a1 - a0, spin, rolled, walk, stride, feet, wheels])
 	get_tree().quit()   # (it waited out the suite's 150 s limit every run)
+
+## Testing aid (call=debug_caravans): the caravan overhaul. A caravan set upon is somebody's (a master, a load, a town
+## it is bound for); its wagon is worn down while its attackers live, and lost when it is gone, and the town it was
+## bound for pays more for a week. Saved, the load is shared and comes in cheaper. The day's cart can be lost too.
+func debug_caravans() -> void:
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	await _debug_home()
+	for tk in WPlaces.SETTLEMENTS:
+		town_roads.safety[tk] = 100
+	night = false
+	clock = 12.0
+	var me := player.global_position
+	# An event caravan, left to them: the wagon wears down and is taken
+	_w_event_start(9801, "caravan", me + Vector3(60, 0, 0))
+	var e: Dictionary = events.active.get(9801, {})
+	var cv: Dictionary = e.get("cv", {})
+	var named: bool = not cv.is_empty() and str(cv.master) != "" and WPlaces.SETTLEMENTS.has(str(cv.to)) and Items.DB.has(str(cv.cargo))
+	var label: bool = is_instance_valid(e.get("label")) and str(cv.get("master", "?")) in (e.label as Label3D).text and "100%" in (e.label as Label3D).text
+	var titled: bool = str(cv.get("master", "?")) in events.title_of(e) and "%" in events.goal_text(e)
+	e.foes = []
+	for k in 4:
+		var f = _spawn_one("hollow", e.pos, 4.0, 10.0, true)
+		if f:
+			e.foes.append(f)
+	e.n0 = e.foes.size()
+	events.host_tick(30.0)
+	var worn: bool = float(e.cond) < 100.0 and float(e.cond) > 50.0
+	var to := str(cv.get("to", ""))
+	var price0: float = towns.caravan_price(to, "bandage")
+	for i in 12:
+		events.host_tick(30.0)
+	await get_tree().process_frame
+	var lost: bool = not events.active.has(9801) and towns.caravan_price(to, "bandage") > price0 and WNews.since(self, "cvlost", to) == 0
+	for f in e.foes:
+		if is_instance_valid(f):
+			f.die(false)
+	for id in events.active.keys():
+		_w_event_end(id, false, -1)
+	# Another, saved: a share of its load, and the load in cheaper where it was going
+	_w_event_start(9803, "caravan", me + Vector3(40, 0, 0))
+	var e2: Dictionary = events.active.get(9803, {})
+	var cv2: Dictionary = e2.get("cv", {})
+	var it := str(cv2.get("cargo", "cloth"))
+	var have0 := inv.count(it)
+	e2.foes = []
+	var f2 = _spawn_one("hollow", e2.pos, 4.0, 10.0, true)
+	if f2:
+		e2.foes.append(f2)
+		f2.die(false)
+	player.place(e2.pos + Vector3(3, 1, 0), 0.0)
+	await get_tree().create_timer(0.3).timeout
+	events.host_tick(0.1)
+	await get_tree().create_timer(0.3).timeout
+	var saved: bool = not events.active.has(9803) and inv.count(it) > have0 and towns.caravan_price(str(cv2.get("to", "")), it) < 1.0
+	# The day's cart: set upon past halfway, its attackers at the wagon, and taken
+	var c := towns.caravan_today()
+	var cart := "none"
+	if not c.is_empty():
+		var told: bool = str(c.get("master", "")) != "" and str(c.get("master")) in towns.caravan_talk(c) and Items.iname(str(c.cargo)).to_lower() in towns.caravan_talk(c)
+		clock = float(c.out) + float(c.len) * 0.6 / WTowns.CARAVAN_SPEED / DAY_SECONDS * 24.0
+		var at := towns.caravan_pos(c, towns.caravan_along(c))
+		player.place(at + Vector3(6, 1.0, 0), 0.0)
+		await get_tree().create_timer(1.0).timeout
+		towns.host_caravan(1.0)
+		var hit := not towns._ambush.is_empty()
+		for i in 6:
+			at = towns.caravan_pos(c, towns.caravan_along(c))   # (held this long with the clock stood still, it reads as further back)
+			for f in towns._ambush:
+				if is_instance_valid(f):
+					(f as Node3D).global_position = at + Vector3(2, 0.5, 0)
+			towns.host_caravan(20.0)
+		await get_tree().process_frame
+		var gone: bool = towns.is_lost(c) and towns.caravan_mark().is_empty() and "Gone" in towns.caravan_talk(c) and WNews.since(self, "cvlost", str(c.to)) == 0
+		if not gone:
+			print("CARAVANS cart lost=%s mark=%s cond=%.1f foes=%d news=%d" % [towns.is_lost(c), towns.caravan_mark(), towns.cart_cond(), towns._ambush.size(), WNews.since(self, "cvlost", str(c.to))])
+		cart = "told=%s hit=%s gone=%s pay=%d" % [told, hit, gone, towns.caravan_pay(c)]
+	print("CARAVANS named=%s label=%s titled=%s worn=%s lost=%s saved=%s cart=%s" % [named, label, titled, worn, lost, saved, cart])
+	get_tree().quit()
+
 
 ## Smelting (0.43): the dunes' scrap gives red ore, not red iron; a furnace (open from the first rung) burns
 ## deadwood to charcoal and smelts ore with it; nothing is smelted away from a furnace; the Kiln's forge serves
