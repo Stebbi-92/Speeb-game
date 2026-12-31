@@ -112,7 +112,7 @@ static func ground(w, n: Node3D, off: Vector3) -> Vector3:
 # ------------------------------------------------------------------ the lands
 
 ## What each land leaves lying about its ruins and camps: [kit, model, smallest, largest, solid].
-## The "scan" kit is the photographed trees, stones and leavings (Poly Haven, CC0); the rest are Kenney's kits.
+## The "scan" kit is the land's trees, stones and leavings drawn in code (WProps), named for the scans they stood in for; the rest are Kenney's kits.
 const LAND_PROPS := {
 	"ash": [["scan", "dead_tree_trunk_02", 0.6, 0.9, true], ["scan", "dead_quiver_branch_01", 2.5, 3.5, false], ["scan", "old_tyre", 1.0, 1.3, false],
 		["scan", "rock_07", 5.0, 8.0, true], ["scan", "barrel_stove", 1.0, 1.1, true], ["scan", "rusted_wheel_rim_02", 1.4, 1.8, false], ["scan", "namaqualand_boulder_05", 1.2, 2.0, true], ["grave", "fire-basket", 2.2, 2.6, false], ["scan", "dead_quiver_trunk", 1.2, 1.8, true]],
@@ -254,16 +254,23 @@ static func cover(w) -> void:
 const ROCKS := ["rock_07", "moon_rock_02", "namaqualand_boulder_02", "namaqualand_boulder_03", "namaqualand_boulder_05"]
 ## Each land's stone: [tint, how much of the stone's own hue is kept, what lies on its tops, how much, its beds' colour,
 ## how plain the beds show]. Grey-brown ash on the plains' stones; red banded sandstone under red sand in the dunes;
-## grey-green stone, mossed on every top, in the forest (the art bible's ruling hues).
+## grey-green stone, mossed on every top, in the forest; salt-crusted on the flats, slimed in the marsh, lichened
+## on the basalt (the art bible's ruling hues).
 const STONE := {
 	"ash": [Color(1.02, 0.98, 0.93), 0.6, Color(0.62, 0.58, 0.52), 0.5, Color(0.5, 0.5, 0.5), 0.0],
 	"dunes": [Color(1.3, 0.8, 0.56), 0.3, Color(0.78, 0.45, 0.26), 0.5, Color(0.64, 0.34, 0.2), 0.4],
 	"forest": [Color(0.84, 0.94, 0.84), 0.45, Color(0.25, 0.36, 0.14), 0.85, Color(0.5, 0.5, 0.5), 0.0],
+	# The hard lands' (each land its own world, the audit of 31 December): white salt crusted on the flats' stones,
+	# the crust thickest on their tops; black-brown marsh stone, a sick green slime on its tops; blue-black basalt
+	# with grey-green lichen. The tints are the ones the walls built in each already had (WLeavings.stone_mat).
+	"salt": [Color(1.235, 1.2, 1.13), 0.25, Color(0.92, 0.9, 0.86), 0.7, Color(0.5, 0.5, 0.5), 0.0],
+	"marsh": [Color(0.59, 0.54, 0.47), 0.4, Color(0.24, 0.29, 0.13), 0.55, Color(0.5, 0.5, 0.5), 0.0],
+	"basalt": [Color(0.5, 0.52, 0.59), 0.15, Color(0.4, 0.44, 0.36), 0.3, Color(0.5, 0.5, 0.5), 0.0],
 }
 static var _stones := {}
 
 
-## The land's own paint over one photographed stone (or the stone as it is, in a land with no paint of its own).
+## The land's own paint over one of the land's stones (or the stone as it is, in a land with no paint of its own).
 static func land_stone(land: String, model: String, mesh: Mesh) -> Material:
 	var key := land + "/" + model
 	if _stones.has(key):
@@ -288,6 +295,10 @@ static func land_stone(land: String, model: String, mesh: Mesh) -> Material:
 	m.set_shader_parameter("top_k", st[3])
 	m.set_shader_parameter("band_col", st[4])
 	m.set_shader_parameter("band_k", st[5])
+	if src.uv1_triplanar:
+		# a stone drawn in code (WProps) has no UVs of its own: its grain is laid by the world, at its tile's size
+		m.set_shader_parameter("tri", true)
+		m.set_shader_parameter("tri_scale", src.uv1_scale.x)
 	_stones[key] = m
 	return m
 

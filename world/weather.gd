@@ -157,7 +157,7 @@ func set_kind(next: String, secs: float, wind_ang: float) -> void:
 	if w.sea:
 		w.sea.wind_ang = wind_ang
 	if was != kind and w.ready_world and not Net.dedicated:
-		w.hud.notify(COMING[kind])
+		w.hud.notify(coming_text())
 
 
 ## How a fair day's wind stands: some days near still, some brisk, easing at dawn and dusk. The same on
@@ -217,21 +217,26 @@ func _process(delta: float) -> void:
 	# In a hall, or under a roof of one's own (the rain would come through the boards), none falls
 	var in_hall: bool = w.hall != null and w.hall.inside(at)
 	var under: bool = in_hall or (sheltered and inside > 0.5)
-	_rain.emitting = k > 0.3 and kind in ["rain", "gale"] and not under
-	# Over the Rust Dunes the rain falls thin, most of it gone before it lands (WLands)
+	# On the Frostmark the rain comes as snow, and an ash storm as a blizzard (each land its own weather)
+	var snow := snowing()
+	_rain.emitting = k > 0.3 and kind in ["rain", "gale"] and not under and not snow
+	# Over the Rust Dunes and the Sunward Reach the rain falls thin, most of it gone before it lands (WLands)
 	_rain.amount_ratio = lerpf(1.0, 0.3, _dunes_k())
-	_ash.emitting = k > 0.3 and kind in ["ashstorm", "frost"] and not under
+	_ash.emitting = k > 0.3 and (kind in ["ashstorm", "frost"] or snow) and not under
 	# Dimmed with the daylight, so flakes do not glare white in the dark
 	var lit: float = clampf(float(w.sun.light_energy) / 1.45, 0.12, 1.0) if w.get("sun") else 1.0
 	var ac := Color(0.45, 0.4, 0.36, 0.7) if kind == "ashstorm" else Color(0.92, 0.94, 0.96, 0.8)
 	if kind == "ashstorm" and sand():
-		ac = Color(0.7, 0.42, 0.24, 0.75)   # in the Rust Dunes the storm is red sand
+		ac = Color(0.7, 0.42, 0.24, 0.75)   # in the Rust Dunes the storm is red sand, on the Reach red dust
+	if snow:
+		ac = Color(0.95, 0.97, 1.0, 0.85)
 	_ash.process_material.color = Color(ac.r * lit, ac.g * lit, ac.b * lit, ac.a)
 	_rain.process_material.color = Color(0.7 * lit, 0.75 * lit, 0.8 * lit, 0.5)
-	_ash.process_material.initial_velocity_min = 2.0 if kind == "ashstorm" else 1.0
+	var driven := kind in ["ashstorm", "gale"]
+	_ash.process_material.initial_velocity_min = 2.0 if driven else 1.0
 	var wa: float = w.sea.wind_ang if w.sea else 0.0
-	_ash.process_material.direction = Vector3(cos(wa) * 2.0, -1.0, sin(wa) * 2.0) if kind == "ashstorm" else Vector3(0.1, -1, 0)
-	_rain_snd.volume_db = move_toward(_rain_snd.volume_db, (-26.0 if sheltered else -14.0 - 8.0 * _dunes_k()) if kind == "rain" and k > 0.2 and not in_hall else -60.0, delta * 15.0)
+	_ash.process_material.direction = Vector3(cos(wa) * 2.0, -1.0, sin(wa) * 2.0) if driven else Vector3(0.1, -1, 0)
+	_rain_snd.volume_db = move_toward(_rain_snd.volume_db, (-26.0 if sheltered else -14.0 - 8.0 * _dunes_k()) if kind == "rain" and k > 0.2 and not in_hall and not snow else -60.0, delta * 15.0)
 	_storm_snd.volume_db = move_toward(_storm_snd.volume_db, (-18.0 if sheltered else -10.0) if kind in ["gale", "ashstorm"] and k > 0.2 and not in_hall else -60.0, delta * 15.0)
 	_roof_t -= delta
 	if _roof_t <= 0.0:
@@ -263,6 +268,10 @@ func apply_env(env: Environment, night_k: float) -> void:
 	if lands != null and lands.land == "forest":
 		env.fog_density = maxf(env.fog_density, 0.012 * mist_k() * (1.0 - 0.65 * inside))
 	var tint := (Color(0.55, 0.33, 0.2) if sand() else Color(0.42, 0.36, 0.3)) if kind == "ashstorm" else (Color(0.62, 0.66, 0.7) if kind in ["frost", "rain", "gale"] else env.fog_light_color)
+	if snowing():
+		tint = Color(0.78, 0.82, 0.88)   # a white-out on the Frostmark
+	elif shore() == "steppe" and kind in ["rain", "gale", "ashstorm"]:
+		tint = Color(0.46, 0.4, 0.58)    # the Steppe's storms are purple (the art bible)
 	env.fog_light_color = env.fog_light_color.lerp(tint.lerp(Color(0.01, 0.01, 0.014), night_k), kk * 0.7)
 	env.ambient_light_energy *= lerpf(1.0, 0.7 if kind == "ashstorm" else 0.85, kk)
 
@@ -291,7 +300,40 @@ func mist_k() -> float:
 
 func _dunes_k() -> float:
 	var lands = w.get("lands")
+	if lands != null and lands.land == "sun":
+		return float(lands.shore_k)   # the Sunward Reach is as dry
 	return float(lands.dunes_k) if lands != null and lands.land == "dunes" else 0.0
+
+
+## What is said when the weather turns, as it comes to the land underfoot.
+func coming_text() -> String:
+	match [shore(), kind]:
+		["frost", "rain"]:
+			return "Snow is coming down off the ice."
+		["frost", "gale"]:
+			return "A gale is rising off the ice, full of snow."
+		["frost", "ashstorm"]:
+			return "A blizzard is coming. Dress warm, or find shelter."
+		["sun", "ashstorm"]:
+			return "The sky goes red at the edge. A dust storm is coming. Cover your face, or find shelter."
+		["sun", "rain"]:
+			return "A thin rain comes over the mesas. Most of it will not reach the ground."
+		["steppe", "gale"], ["steppe", "rain"]:
+			return "The sky goes purple over the grass. A storm is coming."
+	if kind == "ashstorm" and sand():
+		return "A sand storm is coming. Cover your face, or find shelter."
+	return str(COMING[kind])
+
+
+## The Far Shore underfoot ("frost", "sun", "steppe"), or "".
+func shore() -> String:
+	var lands = w.get("lands")
+	return str(lands.land) if lands != null and str(lands.land) in WLands.SHORES else ""
+
+
+## Whether what falls here is snow: rain, a gale or an ash storm, on the Frostmark.
+func snowing() -> bool:
+	return shore() == "frost" and kind in ["rain", "gale", "ashstorm"]
 
 
 ## Whether the weather now asks something of one standing here.
@@ -301,8 +343,13 @@ func hardship(at: Vector3) -> String:
 	var wn: Dictionary = WArms.worn(w.arms)
 	match kind:
 		"ashstorm":
+			if shore() == "frost":
+				# A blizzard: not a choking but a cold that cuts, as the frost's
+				if float(wn.warm) < (1.0 if w.power_k("ember") > 0.0 else 2.0) and not w.near_fire(at) and not w.power_is("ember"):
+					return "The blizzard cuts through you.  Dress warm, or keep near a fire."
+				return ""
 			if not wn.covered and not w.power_is("ember"):
-				return ("The sand" if sand() else "The ash") + " chokes you.  Cover your face, or get under a roof."
+				return ("The dust" if shore() == "sun" else "The sand" if sand() else "The ash") + " chokes you.  Cover your face, or get under a roof."
 		"frost":
 			if w.night and float(wn.warm) < (1.0 if w.power_k("ember") > 0.0 else 2.0) and not w.near_fire(at) and not w.power_is("ember"):
 				return "The frost bites.  Dress warm, or keep near a fire."
@@ -318,7 +365,7 @@ func _harm(at: Vector3, under: bool) -> void:
 	var pl = w.player
 	# Drink makes the frost feel warmer and bite harder (WAlchemy.cold_mult)
 	var cold: float = w.alchemy.cold_mult() if kind == "frost" and w.get("alchemy") != null else 1.0
-	pl.health = maxf(1.0, pl.health - (2.5 if kind == "ashstorm" else 3.0 * cold))
+	pl.health = maxf(1.0, pl.health - (2.5 if kind == "ashstorm" and shore() != "frost" else 3.0 * cold))
 	w.hud.set_health(pl.health / pl.max_health, true)
 	if kind == "frost":
 		pl.stamina = maxf(0.0, pl.stamina - 15.0)
@@ -328,15 +375,19 @@ func _harm(at: Vector3, under: bool) -> void:
 func label(with_season := true) -> String:
 	var t := str(season().name) if with_season else ""
 	if kind != "clear" and k > 0.3:
-		var wk := "Sand storm" if kind == "ashstorm" and sand() else str(KINDS[kind].name)
+		var wk := str(KINDS[kind].name)
+		if kind == "ashstorm" and sand():
+			wk = "Dust storm" if shore() == "sun" else "Sand storm"
+		elif snowing():
+			wk = "Blizzard" if kind == "ashstorm" else "Snow" if kind == "rain" else "Snow and gale"
 		t = wk if t == "" else t + ",  " + wk.to_lower()
 	return t
 
 
-## Whether the storm here is of red sand: an ash storm, seen in the Rust Dunes (WLands).
+## Whether the storm here is of red sand: an ash storm, seen in the Rust Dunes or on the Sunward Reach (WLands).
 func sand() -> bool:
 	var lands = w.get("lands")
-	return lands != null and lands.land == "dunes"
+	return lands != null and lands.land in ["dunes", "sun"]
 
 
 ## Whether there is a roof (or anything solid) over this spot: a hut keeps the weather off.

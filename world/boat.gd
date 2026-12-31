@@ -75,7 +75,6 @@ const SLIDE_S := 3.0        ## seconds a launched boat takes to slide down into 
 
 var id := 0
 var kind := "raft"
-const RAFT := "res://assets/models/boats/raft.glb"
 var spec: Dictionary
 var hp := 100.0
 var w   ## the wasteland
@@ -115,43 +114,10 @@ func _ready() -> void:
 	_net_yaw = yaw
 	_deck = Node3D.new()
 	add_child(_deck)
-	if kind == "raft" and ResourceLoader.exists(RAFT):
-		# "Wooden Raft - Low Poly" by Le Moustick (CC-BY 4.0), its mast and sail left ashore: this raft is paddled
-		var m: Node3D = (load(RAFT) as PackedScene).instantiate()
-		for n in m.find_children("*", "", true, false):
-			if n.name.begins_with("Mast") or n.name.begins_with("Sail"):
-				n.get_parent().remove_child(n)
-				n.queue_free()
-		var bb := AABB()
-		var first := true
-		for mi in m.find_children("*", "MeshInstance3D", true, false):
-			var a: AABB = WTrees._chain(mi, m) * (mi as MeshInstance3D).get_aabb()
-			bb = a if first else bb.merge(a)
-			first = false
-		var long := maxf(bb.size.x, bb.size.z)
-		var k := 3.8 / maxf(long, 0.001)
-		var turn := 0.0 if bb.size.z >= bb.size.x else PI * 0.5
-		var c := bb.get_center()
-		m.transform = Transform3D(Basis(Vector3.UP, turn).scaled(Vector3.ONE * k), Basis(Vector3.UP, turn) * Vector3(-c.x * k, -bb.end.y * k + 0.45, -c.z * k))
-		_deck.add_child(m)
-		var oar = w.box(Vector3.ZERO, Vector3(0.1, 0.1, 2.4), WVessels.mat("planks", WVessels.DARKWOOD), false)
-		oar.reparent(_deck, false)
-		oar.position = Vector3(1.5, 0.5, -0.6)
-		oar.rotation.y = 0.2
-	elif kind == "raft":
-		for i in 6:
-			var lg = w.cyl(Vector3.ZERO, 0.24, 3.6, WVessels.mat("planks"), false, -1.0, 8)
-			lg.reparent(_deck, false)
-			lg.position = Vector3(-1.2 + i * 0.48, 0.15, 0)
-			lg.rotation.x = PI * 0.5
-		for z in [-1.3, 1.3]:
-			var bar = w.box(Vector3.ZERO, Vector3(3.0, 0.12, 0.25), WVessels.mat("planks", WVessels.DARKWOOD), false)
-			bar.reparent(_deck, false)
-			bar.position = Vector3(0, 0.42, z)
-		var oar = w.box(Vector3.ZERO, Vector3(0.1, 0.1, 2.4), WVessels.mat("planks", WVessels.DARKWOOD), false)
-		oar.reparent(_deck, false)
-		oar.position = Vector3(1.5, 0.5, -0.6)
-		oar.rotation.y = 0.2
+	if kind == "raft":
+		var mi := MeshInstance3D.new()
+		mi.mesh = raft_mesh()
+		_deck.add_child(mi)
 	else:
 		_draw_boat()
 	# Something to look at and step aboard by
@@ -167,6 +133,53 @@ func _ready() -> void:
 	_deck.add_child(_body)
 	w.personal_interactable(_body, "", func(): w.boat_used(self), 0.0)
 	_refresh_prompt()
+
+
+static var _raft: ArrayMesh
+
+
+## The raft, drawn once and shared: seven logs side by side, their bark half gone, lashed with rope to three cross
+## timbers, and a paddle lying along them. Its logs' tops stand 0.4 m over its keel's line; it is about 3 m across and
+## 3.8 m long.
+static func raft_mesh() -> ArrayMesh:
+	if _raft != null:
+		return _raft
+	var b := WProps.Builder.new()
+	var rr := RandomNumberGenerator.new()
+	rr.seed = 7101
+	var bark := WProps.mat("bark", Color(0.8, 0.74, 0.68))
+	var bare := WProps.mat("deadwood", Color(0.86, 0.78, 0.66))
+	var rope := WProps.mat("rope", Color.WHITE, 3.0)
+	for i in 7:
+		var x := -1.2 + i * 0.4 + rr.randf_range(-0.02, 0.02)
+		var r := rr.randf_range(0.18, 0.21)
+		var l0 := -1.72 - rr.randf_range(0.0, 0.06)
+		var l1 := 1.72 + rr.randf_range(0.0, 0.06)
+		var pts: Array = []
+		var rad: Array = []
+		for k in 5:
+			var t := float(k) / 4.0
+			pts.append(Vector3(x + sin(t * 3.0 + i) * 0.02, 0.2, lerpf(l0, l1, t)))
+			rad.append(r * lerpf(1.05, 0.92, t))
+		b.tube(bark if i % 2 == 0 else bare, pts, rad, 8, 2.0, 0.6, rr, 0.04, false, true, true)
+	for z in [-1.4, 0.0, 1.4]:
+		b.tube(bark, [Vector3(-1.5, 0.47, z), Vector3(1.5, 0.47, z + 0.04)], [0.09, 0.085], 7, 1.0, 1.0, rr, 0.04, false, true, true)
+		# a lashing round the timber and each log it crosses
+		for i in 7:
+			var x := -1.2 + i * 0.4
+			var loop: Array = []
+			var lr: Array = []
+			for k in 10:
+				var a := float(k) / 10.0 * TAU
+				loop.append(Vector3(x, 0.33 + sin(a) * 0.31, z + cos(a) * 0.12))
+				lr.append(0.016)
+			b.tube(rope, loop, lr, 5, 1.0, 0.1, null, 0.0, true)
+	# the paddle: a shaft and a broad blade, lying along the logs at one side
+	var dark := WVessels.mat("planks", WVessels.DARKWOOD)
+	b.tube(dark, [Vector3(1.32, 0.59, -1.5), Vector3(1.25, 0.43, 0.3)], [0.03, 0.03], 6, 1.0, 1.0, null, 0.0, false, true, true)
+	b.box(dark, Transform3D(Basis(Vector3.UP, 0.04), Vector3(1.22, 0.42, 0.75)), Vector3(0.17, 0.03, 0.85), 0.01)
+	_raft = b.commit()
+	return _raft
 
 
 ## The sloop or the longboat, drawn in its stages (STAGES): the keel with its stem and stern posts, the ribs,

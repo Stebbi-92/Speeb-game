@@ -23,6 +23,20 @@ Made in code, no recording, as the Rust Dunes' bed is (tools/make_sand_bed.py):
   land_vent_1..3         the Basalt Heights: a vent lets go a long hiss of steam.
   land_rockfall_1..3     the Basalt Heights: stones come loose and clatter down a scree.
 
+  amb_frost.ogg          the Frostmark's bed: a cold wind moaning low over the lava, ice hissing fine in it, and steam
+                         breathing out of the ground far off. 48 s, loops.
+  land_icegroan_1..3     the Frostmark: a glacier groans somewhere up the valley, slow and deep, and ends in a ping.
+  land_geyser_1..3       the Frostmark: a geyser gurgles, then throws its water up with a roar, and the water falls.
+  amb_reach.ogg          the Sunward Reach's bed: a hot thin wind with nothing wet in it, and the day's insects
+                         buzzing in phrases in the scrub. 40 s, loops. (By day: the night's is the waste's own.)
+  land_rockping_1..3     the Sunward Reach: the rock giving up the day's heat after dark, a sharp tick that rings,
+                         thrown back off the canyon walls.
+  land_canyonfall_1..3   the Sunward Reach: pebbles come loose and run down a canyon wall, and the walls answer.
+  amb_steppe.ogg         the Pale Steppe's bed: the wind in grass taller than a pilgrim, in long waves that pass over.
+                         48 s, loops.
+  land_grassrun_1..3     the Pale Steppe: a gust runs through the grass near by.
+  land_bell_1..3         the Pale Steppe: a bell post far off, rung by the wind, so the lost can find their way.
+
 Run with names to make only those (python3 tools/make_land_sounds.py salt marsh basalt): each land's sounds
 have their own seeds, so making one leaves the others as they are.
 
@@ -390,6 +404,204 @@ def rockfall(seed):
 	return to_db(fade(x, 0.003, 0.4), -4)
 
 
+# ------------------------------------------------------------------ the Far Shores
+
+def echo(x, taps):
+	"""x thrown back off far walls: [(delay s, gain, lowpass Hz)]."""
+	n = len(x) + int(SR * max(d for d, _, _ in taps)) + 1
+	y = np.zeros(n)
+	y[:len(x)] += x
+	for d, g, hz in taps:
+		i = int(SR * d)
+		y[i:i + len(x)] += lowpass(x, hz) * g
+	return y
+
+
+def frost_bed():
+	r = np.random.default_rng(2401)
+	secs = 48
+	n = SR * secs
+	chans = []
+	for c in range(2):
+		g = slow(n, (1, 2, 3, 5), 410 + c, 0.25) ** 1.3
+		moan = resonate(band(n, 60, 520, -1.3, r), [(r.uniform(150, 190), 0.25, 1.0), (r.uniform(260, 300), 0.18, 0.5)])
+		body = band(n, 40, 300, -1.5, r)
+		ice = band(n, 4500, 11000, -0.3, r)              # fine ice blown over the lava
+		steam = band(n, 1800, 7000, -0.6, r) * slow(n, (3, 5, 8), 420 + c, 0.0) ** 3   # a far vent breathing
+		x = body * (0.4 + 0.6 * g) * 0.5 + moan * g * 0.18 + ice * g * 0.05 + steam * 0.07
+		chans.append(x)
+	mix = np.stack(chans, 1)
+	write("amb_frost", mix / np.abs(mix).max() * 0.28, 3)
+
+
+def icegroan(seed):
+	r = np.random.default_rng(seed)
+	secs = r.uniform(3.0, 4.6)
+	n = int(SR * secs)
+	# The ice moves on its bed: slow stick and slip, deep, swelling and easing, then a bright ping as a seam lets go
+	clicks = np.zeros(n)
+	end = secs * r.uniform(0.7, 0.82)
+	t = 0.05
+	while t < end:
+		u = t / end
+		rate = r.uniform(7, 11) + 18 * np.sin(np.pi * u) ** 2
+		i = int(t * SR)
+		clicks[i] += np.sin(np.pi * u) ** 0.7 * r.uniform(0.6, 1.0)
+		t += 1.0 / rate * r.uniform(0.8, 1.2)
+	x = resonate(clicks, [(r.uniform(55, 75), 0.12, 1.0), (r.uniform(110, 150), 0.07, 0.6), (r.uniform(240, 320), 0.03, 0.3)])
+	ping = np.zeros(n)
+	i = int(end * SR)
+	ping[i] = 1.0
+	ping = resonate(ping, [(r.uniform(1100, 1500), 0.35, 1.0), (r.uniform(2600, 3200), 0.2, 0.5), (r.uniform(4800, 5600), 0.1, 0.25)])
+	x = x + ping * 0.22
+	x = lowpass(x, 3800)   # far up the valley
+	return to_db(fade(x, 0.05, 0.6), -3)
+
+
+def geyser(seed):
+	r = np.random.default_rng(seed)
+	secs = r.uniform(6.0, 7.8)
+	n = int(SR * secs)
+	t = np.arange(n) / SR
+	x = np.zeros(n)
+	# It gathers: gulps and gurgles in the throat, quicker and quicker
+	go = r.uniform(1.6, 2.4)
+	tt = 0.05
+	while tt < go:
+		i = int(tt * SR)
+		y = gulp(r, n, i, r.random() < 0.4) * r.uniform(0.3, 0.8) * (0.4 + 0.6 * tt / go)
+		x[i:i + len(y)] += y
+		tt += r.exponential(0.25 * (1.2 - tt / go)) + 0.04
+	x = lowpass(x, 1200)
+	# It goes up: a roar of water and steam, hard at first, then thinning; then the water falls back in a patter
+	k = np.clip((t - go) / 0.12, 0, 1) * np.exp(-np.maximum(0, t - go) / (secs * 0.17))
+	roar = band(n, 180, 6500, -0.7, r) * k * (0.75 + 0.25 * np.abs(band(n, 4, 16, 0, r)))
+	fall = np.zeros(n)
+	tt = go + r.uniform(1.2, 1.8)
+	while tt < secs - 0.2:
+		i = int(tt * SR)
+		ln = int(SR * 0.012)
+		fall[i:i + ln] += r.normal(size=min(ln, n - i)) * np.exp(-np.arange(min(ln, n - i)) / (ln * 0.3)) * r.uniform(0.1, 0.5) * np.exp(-(tt - go) / 3.0)
+		tt += r.exponential(0.02) + 0.004
+	x = x * 0.8 + roar + lowpass(fall, 5000) * 0.6
+	return to_db(fade(x, 0.02, 0.8), -3)
+
+
+def reach_bed():
+	r = np.random.default_rng(2402)
+	secs = 40
+	n = SR * secs
+	t = np.arange(n) / SR
+	chans = []
+	for c in range(2):
+		g = slow(n, (2, 3, 5), 430 + c, 0.3) ** 1.4
+		thin = band(n, 700, 4200, -0.7, r)   # a hot thin wind, dry, with no body of water or leaves to it
+		body = band(n, 80, 400, -1.2, r)
+		x = thin * (0.25 + 0.75 * g) * 0.14 + body * g * 0.2
+		# The insects in the scrub: a dry buzzing in phrases, rising and stopping, now near, now off
+		buzz = np.zeros(n)
+		tt = r.uniform(0.5, 3.0)
+		while tt < secs - 4.0:
+			ln = r.uniform(1.5, 3.8)
+			i, j = int(tt * SR), int((tt + ln) * SR)
+			u = np.arange(j - i) / SR
+			pulse = (0.5 + 0.5 * np.sin(2 * np.pi * r.uniform(38, 55) * u)) ** 3
+			env = np.minimum(1.0, u / 0.4) * np.minimum(1.0, (ln - u) / 0.15)
+			car = np.sin(2 * np.pi * r.uniform(4200, 5600) * u) + 0.4 * np.sin(2 * np.pi * r.uniform(8000, 9500) * u)
+			buzz[i:j] += car * pulse * env * r.uniform(0.3, 1.0)
+			tt += ln + r.exponential(2.2) + 0.6
+		x = x + buzz * 0.025
+		chans.append(x)
+	mix = np.stack(chans, 1)
+	write("amb_reach", mix / np.abs(mix).max() * 0.24, 3)
+
+
+def rockping(seed):
+	r = np.random.default_rng(seed)
+	n = int(SR * 0.6)
+	x = np.zeros(n)
+	for k in range(r.integers(1, 3)):
+		x[int(SR * (0.02 + k * r.uniform(0.08, 0.2)))] += r.uniform(0.5, 1.0)
+	x = resonate(x, [(r.uniform(2200, 3000), 0.05, 1.0), (r.uniform(4100, 4900), 0.03, 0.6), (r.uniform(900, 1200), 0.07, 0.3)])
+	y = echo(x, [(r.uniform(0.28, 0.4), 0.35, 3000), (r.uniform(0.7, 0.95), 0.18, 2000), (r.uniform(1.3, 1.6), 0.08, 1500)])
+	return to_db(fade(y, 0.002, 0.5), -5)
+
+
+def canyonfall(seed):
+	r = np.random.default_rng(seed)
+	secs = r.uniform(1.4, 2.2)
+	n = int(SR * secs)
+	x = np.zeros(n)
+	t = 0.04
+	a = 0.5
+	while t < secs - 0.2:
+		i = int(t * SR)
+		ln = int(SR * r.uniform(0.002, 0.006))
+		x[i:i + ln] += r.normal(size=ln) * np.exp(-np.arange(ln) / (ln * 0.3)) * a * r.uniform(0.3, 1.0)
+		u = t / secs
+		t += r.exponential(0.05 + 0.1 * u) + 0.012
+		a = min(1.0, a * 1.06) if u < 0.35 else a * 0.9
+	x = resonate(x, [(r.uniform(1400, 2000), 0.012, 1.0), (r.uniform(3000, 3800), 0.007, 0.5), (r.uniform(600, 800), 0.02, 0.4)])
+	y = echo(x, [(r.uniform(0.35, 0.5), 0.4, 2600), (r.uniform(0.9, 1.2), 0.2, 1800)])
+	return to_db(fade(lowpass(y, 5000), 0.003, 0.6), -5)
+
+
+def steppe_bed():
+	r = np.random.default_rng(2403)
+	secs = 48
+	n = SR * secs
+	t = np.arange(n) / SR
+	chans = []
+	# The waves that pass over the grass: each a swell that runs from one side to the other
+	waves = []
+	tt = 0.5
+	while tt < secs - 1.0:
+		waves.append((tt, r.uniform(2.5, 4.5), r.uniform(0.5, 1.0), r.choice([-1, 1])))
+		tt += r.uniform(3.0, 7.0)
+	for c in range(2):
+		side = -1 if c == 0 else 1
+		g = slow(n, (2, 3, 5), 440 + c, 0.35)
+		rustle = band(n, 900, 7500, -0.6, r)   # a sea of dry blades brushing
+		body = band(n, 70, 420, -1.2, r)
+		swell = np.zeros(n) + 0.25
+		for (w0, ln, amp, way) in waves:
+			# the wave reaches this ear a little before or after the other, as it crosses
+			mid = w0 + ln * 0.5 + 0.35 * side * way
+			swell += amp * np.exp(-((t - mid) / (ln * 0.32)) ** 2)
+			swell += amp * np.exp(-((t - mid - secs) / (ln * 0.32)) ** 2) + amp * np.exp(-((t - mid + secs) / (ln * 0.32)) ** 2)
+		x = rustle * swell * 0.2 * (0.6 + 0.4 * g) + body * g * 0.35
+		chans.append(x)
+	mix = np.stack(chans, 1)
+	write("amb_steppe", mix / np.abs(mix).max() * 0.27, 3)
+
+
+def grassrun(seed):
+	r = np.random.default_rng(seed)
+	secs = r.uniform(2.2, 3.4)
+	n = int(SR * secs)
+	t = np.arange(n) / SR
+	env = np.exp(-((t - secs * 0.45) / (secs * 0.22)) ** 2)
+	x = band(n, 1100, 8000, -0.5, r) * env * (0.7 + 0.3 * np.abs(band(n, 6, 25, 0, r))) + band(n, 90, 500, -1.0, r) * env * 0.5
+	return to_db(fade(x, 0.1, 0.3), -6)
+
+
+def far_bell(seed):
+	r = np.random.default_rng(seed)
+	secs = r.uniform(5.5, 7.0)
+	n = int(SR * secs)
+	f0 = r.uniform(520, 680)
+	x = np.zeros(n)
+	# The wind rings it: two or three strokes, uneven, the later ones softer
+	tt = 0.05
+	for k in range(r.integers(2, 4)):
+		x[int(tt * SR)] += 1.0 if k == 0 else r.uniform(0.3, 0.7)
+		tt += r.uniform(0.6, 1.5)
+	x = resonate(x, [(f0 * 0.5, 2.2, 0.5), (f0, 1.6, 1.0), (f0 * 1.19, 1.1, 0.55), (f0 * 1.5, 0.8, 0.35), (f0 * 2.0, 0.6, 0.4),
+		(f0 * 2.51, 0.35, 0.2), (f0 * 3.0, 0.25, 0.12)])
+	x = lowpass(x, 2800)   # far off over the grass
+	return to_db(fade(x, 0.002, 1.2), -4)
+
+
 def make(names):
 	if "launch" in names:
 		ash_bed()
@@ -416,11 +628,22 @@ def make(names):
 			write("land_vent_%d" % (i + 1), vent(1000 + i))
 		for i in range(3):
 			write("land_rockfall_%d" % (i + 1), rockfall(1100 + i))
+	if "shores" in names:
+		frost_bed()
+		reach_bed()
+		steppe_bed()
+		for i in range(3):
+			write("land_icegroan_%d" % (i + 1), icegroan(1200 + i))
+			write("land_geyser_%d" % (i + 1), geyser(1300 + i))
+			write("land_rockping_%d" % (i + 1), rockping(1400 + i))
+			write("land_canyonfall_%d" % (i + 1), canyonfall(1500 + i))
+			write("land_grassrun_%d" % (i + 1), grassrun(1600 + i))
+			write("land_bell_%d" % (i + 1), far_bell(1700 + i))
 
 
 if __name__ == "__main__":
 	import sys
-	make(sys.argv[1:] or ["launch", "salt", "marsh", "basalt"])
+	make(sys.argv[1:] or ["launch", "salt", "marsh", "basalt", "shores"])
 
 
 def _old_main():

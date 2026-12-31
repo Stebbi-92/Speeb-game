@@ -2311,15 +2311,9 @@ func _make_piece(k: String, is_ghost: bool, tier := 0, footing := true, sty := "
 				_part(n, null, Vector3(2.2, 1.0, 1.4), Vector3(0, 0.5, 0), m.stone, true)
 				_part(n, null, Vector3(0.6, 2.6, 0.6), Vector3(0, 1.3, -0.9), m.stone, true)
 			else:
-				var alt: Node3D = load("res://assets/models/isles/grave/altar-stone.glb").instantiate()
-				alt.scale = Vector3.ONE * 2.1
-				n.add_child(alt)
-				var ob: Node3D = load("res://assets/models/isles/grave/pillar-obelisk.glb").instantiate()
-				ob.scale = Vector3.ONE * 2.6
-				ob.position = Vector3(0, 0, -1.0)
-				n.add_child(ob)
-				_paint_kit(alt, 2.1, 2)   # (worn stone, not the kit's white)
-				_paint_kit(ob, 2.6, 2)
+				var sh := MeshInstance3D.new()
+				sh.mesh = shrine_mesh()
+				n.add_child(sh)
 				var l := OmniLight3D.new()
 				l.light_color = Color(0.95, 0.7, 0.4)
 				l.light_energy = 1.2
@@ -2327,6 +2321,58 @@ func _make_piece(k: String, is_ghost: bool, tier := 0, footing := true, sty := "
 				l.position.y = 1.6
 				n.add_child(l)
 	return n
+
+
+static var _shrine: ArrayMesh
+
+
+## The shrine, drawn once: a stone altar on a step, its slab's edges worn round, Speeb's pawprint cut in its face and
+## gilded (art bible: the glyphs are white or gold, and never worn off), candles burnt down on it; behind it an
+## obelisk tapering to a point, the pawprint on it too.
+static func shrine_mesh() -> ArrayMesh:
+	if _shrine != null:
+		return _shrine
+	var b := WProps.Builder.new()
+	var stone := WProps.mat("stone", Color(0.92, 0.9, 0.86))
+	var worn := WProps.mat("stone", Color(0.78, 0.76, 0.72))
+	var gold := WProps.plain(Color(0.92, 0.74, 0.34), 0.35, 0.6)
+	var wax := WProps.plain(Color(0.9, 0.86, 0.74), 0.7)
+	b.box(worn, Transform3D(Basis.IDENTITY, Vector3(0, 0.08, 0.05)), Vector3(2.3, 0.16, 1.45), 0.03)
+	b.box(stone, Transform3D(Basis.IDENTITY, Vector3(0, 0.5, 0.05)), Vector3(1.9, 0.7, 1.1), 0.04)
+	b.box(stone, Transform3D(Basis.IDENTITY, Vector3(0, 0.93, 0.05)), Vector3(2.15, 0.16, 1.32), 0.06)
+	_pawprint(b, gold, Transform3D(Basis.IDENTITY, Vector3(0, 0.5, 0.605)), 0.5)
+	for c in [Vector3(-0.75, 1.01, 0.35), Vector3(-0.55, 1.01, 0.5), Vector3(0.7, 1.01, 0.4)]:
+		b.lathe(wax, Transform3D(Basis.IDENTITY, c), [Vector2(0.06, 0.0), Vector2(0.05, 0.02), Vector2(0.035, 0.03), Vector2(0.035, 0.12), Vector2(0.03, 0.13), Vector2(0.0, 0.135)], 10, 1.0, 0.5, true)
+	# the obelisk: a base block, a tapering shaft of four faces, a pyramid at its top
+	var oz := -1.0
+	b.box(worn, Transform3D(Basis.IDENTITY, Vector3(0, 0.15, oz)), Vector3(0.9, 0.3, 0.9), 0.03)
+	var lo := 0.32
+	var hi := 0.21
+	var y0 := 0.3
+	var y1 := 2.3
+	var corners := [Vector2(-1, -1), Vector2(1, -1), Vector2(1, 1), Vector2(-1, 1)]
+	for k in 4:
+		var c0: Vector2 = corners[k]
+		var c1: Vector2 = corners[(k + 1) % 4]
+		var p := [Vector3(c0.x * lo, y0, oz + c0.y * lo), Vector3(c1.x * lo, y0, oz + c1.y * lo), Vector3(c1.x * hi, y1, oz + c1.y * hi), Vector3(c0.x * hi, y1, oz + c0.y * hi)]
+		var out := Vector3((c0.x + c1.x) * 0.5, 0.05, (c0.y + c1.y) * 0.5)
+		var uv := [Vector2(0, 0), Vector2(lo * 2.0, 0), Vector2(lo + hi, -(y1 - y0)), Vector2(lo - hi, -(y1 - y0))]
+		b.quad(stone, p, uv, out)
+		b.ftri(stone, Vector3(c0.x * hi, y1, oz + c0.y * hi), Vector3(c1.x * hi, y1, oz + c1.y * hi), Vector3(0, y1 + 0.3, oz), Vector3(out.x, 0.6, out.z))
+	_pawprint(b, gold, Transform3D(Basis(Vector3.RIGHT, -atan2(lo - hi, y1 - y0)), Vector3(0, 1.75, oz + 0.258)), 0.28)
+	_shrine = b.commit()
+	return _shrine
+
+
+## Speeb's pawprint, gilded, standing a hair proud of a face (xf: its middle, the face's outward normal along +z), s
+## across.
+static func _pawprint(b: WProps.Builder, m: Material, xf: Transform3D, s: float) -> void:
+	var face := xf * Transform3D(Basis(Vector3.RIGHT, PI * 0.5), Vector3.ZERO)   # the lathe's y becomes the face's normal
+	b.lathe(m, face.translated_local(Vector3(0, 0, s * 0.12)).scaled_local(Vector3(1.0, 1.0, 0.85)), [Vector2(s * 0.3, 0.0), Vector2(s * 0.3, 0.006), Vector2(0.0, 0.008)], 14)
+	for k in 4:
+		var a := lerpf(-0.95, 0.95, float(k) / 3.0)
+		var at := Vector3(sin(a) * s * 0.42, 0, -cos(a) * s * 0.36 - s * 0.05)
+		b.lathe(m, face.translated_local(at), [Vector2(s * 0.11, 0.0), Vector2(s * 0.11, 0.006), Vector2(0.0, 0.008)], 10)
 
 
 ## A kit model set into a piece: scaled, turned and placed. From iron up (tier 2 and over), the
