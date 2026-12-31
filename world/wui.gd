@@ -863,9 +863,10 @@ func _on_node_added(n: Node) -> void:
 		_snap_type.call_deferred(n)
 
 
-func _snap_type(n: Control) -> void:
-	if not is_instance_valid(n):
+func _snap_type(o: Object) -> void:
+	if not is_instance_valid(o) or not o is Control:   # (freed before the deferred call came: a screen opened and shut at once)
 		return
+	var n: Control = o
 	var key := "normal_font_size" if n is RichTextLabel else "font_size"
 	if n is RichTextLabel:
 		for k in ["normal_font_size", "bold_font_size", "italics_font_size"]:

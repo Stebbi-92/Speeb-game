@@ -33028,3 +33028,88 @@ func debug_secondpatrol() -> void:
 	print("SECONDPATROL five=%s met=%s drawn=%s not_first=%s band=%s ambushed=%s foes=%d held=%s vigil=%s once=%s fell=%s" % [five, met, drawn, not_first, band, ambushed, wardens._ambush_foes.size(), held, vigil, once, fell])
 	print("SECONDPATROL ok=%s" % ok)
 	get_tree().quit()
+
+
+## The Lamp-Walk (the road ledger, 4): Hanne's pilgrims walk beacon to beacon by day and ring a lit one by night;
+## once met, a lamp of their ring goes out each night, and the one by it is the Unlit; named, sent away or talked out.
+func debug_lampwalk() -> void:
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	combat_frozen = true
+	dev.god = true
+	weather.kind = "clear"
+	var lw: WLampWalk = lamp_walk
+	for f in flags.keys():
+		if str(f).begins_with("lampwalk_") or str(f).begins_with("hanne_bless_") or str(f).begins_with("bandend_lamp_walk") or str(f) == "bandmet_lamp_walk":
+			flags.erase(f)
+	if lit.size() < 2:
+		lit = [0, 1]
+	# By day, on the road between two lit beacons, walking
+	day = 5
+	clock = 12.0
+	var c: Array = lw.centre()
+	var lg: Array = lw.leg()
+	var between: bool = not c.is_empty() and bool(c[1]) and lg[0] != lg[1]
+	player.place(c[0] + Vector3(2, 0.5, 0), 0.0)
+	await get_tree().create_timer(1.0).timeout
+	var drawn: bool = not lw._nodes.is_empty() and (lw._nodes.figs as Array).size() == 7
+	var met: bool = flags.has("bandmet_lamp_walk") and lw.said.has("Sister Hanne: \"%s\"" % WLampWalk.SAY_MEET)
+	# By night, a lamp out, the Unlit by it
+	clock = weather.dusk() + 1.0
+	night = true
+	nights += 1
+	var c2: Array = lw.centre()
+	player.place(c2[0] + Vector3(8, 0.5, 0), 0.0)
+	await get_tree().create_timer(1.0).timeout
+	var lo := lw.lamp_out()
+	var dark := 0
+	for lp in lw._nodes.ring:
+		if not (lp.get_meta("light") as OmniLight3D).visible:
+			dark += 1
+	var guilty: Figure = null
+	for i in lw._nodes.who.size():
+		if str(lw._nodes.who[i]) == WLampWalk.MEMBERS[lw.unlit()]:
+			guilty = lw._nodes.figs[i]
+	var apart: bool = guilty != null and guilty.global_position.distance_to(c2[0]) > WLampWalk.RING_R and guilty.sit < 0.5
+	var turned: bool = lo >= 0 and dark == 1 and flags.has("lampwalk_turn") and lw.said.has(WLampWalk.SAY_OUT)
+	# Named: wrong one defended, right one owns it; sent away, a blessing for the next night
+	clock = 12.0
+	night = false
+	day += 1
+	ui.close_all()
+	lw.meet()
+	var asked: bool = ui.is_open()
+	ui.close_all()
+	var wrong_i := (lw.unlit() + 1) % WLampWalk.MEMBERS.size()
+	lw.point_at(wrong_i)
+	var defended: bool = lw.said.has("Sister Hanne: " + WLampWalk.SAY_WRONG % WLampWalk.MEMBERS[wrong_i])
+	lw.point_at(lw.unlit())
+	var owned: bool = ui.is_open()
+	ui.close_all()
+	lw.send_away()
+	var sent: bool = lw.ended() == "sent" and lw.walking().size() == 6 and not lw.walking().has(WLampWalk.MEMBERS[lw.unlit()])
+	night = true
+	nights += 1
+	var b1: bool = lw.bless_takes()
+	var b2: bool = lw.bless_takes()
+	var blessed: bool = b1 and not b2 and lw.lamp_out() == -1
+	# Or to Agna: away for the night, then whole, no lamp out
+	flags.erase("bandend_lamp_walk_sent")
+	night = false
+	lw.to_agna()
+	var away: bool = lw.walking().size() == 6
+	var opts: Array = lw.agna_options()
+	if not opts.is_empty():
+		opts[0][1].call()
+	night = true
+	var agna: bool = opts.size() == 1 and lw.ended() == "agna" and lw.walking().size() == 7 and lw.lamp_out() == -1
+	# Or let be: one lost, lamps still going out
+	flags.erase("bandend_lamp_walk_agna")
+	flags.erase("lampwalk_to_agna")
+	lw.let_be()
+	clock = weather.dusk() + 1.0
+	var lost: bool = lw.walking().size() == 6 and lw.lamp_out() >= 0
+	var ok := between and drawn and met and turned and apart and asked and defended and owned and sent and blessed and away and agna and lost
+	print("LAMPWALK between=%s drawn=%s met=%s turned=%s apart=%s asked=%s defended=%s owned=%s sent=%s blessed=%s away=%s agna=%s lost=%s" % [between, drawn, met, turned, apart, asked, defended, owned, sent, blessed, away, agna, lost])
+	print("LAMPWALK ok=%s" % ok)
+	get_tree().quit()
