@@ -33500,3 +33500,83 @@ func debug_shadowlights() -> void:
 			night_on = night_on and (hl as OmniLight3D).shadow_enabled
 	print("SHADOWLIGHTS lamp_out=%s lamp_lit=%s hearths=%d noon_off=%s night_on=%s faded=%s" % [lamp_out, lamp_lit, hearths, noon_off, night_on, faded])
 	get_tree().quit()
+
+
+## The Quiet Choir (the road ledger, 5): Ivar lights the forest road at dusk and the Choir put the lamps out behind
+## him; met, then the turn (Ivar held at their ring, his ladder in the road); the ends: force, talk (the pact), let go.
+func debug_quietchoir() -> void:
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	combat_frozen = true
+	dev.god = true
+	weather.kind = "clear"
+	var q: WQuietChoir = quiet_choir
+	for f in flags.keys():
+		if str(f).begins_with("choir_") or str(f).begins_with("bandend_quiet_choir") or str(f) in ["bandmet_quiet_choir", "unlit_pact"]:
+			flags.erase(f)
+	var laid: bool = q.ready()
+	var in_forest: bool = laid and terrain.weights(q.road.mid.x, q.road.mid.y)[3] > 0.35
+	# Dusk: Ivar lights, the Choir follow and put out what he lit
+	day = 4
+	clock = weather.dusk() + 1.0          # halfway: three lamps lit, the Choir 0.6 h behind
+	var lit_half: int = q.lit_count()
+	clock = weather.dusk() + WQuietChoir.CHOIR_LAG + WQuietChoir.WALK_H + 0.2
+	var after: int = q.lit_count()
+	var choir_out: bool = lit_half >= 1 and lit_half < WQuietChoir.LAMPS and after == 0
+	# Met at their ring by day: the kindness
+	clock = 12.0
+	player.place(q.lisbet_at() + Vector3(2, 0.5, 0), 0.0)
+	await get_tree().create_timer(1.0).timeout
+	var drawn: bool = not q._nodes.is_empty() and (q._nodes.choir as Array).size() == 5
+	var asked: bool = ui.is_open() and q.said.has(WQuietChoir.SAY_KIND)
+	ui.close_all()
+	player.stamina = 1.0
+	q.sit()
+	var met: bool = flags.has("bandmet_quiet_choir") and q.met_day() == 4 and player.stamina >= player.stamina_max - 0.1
+	# The turn, the second dusk after: no lampman, the ladder in the road
+	day = 6
+	clock = 12.0
+	var not_yet: bool = not q.taken()
+	clock = weather.dusk() + 1.0
+	player.place(q._road_pos(0.5) + Vector3(3, 0.5, 0), 0.0)
+	await get_tree().create_timer(1.0).timeout
+	var turned: bool = q.taken() and q.lampman() == "" and q.lit_count() == 0 and q.said.has(WQuietChoir.SAY_LADDER) and (q._nodes.ladder as Node3D).visible and not q.mark().is_empty()
+	# Asked at the ring, without the pact: force or let go only
+	day = 7
+	clock = 12.0
+	q.meet()
+	var two: bool = ui.is_open() and q.said.has(WQuietChoir.SAY_HELD)
+	ui.close_all()
+	# Force: the Choir rise; all down, Ivar is free and the road stays lit
+	player.place(q.camp() + Vector3(3, 0.5, 0), 0.0)
+	q.force()
+	q.host_tick(1.0)
+	var roused: int = q._foes.size()
+	for e in q._foes:
+		if is_instance_valid(e):
+			e.die(false)
+	await get_tree().create_timer(0.5).timeout
+	q.host_tick(1.0)
+	clock = weather.dusk() + 1.0
+	var forced: bool = roused > 0 and q.ended() == "force" and q.said.has(WQuietChoir.SAY_FREED) and q.lampman() == "ivar" and q.lit_count() >= 3
+	clock = weather.dusk() + WQuietChoir.CHOIR_LAG + WQuietChoir.WALK_H + 0.2
+	forced = forced and q.lit_count() == WQuietChoir.LAMPS
+	# Talk, with the pact
+	flags.erase("bandend_quiet_choir_force")
+	flags.erase("choir_fight")
+	flags["unlit_pact"] = true
+	clock = 12.0
+	q.talk()
+	var talked: bool = q.ended() == "talk" and q.said.has(WQuietChoir.SAY_TALKED) and not q.choir_walks()
+	# Let go: dark for a week, then a new lampman
+	flags.erase("bandend_quiet_choir_talk")
+	q.let_go()
+	clock = weather.dusk() + 2.5
+	var dark: bool = q.lampman() == "" and q.lit_count() == 0
+	day += WQuietChoir.NEW_AFTER
+	var relit: bool = q.lampman() == "new" and q.lit_count() == WQuietChoir.LAMPS
+	var went: bool = q.ended() == "went" and dark and relit
+	var ok := laid and in_forest and choir_out and drawn and asked and met and not_yet and turned and two and forced and talked and went
+	print("QUIETCHOIR laid=%s forest=%s choir_out=%s(%d,%d) drawn=%s asked=%s met=%s not_yet=%s turned=%s two=%s forced=%s(%d) talked=%s went=%s" % [laid, in_forest, choir_out, lit_half, after, drawn, asked, met, not_yet, turned, two, forced, roused, talked, went])
+	print("QUIETCHOIR ok=%s" % ok)
+	get_tree().quit()
