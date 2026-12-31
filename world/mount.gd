@@ -86,6 +86,8 @@ var puppet_drum: Node3D = null
 ## looks ahead next. REACH: how far ahead it looks (its body is long).
 var _heading := Vector3.ZERO
 var _probe_t := 0.0
+var _settle_t := 0.0  ## until it next looks for the floor it stands on, standing still
+var lift_t := 0.0     ## (set on loading) seconds it may still be lifted onto a floor the camp sets down under it
 var _round_t := 0.0
 const REACH := 1.6
 const BODY_HALF := 0.45    ## half its width
@@ -419,6 +421,7 @@ func _wheel(delta: float) -> void:
 				var q: Dictionary = w.pieces[id]
 				if q.kind == "cat_wheel" and Vector2(q.pos.x - global_position.x, q.pos.z - global_position.z).length() < WBuilder.WHEEL_NEAR:
 					wheel_pid = id
+					global_position = q.pos + Vector3(0, WBuilder.WHEEL_AXLE - WBuilder.WHEEL_R + 0.04, 0)   # (in the drum, on its floor)
 			if wheel_pid == LOOK_WHEEL:
 				if _look_t > 20.0:
 					out_of_wheel()
@@ -506,7 +509,14 @@ func _walk(delta: float) -> void:
 		rotation.y = lerp_angle(rotation.y, atan2(want.x, want.z), minf(1.0, delta * 5.0))
 		var step := want.normalized() * _speed * delta
 		var at := global_position + step
-		global_position = w.gpos(Vector2(at.x, at.z))
+		global_position = Vector3(at.x, WSteer.stand_y(w, at, _skip()), at.z)   # (on a base's floor, not under it)
+	else:
+		# Standing: still on what is under it (a floor built there, or one the camp sets down once loaded)
+		_settle_t -= delta
+		lift_t = maxf(0.0, lift_t - delta)
+		if _settle_t <= 0.0:
+			_settle_t = 0.5
+			global_position.y = WSteer.stand_y(w, global_position, _skip(), 3.0 if lift_t > 0.0 else WSteer.FLOOR_UP)
 	# It turns its head toward you when you are near and still, as far as a neck goes, and looks
 	# ahead again otherwise (the turn is the body's own: before, it was taken as the world's, so the
 	# head spun right round or stayed staring off one way)
@@ -568,6 +578,7 @@ func call_to(p: Node3D) -> void:
 		if not WSteer.open_spot(w, at, _skip()):
 			at = p.global_position + back.normalized() * 3.0   # (not inside a house: just behind you)
 		global_position = w.gpos(Vector2(at.x, at.z))
+		global_position.y = WSteer.stand_y(w, Vector3(at.x, p.global_position.y, at.z), _skip())   # (behind you on a floor: on it)
 	_call = true
 
 

@@ -226,6 +226,7 @@ check basepack  debug_basepack "BASEPACK rungs=\\[0, 1, 1, 2, 3\\] modelled=5/5 
 check catwheel  debug_catwheel "CATWHEEL rung=2 modelled=true sits=true runs=true turns=true gained=true top0=100\\.[0-9]+ rests=true again=true capped=true kept_a_while=true fading=true faded=true hud=[01]\\.[0-9]+ kept=true old=true out=true gone_out=true told=true seen=true seen_out=true one=true"
 check catsync  debug_catsync "CATSYNC stray_seen=true stray_moves=true tamed_seen=true at_cat=true"
 check catwalls  debug_catwalls "CATWALLS in_wall=0 came=true stray_in=0 built_blocks=true"
+check catfloor  debug_catfloor "CATFLOOR rode=true on_floor=true walked=true lifted=true horse=true"
 check charttable debug_charttable "CHARTTABLE rung=0 modelled=true hold=true blank=true mine=true only_new=true fresh_blank=true read_both=true refused=true saved=true old_world=true gate=true pct=[0-9]+"
 check mend      debug_mend     "MEND whole0=true hurt=true dear=[2-9] cheap=[1-9] halved=true paid=true mended=true spent=true kept=true reckoned=true keeper=true up_whole=true"
 check stow      debug_stow     "STOW both=true stacks=2 in1=true left=true spill=true none=true"

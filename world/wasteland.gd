@@ -11490,6 +11490,7 @@ func _cat_from(s: Dictionary, off: float) -> WCat:
 	var pos = s.get("pos", [])
 	var at := Vector2(player.global_position.x + off, player.global_position.z) if not (pos is Array and pos.size() == 2) else Vector2(float(pos[0]), float(pos[1]))
 	c.global_position = gpos(at)
+	c.lift_t = 30.0   # (onto a base's floor, once the camp is set down round it)
 	return c
 
 
@@ -11541,7 +11542,7 @@ func _kit_born() -> void:
 	kit.born = world_hours()
 	add_child(kit)
 	var at := cat.global_position + Vector3(1.6, 0, 1.2)
-	kit.global_position = gpos(Vector2(at.x, at.z))
+	kit.global_position = Vector3(at.x, WSteer.stand_y(self, at, [player.get_rid()]), at.z)
 	sfx("choir", -12, null, 1.6)
 	hud.title_card("A kit is born", "%s's kit, %s" % [cat.cat_name, kit.cat_name])
 	hud.notify("%s has had a kit. It will follow you, and in four days it will be big enough to ride." % cat.cat_name)
@@ -11650,7 +11651,9 @@ func dismount() -> void:
 	player.mount = null
 	m.ridden = false
 	var side := player.global_transform.basis.x * 1.4
-	m.global_position = gpos(Vector2(player.global_position.x, player.global_position.z))
+	# Set down where you sat, on the floor you rode onto (by the land alone, it sank through a base's floor)
+	var at: Vector3 = player.global_position
+	m.global_position = Vector3(at.x, WSteer.stand_y(self, at, [player.get_rid()]), at.z)
 	player.global_position += side
 	m._refresh()
 
@@ -11679,6 +11682,7 @@ func _horse_from(s: Dictionary) -> void:
 	var pos = s.get("pos", [])
 	var at := Vector2(player.global_position.x + 3.0, player.global_position.z) if not (pos is Array and pos.size() == 2) else Vector2(float(pos[0]), float(pos[1]))
 	h.global_position = gpos(at)
+	h.lift_t = 30.0   # (onto a base's floor, once the camp is set down round it)
 	h._last = h.global_position
 	h._refresh()
 

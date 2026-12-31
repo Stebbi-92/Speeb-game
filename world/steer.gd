@@ -65,6 +65,31 @@ static func open_spot(w, p: Vector3, skip: Array = []) -> bool:
 	return (r.normal as Vector3).y >= GROUND_UP and (float(r.position.y) < g + 0.6 or _floor(r))
 
 
+## Where feet at p come down: on a built floor (its slab can stand a metre proud of the land on a slope), or on
+## anything else up to a step above them; else the land. up: how far above the feet a floor is looked for (more,
+## once, for one set down by the land alone before the camp around it stood). The way WTownsfolk._ground_y finds
+## it, for a cat that walks about a base (it kept to the land, and so sank through the floor once you got down).
+const STEP_UP := 0.5
+const FLOOR_UP := 1.3
+
+static func stand_y(w, p: Vector3, skip: Array = [], up := FLOOR_UP) -> float:
+	if w == null:
+		return p.y
+	var g: float = w.terrain.height_at(p.x, p.z)
+	if not w.is_inside_tree():
+		return g
+	var feet := maxf(p.y, g)
+	var space: PhysicsDirectSpaceState3D = w.get_world_3d().direct_space_state
+	var q := PhysicsRayQueryParameters3D.create(Vector3(p.x, feet + up, p.z), Vector3(p.x, g - 0.5, p.z), 1)
+	q.exclude = skip
+	var r := space.intersect_ray(q)
+	if not r.is_empty() and r.position.y > feet + STEP_UP and not _floor(r):
+		# Too high a step, and no floor: look again from a step's height, under it
+		q.from = Vector3(p.x, feet + STEP_UP, p.z)
+		r = space.intersect_ray(q)
+	return r.position.y if not r.is_empty() and r.position.y > g and (r.normal as Vector3).y >= GROUND_UP else g
+
+
 ## Whether a ray hit a built floor (the builder marks them "floor"), which folk walk on.
 static func _floor(r: Dictionary) -> bool:
 	var c = r.get("collider")
