@@ -1267,14 +1267,17 @@ static func hits(k: String, clear := .12, most := 10) -> Array:
 	if _hits.has(k):
 		return _hits[k]
 	var d := data(k)
+	clear = minf(clear, float(d.get("hit_clear", clear)))   # (a small beast's head is low: a hare's grazes the ground)
 	var skip := {}
 	for l in d.get("legs", []):
 		for n in l.chain:
 			skip[n] = true
 	var groups := {}
-	for c in d.caps:
+	var no_hit: Dictionary = d.get("no_hit", {})
+	for ci in d.caps.size():
+		var c: Array = d.caps[ci]
 		var b: String = c[0]
-		if skip.has(b) or b.begins_with("tail") or b == "gun" or c[6]:
+		if skip.has(b) or b.begins_with("tail") or b == "gun" or c[6] or no_hit.has(ci):
 			continue
 		if not groups.has(b):
 			groups[b] = []
@@ -1899,7 +1902,7 @@ static func rope_mesh() -> ArrayMesh:
 	return _rope
 
 
-const KINDS := ["stalker", "hauler", "crawler", "howler", "lurker", "lion", "idol", "choir", "mote", "mite", "ugun", "ublade", "ubrute", "umark", "uflame", "hhollow", "hdrowned", "hcolossus", "sbones", "srifle", "udeacon", "uwarden", "uknight", "ewisp", "uvigil", "utunnel", "ucoat", "klynx", "kdune", "klens", "kfox", "kwolf", "kdog", "kgoat", "kkid", "kmusk", "kibex", "ksaiga", "kshgoat", "aweaver", "gharrow", "uunseen", "ggaunt", "ddraugr", "hnykur", "hwild", "kkulsh", "esack", "swyrm", "seel", "slamp", "sbell"]
+const KINDS := ["stalker", "hauler", "crawler", "howler", "lurker", "lion", "idol", "choir", "mote", "mite", "ugun", "ublade", "ubrute", "umark", "uflame", "hhollow", "hdrowned", "hcolossus", "sbones", "srifle", "udeacon", "uwarden", "uknight", "ewisp", "uvigil", "utunnel", "ucoat", "klynx", "kdune", "klens", "kfox", "kwolf", "kdog", "kgoat", "kkid", "kmusk", "kibex", "ksaiga", "kshgoat", "ktusk", "khare", "ksand", "kpale", "aweaver", "gharrow", "uunseen", "ggaunt", "ddraugr", "hnykur", "hwild", "kkulsh", "esack", "swyrm", "seel", "slamp", "sbell"]
 
 ## Under the opening fade: each kind's skins and baked moves loaded, and its near skin, crowd and load drawn
 ## once before the eye, so the first one met does not stall the frame while its paint compiles (the raid bench

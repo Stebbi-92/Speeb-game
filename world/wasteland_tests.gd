@@ -515,24 +515,10 @@ func debug_newbodies() -> void:
 		e.queue_free()
 	var b := _w_beast(990001, "tusker", player.global_position + f * 10.0)
 	await get_tree().create_timer(0.5).timeout
-	var fur := false
-	for mi in b.find_children("*", "MeshInstance3D", true, false):
-		if (mi as MeshInstance3D).get_surface_override_material(0) is ShaderMaterial:
-			fur = true
-	var g0: String = b._gait
-	b._clips = b._clips   # (the gait follows the pace each frame)
-	var gaits := {}
-	for pace in [0.0, 1.5, 4.0, 8.0]:
-		var gg: String = b._clips.idle if pace < 0.3 else (b._clips.walk if pace < 2.5 else (b._clips.trot if pace < 5.5 else b._clips.run))
-		gaits[gg] = true
-	var long := 0.0
-	var ab2 := AABB()
-	var first := true
-	for mi in b.find_children("*", "MeshInstance3D", true, false):
-		var a2: AABB = (mi as MeshInstance3D).global_transform * (mi as MeshInstance3D).get_aabb()
-		ab2 = a2 if first else ab2.merge(a2)
-		first = false
-	print("NEWBODIES %s tusker fur=%s gait=%s gaits=%d" % [" ".join(out), fur, g0.get_slice("|", 1), gaits.size()])
+	# (the tusker is drawn in code now, as the goats are: its own body, not the bought boar's)
+	var form_k: String = b._form.kind if b._form else "-"
+	var drawn: bool = b._form != null and b._form.mesh.mesh != null
+	print("NEWBODIES %s tusker form=%s drawn=%s" % [" ".join(out), form_k, drawn])
 	get_tree().quit()
 
 
@@ -4853,7 +4839,7 @@ func debug_sculptbeast() -> void:
 	var made := []
 	var i := 0
 	for k in WBeast.FORMS:
-		var q := player.global_position + f * 11.0 + side * (0.0 if i == 0 else (i - 6.5) * 2.2)   # (the first ahead, in view: posed)
+		var q := player.global_position + f * 11.0 + side * (0.0 if i == 0 else (i - 8.5) * 2.0)   # (the first ahead, in view: posed)
 		q.y = terrain.height_at(q.x, q.z) + 0.3
 		made.append(_w_beast(960 + i, k, q))
 		i += 1
@@ -26169,9 +26155,9 @@ func debug_anatomy() -> void:
 	print("ANAT brain dead=%s nerve=%s" % [not a.is_alive(), a.cns_drop])
 	# the brain fills the top of the skull; the face, the jaw and the throat under it do not kill at once, however
 	# hard the round. The upper spine drops it alive; the arteries of the neck leave it reeling, then down
-	for k in ["unlit_gun", "unlit_blade", "hollow", "drowned", "rusher", "howler", "elite", "goat", "tusker"]:
+	for k in ["unlit_gun", "unlit_blade", "hollow", "drowned", "rusher", "howler", "elite", "goat", "tusker", "hare"]:
 		var line := ""
-		var beast: bool = k in ["goat", "tusker"]
+		var beast: bool = k in ["goat", "tusker", "hare"]
 		for w in ["brain", "face", "throat", "upper cord"]:
 			var hb: Node3D
 			if beast:
@@ -33713,4 +33699,58 @@ func debug_longline() -> void:
 	var ok := route and rest and drawn and met and marked and paid and turned and asked and through and orla and broke
 	print("LONGLINE route=%s rest=%s drawn=%s met=%s marked=%s paid=%s turned=%s asked=%s through=%s orla=%s broke=%s" % [route, rest, drawn, met, marked, paid, turned, asked, through, orla, broke])
 	print("LONGLINE ok=%s" % ok)
+	get_tree().quit()
+
+
+## Check: the beasts drawn in code in the first lands (the tusker and the hares) are struck where their drawn body
+## is: a shot from the side at the head or the trunk meets the beast's hit parts, and one through the air just over
+## a hare's skull (through its ears) or over the tusker's back (through its bristles) meets nothing.
+func debug_beasthits() -> void:
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	_beast_t = 9999.0
+	clock = 12.0
+	var f := -player.global_transform.basis.z
+	f.y = 0.0
+	f = f.normalized()
+	var missed := []
+	var through := []
+	var n := 0
+	var i := 0
+	for k in ["tusker", "hare", "sand_hare", "pale_hare", "goat"]:
+		var q := player.global_position + f * 28.0 + f.cross(Vector3.UP) * (i * 3.0 - 6.0)   # (beyond where a hare takes fright)
+		q.y = terrain.height_at(q.x, q.z) + 0.3
+		i += 1
+		var b: WBeast = _w_beast(7700 + i, k, q)
+		for _w in 20:
+			await get_tree().physics_frame
+		if not is_instance_valid(b) or b._form == null:
+			missed.append(k + ":noform")
+			continue
+		var sf: SculptForm = b._form
+		for _t in 60:   # (stood a while as it does, its hit parts kept on it)
+			await get_tree().physics_frame
+		var hd: Vector3 = sf.head_at()
+		var tr := hd
+		var bi := sf.skel.find_bone("spine")
+		if bi >= 0:
+			tr = sf.skel.global_transform * sf.skel.get_bone_global_pose(bi).origin
+		var side: Vector3 = sf.global_transform.basis.x.normalized()
+		var k_s: float = sf.global_transform.basis.get_scale().x
+		var cast := func(at: Vector3) -> Object:
+			var qq := PhysicsRayQueryParameters3D.create(at + side * 3.0, at - side * 3.0, 2 | SculptForm.HIT_LAYER)
+			var hit := get_world_3d().direct_space_state.intersect_ray(qq)
+			return null if hit.is_empty() else SculptForm.foe_of(hit.collider)
+		for at in [tr, hd]:
+			n += 1
+			if cast.call(at) != b:
+				missed.append("%s@%s" % [k, "head" if at == hd else "trunk"])
+		var over: Vector3
+		if k.ends_with("hare"):
+			over = hd + sf.global_transform.basis.y.normalized() * 0.4 * k_s   # (up among its ears)
+		elif k == "tusker":
+			over = tr + sf.global_transform.basis.y.normalized() * 0.55 * k_s   # (up in its crest)
+		if over != Vector3.ZERO and cast.call(over) == b:
+			through.append(k)
+	print("BEASTHITS tried=%d missed=%s ears_crest_clear=%s" % [n, ",".join(missed) if missed.size() > 0 else "none", "true" if through.is_empty() else ",".join(through)])
 	get_tree().quit()

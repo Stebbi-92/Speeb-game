@@ -85,8 +85,6 @@ These are used under [Creative Commons Attribution 4.0](http://creativecommons.o
 | ["Drugdör The Golem Animated"](https://skfb.ly/6RvzE) | Phons | The Basalt Idol (`assets/models/foes/golem`) |
 | ["Criatura"](https://skfb.ly/6XvPB) | Mardukblake | The Long Watcher (`assets/models/foes/criatura`) |
 | ["Black widow (Animated, downloadable)"](https://skfb.ly/pwQCG) | Andrey | The Tar Mother (`assets/models/foes/widow`) |
-| ["Rabbit Rigged"](https://skfb.ly/6V6FS) | FourthGreen | The Ash Hare, the Sand Hare and the Pale Hare (`assets/models/beasts`) |
-| ["Wild Boar - Male"](https://skfb.ly/p9UvE) | Dakta.Grower.Nzl | The Ash Tusker (its coat is drawn in the game) |
 | ["Wooden Raft - Low Poly"](https://skfb.ly/oE6YK) | Le Moustick | The raft (`assets/models/boats`) |
 | ["Gargoyle (8.5K Tris)"](https://sketchfab.com/3d-models/gargoyle-85k-tris-6ee63765c42642928c61510dac7b3df4) | adamvfc | Stone watchers at broken towers and shrines |
 | ["City Ruins Environment"](https://sketchfab.com/3d-models/city-ruins-environment-0d32be87779243749417ec783fb3ef60) | falk lochmann | Rubble heaps beside the broken towers (`assets/models/ruins`) |
