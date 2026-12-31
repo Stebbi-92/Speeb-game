@@ -150,6 +150,8 @@ func ledger_word(pid: String) -> Array:
 		out.append_array(w.dark_sailers.corra_options())   # Sander, come to tell her about the star
 	if pid in ["nell", "solveig"] and w.get("low_brines") != null:
 		out.append_array(w.low_brines.word(pid))   # the false lamps off Kalaja
+	if pid in ["thora", "ennis", "idris", "bair", "ileana"] and w.get("ninth_bands") != null:
+		out.append_array(w.ninth_bands.word(pid))   # the Ninth's men on the Far Shores
 	return out
 
 

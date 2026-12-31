@@ -58,6 +58,7 @@ var lampless: WLampless      ## Mattie Sorrel's Unlit on the Well's cart roads (
 var dark_sailers: WDarkSailers   ## Edda Mor's sloop, sailing the Lighthouse chain dark (the road ledger, 15)
 var low_brines: WLowBrines   ## Cobb Brine's wreckers and their false lamp off Kalaja (the road ledger, 16)
 var gull_stack: WGullStack   ## Ambrin, the Fleet's last lookout, on his sea stack (the road ledger, 24)
+var ninth_bands: WNinthBands ## the Ninth's men by the Far Shores' bowls (the road ledger, 17 to 19)
 var wardens: WWardens     ## the Road Wardens: the Crossing's patrols on the roads near it (Peoples and factions)
 var post: WPost           ## the Guild Post: Orla's riders, who bring bundles of goods to a camp (0.50)
 var city_life: WCityLife  ## the city's attractions: the Exchange, the pit ladder, Dagny's board, the house (0.52)
@@ -201,6 +202,7 @@ func build() -> void:
 	dark_sailers = WDarkSailers.new(self)
 	low_brines = WLowBrines.new(self)
 	gull_stack = WGullStack.new(self)
+	ninth_bands = WNinthBands.new(self)
 	city_life = WCityLife.new(self)
 	roadshow = WRoadshow.new(self)
 	chart = WChart.new(self)
@@ -866,6 +868,8 @@ func _process_ticks(delta: float) -> void:
 			low_brines.local_tick(delta)
 		if gull_stack:
 			gull_stack.local_tick(delta)
+		if ninth_bands:
+			ninth_bands.local_tick(delta)
 		if post:
 			post.local_tick(delta)
 			if city:
@@ -9552,6 +9556,8 @@ func _sea_tick(delta: float) -> void:
 				quiet_choir.host_tick(1.0)   # the Quiet Choir, roused
 			if lampless:
 				lampless.host_tick(1.0)   # the Lampless, roused
+			if ninth_bands:
+				ninth_bands.host_tick(1.0)   # the Ninth's men on the Far Shores
 			if post:
 				post.host_tick(1.0)
 				towns.host_wall(1.0)

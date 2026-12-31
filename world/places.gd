@@ -475,6 +475,34 @@ const PEOPLE := {
 			"The ghost herds run at dusk. Do not stand in front of them. Do not stand at all.",
 		],
 	},
+	# The Far Shores' road bands' own (the road ledger, 17 to 19; their voices, the bible's town voices)
+	"thora": {
+		"name": "Thora", "title": "Fisher", "at": "hearthholm", "off": Vector2(6, -13), "role": "wanderer", "robe": Color(0.36, 0.34, 0.3),
+		"greet": "Smoked fish? It keeps a season. You look like you need it.",
+		"about": "My mother fished this river. Same bend. Same stone. I smoke for the Thing. Nobody goes hungry while the law is said.",
+		"rumors": [
+			"Cold river, glacier water. The fish taste of ice.",
+			"Brynja's song got the fish wrong. I still like it.",
+		],
+	},
+	"idris": {
+		"name": "Idris", "title": "Water-runner", "at": "hanging", "off": Vector2(-6, -13), "role": "wanderer", "robe": Color(0.6, 0.5, 0.36),
+		"greet": "Drink? Go on. I'll fetch more.",
+		"about": "Never spilled a drop. Not one. Ever. Aunt Asha's Long Road. One day I ride it with her.",
+		"rumors": [
+			"Jalil walks the bridges without holding. I just run them.",
+			"Run in the shade, sleep in the sun. No. The other way.",
+		],
+	},
+	"bair": {
+		"name": "Bair", "title": "Cat-keeper", "at": "stillwater", "off": Vector2(-11, 5), "role": "wanderer", "robe": Color(0.46, 0.42, 0.36),
+		"greet": "Let her smell you. Slowly. Good.",
+		"about": "Fur on everything. Don't mind it. I learned the cats from Kestrel's father. Long ago.",
+		"rumors": [
+			"That one's Sorrel. That one's Mouse. She bites.",
+			"I sleep with them. They're warm. They don't talk.",
+		],
+	},
 	"yeva": {
 		"name": "Yeva", "title": "Herd-mother of Hornring", "at": "hornring", "off": Vector2(0, -7), "role": "trader", "robe": Color(0.5, 0.42, 0.3),
 		"greet": "Sit by the fire. Guests eat first, then we talk about horn.",
