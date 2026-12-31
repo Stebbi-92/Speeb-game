@@ -43,4 +43,20 @@ done
 grep -q "SCRIPT ERROR" "$D/host.log" && { echo "script error on host"; ok=0; }
 grep -qE "signal [0-9]+|Program crashed" "$D/host.log" && { echo "host crashed"; ok=0; }
 echo "$end"
+if [ "$SOAK_GATE" = 1 ]; then
+	# (tools/gate_soak.sh) The living world after the long run: every bot agrees with the host on the day, the weather
+	# and every townsperson's day; the host's road ledger is whole
+	hg=$(grep -o "SOAKGATE host .*" "$D/host.log")
+	echo "$hg"
+	hd=$(echo "$hg" | grep -oE "day=[0-9]+ kind=[a-z]+ folk=[0-9]+ folk_hash=-?[0-9]+")
+	agree=0
+	for b in $(seq 1 $BOTS); do
+		bg=$(grep -o "SOAKGATE bot .*" "$D/bot$b.log")
+		echo "bot$b: ${bg:-no digest}"
+		[ -n "$hd" ] && [ "$(echo "$bg" | grep -oE "day=[0-9]+ kind=[a-z]+ folk=[0-9]+ folk_hash=-?[0-9]+")" = "$hd" ] && agree=$((agree+1))
+	done
+	echo "$hg" | grep -qE "rows=([0-9]+)/\1 doubled=0 orphans=0 hung=0 counts=true" || ok=0
+	[ $agree = $BOTS ] || ok=0
+	echo "SOAKGATE agree=$agree/$BOTS"
+fi
 echo "SOAK bots=$BOTS minutes=$SOAK_MIN same_day=$same/$BOTS ok=$([ $ok = 1 ] && [ $same = $BOTS ] && echo true || echo false)   (logs: $D)"

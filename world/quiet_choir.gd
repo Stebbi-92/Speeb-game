@@ -187,7 +187,7 @@ func _road_pos(t: float, side := 0.0) -> Vector3:
 
 
 func camp() -> Vector3:
-	return w.gpos(road.camp)
+	return w.gpos(road.camp) if road.has("camp") else Vector3.INF
 
 
 func lisbet_at() -> Vector3:

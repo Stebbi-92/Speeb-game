@@ -50,11 +50,21 @@ func _init() -> void:
 	var kind := OS.get_environment("KIND")
 	if kind == "":
 		kind = "stalker"
-	H = float({"hauler": 2.0, "crawler": 1.25, "howler": 1.8, "lurker": 1.1, "lion": 1.9, "idol": 1.8, "choir": .7, "mote": .25, "mite": .25, "ugun": 1.8, "ublade": 1.8, "ubrute": 2.1, "umark": 1.8, "uflame": 1.8, "hhollow": 1.7, "hdrowned": 1.7, "hcolossus": 2.8, "sbones": 1.75, "srifle": 1.75, "udeacon": 1.8, "uwarden": 2.3, "uknight": 2.2, "uvigil": 1.8, "ewisp": .8, "utunnel": 1.8, "xrifle": 1.8, "xpistol": 1.8, "xshot": 1.8, "xbow": 1.8, "xknife": 1.8, "xspear": 1.8, "ucoat": 1.8, "klynx": .9, "kdune": .7, "klens": .9, "kfox": .6, "kwolf": .95, "kdog": .8, "kgoat": 1.3, "kkid": 1.1, "kmusk": 1.3, "kibex": 1.5, "ksaiga": 1.0, "kshgoat": 1.2, "ktusk": 1.2, "khare": .6, "ksand": .6, "kpale": .6, "aweaver": 2.2, "gharrow": 2.4, "uunseen": 2.5, "ggaunt": 2.0, "ddraugr": 2.1, "hnykur": 2.0, "hwild": 2.0, "kkulsh": 2.6, "esack": 1.3, "swyrm": 2.2, "seel": 2.2, "slamp": 2.2, "sbell": 2.2}.get(kind, 1.0))
+	H = float({"hauler": 2.0, "crawler": 1.25, "howler": 1.8, "lurker": 1.1, "lion": 1.9, "idol": 1.8, "choir": .7, "mote": .25, "mite": .25, "ugun": 1.8, "ublade": 1.8, "ubrute": 2.1, "umark": 1.8, "uflame": 1.8, "hhollow": 1.7, "hdrowned": 1.7, "hcolossus": 2.8, "sbones": 1.75, "srifle": 1.75, "udeacon": 1.8, "uwarden": 2.3, "uknight": 2.2, "uvigil": 1.8, "ewisp": .8, "utunnel": 1.8, "xrifle": 1.8, "xpistol": 1.8, "xshot": 1.8, "xbow": 1.8, "xknife": 1.8, "xspear": 1.8, "ucoat": 1.8, "klynx": .9, "kdune": .7, "klens": .9, "kfox": .6, "kwolf": .95, "kdog": .8, "kgoat": 1.3, "kkid": 1.1, "kmusk": 1.3, "kibex": 1.5, "ksaiga": 1.0, "kshgoat": 1.2, "ktusk": 1.2, "khare": .6, "ksand": .6, "kpale": .6, "kcrab": .5, "kbeetle": .5, "aweaver": 2.2, "gharrow": 2.4, "uunseen": 2.5, "ggaunt": 2.0, "ddraugr": 2.1, "hnykur": 2.0, "hwild": 2.0, "kkulsh": 2.6, "esack": 1.3, "swyrm": 2.2, "seel": 2.2, "slamp": 2.2, "sbell": 2.2}.get(kind, 1.0))
 	for i in 5:
 		var f := SculptForm.new()
 		w.add_child(f)
 		f.setup(kind, 1.12)
+		if kind == "kbeetle":
+			var gm := StandardMaterial3D.new()   # (its back of glass, as the beast wears it: WBeast._glass_mat)
+			gm.albedo_color = Color(0.78, 0.9, 0.98, 0.55)
+			gm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+			gm.metallic = 0.3
+			gm.roughness = 0.06
+			gm.emission_enabled = true
+			gm.emission = Color(0.55, 0.75, 0.9)
+			gm.emission_energy_multiplier = 0.25
+			SculptBeast.glass_dome(f, gm)
 		if float(SculptForm.data(kind).get("vary", 0.0)) > 0.0:   # (people: each in a look of their own, as FoeBody gives them)
 			var r := RandomNumberGenerator.new()
 			r.seed = (int(OS.get_environment("SEED")) if OS.get_environment("SEED") != "" else 1) * 31 + i

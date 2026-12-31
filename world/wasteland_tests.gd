@@ -1839,6 +1839,12 @@ func debug_soakhost() -> void:
 		await get_tree().create_timer(1.0).timeout
 	dev.god = true
 	var mins := float(OS.get_environment("SOAK_MIN")) if OS.get_environment("SOAK_MIN") != "" else 20.0
+	var gate := OS.get_environment("SOAK_GATE") == "1"   # (tools/gate_soak.sh: the road ledger on, and checked at the end)
+	var bands0 := 0
+	if gate:
+		Game.road_bands = true
+		bands.lay()
+		bands0 = bands.rows.size()
 	print("SOAKHOST ready")
 	var t0 := Time.get_ticks_msec()
 	var kinds: Array = ["rusher", "spitter", "idol"]
@@ -1867,6 +1873,8 @@ func debug_soakhost() -> void:
 			break
 		await get_tree().create_timer(1.0).timeout
 	var last := _soak_count()
+	if gate:
+		print("SOAKGATE host %s ledger rows=%d/%d %s" % [_gate_digest(), bands.rows.size(), bands0, _gate_ledger()])
 	print("SOAKHOST end players=%d most=%d day=%d lit=%d pieces=%d nodes_grew=%d mem_grew_mb=%.0f" % [Net.players.size(), most, day, lit.size(), pieces.size(),
 		int(last.nodes) - int(first.get("nodes", last.nodes)), (float(last.mem_mb) - float(first.get("mem_mb", last.mem_mb)))])
 	get_tree().quit()
@@ -1993,6 +2001,8 @@ func debug_soakbot() -> void:
 	Input.action_release("fire")
 	var still := Net.online
 	await get_tree().create_timer(3.0).timeout   # what the host sent last arrives, then the bot leaves
+	if OS.get_environment("SOAK_GATE") == "1":
+		print("SOAKGATE bot %s" % _gate_digest())
 	print("SOAKBOT end connected=%s day=%d lit=%d pieces=%d acts=%d kinds=%d" % [still, day, lit.size(), pieces.size(), acts.values().reduce(func(a, b): return a + b, 0), acts.size()])
 	var tree := get_tree()
 	Net.leave()
@@ -4798,10 +4808,11 @@ func debug_beastshot() -> void:
 	_beast_t = 9999.0
 	var f := -player.global_transform.basis.z
 	var side := f.cross(Vector3.UP)
-	var base := player.global_position + f * 7.0
+	var base := player.global_position + f * (float(OS.get_environment("BDIST")) if OS.get_environment("BDIST") != "" else 7.0)
 	var i := 0
-	for k in ["hare", "goat", "tusker"]:
-		var q := base + side * (i - 1) * 2.6
+	var kinds: Array = Array(OS.get_environment("BEASTS").split(",")) if OS.get_environment("BEASTS") != "" else ["hare", "goat", "tusker"]   # (BEASTS=a,b,c to choose them)
+	for k in kinds:
+		var q := base + side * (i - (kinds.size() - 1) * 0.5) * (float(OS.get_environment("BGAP")) if OS.get_environment("BGAP") != "" else 2.6)
 		q.y = terrain.height_at(q.x, q.z) + 0.3
 		var b := _w_beast(950 + i, k, q)
 		b.set_physics_process(false)
@@ -4811,6 +4822,8 @@ func debug_beastshot() -> void:
 	var c := base + side * 5.5
 	builder._rq_build(1, "cookpot", Vector3(c.x, terrain.height_at(c.x, c.z), c.z), 0.0)
 	clock = 12.0 if OS.get_environment("SHOT_OUT") != "" else 19.5
+	if OS.get_environment("CLOCK") != "":
+		clock = float(OS.get_environment("CLOCK"))
 	if OS.get_environment("HITS") != "":
 		for b in beasts.values():
 			if is_instance_valid(b):
@@ -26539,7 +26552,7 @@ func debug_anatomy() -> void:
 		Anatomy.leg_ray([g], knee - way * 4.0, knee + way * 2.0, [])
 	print("ANAT us_leg=%d" % ((Time.get_ticks_usec() - t0) / 200))
 	# a hunted beast: a clean kill, a gut shot, and a wounded one that runs
-	for k in ["goat", "hare", "tusker", "wild_horse"]:
+	for k in ["goat", "hare", "tusker", "wild_horse", "grey_crab", "glass_beetle"]:
 		var bs: WBeast = _w_beast(9000 + randi() % 900, k, at + Vector3(6, 0.1, 0))
 		for i in 3:
 			await get_tree().physics_frame
@@ -32270,6 +32283,121 @@ func debug_rumours() -> void:
 	get_tree().quit()
 
 
+## Test: how a written band's story ended is talked of in town (WBandTalk; the Calendar, section 7): heard in its
+## own town the day it ends, in the two nearest the next day and not farther, gone after a season; the day kept from
+## the first time the end is marked; the forest's ends found by the band's own place; told by the folk and at the inn.
+func debug_bandtalk() -> void:
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	combat_frozen = true
+	var k := "cinderwick"
+	player.place(gpos(WPlaces.spos(k)) + Vector3(0, 0.5, 4), 0.0)
+	for t in 60:
+		await get_tree().create_timer(0.5).timeout
+		if day_book.settled(k):
+			break
+	var towns_ok := true
+	for f in WBandTalk.TALK:
+		var e: Dictionary = WBandTalk.TALK[f]
+		towns_ok = towns_ok and str(f).begins_with("bandend_") and str(e.line) != "" and (not e.has("town") or WPlaces.SETTLEMENTS.has(str(e.town)))
+	day = 10
+	nights = 9
+	var f0 := "bandend_cold_pans_inside"
+	var line: String = WBandTalk.TALK[f0].line
+	flags.erase(f0)
+	_w_flag(f0)
+	var near: Array = WNews.near_towns(k)
+	var far_k := ""
+	for o in WPlaces.SETTLEMENTS:
+		if o != k and not o in near:
+			far_k = o
+			break
+	var own_now: bool = WNews.rumours(self, k).has(line)
+	var near_not_yet: bool = not WNews.rumours(self, str(near[0])).has(line)
+	day = 11
+	_w_flag(f0)   # marked again: still the day it first came
+	var near_next: bool = near.all(func(o): return WNews.rumours(self, str(o)).has(line))
+	var far_none: bool = not WNews.rumours(self, far_k).has(line)
+	var kept: bool = WNews.since(self, f0) == 1
+	# Told by the folk of the town
+	var told := false
+	var chat: WChatter = WChatter.ensure(self)
+	for f in get_tree().get_nodes_in_group("townsfolk"):
+		if f is WTownsfolk and f.town == k and not f.crowd.is_empty():
+			for i in 8:
+				if chat.pick_line(f) == line:
+					told = true
+			if told:
+				break
+	# And at the inn's tables
+	town_people.inn_talk(k)
+	await get_tree().create_timer(0.3).timeout
+	var inn: bool = ui.is_open() and str(ui._meet.get("say", "")).contains(line)
+	ui.close_all()
+	day = 10 + WNews.RUMOUR_DAYS + 1
+	var gone: bool = not WNews.rumours(self, k).has(line)
+	# The Quiet Choir's end, heard first in the town nearest their camp
+	day = 30
+	var fq := "bandend_quiet_choir_talk"
+	flags.erase(fq)
+	_w_flag(fq)
+	if not quiet_choir._laid:
+		quiet_choir.lay()
+	var tq := WBandTalk.town_of(self, WBandTalk.TALK[fq])
+	var choir: bool = quiet_choir.road.is_empty() or tq != "" and WNews.rumours(self, tq).has(str(WBandTalk.TALK[fq].line))
+	flags.erase(f0)
+	flags.erase(fq)
+	print("BANDTALK towns=%s own=%s near_not_yet=%s near_next=%s far=%s kept=%s told=%s inn=%s gone=%s choir=%s (%s)" % [towns_ok, own_now, near_not_yet, near_next, far_none, kept, told, inn, gone, choir, tq])
+	print("BANDTALK ok=%s" % [towns_ok and own_now and near_not_yet and near_next and far_none and kept and told and inn and gone and choir])
+	get_tree().quit()
+
+
+## Test: the Calendar's other rumours (section 7), once they stop being news: a beacon lit and a beacon lost, heard
+## everywhere; a great one fallen, everywhere, by its land; a pilgrim's grave sat upon or robbed, in the nearest town
+## only; all gone after a season.
+func debug_calrumours() -> void:
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	combat_frozen = true
+	var k := "cinderwick"
+	day = 20
+	nights = 19
+	var keep := flags.duplicate()
+	for f in flags.keys():
+		if str(f).begins_with("news:") or str(f).begins_with("lair_"):
+			flags.erase(f)
+	var none_first: bool = WNews.rumours(self, k).is_empty()
+	flags[WNews.key("lit")] = 17
+	flags[WNews.key("dark")] = 16
+	var l: Dictionary = lairs[0]
+	flags["lair_" + str(l.id)] = 17
+	var p: Vector3 = gpos(WPlaces.spos(k)) + Vector3(60, 0, 0)
+	_w_grave_guard(p)
+	_w_scavenged("nobody", p)
+	var far_k := ""
+	for o in WPlaces.SETTLEMENTS:
+		if o != k and not WNews.near_towns(k).has(o):
+			far_k = o
+			break
+	var r: Array = WNews.rumours(self, k)
+	var rf: Array = WNews.rumours(self, far_k)
+	var boss: String = WNews.mid(str(LesserSpeeb.BOSSES[str(l.boss)].name))
+	var lit_ok: bool = r.has("The hill's white again. Which one's next?") and rf.has("The hill's white again. Which one's next?")
+	var dark_ok: bool = r.has("Bootprints at the bowl, they say. Not claws.") and rf.has("Bootprints at the bowl, they say. Not claws.")
+	var great_ok: bool = r.any(func(t): return str(t).contains(boss)) and rf.any(func(t): return str(t).contains(boss))
+	var grave_ok: bool = r.any(func(t): return str(t).begins_with("Something's sitting on a pilgrim's grave")) \
+		and r.any(func(t): return str(t).begins_with("Scavengers got at a pilgrim's grave")) \
+		and not rf.any(func(t): return str(t).contains("pilgrim's grave"))
+	print("CALRUMOURS heard: ", r)
+	day = 20 + WNews.RUMOUR_DAYS + 1
+	var gone: bool = WNews.rumours(self, k).is_empty()
+	flags = keep
+	day = 20
+	print("CALRUMOURS none_first=%s lit=%s dark=%s great=%s grave=%s gone=%s" % [none_first, lit_ok, dark_ok, great_ok, grave_ok, gone])
+	print("CALRUMOURS ok=%s" % [none_first and lit_ok and dark_ok and great_ok and grave_ok and gone])
+	get_tree().quit()
+
+
 ## Test: the lone houses in the open waste (WShells.lone_barns, building step 4): each drawn from the nearest town's
 ## kit, standing (a body to walk into), with no lamp lit in it and no door the town's folk walk to, and nothing of
 ## the old bought shells left to load.
@@ -33944,8 +34072,8 @@ func debug_beasthits() -> void:
 	var through := []
 	var n := 0
 	var i := 0
-	for k in ["tusker", "hare", "sand_hare", "pale_hare"]:
-		var q := player.global_position + f * 28.0 + f.cross(Vector3.UP) * (i * 3.0 - 6.0)   # (beyond where a hare takes fright)
+	for k in ["tusker", "hare", "sand_hare", "pale_hare", "grey_crab", "glass_beetle"]:
+		var q := player.global_position + f * 28.0 + f.cross(Vector3.UP) * (i * 3.0 - 7.5)   # (beyond where a hare takes fright)
 		q.y = terrain.height_at(q.x, q.z) + 0.3
 		i += 1
 		var b: WBeast = _w_beast(7700 + i, k, q)
@@ -33959,9 +34087,11 @@ func debug_beasthits() -> void:
 			await get_tree().physics_frame
 		var hd: Vector3 = sf.head_at()
 		var tr := hd
-		var bi := sf.skel.find_bone("spine")
-		if bi >= 0:
-			tr = sf.skel.global_transform * sf.skel.get_bone_global_pose(bi).origin
+		for bn in ["spine", "body"]:   # (a crab's and a beetle's trunk is its body)
+			var bi := sf.skel.find_bone(bn)
+			if bi >= 0:
+				tr = sf.skel.global_transform * sf.skel.get_bone_global_pose(bi).origin
+				break
 		var side: Vector3 = sf.global_transform.basis.x.normalized()
 		var k_s: float = sf.global_transform.basis.get_scale().x
 		var cast := func(at: Vector3) -> Object:
@@ -34464,3 +34594,379 @@ func debug_drawnprops() -> void:
 	print("DRAWNPROPS trees=%d ok=%s furniture=%d ok=%s rounds=%d cases=%s cig=%s raft=%s shrine=%s gone=%s woods=%s land=%s" % [trees, tree_ok, furn, furn_ok,
 		rounds, cases_ok, cig_ok, raft_ok, shrine_ok, gone, woods > 100, land_ok])
 	get_tree().quit()
+
+
+# ------------------------------------------------------------------ the "complete" gate (Gameplay bible, 15)
+
+## What a townsperson's day has them at now, as their own _replan works it out (read only): [place, act].
+## Night at the wall and a shot in the walls are their own reasons, and the week's market, the Seventh and a
+## funeral change a day as the Calendar says.
+func _gate_plan(f) -> Array:
+	var kind := str(weather.kind)
+	var b: Array = day_book.block(f.book, float(clock), kind) if f.hours.x < 0.0 else WCityCrowd.block_of(self, f.book, float(clock), kind, f.hours)
+	var pl: String = b[0]
+	var act: String = b[1]
+	if WTownsfolk.at_wall(self, f.town):
+		return [f.place, f._act]
+	if WTownsfolk.frightened(f.town):
+		return ["home", ""]
+	var cb: Array = WCalendar.change(self, f.town, f.book, pl, f._is_child())
+	if not cb.is_empty():
+		return [str(cb[0]), str(cb[1])]
+	if pl == "work" and f.book == "stallkeeper" and float(clock) >= WTownsfolk.UNSAFE_SHUT and WTownsfolk.unsafe(self, f.town):
+		return ["inn", "drink"]
+	return [pl, act]
+
+
+## The places out of doors that rain and ash empty (WDayBook.block), and the trades whose day is the night's.
+const GATE_OUTDOORS := ["about", "fire", "well", "stall", "yard", "edge", "craft"]
+const GATE_NIGHT_TRADES := ["nightwatch", "nightcraft", "lamp", "watch", "innkeeper", "drinker"]
+
+## Whether one townsperson in view fits the hour and the weather: "" when they do, else why not. They fit when
+## they are where their day book has them for this hour and weather and at its act, or on the way there and not
+## stuck; and, whatever the book says, nobody stands out in the rain or the ash but the gate's keepers, and nobody
+## but the night's trades is out and about in the small hours.
+func _gate_fit(f) -> String:
+	var pl: Array = _gate_plan(f)
+	var kind := str(weather.kind)
+	var h := float(clock)
+	var walking: bool = not f._way.is_empty()
+	if kind in ["rain", "ashstorm"] and not walking and str(pl[0]) in GATE_OUTDOORS:
+		return "wet:" + str(pl[0])
+	if h >= 1.0 and h < 4.0 and not walking and not f.book in GATE_NIGHT_TRADES and str(pl[0]) in ["about", "fire", "well", "stall", "edge"]:
+		return "late:" + str(pl[0])
+	if f.place != str(pl[0]):
+		return "plan:%s/%s" % [f.place, pl[0]]
+	if f._follow_t > 0.0:
+		return ""   # (a child at a trusted pilgrim's heels, by day)
+	if walking:
+		return "" if f._stuck < 2.0 else "stuck"
+	if str(pl[0]) == "home":
+		return "out_at_home"   # (seen standing in the street when their day has them indoors)
+	if str(pl[0]) == "about":
+		return "" if f.fig.stride > 0.3 or f._wait > 0.0 or f.talking_to != null or f.fig.act != "" else "idle"
+	if f._goal.is_empty():
+		return "no_spot"
+	var off: Vector3 = f.global_position - (f._goal.stand as Vector3)
+	off.y = 0.0
+	if off.length() > 1.6:
+		return "off_spot:%.1f" % off.length()
+	if str(pl[1]) != "" and f.fig.act != str(pl[1]) and f.talking_to == null and f.fig.talk_t <= 0.0:
+		return "act:%s/%s" % [f.fig.act, pl[1]]
+	return ""
+
+
+## Test (the "complete" gate; Gameplay bible 15, "Seen to live"): in each of the 17 towns, at six hours of a clear
+## day and at noon in the rain, at least 90% of the folk in view are doing something that fits the hour and the
+## weather (_gate_fit). The pilgrim stands at each town's heart; "in view" is everyone of that town drawn and out of
+## doors within 90 m. TOWNS=a,b limits it to those towns; GATE_WAIT the seconds given after each change of hour.
+func debug_gatetowns() -> void:
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	combat_frozen = true
+	dev.god = true
+	var only: Array = Array(OS.get_environment("TOWNS").split(",", false))
+	var wait_s := float(OS.get_environment("GATE_WAIT")) if OS.get_environment("GATE_WAIT") != "" else 6.0
+	var hours: Array = [[2.0, "clear"], [weather.dawn() + 0.5, "clear"], [10.0, "clear"], [12.5, "rain"], [15.0, "clear"], [weather.dusk() + 0.5, "clear"], [22.5, "clear"]]
+	var below: Array = []
+	var empty: Array = []
+	var towns_n := 0
+	var worst := 101.0
+	var why_all := {}
+	for k in WPlaces.SETTLEMENTS:
+		if not only.is_empty() and not only.has(k):
+			continue
+		towns_n += 1
+		var c := gpos(WPlaces.spos(k))
+		player.place(c + Vector3(0, 0.5, 2), 0.0)
+		for t in 40:
+			await get_tree().create_timer(0.5).timeout
+			if day_book.settled(k) or WPlaces.SETTLEMENTS[k].get("city", false):
+				break
+		var seen_day := 0
+		for hw in hours:
+			clock = float(hw[0])
+			night = clock < weather.dawn() or clock >= weather.dusk()
+			weather.kind = str(hw[1])
+			var all: Array = get_tree().get_nodes_in_group("townsfolk").filter(func(f): return is_instance_valid(f) and f.town == k and f.book != "" and not f.away)
+			# The hour as a pilgrim coming upon the town finds it: looked at from far off first (out of sight, folk are
+			# simply where their day has them), then walked into, and given a few seconds
+			for f in all:
+				f._book_t = 0.0
+			# (the city draws its crowd only about the pilgrim, already at the hour's places: it is stood in)
+			var city: bool = WPlaces.SETTLEMENTS[k].get("city", false)
+			for i in (0 if city else 20):   # (held high over the town for two seconds, past the 40 m within which folk walk to their place)
+				player.global_position = c + Vector3(0, 70, 0)
+				player.velocity = Vector3.ZERO
+				await get_tree().create_timer(0.1).timeout
+			player.place(c + Vector3(0, 0.5, 2), 0.0)
+			var t_end := Time.get_ticks_msec() + int(wait_s * (3.0 if city else 1.0) * 1000.0)
+			while Time.get_ticks_msec() < t_end:
+				await get_tree().create_timer(0.5).timeout
+				clock = float(hw[0])   # (held at the hour)
+			var seen := 0
+			var fit := 0
+			var walking := 0
+			var why := {}
+			for f in all:
+				if not is_instance_valid(f) or f._hidden or not f.visible or f.away:
+					continue
+				if f.global_position.distance_to(player.global_position) > 90.0:
+					continue
+				seen += 1
+				walking += int(not f._way.is_empty())
+				var r := _gate_fit(f)
+				if r == "":
+					fit += 1
+				else:
+					var tag := "%s %s" % [f.book, r.split(":")[0]]
+					why[tag] = int(why.get(tag, 0)) + 1
+					why_all[r.split(":")[0]] = int(why_all.get(r.split(":")[0], 0)) + 1
+			if hw[1] == "clear" and clock >= 7.0 and clock < 18.0:
+				seen_day = maxi(seen_day, seen)
+			var pct := 100.0 * fit / maxf(1.0, seen)
+			if seen > 0:
+				worst = minf(worst, pct)
+			if seen > 0 and pct < 90.0:
+				below.append("%s@%.1f%s %d/%d" % [k, float(hw[0]), "r" if hw[1] == "rain" else "", fit, seen])
+			print("GATETOWN %s h=%.1f %s seen=%d fit=%d walking=%d pct=%.0f why=%s" % [k, float(hw[0]), hw[1], seen, fit, walking, pct, why])
+		if seen_day == 0:
+			empty.append(k)
+	weather.kind = "clear"
+	clock = 12.0
+	night = false
+	print("GATETOWNS towns=%d worst=%.0f below=%s empty_by_day=%s why=%s" % [towns_n, worst, below, empty, why_all])
+	print("GATETOWNS ok=%s" % [towns_n == (WPlaces.SETTLEMENTS.size() if only.is_empty() else only.size()) and below.is_empty() and empty.is_empty()])
+	get_tree().quit()
+
+
+## Test (the "complete" gate; Gameplay bible 15, "Every face has a day"): one stranger's whole day holds together.
+## A nameless townsperson of Cinderwick (STRANGER=<trade>, "water" by default: the busiest day of the folk) is
+## followed from block to block of their day book round the whole clock, the pilgrim a few metres off. At each
+## block they reach the place and act it names within a minute, never stuck for long, never jumping while seen,
+## indoors at home by night and out of the same door in the morning, and what they say they are doing matches.
+func debug_strangerday() -> void:
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	combat_frozen = true
+	dev.god = true
+	weather.kind = "clear"
+	var k := OS.get_environment("STRANGER_TOWN") if OS.get_environment("STRANGER_TOWN") != "" else "cinderwick"
+	var trade := OS.get_environment("STRANGER") if OS.get_environment("STRANGER") != "" else "water"
+	var c := gpos(WPlaces.spos(k))
+	player.place(c + Vector3(0, 0.5, 2), 0.0)
+	for t in 40:
+		await get_tree().create_timer(0.5).timeout
+		if day_book.settled(k):
+			break
+	var f = null
+	for g in get_tree().get_nodes_in_group("townsfolk"):
+		if is_instance_valid(g) and g.town == k and g.book == trade and not day_book.residents.has(g) and not day_book.keepers.has(g) and not g.away:
+			f = g
+			break
+	if f == null:
+		print("STRANGERDAY none of trade=%s in %s" % [trade, k])
+		print("STRANGERDAY ok=false")
+		get_tree().quit()
+		return
+	# Their day, block by block, from the first after three in the morning round to the same again
+	var hs: Array = []
+	for b in WDayBook.TRADES[trade]:
+		hs.append(fposmod(day_book.hour_of(b[0]), 24.0))
+	hs.sort()
+	var start := 0
+	for i in hs.size():
+		if hs[i] >= 3.0:
+			start = i
+			break
+	var order: Array = hs.slice(start) + hs.slice(0, start) + [hs[start]]
+	var reached := 0
+	var late: Array = []
+	var jumps := 0
+	var worst_jump := 0.0
+	var stuck_max := 0.0
+	var said_bad: Array = []
+	var hid_at := Vector3.INF
+	var door_ok := true
+	var was_hidden: bool = f._hidden
+	var side := Vector3(7.0, 0.0, 0.0)
+	for h in order:
+		clock = float(h) + 0.1
+		night = clock < weather.dawn() or clock >= weather.dusk()
+		var pl: Array = _gate_plan(f)
+		f._book_t = 0.0
+		var last: Vector3 = f.global_position
+		var got := false
+		var t0 := Time.get_ticks_msec()
+		var about_t := 0.0
+		while Time.get_ticks_msec() - t0 < 70000:
+			await get_tree().process_frame
+			clock = float(h) + 0.1
+			if not is_instance_valid(f):
+				break
+			# the pilgrim keeps a few metres off, as one following them would
+			var want: Vector3 = f.global_position + side
+			if player.global_position.distance_to(want) > 3.0:
+				player.global_position = Vector3(want.x, terrain.height_at(want.x, want.z) + 1.0, want.z)
+			if f._hidden != was_hidden:
+				if f._hidden:
+					hid_at = f.global_position
+				elif hid_at != Vector3.INF and f.global_position.distance_to(hid_at) > 3.0:
+					door_ok = false
+					print("STRANGERDAY out at another door %.1f m from where they went in" % f.global_position.distance_to(hid_at))
+				was_hidden = f._hidden
+				last = f.global_position
+			if not f._hidden:
+				var step: float = f.global_position.distance_to(last)
+				if step > 2.5:
+					jumps += 1
+					worst_jump = maxf(worst_jump, step)
+					print("STRANGERDAY jump %.1f m at %.1f place=%s way=%d" % [step, clock, f.place, f._way.size()])
+			last = f.global_position
+			stuck_max = maxf(stuck_max, float(f._stuck))
+			var p := str(pl[0])
+			if p == "home":
+				got = f._hidden
+			elif p == "about":
+				if not f._hidden and f._way.is_empty() and f.place == "about":
+					about_t += get_process_delta_time()
+				got = about_t > 3.0
+			else:
+				# (there, and at it, for two seconds running)
+				if _gate_fit(f) == "" and f._way.is_empty() and not f._hidden:
+					about_t += get_process_delta_time()
+				else:
+					about_t = 0.0
+				got = about_t > 2.0
+			if got:
+				break
+		var secs := (Time.get_ticks_msec() - t0) / 1000.0
+		if got:
+			reached += 1
+		else:
+			late.append("%.1f:%s/%s(%s)" % [h, pl[0], pl[1], _gate_fit(f)])
+		var said: String = f.answer_doing()
+		var want_say := str(WTownsfolk.PLACE_SAY.get(str(pl[0]), "Just walking."))
+		if got and not said.begins_with(want_say):
+			said_bad.append("%.1f:%s" % [h, said])
+		print("STRANGERDAY %.1f %s/%s got=%s in=%.1fs at=%s act=%s hidden=%s said=\"%s\"" % [h, pl[0], pl[1], got, secs, f.place, f.fig.act, f._hidden, said])
+	var ok: bool = reached == order.size() and jumps == 0 and stuck_max < 4.0 and door_ok and said_bad.is_empty()
+	print("STRANGERDAY who=%s trade=%s town=%s blocks=%d reached=%d late=%s jumps=%d worst=%.1f stuck_max=%.1f door=%s said_bad=%s" % [f.who, trade, k, order.size(), reached, late, jumps, worst_jump, stuck_max, door_ok, said_bad])
+	print("STRANGERDAY ok=%s" % ok)
+	get_tree().quit()
+
+
+## Test (the "complete" gate; Gameplay bible 15, "Every band has a reason": "the town hears about it in a day"):
+## a band met and ended is later heard of in a town. Two ends, as a pilgrim brings them about: the Cold Pans,
+## met on the road and brought in by talk with Maud at Cinderwick; and a nameless band met and put down on its
+## road. The next day, in one of the two towns nearest each band's own town, the rumours name the band (its name,
+## its leader or its want), and one of that town's folk says it out loud. "named" asks for the band itself; "heard"
+## takes any line of a band ended there (the old "the road by X is quieter").
+func debug_bandheard() -> void:
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	combat_frozen = true
+	dev.god = true
+	Game.road_bands = true
+	bands.lay()
+	day = 10
+	nights = 9
+	clock = 12.0
+	night = false
+	# The Cold Pans: met, then brought inside by Maud's word (debug_bandends' own path)
+	flags["bandmet_cold_pans"] = true
+	rep["cinderwick"] = WTownRoads.HONOUR_FRIEND
+	var o: Array = bands.talk_options("maud")
+	if o.size() > 0:
+		o[0][1].call()
+	var talked: bool = bands.ended.has(["cold_pans", "inside"])
+	# A nameless band of another part of the waste (so neither end's news is the other's): met on its road, put down
+	var fid := ""
+	var near_c: Array = WNews.near_towns("cinderwick") + ["cinderwick"]
+	for id in bands.rows:
+		var tk: String = bands._town_of(bands.rows[id])
+		if not bands.rows[id].written and not flags.has("bandgone_" + str(id)) and WPlaces.SETTLEMENTS.has(tk) \
+				and not near_c.has(tk) and not WNews.near_towns(tk).any(func(n): return near_c.has(n)):
+			fid = id
+			break
+	var fought := false
+	var res := {}
+	for pair in [["cold_pans", "talk"], [fid, "fight"]]:
+		var id: String = pair[0]
+		if pair[1] == "fight":
+			flags["bandmet_" + fid] = true
+			bands._gone(fid, bands.rows[fid], 0)
+			fought = flags.has("bandgone_" + fid)
+		var r: Dictionary = bands.rows[id]
+		var home_k: String = bands._town_of(r)
+		var names: Array = [str(r.get("name", "")), str(r.get("leader", ""))]
+		names = names.filter(func(n): return n.length() > 3)
+		var same_day: Array = WNews.rumours(self, home_k) + WNews.of(self, home_k)
+		day = 11
+		var named := false
+		var heard := false
+		var told := false
+		var where := ""
+		var chat: WChatter = WChatter.ensure(self)
+		for nk in WNews.near_towns(home_k):
+			var lines: Array = WNews.rumours(self, nk)
+			var of_band: Array = lines.filter(func(t): return names.any(func(n): return str(t).contains(n)))
+			var any_band: Array = lines.filter(func(t): return str(t).contains("band") or names.any(func(n): return str(t).contains(n)))
+			if not any_band.is_empty():
+				heard = true
+				where = nk
+			if not of_band.is_empty():
+				named = true
+				where = nk
+			for f in get_tree().get_nodes_in_group("townsfolk"):
+				if told or not (f is WTownsfolk and f.town == nk and not f.crowd.is_empty()):
+					continue
+				for i in 8:
+					var ln: String = chat.pick_line(f)
+					if (named and of_band.has(ln)) or (not named and any_band.has(ln)):
+						told = true
+						break
+			print("BANDHEARD %s %s home=%s near=%s rumours=%s" % [pair[1], id, home_k, nk, lines])
+		day = 10
+		res[pair[1]] = {"named": named, "heard": heard, "told": told}
+		print("BANDHEARD %s band=%s ended=%s named=%s heard=%s told=%s at=%s home_same_day=%d" % [pair[1], id, talked if pair[1] == "talk" else fought, named, heard, told, where, same_day.size()])
+	var ok: bool = talked and fought and res.talk.named and res.talk.told and res.fight.heard and res.fight.told
+	Game.road_bands = false
+	print("BANDHEARD ok=%s talk_named=%s fight_named=%s" % [ok, res.talk.named, res.fight.named])
+	get_tree().quit()
+
+
+## (tools/gate_soak.sh) What every machine must agree on, as a short digest: the day, the weather, and where every
+## townsperson of every town is by their day book at ten in the morning of it (Gameplay bible 15, Co-op: "days come
+## only from seed and clock"), hashed. Two machines in one world print the same.
+func _gate_digest() -> String:
+	var rows: Array = []
+	for f in get_tree().get_nodes_in_group("townsfolk"):
+		if is_instance_valid(f) and f.town != "" and f.book != "":
+			var b: Array = day_book.block(f.book, 10.0, str(weather.kind)) if f.hours.x < 0.0 else WCityCrowd.block_of(self, f.book, 10.0, str(weather.kind), f.hours)
+			rows.append("%s|%s|%s|%s|%s" % [f.town, f.who, f.book, b[0], b[1]])
+	rows.sort()
+	return "day=%d kind=%s folk=%d folk_hash=%d" % [day, str(weather.kind), rows.size(), hash("\n".join(rows))]
+
+
+## (host, tools/gate_soak.sh) The road ledger after a long run (debug_bandsoak's rules): no body owned twice, none
+## standing that no row owns, no hail hung, every count in range.
+func _gate_ledger() -> String:
+	var owned := {}
+	var doubled := 0
+	var orphans := 0
+	for bid in bands.built:
+		for f in bands.built[bid]:
+			if is_instance_valid(f):
+				if owned.has(f.get_instance_id()):
+					doubled += 1
+				owned[f.get_instance_id()] = true
+	for e in enemies:
+		if is_instance_valid(e) and e.is_alive() and e.has_meta("ledger") and not owned.has(e.get_instance_id()):
+			orphans += 1
+	var hung := 0
+	for h in bands.hailing:
+		if float(bands.hailing[h].t) < -3.0:
+			hung += 1
+	var counts_ok: bool = bands.rows.values().all(func(r): return int(r.alive) >= 0 and int(r.alive) <= int(r.size))
+	return "doubled=%d orphans=%d hung=%d counts=%s ended=%d" % [doubled, orphans, hung, counts_ok, bands.ended.size()]
