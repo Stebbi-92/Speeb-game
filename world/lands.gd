@@ -24,8 +24,14 @@ extends Node3D
 ##     and bursts.
 ##   The Basalt Heights: the ground's low rumble from far under, a vent hissing; a vent lets go a long hiss of steam,
 ##     and stones come loose and clatter down a scree, the more in a wind.
-## The other lands take their sky and light from the bible's table already; their sights and ways follow in the
-## Phase 3 and 4 updates.
+## The Far Shores (the audit of 31 December) are lands of their own, whole wherever their ground is:
+##   The Frostmark: a huge pale sky and a long low sun, every shadow blue; green-violet lights hang in the night sky;
+##     its bed is a cold wind and far steam, its spot sounds a geyser and the glacier groaning up a valley.
+##   The Sunward Reach: the most saturated sky in the game; a glare shimmers on the canyon floors at noon; a hot thin
+##     wind and the insects by day, the rock ticking as it cools after dark, pebbles down the canyon walls.
+##   The Pale Steppe: wide and pale; the wind runs over the tall grass in waves (WGrowth); the grass's bed, gusts
+##     through it, and its bell posts heard far off in the wind (Wasteland._steppe_tick).
+## Their weather is their own too (WWeather.snowing, sand), and each has its way, told on landing (WAY).
 ## Frame cost: everything that searches the land runs twice a second; each frame only eases a few numbers, moves
 ## at most three ash devils and turns at most fourteen flat cards.
 
@@ -39,6 +45,11 @@ const SKY := {
 	"salt": {"top": Color(0.16, 0.3, 0.68), "hor": Color(0.86, 0.88, 0.9), "sun": Color(1.0, 0.97, 0.9), "sun_k": 1.05, "amb": 1.1, "exp": 0.72},
 	"marsh": {"top": Color(0.44, 0.44, 0.36), "hor": Color(0.64, 0.62, 0.5), "sun": Color(0.95, 0.9, 0.66), "sun_k": 0.8, "amb": 0.9, "exp": 1.0},
 	"basalt": {"top": Color(0.3, 0.35, 0.66), "hor": Color(0.58, 0.52, 0.6), "sun": Color(1.0, 0.84, 0.66), "sun_k": 1.0, "amb": 0.9, "exp": 1.0},
+	# The Far Shores (the art bible's table): the Frostmark's huge pale sky and long low sun, every shadow blue; the
+	# Sunward Reach's enormous saturated blue, the most saturated land in the game; the Pale Steppe wide and pale
+	"frost": {"top": Color(0.33, 0.48, 0.7), "hor": Color(0.8, 0.85, 0.9), "sun": Color(1.0, 0.86, 0.68), "sun_k": 0.86, "amb": 1.08, "exp": 0.96},
+	"sun": {"top": Color(0.19, 0.39, 0.75), "hor": Color(0.9, 0.66, 0.5), "sun": Color(1.0, 0.93, 0.78), "sun_k": 1.15, "amb": 1.04, "exp": 0.92},
+	"steppe": {"top": Color(0.4, 0.52, 0.7), "hor": Color(0.86, 0.84, 0.76), "sun": Color(1.0, 0.94, 0.82), "sun_k": 1.0, "amb": 1.04, "exp": 0.98},
 }
 ## Each land's own dawn and dusk, laid over its day sky by the hour (Wasteland._apply_time; the art bible's hour
 ## table: dawn peach and pale gold with low mist, dusk rose, coral and violet, then the blue hour and the night):
@@ -59,9 +70,22 @@ const HOURS := {
 		"dawn_sun": Color(1.0, 0.8, 0.5), "dusk_sun": Color(1.0, 0.56, 0.28), "mist": 0.014, "grade": Color(1.0, 1.0, 1.0)},
 	"basalt": {"dawn_top": Color(0.38, 0.38, 0.64), "dawn_hor": Color(0.96, 0.7, 0.6), "dusk_top": Color(0.34, 0.26, 0.52), "dusk_hor": Color(0.96, 0.38, 0.3),
 		"dawn_sun": Color(1.0, 0.74, 0.52), "dusk_sun": Color(1.0, 0.5, 0.3), "mist": 0.004, "grade": Color(1.0, 1.0, 1.0)},
+	# The Frostmark: a long gold dawn over steam, a cold rose dusk, the picture cool (shadows go blue). The Reach: a
+	# hot copper dawn, a blood-red dusk over the canyons, warm and rich. The Steppe: a pale straw dawn with mist on the
+	# rivers, a long amber dusk over the grass.
+	"frost": {"dawn_top": Color(0.4, 0.46, 0.66), "dawn_hor": Color(1.0, 0.82, 0.6), "dusk_top": Color(0.34, 0.34, 0.56), "dusk_hor": Color(0.96, 0.6, 0.5),
+		"dawn_sun": Color(1.0, 0.82, 0.58), "dusk_sun": Color(1.0, 0.62, 0.42), "mist": 0.01, "grade": Color(0.96, 0.99, 1.04)},
+	"sun": {"dawn_top": Color(0.34, 0.42, 0.72), "dawn_hor": Color(1.0, 0.66, 0.4), "dusk_top": Color(0.4, 0.24, 0.42), "dusk_hor": Color(1.0, 0.3, 0.16),
+		"dawn_sun": Color(1.0, 0.72, 0.44), "dusk_sun": Color(1.0, 0.42, 0.2), "mist": 0.0, "grade": Color(1.04, 0.99, 0.93)},
+	"steppe": {"dawn_top": Color(0.44, 0.5, 0.68), "dawn_hor": Color(0.98, 0.86, 0.64), "dusk_top": Color(0.4, 0.32, 0.5), "dusk_hor": Color(0.98, 0.62, 0.34),
+		"dawn_sun": Color(1.0, 0.84, 0.6), "dusk_sun": Color(1.0, 0.6, 0.32), "mist": 0.012, "grade": Color(1.0, 1.0, 0.98)},
 }
 ## How the wind sounds in each land: [loudness, pitch]. Open and hissing on the dunes, hushed under the trees.
-const WIND := {"ash": [1.0, 1.0], "dunes": [1.35, 1.06], "forest": [0.45, 0.82], "salt": [1.1, 1.0], "marsh": [0.8, 0.92], "basalt": [1.2, 0.96]}
+const WIND := {"ash": [1.0, 1.0], "dunes": [1.35, 1.06], "forest": [0.45, 0.82], "salt": [1.1, 1.0], "marsh": [0.8, 0.92], "basalt": [1.2, 0.96],
+	"frost": [1.15, 0.88], "sun": [0.9, 1.08], "steppe": [1.3, 1.0]}
+## The Far Shores: each a land of its own, its sky, light and wind whole wherever its ground is (never blended
+## with the waste's lands, whose noise runs on under the sea and means nothing out there).
+const SHORES := ["frost", "sun", "steppe"]
 ## The land's way, told once when a pilgrim first comes into it (after the land's own words, see Wasteland).
 const WAY := {
 	"ash": "On fair days ash devils walk the plain. Step into one, and the wind drops what it carried.",
@@ -70,6 +94,9 @@ const WAY := {
 	"salt": "Nothing stands between you and anything out here. A shot carries half again as far.",
 	"marsh": "The tar takes fire. Flame out here burns wider, and longer.",
 	"basalt": "The black stone hides you after dark. At night they see you from less far off.",
+	"frost": "Rain falls as snow here, and a storm is a blizzard that cuts through thin clothes. Keep near a fire.",
+	"sun": "Rain barely reaches the ground. When the sky goes red at the edge, a dust storm is coming: cover your face.",
+	"steppe": "The grass hides the land. Listen for the bell posts: the wind rings them, and the lost can walk to the sound.",
 }
 const TAR_WIDE := 1.4      ## how much wider a fire burns on the Tar Marsh
 const TAR_LONG := 1.6      ## and how much longer
@@ -89,13 +116,21 @@ const DEVIL_R := 3.2       ## a pilgrim this near a devil's foot is in it
 const SHAFTS := 14
 ## The land's spot sounds: seconds between one and the next [least, most], and how far off they are heard [near, far].
 const SPOT_EVERY := {"forest": Vector2(8.0, 20.0), "dunes": Vector2(12.0, 28.0), "salt": Vector2(14.0, 32.0),
-	"marsh": Vector2(6.0, 16.0), "basalt": Vector2(9.0, 22.0)}
+	"marsh": Vector2(6.0, 16.0), "basalt": Vector2(9.0, 22.0), "frost": Vector2(12.0, 30.0), "sun": Vector2(10.0, 24.0),
+	"steppe": Vector2(7.0, 18.0)}
 const SPOT_AT := {"land_creak": Vector2(18.0, 45.0), "land_crack": Vector2(45.0, 110.0), "land_slide": Vector2(16.0, 40.0),
 	"land_dunesong": Vector2(90.0, 220.0), "land_saltcrack": Vector2(60.0, 200.0), "land_tarpop": Vector2(8.0, 26.0),
-	"land_vent": Vector2(35.0, 110.0), "land_rockfall": Vector2(40.0, 120.0)}
+	"land_vent": Vector2(35.0, 110.0), "land_rockfall": Vector2(40.0, 120.0), "land_icegroan": Vector2(120.0, 260.0),
+	"land_geyser": Vector2(60.0, 160.0), "land_rockping": Vector2(15.0, 45.0), "land_canyonfall": Vector2(40.0, 110.0),
+	"land_grassrun": Vector2(10.0, 30.0)}
 const SPOT_DB := {"land_creak": -8.0, "land_crack": -4.0, "land_slide": -10.0, "land_dunesong": -2.0, "land_saltcrack": -4.0,
-	"land_tarpop": -9.0, "land_vent": -5.0, "land_rockfall": -6.0}
+	"land_tarpop": -9.0, "land_vent": -5.0, "land_rockfall": -6.0, "land_icegroan": -4.0, "land_geyser": -5.0,
+	"land_rockping": -8.0, "land_canyonfall": -6.0, "land_grassrun": -9.0}
 const PLUMES := 6
+const AURORAS := 2         ## the Frostmark's curtains of light at night
+const AURORA_OFF := Vector3(0.0, 300.0, -560.0)   ## where they hang from the pilgrim: high, and off to the north
+## Each sight's colour by land: the salt's mirage is pale sky lying on the flat, the Reach's is glass glare
+const MIRAGE_TINT := {"salt": Color(0.78, 0.86, 1.0), "sun": Color(1.0, 0.91, 0.66)}
 
 var w
 var land := ""                ## the land underfoot ("" in a hall, at sea or on a far shore)
@@ -131,18 +166,33 @@ var spots_heard := {}
 var salt_k := 0.0
 var marsh_k := 0.0
 var basalt_k := 0.0
+var shore_k := 0.0            ## 1 on a Far Shore's own ground (land is then "frost", "sun" or "steppe")
 var _mirage: MultiMeshInstance3D
 var _wisps: MultiMeshInstance3D
 var _embers: MultiMeshInstance3D
 var _sight_at := {}           ## each sight's centre when last laid, so it is laid again only as the pilgrim walks on
 var _sight_a := {}            ## each sight's strength just now, eased
 var _wisp_at: Array = []      ## each marsh light's home, and where it has drifted to
-var _ember_at: Array = []     ## each ember's crack, and when it rose (seconds of play)         ## (testing aid) name -> how many of the land's spot sounds were played
+var _ember_at: Array = []     ## each ember's crack, and when it rose (seconds of play)
+var _aurora: Array = []       ## MeshInstance3D, the Frostmark's curtains of light
+var _mirage_land := "salt"    ## whose mirage the cards are tinted for just now         ## (testing aid) name -> how many of the land's spot sounds were played
 
 
 func setup(world) -> WLands:
 	w = world
 	return self
+
+
+## The waste's six lands' sway at a place: none at all past the waste's rim, where the isles and the Far Shores
+## have their own ground (the waste's noise runs on out there under the sea, and would give a Frostmark slope the
+## forest's hush or a Steppe ford the salt's carry).
+func waste_wts(x: float, z: float) -> PackedFloat32Array:
+	if maxf(absf(x), absf(z)) > WTerrain.N * WTerrain.CELL * 0.5:
+		var none := PackedFloat32Array()
+		none.resize(6)
+		none.fill(0.0)
+		return none
+	return w.terrain.weights(x, z)
 
 
 func _ready() -> void:
@@ -206,8 +256,26 @@ func _ready() -> void:
 	_embers = _cards(EMBERS, Color(1.0, 0.42, 0.2), 0.0, 0.0, 1.8, noise)
 	(_embers.material_override as ShaderMaterial).set_shader_parameter("near", 1.0)
 	(_embers.material_override as ShaderMaterial).set_shader_parameter("clear", 3.0)
-	for s in ["mirage", "wisps", "embers"]:
+	for s in ["mirage", "wisps", "embers", "aurora"]:
 		_sight_a[s] = 0.0
+	# The Frostmark's lights in the night sky: two long curtains hung high off to the north, one behind the other
+	for i in AURORAS:
+		var pm := PlaneMesh.new()
+		pm.orientation = PlaneMesh.FACE_Z
+		pm.size = Vector2(1300.0 - i * 300.0, 230.0 - i * 50.0)
+		pm.subdivide_width = 48
+		var am := ShaderMaterial.new()
+		am.shader = load("res://world/aurora.gdshader")
+		am.set_shader_parameter("noise", noise)
+		am.set_shader_parameter("seed", 3.1 * i)
+		var mi := MeshInstance3D.new()
+		mi.mesh = pm
+		mi.material_override = am
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		mi.custom_aabb = AABB(Vector3(-900, -300, -400), Vector3(1800, 600, 800))
+		mi.visible = false
+		add_child(mi)
+		_aurora.append(mi)
 
 
 ## A set of flat cards that turn about their own length to face the eye (world/land_veil.gdshader).
@@ -276,12 +344,14 @@ func _survey(p: Vector3) -> void:
 	var under: bool = w.hall != null and w.hall.inside(p)
 	var bn: String = "" if under else str(w.land_at(p))
 	land = bn if SKY.has(bn) else ""
-	var wts: PackedFloat32Array = w.terrain.weights(p.x, p.z)
+	var wts: PackedFloat32Array = waste_wts(p.x, p.z)
 	var want := {"top": Color(0, 0, 0), "hor": Color(0, 0, 0), "sun": Color(0, 0, 0), "sun_k": 0.0, "amb": 0.0, "exp": 0.0, "wind": [0.0, 0.0]}
-	if land == "":
-		want = SKY.ash.duplicate()
-		want.wind = [1.0 if not under else 0.2, 1.0]
-		want.hour = HOURS.ash.duplicate()
+	shore_k = 1.0 if land in SHORES else 0.0
+	if land == "" or land in SHORES:
+		var own: String = land if land != "" else "ash"
+		want = SKY[own].duplicate()
+		want.wind = (WIND[own] as Array).duplicate() if land != "" else [1.0 if not under else 0.2, 1.0]
+		want.hour = HOURS[own].duplicate()
 		forest_k = 0.0
 		dunes_k = 0.0
 		ash_k = 0.0
@@ -336,7 +406,8 @@ func _survey(p: Vector3) -> void:
 ## Twice a second: now and then a sound of the land, somewhere off about the pilgrim. Out on the open land only:
 ## not in a town, a hall or a camp, nor at sea.
 func _spot_sounds(p: Vector3, dt: float) -> void:
-	var lk := float({"forest": forest_k, "dunes": dunes_k, "salt": salt_k, "marsh": marsh_k, "basalt": basalt_k}.get(land, 0.0))
+	var lk := float({"forest": forest_k, "dunes": dunes_k, "salt": salt_k, "marsh": marsh_k, "basalt": basalt_k,
+		"frost": shore_k, "sun": shore_k, "steppe": shore_k}.get(land, 0.0))
 	if lk < 0.55 or not SPOT_EVERY.has(land) or w.player.vessel != null or w.settlement_at(p, 20.0) != "" or w.base_at(p, 0.0) >= 0:
 		return
 	_spot_t -= dt
@@ -361,7 +432,9 @@ func _spot_sounds(p: Vector3, dt: float) -> void:
 
 ## Which of the land's sounds is heard next ("" for none this time): roll is 0 to 1.
 ## The forest: mostly a trunk creaking, the more in a wind; now and then a limb giving way. The dunes: a trickle of
-## sand down a slip face; on a windy day, and never at night when the sand is cold and still, a dune booms.
+## sand down a slip face; on a windy day, and never at night when the sand is cold and still, a dune booms. The
+## Far Shores: the Frostmark's geysers and glacier, the Reach's rock ticking as it cools at night and pebbles down
+## its canyons by day, the Steppe's gusts running through the grass.
 static func spot_for(land_: String, wind: float, at_night: bool, roll: float) -> String:
 	match land_:
 		"forest":
@@ -380,6 +453,19 @@ static func spot_for(land_: String, wind: float, at_night: bool, roll: float) ->
 			if roll < 0.4:
 				return "land_vent"
 			return "land_rockfall" if roll < 0.5 + wind * 0.25 else ""
+		"frost":
+			# The ground breathes: a geyser throws its water now and then; far up a valley the glacier groans
+			if roll < 0.35:
+				return "land_geyser"
+			return "land_icegroan" if roll < 0.6 else ""
+		"sun":
+			# After dark the rock gives up the day's heat, ticking all about; by day pebbles run down the canyon walls
+			if at_night:
+				return "land_rockping" if roll < 0.75 else ""
+			return "land_canyonfall" if roll < 0.3 + wind * 0.2 else ""
+		"steppe":
+			# A gust runs through the grass near by, the more as the wind rises (the bell posts ring of themselves)
+			return "land_grassrun" if roll < 0.3 + wind * 0.5 else ""
 	return ""
 
 
@@ -410,7 +496,7 @@ func _soft_here(p: Vector3) -> float:
 func hush_at(at: Vector3) -> float:
 	if w.terrain == null:
 		return 1.0
-	var wts: PackedFloat32Array = w.terrain.weights(at.x, at.z)
+	var wts: PackedFloat32Array = waste_wts(at.x, at.z)
 	return lerpf(1.0, HUSH, smoothstep(0.4, 0.85, wts[3]))
 
 
@@ -460,7 +546,7 @@ func devil_of(i: int, j: int, t: int, now: float) -> Dictionary:
 	var d := {"id": "%d_%d_%d" % [i, j, t], "a": a, "d": Vector2(cos(ang), sin(ang)), "v": r.randf_range(2.5, 5.0), "t0": t0, "life": life}
 	# Only where the plain is open: well inside the Ash Plains, on dry level ground, clear of towns and camps
 	var at := _devil_pos(d, now)
-	var wts: PackedFloat32Array = w.terrain.weights(at.x, at.y)
+	var wts: PackedFloat32Array = waste_wts(at.x, at.y)
 	if wts[0] < 0.7 or w.terrain.is_water(at.x, at.y, 2.0) or w.terrain.road_at(at.x, at.y) > 0.3:
 		return {}
 	var g := Vector3(at.x, 0, at.y)
@@ -646,7 +732,7 @@ func _plumes_tick(delta: float) -> void:
 func carry_at(at: Vector3) -> float:
 	if w.terrain == null:
 		return 1.0
-	var wts: PackedFloat32Array = w.terrain.weights(at.x, at.z)
+	var wts: PackedFloat32Array = waste_wts(at.x, at.z)
 	return lerpf(1.0, CARRY, smoothstep(0.4, 0.85, wts[2]))
 
 
@@ -654,7 +740,7 @@ func carry_at(at: Vector3) -> float:
 func tar_at(at: Vector3) -> Vector2:
 	if w == null or w.terrain == null:
 		return Vector2.ONE
-	var k := smoothstep(0.4, 0.85, w.terrain.weights(at.x, at.z)[5])
+	var k := smoothstep(0.4, 0.85, waste_wts(at.x, at.z)[5])
 	return Vector2(lerpf(1.0, TAR_WIDE, k), lerpf(1.0, TAR_LONG, k))
 
 
@@ -662,11 +748,12 @@ func tar_at(at: Vector3) -> Vector2:
 func hide_at(at: Vector3) -> float:
 	if w == null or w.terrain == null or not bool(w.get("night")):
 		return 1.0
-	return lerpf(1.0, DARK_HIDE, smoothstep(0.4, 0.85, w.terrain.weights(at.x, at.z)[4]))
+	return lerpf(1.0, DARK_HIDE, smoothstep(0.4, 0.85, waste_wts(at.x, at.z)[4]))
 
 
-## How strong each sight wants to be now: [mirage, wisps, embers], 0 to 1. The mirage is a high sun's on a fair
-## day; the marsh lights come out after dark; the embers show by day and burn bright at night.
+## How strong each sight wants to be now: [mirage, wisps, embers, aurora], 0 to 1. The mirage is a high sun's on a
+## fair day (the salt's pale water, the Reach's glare); the marsh lights come out after dark; the embers show by day
+## and burn bright at night; the Frostmark's lights hang in the sky on a clear night, seen from towns too.
 func sights_want() -> Array:
 	var day: float = clampf(float(w.sun.light_energy) / 1.45, 0.0, 1.0) if w.get("sun") else 0.0
 	var fair: float = 1.0 - float(w.weather.k) * (0.0 if w.weather.kind == "clear" else 0.9) if w.get("weather") else 1.0
@@ -674,9 +761,11 @@ func sights_want() -> Array:
 	var inside: float = float(w.weather.inside) if w.get("weather") else 0.0
 	var open := 1.0 - inside
 	var calm: float = 0.0 if w.settlement_at(w.player.global_position, 10.0) != "" else 1.0
-	return [smoothstep(0.55, 0.9, salt_k) * day * high * fair * open * calm * (1.0 if land == "salt" else 0.0),
+	var night_k := 1.0 - smoothstep(0.0, 0.25, day)
+	return [maxf(smoothstep(0.55, 0.9, salt_k) * (1.0 if land == "salt" else 0.0), shore_k * (1.0 if land == "sun" else 0.0)) * day * high * fair * open * calm,
 		smoothstep(0.5, 0.85, marsh_k) * (1.0 - day) * open * calm * (1.0 if land == "marsh" else 0.0),
-		smoothstep(0.5, 0.85, basalt_k) * lerpf(1.0, 0.45, day) * open * calm * (1.0 if land == "basalt" else 0.0)]
+		smoothstep(0.5, 0.85, basalt_k) * lerpf(1.0, 0.45, day) * open * calm * (1.0 if land == "basalt" else 0.0),
+		shore_k * night_k * fair * (1.0 if land == "frost" else 0.0)]
 
 
 ## Twice a second: each sight laid about the pilgrim again once they have walked on from where it was laid.
@@ -685,6 +774,12 @@ func _lay_sights(p: Vector3) -> void:
 	_mirage.visible = want[0] > 0.01 or float(_sight_a.mirage) > 0.01
 	_wisps.visible = want[1] > 0.01 or float(_sight_a.wisps) > 0.01
 	_embers.visible = want[2] > 0.01 or float(_sight_a.embers) > 0.01
+	var on_a: bool = want[3] > 0.01 or float(_sight_a.aurora) > 0.01
+	for mi in _aurora:
+		(mi as MeshInstance3D).visible = on_a
+	if want[0] > 0.01 and MIRAGE_TINT.has(land) and land != _mirage_land:
+		_mirage_land = land
+		(_mirage.material_override as ShaderMaterial).set_shader_parameter("tint", MIRAGE_TINT[land])
 	if want[0] > 0.01 and _moved("mirage", p, 40.0):
 		# Strips of shimmering water lying on the flat, 110 to 190 m out: as one walks on, they keep their distance
 		var r := RandomNumberGenerator.new()
@@ -734,12 +829,19 @@ func _moved(s: String, p: Vector3, step: float) -> bool:
 ## Each frame: the sights eased in and out; the marsh lights bob, and drift off from a pilgrim who walks up to one;
 ## the embers rise from their cracks and go out.
 func _sights_tick(delta: float) -> void:
-	if not (_mirage.visible or _wisps.visible or _embers.visible):
+	var aur: bool = not _aurora.is_empty() and (_aurora[0] as MeshInstance3D).visible
+	if not (_mirage.visible or _wisps.visible or _embers.visible or aur):
 		return
 	var want := sights_want()
-	var names := ["mirage", "wisps", "embers"]
-	for k in 3:
-		_sight_a[names[k]] = move_toward(float(_sight_a[names[k]]), float(want[k]), delta * 0.3)
+	var names := ["mirage", "wisps", "embers", "aurora"]
+	if aur:
+		var me: Vector3 = w.player.global_position
+		for i in _aurora.size():
+			var mi: MeshInstance3D = _aurora[i]
+			mi.global_position = Vector3(me.x, me.y, me.z) + AURORA_OFF + Vector3(i * 140.0, i * 60.0, -i * 180.0)
+			(mi.material_override as ShaderMaterial).set_shader_parameter("strength", float(_sight_a.aurora) * (1.0 - 0.35 * i))
+	for k in 4:
+		_sight_a[names[k]] = move_toward(float(_sight_a[names[k]]), float(want[k]), delta * (0.08 if k == 3 else 0.3))
 	var now := Time.get_ticks_msec() * 0.001
 	if _mirage.visible:
 		var mm := _mirage.multimesh
@@ -778,6 +880,9 @@ func _sights_tick(delta: float) -> void:
 		_wisps.visible = false
 	if float(_sight_a.embers) <= 0.0 and want[2] <= 0.0:
 		_embers.visible = false
+	if float(_sight_a.aurora) <= 0.0 and want[3] <= 0.0:
+		for mi in _aurora:
+			(mi as MeshInstance3D).visible = false
 
 
 # ------------------------------------------------------------------ laid over the hour
