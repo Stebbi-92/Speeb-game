@@ -270,6 +270,8 @@ func cell(k: Vector2i) -> PackedFloat32Array:
 				if roll <= 0.0:
 					pick = kd
 					break
+			if WRuinKit.covers(x, z):
+				continue   # (nothing grows under a tomb's roof)
 			# The dune grass keeps to the hollows, out of the wind
 			if land == "dunes" and t.normal_at(x, z).y > 0.985 and r.randf() < 0.5:
 				continue

@@ -408,7 +408,8 @@ func debug_ruinshells() -> void:
 			shells += 1
 			var m: Mesh = (e[1] as MeshInstance3D).mesh
 			for i in m.get_surface_count():
-				tris += (m.surface_get_arrays(i)[Mesh.ARRAY_VERTEX] as PackedVector3Array).size() / 3
+				var arr: Array = m.surface_get_arrays(i)
+				tris += ((arr[Mesh.ARRAY_INDEX] as PackedInt32Array).size() if arr[Mesh.ARRAY_INDEX] != null else (arr[Mesh.ARRAY_VERTEX] as PackedVector3Array).size()) / 3
 	var isle_kala := false
 	for il in terrain.isles:
 		if str(il.key) == "kala":
@@ -474,8 +475,14 @@ func debug_shellshot() -> void:
 		if e[0] == "kala" and is_instance_valid(e[1]):
 			views.append(["kala", (e[1] as Node3D).global_position, 52.0, 14.0, 0.6])
 			break
+	var only := OS.get_environment("VIEWS").split(",", false)   # (VIEWS=keep,kala: only those)
+	if not only.is_empty():
+		views = views.filter(func(v): return str(v[0]) in only)
+	var nights := OS.get_environment("NIGHT").split(",", false)   # (NIGHT=keep: only those by night too)
 	for v in views:
 		for hour in [13.0, 23.0]:
+			if hour > 20.0 and not nights.is_empty() and not str(v[0]) in nights:
+				continue
 			clock = hour
 			var tgt: Vector3 = v[1]
 			var a: float = v[4]

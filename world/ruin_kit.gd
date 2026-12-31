@@ -29,9 +29,12 @@ static var _mats := {}    ## "kit/part" -> ORMMaterial3D
 static var _users := {}   ## kit -> the places (x, z) of the shells built of it
 static var _on := {}      ## kit -> whether its pictures are on
 static var _wait := {}    ## kit -> the paths asked of the loader's threads
+static var _dropped: Array = []   ## paths asked for and then not wanted: taken once in, and let go (as WTownKit's)
 static var built := {}    ## (for the checks) how many shells of each kind were drawn
 static var bodies: Array = []   ## (for the checks) [kind, body] of each shell drawn
 static var meshes: Array = []   ## (for the checks and pictures) [kind, mesh instance] of each
+static var _floors := {}        ## a 16 m square of the world -> the roofed floors over it: [world to floor's own, half size]
+const FLOOR_CELL := 16.0
 
 
 # ------------------------------------------------------------------ the materials
@@ -79,6 +82,14 @@ static func _note(kit: String, at: Vector2) -> void:
 
 ## Once a second, from the waste (at: the player's x and z): each kit's pictures held while a shell of it is near.
 static func stream(at: Vector2) -> void:
+	if not _dropped.is_empty():
+		var still: Array = []
+		for p in _dropped:
+			if ResourceLoader.load_threaded_get_status(p) == ResourceLoader.THREAD_LOAD_IN_PROGRESS:
+				still.append(p)
+			else:
+				ResourceLoader.load_threaded_get(p)
+		_dropped = still
 	var kits: Array = _users.keys()
 	for kit in _on:
 		if not kit in kits:
@@ -93,7 +104,9 @@ static func stream(at: Vector2) -> void:
 		if want and not _on.get(kit, false):
 			_take_up(kit)
 		elif not want and on:
-			_wait.erase(kit)   # (a picture still coming is taken when it comes, and let go by the loader with the rest)
+			if _wait.has(kit):
+				_dropped.append_array(_wait[kit])
+			_wait.erase(kit)
 			for part in _parts_of(kit):
 				var m: ORMMaterial3D = _mats[kit + "/" + part]
 				m.albedo_texture = null
@@ -146,6 +159,7 @@ static func reset() -> void:
 	built.clear()
 	bodies.clear()
 	meshes.clear()
+	_floors.clear()
 
 
 # ------------------------------------------------------------------ a shell
@@ -164,7 +178,7 @@ static func begin(kit: String, rr: RandomNumberGenerator, kind := "shell") -> Di
 ## The shell put down under parent at a local spot (turned by yaw): its mesh and its body.
 static func finish(s: Dictionary, parent: Node3D, local := Vector3.ZERO, yaw := 0.0, name := "Shell") -> MeshInstance3D:
 	var mi := MeshInstance3D.new()
-	mi.mesh = (s.m as WTownKit.Mesher).commit(mats(s.kit))
+	mi.mesh = (s.m as WTownKit.Mesher).commit(mats(s.kit), true)
 	mi.name = name
 	mi.position = local
 	mi.rotation.y = yaw
@@ -180,12 +194,40 @@ static func finish(s: Dictionary, parent: Node3D, local := Vector3.ZERO, yaw := 
 		bodies.append([str(s.kind), body])
 	else:
 		body.free()
-	var g: Vector3 = (parent.global_transform * local) if parent.is_inside_tree() else (parent.position + local)
+	var at := (parent.global_transform if parent.is_inside_tree() else parent.transform) * Transform3D(Basis(Vector3.UP, yaw), local)
+	for f in s.get("floors", []):
+		_floor_add(at * (f[0] as Transform3D), f[1])
+	var g: Vector3 = at.origin
 	for kit in [s.kit, SLATE, CLOTH]:
 		_note(kit, Vector2(g.x, g.z))
 	built[s.kind] = int(built.get(s.kind, 0)) + 1
 	meshes.append([str(s.kind), mi])
 	return mi
+
+
+## A roofed floor (a tomb's): nothing grows on it. xf: the floor's middle in the world; half: its half size.
+static func _floor_add(xf: Transform3D, half: Vector2) -> void:
+	var inv := xf.affine_inverse()
+	var r := half.length()
+	var c := xf.origin
+	for gx in range(int(floor((c.x - r) / FLOOR_CELL)), int(floor((c.x + r) / FLOOR_CELL)) + 1):
+		for gz in range(int(floor((c.z - r) / FLOOR_CELL)), int(floor((c.z + r) / FLOOR_CELL)) + 1):
+			var k := Vector2i(gx, gz)
+			if not _floors.has(k):
+				_floors[k] = []
+			_floors[k].append([inv, half])
+
+
+## Whether a spot of the world (x, z) is under a roofed floor of a shell, where nothing grows (WGrowth).
+static func covers(x: float, z: float) -> bool:
+	if _floors.is_empty():
+		return false
+	var k := Vector2i(int(floor(x / FLOOR_CELL)), int(floor(z / FLOOR_CELL)))
+	for f in _floors.get(k, []):
+		var p: Vector3 = (f[0] as Transform3D) * Vector3(x, 0, z)
+		if absf(p.x) <= f[1].x and absf(p.z) <= f[1].y:
+			return true
+	return false
 
 
 ## A box of the body, placed by xf in the shell's space.
@@ -241,7 +283,7 @@ static func level(h: float) -> Callable:
 ## each column's sides are drawn only where its neighbour does not cover them, so the windows' reveals, the
 ## broken steps and the wall's ends are all the same faces. Its boxes are the columns, joined where alike.
 static func wall(s: Dictionary, xf: Transform3D, a: Vector3, b: Vector3, inn: Vector3, t: float, tops: Callable, opens := [],
-		e0 := 0.0, e1 := 0.0, foot := -0.6, uoff := 0.0, inner_dark := 0.0, solid := true, quoins := false) -> void:
+		e0 := 0.0, e1 := 0.0, foot := -0.6, uoff := 0.0, inner_dark := 0.0, solid := true, quoins := false, one_end := false) -> void:
 	var m: WTownKit.Mesher = s.m
 	var L := a.distance_to(b)
 	if L < 0.05:
@@ -252,7 +294,7 @@ static func wall(s: Dictionary, xf: Transform3D, a: Vector3, b: Vector3, inn: Ve
 	for o in opens:
 		cuts.append(clampf(float(o[0]), 0.0, L))
 		cuts.append(clampf(float(o[0]) + float(o[2]), 0.0, L))
-	var nf := maxi(1, int(round(L / 0.55)))
+	var nf := maxi(1, int(round(L / 0.7)))
 	for i in range(1, nf):
 		var f := L * i / nf
 		var near := false
@@ -293,7 +335,11 @@ static func wall(s: Dictionary, xf: Transform3D, a: Vector3, b: Vector3, inn: Ve
 					if y1 < sg[1] - 0.02:
 						out.append([maxf(sg[0], y1), sg[1]])
 				segs = out
-		cols.append([x0, x1, segs])
+		# a column just like the one before it (a level wall's) is the same column, made wider
+		if not cols.is_empty() and _same_segs(cols[-1][2], segs):
+			cols[-1][1] = x1
+		else:
+			cols.append([x0, x1, segs])
 	var uv_face := func(x: float, y: float) -> Vector2: return Vector2((x + uoff) / U, 1.0 - y / vh)
 	for i in cols.size():
 		var x0: float = cols[i][0]
@@ -348,7 +394,8 @@ static func wall(s: Dictionary, xf: Transform3D, a: Vector3, b: Vector3, inn: Ve
 						[Vector2((x + uoff) / U, 1.0 - y0 / vh), Vector2((x + uoff + t) / U, 1.0 - y0 / vh), Vector2((x + uoff + t) / U, 1.0 - y1 / vh), Vector2((x + uoff) / U, 1.0 - y1 / vh)],
 						-nal if side == 0 else nal, cs)
 	if quoins:
-		for side: int in [0, 1]:
+		# (round a closed shell each corner takes its stones from one of its two walls)
+		for side: int in ([1] if one_end else [0, 1]):
 			var x: float = 0.0 if side == 0 else L
 			var top := INF
 			for c in cols:
@@ -366,7 +413,7 @@ static func wall(s: Dictionary, xf: Transform3D, a: Vector3, b: Vector3, inn: Ve
 		var same := i < cols.size() and (cols[i][2] as Array).size() == (cols[run_from][2] as Array).size()
 		if same:
 			for k in (cols[i][2] as Array).size():
-				if absf(float(cols[i][2][k][0]) - float(cols[run_from][2][k][0])) > 0.3 or absf(float(cols[i][2][k][1]) - float(cols[run_from][2][k][1])) > 0.45:
+				if absf(float(cols[i][2][k][0]) - float(cols[run_from][2][k][0])) > 0.3 or absf(float(cols[i][2][k][1]) - float(cols[run_from][2][k][1])) > 0.6:
 					same = false
 		if same:
 			continue
@@ -389,6 +436,44 @@ static func wall(s: Dictionary, xf: Transform3D, a: Vector3, b: Vector3, inn: Ve
 		run_from = i
 
 
+static func _same_segs(a: Array, b: Array) -> bool:
+	if a.size() != b.size():
+		return false
+	for k in a.size():
+		if absf(float(a[k][0]) - float(b[k][0])) > 0.005 or absf(float(a[k][1]) - float(b[k][1])) > 0.005:
+			return false
+	return true
+
+
+## A plain box painted from a trim strip (12 triangles, where the bevelled box has 44): u along each face's longer
+## side, v across the strip. For the many small pieces (quoins, beam stubs, bars, gate bars).
+static func tbox(m: WTownKit.Mesher, xf: Transform3D, size: Vector3, strip: String, uoff := 0.0, part := "trim") -> void:
+	var h := size * 0.5
+	var r: Array = WTownKit.TRIM[strip]
+	var v0 := float(r[0]) / WTownKit.TRIM_PX
+	var v1 := (float(r[0]) + float(r[1]) - 1.0) / WTownKit.TRIM_PX
+	for a in 3:
+		for sg in [-1.0, 1.0]:
+			var ua := (a + 1) % 3
+			var va := (a + 2) % 3
+			if size[ua] < size[va]:
+				var t := ua
+				ua = va
+				va = t
+			var n := Vector3.ZERO
+			n[a] = sg
+			var pts: Array = []
+			var uvs: Array = []
+			for d in [Vector2(-1, -1), Vector2(1, -1), Vector2(1, 1), Vector2(-1, 1)]:
+				var p := Vector3.ZERO
+				p[a] = sg * h[a]
+				p[ua] = d.x * h[ua]
+				p[va] = d.y * h[va]
+				pts.append(xf * p)
+				uvs.append(Vector2((p[ua] + h[ua]) * WTownKit.PX / WTownKit.TRIM_PX + uoff, v0 if d.y < 0 else v1))
+			m.quad(part, pts, uvs, xf.basis * n)
+
+
 ## Dressed corner stones up a wall's end, long and short by turns, standing a little proud.
 static func _quoins(s: Dictionary, xf: Transform3D, at: Vector3, along: Vector3, out: Vector3, y0: float, y1: float) -> void:
 	var m: WTownKit.Mesher = s.m
@@ -401,7 +486,7 @@ static func _quoins(s: Dictionary, xf: Transform3D, at: Vector3, along: Vector3,
 		var hh := minf(0.32, y1 - y)
 		var ln := 0.62 if k % 2 == 0 else 0.38
 		m.col = (s.col as Color).lightened(0.08).darkened(rr.randf_range(0.0, 0.1))
-		m.cbox(xf * Transform3D(basis, at + along * (ln * 0.5 - 0.02) + out * 0.03 + Vector3(0, y + hh * 0.5, 0)), Vector3(ln, hh - 0.02, 0.1), 0.02, "quoin", rr.randf())
+		tbox(m, xf * Transform3D(basis, at + along * (ln * 0.5 - 0.02) + out * 0.03 + Vector3(0, y + hh * 0.5, 0)), Vector3(ln, hh - 0.02, 0.1), "quoin", rr.randf())
 		y += hh
 		k += 1
 	m.col = c0
@@ -420,7 +505,7 @@ static func tower_square(s: Dictionary, xf: Transform3D, half: float, t: float, 
 		var b: Vector3 = c[(i + 1) % 4]
 		var inn := Vector3(-(a.x + b.x), 0, -(a.z + b.z)).normalized()
 		var off := i * L
-		wall(s, xf, a, b, inn, t, func(x: float) -> float: return tops.call(off + x), opens[i] if i < opens.size() else [], t, t, foot, off, dark, true, true)
+		wall(s, xf, a, b, inn, t, func(x: float) -> float: return tops.call(off + x), opens[i] if i < opens.size() else [], t, t, foot, off, dark, true, true, true)
 	_beams(s, xf, half, t, tops, floors)
 
 
@@ -454,7 +539,7 @@ static func _beams(s: Dictionary, xf: Transform3D, half: float, t: float, tops: 
 					var x: float = (half - t) if side == 1 else (-half + t)
 					var stub := rr.randf_range(0.25, 0.7)
 					m.col = Color(0.36, 0.3, 0.26).darkened(rr.randf_range(0.2, 0.5))   # charred
-					m.cbox(xf * Transform3D(Basis(), Vector3(x + (-stub * 0.5 if side == 1 else stub * 0.5), float(fy), z)), Vector3(stub + 0.2, 0.22, 0.2), 0.03, "beam", rr.randf())
+					tbox(m, xf * Transform3D(Basis(), Vector3(x + (-stub * 0.5 if side == 1 else stub * 0.5), float(fy), z)), Vector3(stub + 0.2, 0.22, 0.2), "beam", rr.randf())
 				z += 0.9
 	if not floors.is_empty():
 		# one beam fallen in, leaning from the floor to the wall
@@ -501,8 +586,9 @@ static func heap(s: Dictionary, xf: Transform3D, r: float, h: float) -> void:
 	var rr: RandomNumberGenerator = s.rr
 	var m: WTownKit.Mesher = s.m
 	var c0 := m.col
-	var rings := 5
-	var secs := 14
+	var rings := 7
+	var secs := 18
+	var seed_v := Vector2i(rr.randi() % 997, rr.randi() % 991)
 	var bumps: Array = []
 	for i in secs:
 		bumps.append(rr.randf_range(0.75, 1.25))
@@ -512,7 +598,9 @@ static func heap(s: Dictionary, xf: Transform3D, r: float, h: float) -> void:
 		var a := TAU * si / secs
 		var rr2 := r * f * (float(bumps[si % secs]) * 0.25 + 0.85)
 		var y := h * pow(maxf(0.0, 1.0 - f * f), 0.85) * lerpf(1.0, 0.8 + 0.2 * float(bumps[(si + 3) % secs]), f) - 0.6 * f
-		return Vector3(cos(a) * rr2 + lean * (1.0 - f), y, sin(a) * rr2)
+		# broken and lumpy: each corner of the mound a little out of true (the same corner the same, so it closes)
+		var j := 0.0 if ri == 0 or ri == rings else (float(absi(hash(Vector2i(ri, si % secs) + seed_v)) % 1000) / 1000.0 - 0.5)
+		return Vector3(cos(a) * (rr2 + j * 0.5) + lean * (1.0 - f), y + j * 0.55, sin(a) * (rr2 + j * 0.5))
 	var faces := PackedVector3Array()
 	for ri in rings:
 		for si in secs:
@@ -520,8 +608,9 @@ static func heap(s: Dictionary, xf: Transform3D, r: float, h: float) -> void:
 			var p01: Vector3 = pt.call(ri, si + 1)
 			var p10: Vector3 = pt.call(ri + 1, si)
 			var p11: Vector3 = pt.call(ri + 1, si + 1)
-			var cs := func(p: Vector3) -> Color: return (s.col as Color).darkened(0.18 + 0.12 * (1.0 - p.y / h))
-			var uv := func(p: Vector3) -> Vector2: return Vector2(p.x, p.z) / 2.2
+			# broken stone and the dust blown into it: the stone's colour toward the dust's, darker low down
+			var cs := func(p: Vector3) -> Color: return (s.col as Color).lerp(Color(0.62, 0.56, 0.47), 0.45).darkened(0.12 + 0.2 * (1.0 - clampf(p.y / h, 0.0, 1.0)))
+			var uv := func(p: Vector3) -> Vector2: return Vector2(p.x + p.y * 0.7, p.z - p.y * 0.4) / 1.6
 			var up := Vector3.UP
 			m.tri("wall", xf * p00, xf * p10, xf * p11, uv.call(p00), uv.call(p10), uv.call(p11), xf.basis * up, cs.call(p00), cs.call(p10), cs.call(p11))
 			m.tri("wall", xf * p00, xf * p11, xf * p01, uv.call(p00), uv.call(p11), uv.call(p01), xf.basis * up, cs.call(p00), cs.call(p11), cs.call(p01))
@@ -534,23 +623,23 @@ static func heap(s: Dictionary, xf: Transform3D, r: float, h: float) -> void:
 	cs3.transform = xf
 	(s.body as StaticBody3D).add_child(cs3)
 	# Blocks over it, set on its slope
-	for k in 18:
+	for k in 30:
 		var p: Vector3 = pt.call(rr.randi_range(0, rings - 1), rr.randi() % secs)
-		var sz := Vector3(rr.randf_range(0.5, 1.4), rr.randf_range(0.35, 0.8), rr.randf_range(0.45, 1.1))
+		var sz := Vector3(rr.randf_range(0.4, 1.3), rr.randf_range(0.25, 0.7), rr.randf_range(0.35, 1.0))
 		var rot := Basis(Vector3.UP, rr.randf() * TAU) * Basis(Vector3(1, 0, 0), rr.randf_range(-0.4, 0.4)) * Basis(Vector3(0, 0, 1), rr.randf_range(-0.3, 0.3))
-		m.col = (s.col as Color).darkened(rr.randf_range(0.0, 0.2))
-		var at := xf * Transform3D(rot, p + Vector3(0, sz.y * 0.2, 0))
+		m.col = (s.col as Color).darkened(rr.randf_range(0.05, 0.3))
+		var at := xf * Transform3D(rot, p + Vector3(0, sz.y * 0.1, 0))
 		WTownKit._rock(m, at, sz, rr, "wall")
 		if sz.x > 1.0:
 			box(s, at, sz * 0.8)
 	m.col = c0
 	# The wall still standing at its back, its window still in it
 	var wl := r * rr.randf_range(0.9, 1.2)
-	var wh := h + rr.randf_range(1.2, 2.4)
+	var wh := h + rr.randf_range(2.0, 3.2)
 	var wz := -r * 0.45
 	var wxf := xf * Transform3D(Basis(Vector3.UP, rr.randf_range(-0.25, 0.25)), Vector3(0, 0, wz))
-	wall(s, wxf, Vector3(-wl * 0.5, 0, 0), Vector3(wl * 0.5, 0, 0), Vector3(0, 0, 1), 0.42, ragged(rr, wl, wh, wh * 0.6, 0.8, 0.22),
-		[[wl * 0.5 - 0.45 + rr.randf_range(-0.6, 0.6), 1.2, 0.9, 1.0]], 0.0, 0.0, -0.5, rr.randf() * 4.0, 0.1, true, true)
+	wall(s, wxf, Vector3(-wl * 0.5, 0, 0), Vector3(wl * 0.5, 0, 0), Vector3(0, 0, 1), 0.42, ragged(rr, wl, wh, wh * 0.3, h * 0.8, 0.22),
+		[[wl * 0.5 - 0.45 + rr.randf_range(-0.6, 0.6), h * 0.75 + 0.4, 0.9, 1.2]], 0.0, 0.0, -0.5, rr.randf() * 4.0, 0.1, true, true)
 	# Snapped beams pointing out of it, and a bent bar
 	for k in 3:
 		var a := rr.randf() * TAU
@@ -564,8 +653,8 @@ static func heap(s: Dictionary, xf: Transform3D, r: float, h: float) -> void:
 		var p: Vector3 = pt.call(1, int(a / TAU * secs))
 		var bb := Basis(Vector3.UP, a) * Basis(Vector3(0, 0, 1), rr.randf_range(0.9, 1.3))
 		m.col = Color(0.2, 0.13, 0.1)
-		m.cbox(xf * Transform3D(bb, p + bb * Vector3(0.7, 0, 0)), Vector3(1.6, 0.05, 0.05), 0.01, "iron")
-		m.cbox(xf * Transform3D(bb * Basis(Vector3(0, 0, 1), 0.6), p + bb * Vector3(1.5, 0, 0) + bb * Basis(Vector3(0, 0, 1), 0.6) * Vector3(0.3, 0, 0)), Vector3(0.6, 0.05, 0.05), 0.01, "iron")
+		tbox(m, xf * Transform3D(bb, p + bb * Vector3(0.7, 0, 0)), Vector3(1.6, 0.05, 0.05), "iron")
+		tbox(m, xf * Transform3D(bb * Basis(Vector3(0, 0, 1), 0.6), p + bb * Vector3(1.5, 0, 0) + bb * Basis(Vector3(0, 0, 1), 0.6) * Vector3(0.3, 0, 0)), Vector3(0.6, 0.05, 0.05), "iron")
 	m.col = c0
 
 
@@ -596,8 +685,11 @@ static func tomb(s: Dictionary, xf: Transform3D, hx: float, hz: float, hy: float
 		var opens: Array = []
 		if i == 2:   # the front, from right to left
 			opens = [[hx - dw * 0.5, 0.0, dw, dh - plinth]]
-		wall(s, xf * Transform3D(Basis(), Vector3(0, plinth, 0)), Vector3(a.x, 0, a.z), Vector3(b.x, 0, b.z), inn, t, level(wh), opens, t, t, -0.02, i * hx * 2.0, 0.55, true, true)
-	# the floor inside, dark
+		wall(s, xf * Transform3D(Basis(), Vector3(0, plinth, 0)), Vector3(a.x, 0, a.z), Vector3(b.x, 0, b.z), inn, t, level(wh), opens, t, t, -0.02, i * hx * 2.0, 0.55, true, true, true)
+	# the floor inside, dark (and nothing grows on it, nor on the steps)
+	if not s.has("floors"):
+		s["floors"] = []
+	s.floors.append([xf, Vector2(hx + 0.2, hz + 1.2)])
 	m.col = (s.col as Color).darkened(0.6)
 	WCityWall.sbox(m, xf * Transform3D(Basis(), Vector3(0, plinth + 0.02, 0)), Vector3(hx * 2.0 - t * 2.0, 0.04, hz * 2.0 - t * 2.0), rr.randf(), 0.0, "wall")
 	# the cornice
@@ -607,7 +699,7 @@ static func tomb(s: Dictionary, xf: Transform3D, hx: float, hz: float, hy: float
 		m.cbox(xf * Transform3D(Basis(), Vector3(0, hy + 0.1, side * (hz + 0.06))), Vector3(hx * 2.0 + 0.5, 0.22, 0.36), 0.03, "quoin2", rr.randf())
 	# the gables, front and back, of the walls' stone
 	m.col = c0
-	var y0 := hy + 0.2
+	var y0 := hy   # (the gables stand on the walls, so no slit of sky shows inside between them)
 	for side: float in [-1.0, 1.0]:
 		for face: int in [0, 1]:
 			var z: float = side * (hz - (0.0 if face == 0 else t))
@@ -654,7 +746,14 @@ static func tomb(s: Dictionary, xf: Transform3D, hx: float, hz: float, hy: float
 		var sy := plinth * (1.0 - k * 0.5)
 		var sz := hz + 0.15 + (2 - k) * 0.34
 		WCityWall.sbox(m, xf * Transform3D(Basis(), Vector3(0, (foot + sy) * 0.5, sz - 0.17)), Vector3(sw, sy - foot, 0.34), rr.randf(), 0.2, "wall")
-		box(s, xf * Transform3D(Basis(), Vector3(0, (foot + sy) * 0.5, sz - 0.17)), Vector3(sw, sy - foot, 0.34))
+	# ...and under them a smooth slope to walk, from the ground before them to the floor in the door (a pilgrim does
+	# not climb steps, only slopes), on into the doorway, so there is no lip to stub a toe on
+	var z_lo := hz + 0.15 + 0.68 + 0.4
+	var z_hi := hz - 0.3
+	var run := z_lo - z_hi
+	var ang := atan2(plinth, run)
+	var ln := Vector2(run, plinth).length()
+	box(s, xf * Transform3D(Basis(Vector3(1, 0, 0), ang), Vector3(0, plinth * 0.5 - 0.1 * cos(ang), (z_lo + z_hi) * 0.5)), Vector3(dw + 0.9, 0.2, ln))
 	# the iron gate, swung out against the wall
 	var leaf_w := dw * 0.5 - 0.04
 	for side: float in [-1.0, 1.0]:
@@ -666,9 +765,9 @@ static func tomb(s: Dictionary, xf: Transform3D, hx: float, hz: float, hy: float
 		var nb := maxi(3, int(leaf_w / 0.16))
 		for b in nb + 1:
 			var bx := -side * (0.04 + b * (leaf_w - 0.08) / nb)
-			m.cbox(gx * Transform3D(Basis(), Vector3(bx, gh * 0.5, 0)), Vector3(0.04, gh, 0.04), 0.01, "iron")
+			tbox(m, gx * Transform3D(Basis(), Vector3(bx, gh * 0.5, 0)), Vector3(0.04, gh, 0.04), "iron")
 		for y in [0.12, gh * 0.5, gh - 0.1]:
-			m.cbox(gx * Transform3D(Basis(), Vector3(-side * leaf_w * 0.5, y, 0)), Vector3(leaf_w, 0.06, 0.05), 0.01, "iron")
+			tbox(m, gx * Transform3D(Basis(), Vector3(-side * leaf_w * 0.5, y, 0)), Vector3(leaf_w, 0.06, 0.05), "iron")
 	m.col = c0
 
 
@@ -687,7 +786,7 @@ static func merlons(s: Dictionary, xf: Transform3D, a: Vector3, b: Vector3, inn:
 		var x := (i + 0.5) * L / n
 		m.col = (s.col as Color).darkened(rr.randf_range(0.0, 0.08))
 		var at := xf * Transform3D(basis, a + al * x + inn * (t * 0.5) + Vector3(0, y + h * 0.5, 0))
-		m.cbox(at, Vector3(L / n * 0.55, h, t), 0.03, "quoin2", rr.randf())
+		tbox(m, at, Vector3(L / n * 0.55, h, t), "quoin2", rr.randf())
 		box(s, at, Vector3(L / n * 0.55, h, t))
 	m.col = c0
 
@@ -761,7 +860,7 @@ static func tent(s: Dictionary, xf: Transform3D, w: float, h: float, d: float, t
 		var ln := peg.distance_to(from)
 		var dirv := (peg - from) / ln
 		var bb := Basis(dirv.cross(Vector3(1, 0, 0)).normalized(), dirv, Vector3(1, 0, 0))
-		m.cbox(xf * Transform3D(bb.orthonormalized(), mid), Vector3(0.015, ln, 0.015), 0.004, "beam")
+		tbox(m, xf * Transform3D(bb.orthonormalized(), mid), Vector3(0.015, ln, 0.015), "beam")
 	m.col = tint.darkened(0.45)
 	WCityWall.sbox(m, xf * Transform3D(Basis(), Vector3(0, 0.03, 0)), Vector3(w - 0.3, 0.04, d - 0.1), rr.randf(), 0.0, "cloth")
 	m.col = c0

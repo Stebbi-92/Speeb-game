@@ -342,12 +342,15 @@ class Mesher:
 			var uv2 := Vector2((t2[u_ax] + hu) * PX / TRIM_PX + uoff, (r0 + clampf((t2[v_ax] + hv) / sz_v, 0.0, 1.0) * r1) / TRIM_PX)
 			tri(part, xf * t0, xf * t1, xf * t2, uv0, uv1, uv2, xf.basis * n)
 
-	func commit(mats: Dictionary) -> ArrayMesh:
+	## index: corners shared by the triangles of a face are kept once (a third less to hold, for the ruins' shells)
+	func commit(mats: Dictionary, index := false) -> ArrayMesh:
 		var am := ArrayMesh.new()
 		for p in st:
 			if not used.has(p):
 				continue
 			var s: SurfaceTool = st[p]
+			if index:
+				s.index()
 			s.generate_tangents()
 			s.commit(am)
 			am.surface_set_material(am.get_surface_count() - 1, mats[p])
