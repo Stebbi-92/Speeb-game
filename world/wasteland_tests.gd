@@ -23407,7 +23407,15 @@ func debug_storeys() -> void:
 		b._rq_build(1, "floor", mid.call(ci, cj, y), 0.0)
 		await get_tree().process_frame
 	var stacked: bool = heights == [base, base + 3.0, base + 6.0] and b._floor_tops(ci, cj).size() == 3
-	var capped: bool = b._deck_height("floor", ci, cj, base, base + 9.0) == INF   # three is the most
+	# Two more (0.53: five is the most), and none past them
+	for s2 in range(3, WBuilder.STOREYS):
+		b._rq_build(1, "floor", mid.call(ci, cj, base + s2 * 3.0), 0.0)
+	await get_tree().process_frame
+	var capped: bool = b._floor_tops(ci, cj).size() == WBuilder.STOREYS and b._deck_height("floor", ci, cj, base, base + WBuilder.STOREYS * 3.0) == INF
+	for pid in pieces.keys():
+		if pieces[pid].key == "floor:%d:%d" % [ci, cj] and float(pieces[pid].pos.y) > base + 7.0:
+			_rq_unbuild(1, pid)
+	await get_tree().process_frame
 	# Walls about each storey: the aim on that storey's floor picks it
 	var edges := [[Vector3((ci + 0.5) * g, 0, cj * g), 0.0], [Vector3((ci + 0.5) * g, 0, (cj + 1) * g), 0.0],
 		[Vector3(ci * g, 0, (cj + 0.5) * g), PI * 0.5], [Vector3((ci + 1) * g, 0, (cj + 0.5) * g), PI * 0.5]]
@@ -34679,6 +34687,295 @@ func debug_ninthbands() -> void:
 	print("NINTH people=%s placed=%s rose=%s letter=%s(%d) thora=%s burned=%s skin=%s idris=%s ennis=%s kit=%s let_go=%s saddle=%s" % [folk_ok, placed, rose, letter, n_up, thora, burned, skin, idris, ennis, kit, let_go, saddle])
 	print("NINTH ok=%s" % ok)
 	get_tree().quit()
+
+
+## (0.53) The grand pieces and the builder's tools: every new piece builds, is drawn (its ghost with no collision),
+## comes back through a save; a row lays a block of floors and a run of walls at once, paid at once; balance builds
+## each piece again mirrored across its line; a building copied into a plan is set down whole elsewhere, turned; a
+## place's grandeur rises with what is built, a mirrored hall stands in balance, a handsome place is snugger, and a
+## village grown grand with a High Seat is a hold, and a marvellous one in balance under a dome a palace.
+func debug_grand() -> void:
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	clock = 12.0
+	night = false
+	combat_frozen = true
+	dev.god = true
+	flags["most_lit"] = 5
+	for i in 200:
+		inv.slots.insert(0, null)   # (a pack with room for a hall's makings)
+	for it in ["stone", "wood", "cloth", "hide", "herb", "red_iron", "bar_iron", "salt_crystal", "oil", "scrap"]:
+		inv.add(it, 600)
+	var b: WBuilder = builder
+	var tl: WBuildTools = b.tools
+	var g := WBuilder.GRID
+	var f: Vector3 = -player.global_transform.basis.z
+	f.y = 0.0
+	f = f.normalized()
+	# 1. Each new piece, built where it would go, drawn and solid; its ghost stops nothing
+	var news := ["paving", "column", "archway", "spire", "dome", "battlement", "high_seat", "runner", "chandelier", "hedge", "flower_bed"]
+	var drawn := 0
+	var ghosts_clean := 0
+	for k in news:
+		var gh: Node3D = b._make(k, true, 0, true, "camp")
+		var gm := gh.find_children("*", "MeshInstance3D", true, false).size()
+		var gc := gh.find_children("*", "CollisionShape3D", true, false).size()
+		var real: Node3D = b._make(k, false, 0, true, "camp")
+		var rm := real.find_children("*", "MeshInstance3D", true, false).size()
+		var rc := real.find_children("*", "CollisionShape3D", true, false).size()
+		if gm > 0 and rm > 0 and rc > 0:
+			drawn += 1
+		if gc == 0:
+			ghosts_clean += 1
+		gh.free()
+		real.free()
+	var opened := news.filter(func(k): return WBuildTiers.open(self, k)).size()
+	# 2. A hall about a fire, laid by rows: a block of floors, then walls along two of its edges
+	var c0: Vector3 = player.global_position + f * 16.0
+	var ci := floori(c0.x / g)
+	var cj := floori(c0.z / g)
+	player.place(Vector3((ci + 2.5) * g, terrain.height_at((ci + 2.5) * g, (cj - 3.0) * g) + 1.0, (cj - 3.0) * g), 0.0)
+	await get_tree().create_timer(0.5).timeout
+	var n0: int = pieces.size()
+	tl.rows = true
+	var a: Dictionary = b.place_at("floor", Vector3((ci + 0.5) * g, 0, (cj + 0.5) * g), {}, 60.0)
+	tl._anchor = a
+	var e: Dictionary = b.place_at("floor", Vector3((ci + 4.5) * g, a.pos.y, (cj + 3.5) * g), {}, 60.0)
+	var block: Array = tl.row_plans("floor", e)
+	var stone0: int = stock_count("wood")
+	var laid: int = tl.build("floor", block)
+	await get_tree().process_frame
+	var floors_ok: bool = block.size() == 20 and laid == block.filter(func(p): return p.ok).size() and pieces.size() - n0 == laid and stone0 - stock_count("wood") == laid * 4
+	var fy: float = a.pos.y
+	# walls along the south edge, in one row
+	var wa: Dictionary = b.place_at("stonewall", Vector3((ci + 0.5) * g, fy + 0.5, cj * g), {}, 60.0)
+	tl._anchor = wa
+	var we: Dictionary = b.place_at("stonewall", Vector3((ci + 4.5) * g, fy + 0.5, cj * g), {}, 60.0)
+	var run: Array = tl.row_plans("stonewall", we)
+	var n1: int = pieces.size()
+	tl.build("stonewall", run)
+	await get_tree().process_frame
+	var walls_ok: bool = run.size() == 5 and pieces.size() - n1 == run.filter(func(p): return p.ok).size()
+	tl._anchor = {}
+	tl.rows = false
+	# 3. Balance: the north edge mirrored from the south about the hall's middle line (east to west)
+	tl.mirror = true
+	tl.axis_x = false
+	tl.axis_at = (cj + 2.0) * g
+	var m0: Dictionary = tl.mirror_of("stonewall", run[0])
+	var mirror_ok: bool = not m0.is_empty() and absf(float(m0.pos.z) - (cj + 4.0) * g) < 0.01 and m0.key == b.key_of("stonewall", m0.pos, m0.yaw)
+	var mlist: Array = run.map(func(p): return tl.mirror_of("stonewall", p))
+	tl.build("stonewall", mlist)
+	await get_tree().process_frame
+	var mirrored: int = 0
+	for p in mlist:
+		if b._occupied(str(p.key), float(p.pos.y)):
+			mirrored += 1
+	tl.mirror = false
+	# and the east and west ends, a roof, a fire, columns at the door, the hall's fittings, all mirrored by hand
+	for j in 4:
+		for x in [ci * g, (ci + 5) * g]:
+			var pw: Dictionary = b.place_at("stonewall", Vector3(x, fy + 0.5, (cj + j + 0.5) * g), {}, 60.0)
+			if pw.ok:
+				_rq_build(1, "stonewall", pw.pos, pw.yaw)
+	for i in 5:
+		for j in 4:
+			_rq_build(1, "dome" if (i == 2 and j in [1, 2]) else "roof", Vector3((ci + i + 0.5) * g, fy + 3.0, (cj + j + 0.5) * g), 0.0)
+	var mid := Vector3((ci + 2.5) * g, fy, (cj + 2.0) * g)
+	_rq_build(1, "campfire", mid + Vector3(0, 0.18, 0), 0.0)
+	_rq_build(1, "high_seat", mid + Vector3(0, 0.18, -4.5), 0.0)
+	for s in [-1.0, 1.0]:
+		_rq_build(1, "chandelier", mid + Vector3(s * 4.5, 0.18, 0), 0.0)
+		_rq_build(1, "flower_bed", mid + Vector3(s * 5.5, 0.18, 4.5), 0.0)
+		_rq_build(1, "bed", mid + Vector3(s * 5.5, 0.18, -4.5), 0.0)
+		_rq_build(1, "table", mid + Vector3(s * 3.0, 0.18, 3.0), 0.0)
+		_rq_build(1, "candles", mid + Vector3(s * 6.5, 0.18, 0), 0.0)
+		_rq_build(1, "column", Vector3((ci + 2.5) * g + s * 1.5, fy, cj * g - 3.0), 0.0)
+	_rq_build(1, "runner", mid + Vector3(0, 0.18, 2.5), 0.0)
+	await get_tree().process_frame
+	var fire := -1
+	for pid in pieces:
+		if pieces[pid].kind == "campfire":
+			fire = pid
+	var gr: Dictionary = WBuildGrand.grandeur(self, fire)
+	var balanced: bool = bool(gr.balanced) and float(gr.balance) >= WBuildGrand.BALANCE_AT
+	# a piece off to one side tips the balance a little, never to nothing
+	# 4. A plan of the hall, set down whole thirty paces east, turned a quarter
+	var any_wall := -1
+	for pid in pieces:
+		if pieces[pid].kind == "stonewall":
+			any_wall = pid
+	var plan: Dictionary = tl.make_plan(any_wall)
+	var plan_n: int = plan.pieces.size()
+	var hall_n: int = pieces.size() - n0
+	_rq_plan_keep(1, plan)
+	var kept: bool = build_plans.size() == 1 and str(build_plans[0].id) == str(plan.id)
+	tl.take_plan(str(plan.id))
+	b.rot = 1
+	var there := Vector3((ci + 16) * g, 0, (cj + 2) * g)
+	player.place(there + Vector3(0, terrain.height_at(there.x, there.z) + 1.0, -8.0), 0.0)
+	await get_tree().create_timer(0.3).timeout
+	for i in 200:
+		inv.slots.insert(0, null)
+	for it in ["stone", "wood", "cloth", "hide", "herb", "red_iron", "bar_iron", "salt_crystal", "oil", "scrap"]:
+		inv.add(it, 400)
+	var spots: Array = tl.plan_spots(there)
+	var spot_ok: int = spots.filter(func(sp): return sp.ok).size()
+	var n2: int = pieces.size()
+	tl.place_plan(there)
+	await get_tree().process_frame
+	var set_n: int = pieces.size() - n2
+	var plan_ok: bool = plan_n >= hall_n - 2 and plan_n > 40 and set_n == spot_ok and set_n * 10 >= plan_n * 8 and not tl.plan_active()
+	# turned a quarter: a wall that ran east-west now runs north-south
+	var turned := false
+	for sp in spots:
+		if sp.kind == "stonewall":
+			turned = turned or absf(sin(float(sp.yaw))) > 0.5
+	# 5. Steps past the village: settlers, a name, the village's pieces about the fire
+	pieces[fire]["name"] = "Whitehall"
+	for i in 10:
+		settlers.add({"id": 900 + i, "fire": fire, "job": "woodcutter", "name": "Oda", "seed": i})
+	var before_hold: Array = settlers.missing_for(fire, 3)
+	for k in ["well", "cookpot", "watch_fire"]:
+		_rq_build(1, k, mid + Vector3(0, 0, -16.0 - 4.0 * ["well", "cookpot", "watch_fire"].find(k)), 0.0)
+	# a gate and a ring of palisade out in the yard, mirrored about the hall's line
+	for i in 6:
+		for s in [-1.0, 1.0]:
+			_rq_build(1, "palisade" if i > 0 else "gate", Vector3((ci + i) * g, fy, (cj + 2.0) * g + s * 6.0 * g), PI * 0.5)
+	await get_tree().process_frame
+	WBuildGrand._cache.clear()
+	var g2: Dictionary = WBuildGrand.grandeur(self, fire)
+	var step: int = settlers.step_at(fire)
+	var why_hold: Array = settlers.missing_for(fire, 3)
+	var why_palace: Array = settlers.missing_for(fire, 4)
+	# comfort: a handsome place is snugger by one
+	var cf_bonus: int = WBuildGrand.comfort_bonus(self, mid)
+	# 6. Back through a save
+	var data: Dictionary = world_data()
+	var n_all: int = pieces.size()
+	var kinds_saved := {}
+	for pid in data.pieces:
+		kinds_saved[str(data.pieces[pid][0])] = true
+	var saved: bool = data.has("plans") and (data.plans as Array).size() == 1 and kinds_saved.has("dome") and kinds_saved.has("high_seat") and kinds_saved.has("column")
+	print("GRAND pieces drawn=%d/%d ghosts=%d/%d open=%d/%d" % [drawn, news.size(), ghosts_clean, news.size(), opened, news.size()])
+	print("GRAND rows floors=%s (%d of %d) walls=%s (%d)" % [floors_ok, laid, block.size(), walls_ok, run.size()])
+	print("GRAND balance mirror=%s mirrored=%d/%d score=%d word=%s share=%.2f balanced=%s" % [mirror_ok, mirrored, run.size(), int(gr.score), gr.word, float(gr.balance), balanced])
+	print("GRAND plan kept=%s pieces=%d hall=%d set=%d of %d turned=%s ok=%s" % [kept, plan_n, hall_n, set_n, spots.size(), turned, plan_ok])
+	print("GRAND steps before=%s step=%d score=%d word=%s hold=%s palace=%s comfort=%d" % [str(before_hold), step, int(g2.score), g2.word, str(why_hold), str(why_palace), cf_bonus])
+	print("GRAND saved=%s pieces=%d" % [saved, n_all])
+	var ok: bool = drawn == news.size() and ghosts_clean == news.size() and opened == news.size() and floors_ok and walls_ok and mirror_ok and mirrored == run.size() \
+		and balanced and kept and plan_ok and turned and saved and int(g2.score) > int(gr.score)
+	print("GRAND ok=%s" % ok)
+	get_tree().quit()
+
+
+## (0.53) For the eye, not the checks (call=debug_view_grand, with a window): the grand pieces in a row on the
+## ground, then a small hall of them (columns, an archway, battlements, a tower roof and a dome, paving, a hedge,
+## flower beds, the High Seat, a runner and a chandelier), snapped from outside and in to user://shot_N.png.
+func debug_view_grand() -> void:
+	# Frames are drawn only for the shots (run with --fixed-fps 60; take this out if the game gets GPU particles)
+	RenderingServer.render_loop_enabled = false
+	while not ready_world:
+		await get_tree().create_timer(0.5).timeout
+	clock = 10.5
+	night = false
+	combat_frozen = true
+	dev.god = true
+	flags["most_lit"] = 5
+	weather.kind = "clear"
+	var b: WBuilder = builder
+	var g := WBuilder.GRID
+	var f: Vector3 = -player.global_transform.basis.z
+	f.y = 0.0
+	f = f.normalized()
+	# Lay it out on the grid, the hall's front to the south (-z) where the pilgrim stands
+	var c0: Vector3 = player.global_position + f * 14.0
+	var ci := floori(c0.x / g)
+	var cj := floori(c0.z / g)
+	var floor_y := -INF
+	for i in 5:
+		for j in 4:
+			for c in WBuildGrand.corners(self, Vector3((ci + i + 0.5) * g, 0, (cj + j + 0.5) * g)):
+				floor_y = maxf(floor_y, float(c))
+	floor_y = ceilf(floor_y * 4.0) / 4.0
+	var fy := floor_y
+	for i in 5:
+		for j in 4:
+			_rq_build(1, "floor", Vector3((ci + i + 0.5) * g, fy, (cj + j + 0.5) * g), 0.0)
+	# walls: stone, an archway in the middle of the front, windows down the sides
+	for i in 5:
+		_rq_build(1, "archway" if i == 2 else "stonewall", Vector3((ci + i + 0.5) * g, fy, cj * g), 0.0)
+		_rq_build(1, "stonewall", Vector3((ci + i + 0.5) * g, fy, (cj + 4) * g), 0.0)
+	for j in 4:
+		for x in [ci, ci + 5]:
+			_rq_build(1, "window" if j in [1, 2] else "stonewall", Vector3(x * g, fy, (cj + j + 0.5) * g), PI * 0.5)
+	await get_tree().process_frame
+	# battlements along the front's top, roofs over, a dome over the middle and tower roofs at the front corners
+	for i in 5:
+		_rq_build(1, "battlement", Vector3((ci + i + 0.5) * g, fy + 3.0, cj * g), 0.0)
+		for j in 4:
+			var k := "roof"
+			if i == 2 and j in [1, 2]:
+				k = "dome" if j == 1 else "roof"
+			if (i == 0 or i == 4) and j == 0:
+				k = "spire"
+			_rq_build(1, k, Vector3((ci + i + 0.5) * g, fy + 3.0, (cj + j + 0.5) * g), 0.0)
+	# a porch of columns before the arch, paving down to it, hedges and flower beds either side
+	for s in [-1.0, 1.0]:
+		_rq_build(1, "column", Vector3((ci + 2.5) * g + s * 1.5, terrain.height_at((ci + 2.5) * g + s * 1.5, (cj - 1) * g), (cj - 1) * g), 0.0)
+		_rq_build(1, "flower_bed", Vector3((ci + 2.5) * g + s * 4.0, terrain.height_at((ci + 2.5) * g + s * 4.0, (cj - 0.6) * g), (cj - 0.6) * g), 0.0)
+		for j in 2:
+			var hx: float = (ci + 2.5) * g + s * 3.0
+			var hz: float = (cj - 1.5 - j) * g
+			_rq_build(1, "hedge", Vector3(hx, terrain.height_at(hx, hz), hz), PI * 0.5)
+	for j in 3:
+		var pv := Vector3((ci + 2.5) * g, 0, (cj - 0.5 - j) * g)
+		var hs: Array = WBuildGrand.corners(self, pv)
+		_rq_build(1, "paving", Vector3(pv.x, (float(hs[0]) + float(hs[1]) + float(hs[2]) + float(hs[3])) * 0.25, pv.z), 0.0)
+	# inside: the runner up the middle to the High Seat, a chandelier, candles
+	var mid := Vector3((ci + 2.5) * g, fy + 0.18, (cj + 2.0) * g)
+	_rq_build(1, "runner", mid + Vector3(0, 0, -1.5), 0.0)
+	_rq_build(1, "high_seat", mid + Vector3(0, 0, 4.5), PI)
+	_rq_build(1, "chandelier", mid + Vector3(0, 0, 0.5), 0.0)
+	for s in [-1.0, 1.0]:
+		_rq_build(1, "candles", mid + Vector3(s * 2.5, 0, 4.5), 0.0)
+	for e in enemies:
+		if is_instance_valid(e):
+			e.queue_free()
+	await get_tree().create_timer(4.0).timeout
+	# 0: the front, from down the paved walk
+	var front := Vector3((ci + 2.5) * g, 0, (cj - 7.5) * g)
+	front.y = terrain.height_at(front.x, front.z)
+	player.place(front, PI)
+	player.pitch = 0.08
+	await _grand_snap(0)
+	# 1: from the south-east corner, high
+	var corner := Vector3((ci + 9.0) * g, 0, (cj - 4.0) * g)
+	corner.y = terrain.height_at(corner.x, corner.z) + 4.0
+	var look: Vector3 = Vector3((ci + 2.5) * g, fy, (cj + 2.0) * g) - corner
+	player.place(corner, atan2(-look.x, -look.z))
+	player.pitch = -0.2
+	await _grand_snap(1)
+	# 2: inside, from the arch, toward the seat
+	player.place(Vector3((ci + 2.5) * g, fy + 0.3, (cj + 0.6) * g), PI)
+	player.pitch = 0.05
+	await _grand_snap(2)
+	# 3: close on the porch: columns, hedges, a flower bed
+	player.place(Vector3((ci + 4.6) * g, terrain.height_at((ci + 4.6) * g, (cj - 2.6) * g), (cj - 2.6) * g), atan2(1.0, -0.6))
+	player.pitch = 0.0
+	await _grand_snap(3)
+	print("VIEWGRAND pieces=%d" % pieces.size())
+	get_tree().quit()
+
+
+func _grand_snap(i: int) -> void:
+	await get_tree().create_timer(1.0).timeout
+	RenderingServer.render_loop_enabled = true   # (see debug_view_grand: --fixed-fps 60)
+	for k in 6:
+		await RenderingServer.frame_post_draw
+	get_viewport().get_texture().get_image().save_png("user://shot_%d.png" % i)
+	print("snap %d" % i)
+	RenderingServer.render_loop_enabled = false
 
 
 ## Test: the last imported props are drawn in code. Every prop the scans stood for draws, at the size its scan
