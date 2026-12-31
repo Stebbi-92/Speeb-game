@@ -33387,6 +33387,135 @@ func debug_lampwalk() -> void:
 	get_tree().quit()
 
 
+## Bench aid (0.52, towns under the frame budget): what Saint Hesk's sends to be drawn, by pass and by kind,
+## where the towns bench is slowest (in its inn and on its inner ring at noon). For each spot, from the eye
+## in four directions: the main pass's and the shadows' draw calls, then the same with each suspect taken out.
+## HESKSPOT=inn,fire,ring picks the spots, TRIALS=base,no_folk,... the trials. Prints HESKDRAW lines.
+func debug_heskdraw() -> void:
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	shared("_w_weather", ["clear", 1.0e6, 0.7])
+	clock = 12.0
+	var c := gpos(WPlaces.spos("hesk"))
+	var spots := {"fire": c + Vector3(6, 0, 6), "ring": c + Vector3(58, 0, 0)}
+	for h in WTownKit.homes:
+		if h.k == "hesk" and h.inn:
+			spots["inn"] = h.at + Vector3(0, 0.05, 0)
+			break
+	var want: Array = Array(OS.get_environment("HESKSPOT").split(",", false)) if OS.get_environment("HESKSPOT") != "" else spots.keys()
+	var cam := Camera3D.new()
+	add_child(cam)
+	cam.far = 1500.0
+	cam.fov = 75.0
+	var vp := get_viewport()
+	for sk in want:
+		if not spots.has(sk):
+			continue
+		var at: Vector3 = spots[sk]
+		if at.y == 0.0:
+			at.y = terrain.height_at(at.x, at.z)
+		player.place(at + Vector3(0, 0.1, 0), 0.0)
+		for i in int(OS.get_environment("SETTLE") if OS.get_environment("SETTLE") != "" else "40"):
+			clock = 12.0
+			await get_tree().process_frame
+		var trials: Array = Array(OS.get_environment("TRIALS").split(",", false)) if OS.get_environment("TRIALS") != "" else ["base", "no_crowd", "no_folk", "no_sun_shadow", "no_omni_shadow"]
+		for tr in trials:
+			var undo: Array = []
+			match tr:
+				"no_crowd":
+					if city and city.crowd:
+						city.crowd.visible = false
+						undo.append(func(): city.crowd.visible = true)
+				"no_folk":
+					for f in get_tree().get_nodes_in_group("townsfolk"):
+						if (f as Node3D).visible:
+							(f as Node3D).visible = false
+							undo.append(func(): if is_instance_valid(f): (f as Node3D).visible = true)
+				"no_sun_shadow":
+					if sun:
+						sun.shadow_enabled = false
+						undo.append(func(): sun.shadow_enabled = true)
+				"no_omni_shadow":
+					for l in find_children("*", "Light3D", true, false):
+						if not l is DirectionalLight3D and (l as Light3D).shadow_enabled:
+							(l as Light3D).shadow_enabled = false
+							undo.append(func(): (l as Light3D).shadow_enabled = true)
+			var sums := [0, 0, 0, 0]
+			for yi in 4:
+				cam.global_position = at + Vector3(0, 1.65, 0)
+				cam.rotation = Vector3(-0.08, yi * PI * 0.5, 0)
+				cam.make_current()
+				for i in 3:
+					clock = 12.0
+					await get_tree().process_frame
+				sums[0] += vp.get_render_info(Viewport.RENDER_INFO_TYPE_VISIBLE, Viewport.RENDER_INFO_DRAW_CALLS_IN_FRAME)
+				sums[1] += vp.get_render_info(Viewport.RENDER_INFO_TYPE_VISIBLE, Viewport.RENDER_INFO_OBJECTS_IN_FRAME)
+				sums[2] += vp.get_render_info(Viewport.RENDER_INFO_TYPE_SHADOW, Viewport.RENDER_INFO_DRAW_CALLS_IN_FRAME)
+				sums[3] += vp.get_render_info(Viewport.RENDER_INFO_TYPE_SHADOW, Viewport.RENDER_INFO_OBJECTS_IN_FRAME)
+			print("HESKDRAW %s %s main_draws=%d main_objects=%d shadow_draws=%d shadow_objects=%d" % [sk, tr, sums[0] / 4, sums[1] / 4, sums[2] / 4, sums[3] / 4])
+			for u in undo:
+				u.call()
+		# What stands about the eye, by what made it: the top node under the world, and whether it casts a shadow
+		var by := {}
+		for g in find_children("*", "GeometryInstance3D", true, false):
+			var gi := g as GeometryInstance3D
+			if not gi.is_visible_in_tree():
+				continue
+			var d := gi.global_position.distance_to(at)
+			if d > 160.0 or (gi.visibility_range_end > 0.0 and d > gi.visibility_range_end):
+				continue
+			var top: Node = gi
+			while top.get_parent() != self and top.get_parent() != null:
+				top = top.get_parent()
+			var key := "%s:%s%s" % [top.get_class(), str(top.name).left(18), " shadow" if gi.cast_shadow != GeometryInstance3D.SHADOW_CASTING_SETTING_OFF else ""]
+			if not by.has(key):
+				by[key] = [0, 0]
+			by[key][0] += 1
+			by[key][1] += (gi as MeshInstance3D).mesh.get_surface_count() if gi is MeshInstance3D and (gi as MeshInstance3D).mesh else 1
+		var keys := by.keys()
+		keys.sort_custom(func(a, b): return by[a][1] > by[b][1])
+		for kk in keys.slice(0, 25):
+			print("HESKDRAW %s near %s instances=%d surfaces=%d" % [sk, kk, by[kk][0], by[kk][1]])
+	get_tree().quit()
+
+
+## Test (0.52, towns under the frame budget): no light casts shadows that cannot be seen. The relic lantern is out
+## (not merely at no strength) while it is dark; every town's hearth casts none at noon and does at night, and its
+## shadows fade out near the town (its light reaching as far as the lamps'). Prints SHADOWLIGHTS.
+func debug_shadowlights() -> void:
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	player.relics.lantern_lit = false
+	await get_tree().create_timer(2.5).timeout
+	var lamp_out: bool = not player.relics._lamp.visible
+	player.relics.lantern_lit = true
+	await get_tree().create_timer(1.0).timeout
+	var lamp_lit: bool = player.relics._lamp.visible
+	player.relics.lantern_lit = false
+	var hearths := 0
+	var noon_off := true
+	var night_on := true
+	var faded := true
+	clock = 12.0
+	town_build.lights_tick()
+	for k in settle_nodes:
+		var hl = settle_nodes[k].get("light")
+		if not hl is OmniLight3D:
+			continue
+		hearths += 1
+		noon_off = noon_off and not (hl as OmniLight3D).shadow_enabled
+		faded = faded and (hl as OmniLight3D).distance_fade_enabled and (hl as OmniLight3D).distance_fade_shadow < 100.0 \
+			and (hl as OmniLight3D).distance_fade_begin >= LAMP_FADE
+	clock = 23.0
+	town_build.lights_tick()
+	for k in settle_nodes:
+		var hl = settle_nodes[k].get("light")
+		if hl is OmniLight3D:
+			night_on = night_on and (hl as OmniLight3D).shadow_enabled
+	print("SHADOWLIGHTS lamp_out=%s lamp_lit=%s hearths=%d noon_off=%s night_on=%s faded=%s" % [lamp_out, lamp_lit, hearths, noon_off, night_on, faded])
+	get_tree().quit()
+
+
 ## The Quiet Choir (the road ledger, 5): Ivar lights the forest road at dusk and the Choir put the lamps out behind
 ## him; met, then the turn (Ivar held at their ring, his ladder in the road); the ends: force, talk (the pact), let go.
 func debug_quietchoir() -> void:

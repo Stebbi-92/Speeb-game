@@ -523,5 +523,6 @@ check unstickrules debug_unstickrules "UNSTICKRULES first=true again=true fight=
 check joinfight sh:joinfight_test.sh "JOINFIGHT ok"
 check questbot  sh:questbot_test.sh "QUESTBOT ok"
 check qbotcoop  sh:qbot_coop.sh "QBOTCOOP ok"
+check shadowlights debug_shadowlights "SHADOWLIGHTS lamp_out=true lamp_lit=true hearths=[1-9][0-9]* noon_off=true night_on=true faded=true"
 echo "$pass passed, $fail failed$([ $flaky -gt 0 ] && echo ", $flaky flaky (failed once, passed on a second run)")"
 [ $fail = 0 ]
