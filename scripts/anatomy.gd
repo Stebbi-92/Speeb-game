@@ -142,9 +142,9 @@ static func frame_of(b: Node3D) -> Dictionary:
 		pass
 	elif f and is_instance_valid(f):
 		fr = _of_form(f)
-	elif b.has_method("anat_frame"):
-		fr = b.anat_frame()
-	elif b.has_method("_bones"):
+	if fr.is_empty() and b.has_method("anat_frame"):
+		fr = b.anat_frame()   # (a foe's is {} unless it has one of its own: the Box Cat)
+	if fr.is_empty() and b.has_method("_bones"):
 		fr = _of_rig(b)
 	if fr.is_empty():
 		fr = _of_box(b)

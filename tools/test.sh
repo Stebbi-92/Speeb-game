@@ -118,7 +118,7 @@ check prayergreat debug_prayergreat "PRAYERGREAT health=true great_alive=true lo
 check greathits debug_greathits "GREATHITS ok=true"
 check greatshell debug_greatshell "boss_dunes_frame=true organs=true reeled=true" "boss_basalt_frame=true organs=true reeled=true" "GREATSHELL .*boss_dunes on=0.30 gap=1.50 pierce=0.60 blast=1.30 n=[1-9][0-9]*/[1-9]" "boss_basalt on=0.25 gap=1.20 pierce=0.50 blast=1.60 n=[1-9][0-9]*/[1-9]" "boss_ash on=0.30 gap=1.30 pierce=0.60 blast=1.50 n=[1-9][0-9]*/[1-9]" "marsh_fire=2.00 breaker_plate=900"
 check patterns  debug_patterns "PATTERNS quake=3 .*line=[1-9][0-9]* .*ambush=1 moved"
-check boxcat    debug_boxcat   "BOXCAT made=6 name=Box Cat boxed=true closed=true hp=[0-9]+ tall=(0\.[6-9]|1\.[0-3])"
+check boxcat    debug_boxcat   "BOXCAT made=6 name=Box Cat boxed=true closed=true hp=[0-9]+ tall=(0\.[6-9]|1\.[0-3])" "BOXCATHIT own=true head=true trunk=true beside=false crit=true brain=true chest=true legs=2 limbs=4 lit=true"
 check sculptform debug_sculptform "SCULPTFORM built=true near=3 far=5 far_hidden=5 crowd=5 head=true moved=[1-9][0-9.]* gaits=[a-z,]*walk[a-z,]* drift=0\.0[0-2][0-9] slips=[0-3]/[0-9]+ ground=0\.0[0-4][0-9]" "SCULPTFALL fell=true crowd=5->4"
 check sculpthauler "debug_sculptform foe=brute" "SCULPTFORM built=true near=3 far=5 far_hidden=5 crowd=5 head=true moved=[1-9][0-9.]* gaits=[a-z,]*walk[a-z,]* drift=0\.0[0-2][0-9] slips=[0-9]+/[0-9]+ ground=0\.0[0-6][0-9]" "SCULPTLOAD loads=3 rope=true" "SCULPTFALL fell=true crowd=5->4"
 check sculptcrawler "debug_sculptform foe=spider" "SCULPTFORM built=true near=3 far=5 far_hidden=5 crowd=5 head=true moved=[1-9][0-9.]* gaits=[a-z,]*walk[a-z,]* drift=0\.0[0-2][0-9] slips=[0-9]+/[0-9]+ ground=0\.0[0-4][0-9]" "SCULPTFALL fell=true crowd=5->4"

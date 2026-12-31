@@ -3298,7 +3298,7 @@ func _melee_hit(m: Dictionary, heavy := false, blade := true) -> void:
 		m.dmg = float(m.dmg) * float(sk.use_bonus("blade").dmg)
 	var q := PhysicsRayQueryParameters3D.create(origin, origin + fwd * float(m.reach), 1 | 2 | SculptForm.HIT_LAYER)
 	q.exclude = [player.get_rid()]
-	var r := LesserSpeeb.past_posts(get_world_3d().direct_space_state, q)
+	var r := LesserSpeeb.past_posts(get_world_3d().direct_space_state, q, true)
 	var struck = SculptForm.foe_of(r.collider) if not r.is_empty() else null
 	if struck is Node and struck.has_method("hurt"):
 		hits[struck] = float(m.dmg) * damage_mult * _back_bonus(m, struck)
