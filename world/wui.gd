@@ -4855,6 +4855,7 @@ func _draw_people() -> void:
 	var side := _side_panel(split)
 	if met.is_empty():
 		list.add_child(_wrap("No one met yet. Speak with the people of the towns, and they are written here.", 19, DIM, 380))
+		_people_at_fire(list)
 		side.add_child(_label("No one yet", 22, DIM))
 		return
 	if not _person_sel in met:
@@ -4869,6 +4870,7 @@ func _draw_people() -> void:
 			list.add_child(_label(WPlaces.place_name(town), 16, GOLD))
 		var key: String = pid
 		list.add_child(_action("%s, %s" % [pd.name, str(pd.title).to_lower()], func(): _person_sel = key; _redraw(), "", GOLD if pid == _person_sel else PALE))
+	_people_at_fire(list)
 	var p: Dictionary = WPlaces.PEOPLE[_person_sel]
 	side.add_child(_label(str(p.name), 25, PALE))
 	side.add_child(_label(str(p.title), 16, DIM))
@@ -4896,18 +4898,45 @@ func _draw_people() -> void:
 	side.add_child(_label("%d m %s" % [int(Vector2(at.x - me.x, at.z - me.z).length()), WPlaces.dir_word(Vector2(me.x, me.z), Vector2(at.x, at.z))], 16, DIM))
 
 
+## Those who have settled at the fellowship's fires (WSettlers): by fire, each with their trade and what they ask for.
+func fire_people() -> Array:
+	if w.get("settlers") == null:
+		return []
+	var out: Array = (w.settlers.list as Array).duplicate()
+	out.sort_custom(func(a, b): return int(a.fire) < int(b.fire) if int(a.fire) != int(b.fire) else str(a.name) < str(b.name))
+	return out
+
+
+func _people_at_fire(list: VBoxContainer) -> void:
+	var fire = null
+	for st in fire_people():
+		if fire == null or int(st.fire) != int(fire):
+			fire = int(st.fire)
+			var tn: String = w.settlers.town_name(fire)
+			list.add_child(_gap(6))
+			list.add_child(_label(tn if tn != "" else "At your fire", 16, GOLD))
+		var job: Dictionary = WSettlers.JOBS.get(str(st.job), {})
+		list.add_child(_wrap("%s, %s" % [str(st.name), str(job.get("name", st.job))], 17, PALE, 380))
+		var want := WSettlers.want_text(st)
+		if want != "":
+			list.add_child(_wrap(want, 14, DIM, 380))
+
+
 ## The road bands met (WBands): who leads them, where they camp, how they stand with the fellowship, and who in town
 ## might hear of them.
 var _band_sel := ""
 
+## Every written band is here once met (WBandBook): the raider bands of the ledger (WBands, while it is on) and those
+## that keep their own ways (the Lamp-Walk, the Ninth's men, the Dark-Sailers...), each with how each of its written ends
+## is come to, and which it came to.
 func met_bands() -> Array:
-	if w.get("bands") == null:
-		return []
-	return w.bands.rows.keys().filter(func(id): return w.flags.has("bandmet_" + str(id)))
+	return WBandBook.met_ids(w)
 
 
 ## How a band stands, as far as the fellowship knows it (from the world's flags, the same on every machine).
 func band_stands(id: String) -> String:
+	if not WBandBook.is_row(w, id):
+		return WBandBook.stands(w, id)
 	for e in WBands.ENDS:
 		if w.flags.has("bandend_%s_%s" % [id, str(e.end)]) and str(e.band) == id:
 			return str(e.note)
@@ -4950,16 +4979,21 @@ func _draw_bands() -> void:
 	if not _band_sel in met:
 		_band_sel = str(met[0])
 	for id in met:
-		var r: Dictionary = w.bands.rows[id]
 		var key := str(id)
-		var gone: bool = w.flags.has("bandgone_" + key)
-		list.add_child(_action(str(r.name), func(): _band_sel = key; _redraw(), "", GOLD if key == _band_sel else (DIM if gone else PALE)))
-	var b: Dictionary = w.bands.rows[_band_sel]
-	side.add_child(_label(str(b.name), 25, PALE))
-	side.add_child(_label("Led by %s" % str(b.leader), 16, DIM))
+		var gone: bool = w.flags.has("bandgone_" + key) or WBandBook.ended(w, key) != ""
+		list.add_child(_action(WBandBook.name_of(w, key), func(): _band_sel = key; _redraw(), "", GOLD if key == _band_sel else (DIM if gone else PALE)))
+	side.add_child(_label(WBandBook.name_of(w, _band_sel), 25, PALE))
+	side.add_child(_label("Led by %s" % WBandBook.leader_of(w, _band_sel), 16, DIM))
 	side.add_child(_gap(6))
 	side.add_child(_wrap(band_stands(_band_sel), 18, PALE, 520))
-	if not w.flags.has("bandgone_" + _band_sel):
+	if not WBandBook.is_row(w, _band_sel):
+		var o: Dictionary = WBandBook.OWN[_band_sel]
+		side.add_child(_gap(6))
+		side.add_child(_wrap(str(o.where), 16, DIM, 520))
+		if not (o.folk as Array).is_empty():
+			side.add_child(_wrap("With them: %s." % ", ".join(o.folk), 16, DIM, 520))
+	elif not w.flags.has("bandgone_" + _band_sel):
+		var b: Dictionary = w.bands.rows[_band_sel]
 		var me: Vector3 = w.player.global_position
 		var c: Vector3 = b.camp
 		side.add_child(_gap(6))
@@ -4988,6 +5022,28 @@ func _draw_bands() -> void:
 			side.add_child(_label("Who might hear of them", 16, GOLD))
 			for t in told:
 				side.add_child(_wrap(t, 17, PALE, 520))
+	_band_ends(side, _band_sel)
+
+
+## The band page's written ends: the one it came to, those still open, and those it can no longer come to.
+func _band_ends(side: Control, id: String) -> void:
+	var ends: Array = WBandBook.ends_of(w, id)
+	if ends.is_empty():
+		if WBandBook.OWN.has(id):
+			side.add_child(_gap(8))
+			side.add_child(_label("How it ends", 16, GOLD))
+			side.add_child(_wrap(WBandBook.NO_END, 16, DIM, 520))
+		return
+	side.add_child(_gap(8))
+	side.add_child(_label("How it ended" if WBandBook.ended(w, id) != "" else "How it can end", 16, GOLD))
+	for e in ends:
+		match str(e[3]):
+			"done":
+				side.add_child(_wrap("◆ %s %s" % [str(e[1]), str(e[2])], 16, GOLD, 520))
+			"open":
+				side.add_child(_wrap("◇ %s" % str(e[1]), 16, PALE, 520))
+			_:
+				side.add_child(_wrap("◇ %s" % str(e[1]), 15, DIM, 520))
 
 
 func _draw_bestiary() -> void:
@@ -5054,7 +5110,7 @@ func _draw_journal() -> void:
 	_clear()
 	var st := _label("Day %d    %d of 9 beacons burn    %d nights lived through" % [w.day, w.lit.size(), w.nights], 17, DIM)
 	var tabs := [["tasks", "Tasks"], ["ahead", "Ahead"], ["character", "Character"], ["people", "People"], ["bestiary", "Bestiary"]]
-	if WBands.on():
+	if WBands.on() or not met_bands().is_empty():
 		tabs.insert(4, ["bands", "Bands"])
 	elif _jtab == "bands":
 		_jtab = "tasks"
@@ -5324,6 +5380,12 @@ func _char_body(col: VBoxContainer) -> void:
 			on.append(["Hungover", "%dm" % ceili(w.alchemy.hangover / 60.0), DIM])
 	if w.power != "" and w.power_left > 0.0:
 		on.append([str(Items.POWERS.get(w.power, {}).get("name", w.power)), "%dm" % ceili(w.power_left / 60.0), GOLD])
+	# What a foe left on you, while it lasts (Wasteland.afflict)
+	for a in char_afflictions():
+		on.append([a[0], "%ds" % ceili(float(a[1])), HURT])
+	if w.get("smokeways") != null and w.smokeways.nic != null and float(w.smokeways.nic.crave) > 0.05:
+		on.append(["Craving a smoke", "", HURT if float(w.smokeways.nic.crave) >= 0.5 else DIM])
+	_char_wounds(col)
 	_char_falls(col)
 	_char_head(col, "On you now")
 	if on.is_empty():
@@ -5336,6 +5398,53 @@ func _char_body(col: VBoxContainer) -> void:
 		if str(o[1]) != "":
 			h.add_child(_label(str(o[1]), 15, DIM))
 		col.add_child(h)
+	_char_cat(col)
+
+
+## What a foe has left on the body just now: [what, seconds left] (Wasteland.afflict and its tick).
+const AFFLICT_WORDS := [["_burn", "On fire"], ["_slow", "Tar on your legs"], ["_freeze", "Frozen to the bone"], ["_root", "Held fast"],
+	["_blind", "Blinded"], ["_lure_t", "Drawn by a bog-light"]]
+
+func char_afflictions() -> Array:
+	var out: Array = []
+	for a in AFFLICT_WORDS:
+		var t: float = float(w.get(a[0])) if w.get(a[0]) != null else 0.0
+		if t > 0.0:
+			out.append([a[1], t])
+	return out
+
+
+## The wounds of a fight (WWounds): each, what it does, and where they are treated.
+func _char_wounds(col: VBoxContainer) -> void:
+	var wo: WWounds = w.wounds
+	if wo == null or wo.open.is_empty():
+		return
+	_char_head(col, "Wounds")
+	for k in wo.open:
+		col.add_child(_wrap("%s: %s" % [wo.title(k), wo.does(k)], 15, HURT, 300))
+	if wo.grey > 0.05:
+		col.add_child(_wrap("Blood lost: the sight greys.", 15, HURT, 300))
+	col.add_child(_label("Treat them on the pack's Body page.", 14, DIM))
+
+
+## Your cat (WCat), and its kit: how it is, what it wears, and how long it is fed.
+func _char_cat(col: VBoxContainer) -> void:
+	for c in [w.cat, w.get("kit")]:
+		if c == null or not is_instance_valid(c):
+			continue
+		var cat: WCat = c
+		_char_head(col, "Your cat" if cat == w.cat else "The other cat")
+		var nm := cat.cat_name if cat.cat_name != "" else "Unnamed"
+		if cat.young():
+			nm = cat._kit_text()
+		col.add_child(_label(nm, 15, PALE))
+		var hp: float = maxf(cat.hp, 0.0) / WCat.HP_MAX
+		_char_bar(col, "Health", hp, "%d of %d" % [ceili(maxf(cat.hp, 0.0)), int(WCat.HP_MAX)], HURT if hp < 0.2 else GOLD)
+		_char_bar(col, "Breath", cat.breath / maxf(1.0, cat.breath_top()), "%d of %d" % [int(cat.breath), int(cat.breath_top())])
+		var fed: float = cat.fed_left()
+		_char_bar(col, "Fed" if fed > 0.0 else "Hungry", fed / WCat.FEED_CAP, ("%dh" % ceili(fed)) if fed > 0.0 else "feed it meat", GOLD if fed > 0.0 else HURT)
+		if cat.barding != "":
+			col.add_child(_label("Wears %s" % str(WCat.BARDING.get(cat.barding, {}).get("name", cat.barding)), 15, DIM))
 
 
 ## What the last falls left (0.42, WFalls): each wound, what it does and when it knits; the guns gone
@@ -5390,11 +5499,14 @@ func _char_growth(col: VBoxContainer) -> void:
 		lines.append("%d skill point%s to spend" % [s.points, "" if s.points == 1 else "s"])
 	if w.trades.trade != "":
 		lines.append("Trade: %s" % w.trades.tname(w.trades.trade))
-	for t in WSkills.TREES:
-		if s.spent_in(t) > 0:
-			lines.append("%s: %d" % [WSkills.TREES[t].name, s.spent_in(t)])
 	if not lines.is_empty():
 		col.add_child(_wrap("    ".join(lines), 15, PALE, 320))
+	# Each skill learnt, by its tree, and how far
+	var learnt := char_skills()
+	if not learnt.is_empty():
+		_char_head(col, "Skills")
+		for t in learnt:
+			col.add_child(_wrap("%s: %s" % [t[0], ", ".join(t[1])], 14, PALE, 320))
 	if s.points > 0:
 		col.add_child(_action("Open the skills", func(): open_skills(), Game.key_text("skills"), GOLD))
 	# The hand: how steady the shots are, and each weapon used
@@ -5412,6 +5524,10 @@ func _char_growth(col: VBoxContainer) -> void:
 		var nm := "The blade" if id == "blade" else str(ArmsDB.GUNS.get(id, {}).get("name", id))
 		var rusty: bool = s.rust.has(id)
 		_char_bar(col, nm, s.use_progress(id), WSkills.USE_RANKS[lv] + (", works as %s" % WSkills.USE_RANKS[s.hand_level(id)] if rusty else ""), HURT if rusty else GOLD)
+		var tn := s.techs(str(id))
+		if tn > 0:
+			var names: Array = (WSkills.TECHNIQUES[id] as Array).slice(0, tn).map(func(x): return str(x[0]))
+			col.add_child(_wrap("Learnt: %s" % ", ".join(names), 14, DIM, 320))
 	if not s.boons.is_empty():
 		_char_head(col, "Beacon boons")
 		for b in s.boons:
@@ -5421,6 +5537,24 @@ func _char_growth(col: VBoxContainer) -> void:
 		_char_head(col, "Renown rewards")
 		for r in s.rewards:
 			col.add_child(_wrap(str(WSkills.RENOWN_REWARDS.get(r, {}).get("name", r)), 14, PALE, 320))
+
+
+## The skills learnt, by tree: [tree's name, ["Hardy 2 of 3", ...]], the trees with none left out.
+func char_skills() -> Array:
+	var out: Array = []
+	var s: WSkills = w.skills
+	for t in WSkills.TREES:
+		var got: Array = []
+		for id in WSkills.TREES[t].skills:
+			var r := s.rank(str(id))
+			if r <= 0:
+				continue
+			var sd: Dictionary = WSkills.SKILLS.get(id, {})
+			var most := int(sd.get("ranks", 1))
+			got.append(str(sd.get("name", id)) if most <= 1 else "%s %d of %d" % [str(sd.get("name", id)), r, most])
+		if not got.is_empty():
+			out.append([str(WSkills.TREES[t].name), got])
+	return out
 
 
 func _char_road(col: VBoxContainer) -> void:

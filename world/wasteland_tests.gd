@@ -34358,3 +34358,128 @@ func debug_ninthbands() -> void:
 	print("NINTH people=%s placed=%s rose=%s letter=%s(%d) thora=%s burned=%s skin=%s idris=%s ennis=%s kit=%s let_go=%s saddle=%s" % [folk_ok, placed, rose, letter, n_up, thora, burned, skin, idris, ennis, kit, let_go, saddle])
 	print("NINTH ok=%s" % ok)
 	get_tree().quit()
+
+
+## Testing aid: the journal holds every stat, skill, wound, band and person met (bible, Gameplay 15, "Nothing
+## unfinished"). The bands that keep their own ways are on the Bands page once met, even with the ledger's switch off,
+## with each written end (the one come to, those open, those shut); every end in the book is one its band can come to;
+## the Character page shows the fight's wounds, what a foe left on you, each skill learnt and each gun's techniques, and
+## your cat; and the People page shows who has settled at your fires.
+func debug_journalfull() -> void:
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	var was_on: bool = Game.road_bands
+	Game.road_bands = false
+	for f in flags.keys():
+		if str(f).begins_with("bandmet_") or str(f).begins_with("bandend_"):
+			flags.erase(f)
+	var none: bool = ui.met_bands().is_empty()
+	# Met: the Lamp-Walk (ended at Agna), the Dark-Sailers (turned), the Sweetwater Mariachi (no end written)
+	for f in ["bandmet_lamp_walk", "bandend_lamp_walk_agna", "bandmet_dark_sailers", "darksail_turn", "bandmet_roadshow"]:
+		flags[f] = true
+	var met: Array = ui.met_bands()
+	var listed: bool = met == ["lamp_walk", "dark_sailers", "roadshow"]
+	var lw: Array = WBandBook.ends_of(self, "lamp_walk")
+	var states: bool = lw.map(func(e): return str(e[3])) == ["shut", "done", "shut"]
+	var ended: bool = WBandBook.ended(self, "lamp_walk") == "agna" and ui.band_stands("lamp_walk") == str(lw[1][2])
+	var turned: bool = ui.band_stands("dark_sailers") == str(WBandBook.OWN.dark_sailers.turn[1]) \
+		and WBandBook.ends_of(self, "dark_sailers").all(func(e): return str(e[3]) == "open")
+	var who: bool = str(lw[1][1]).contains("Sister Agna at The Lantern Well") and not str(lw[1][1]).contains("{who}")
+	# Every end in the book is one its band can come to: its own key in its own code, and every raider end has a way
+	var keys_ok := true
+	var src := {"lamp_walk": "lamp_walk", "quiet_choir": "quiet_choir", "rook_brothers": "rook_brothers", "second_patrol": "wardens",
+		"long_line": "long_line", "lampless": "lampless", "dark_sailers": "dark_sailers", "low_brines": "low_brines", "gull_stack": "gull_stack",
+		"bell_followers": "ninth_bands", "dry_hands": "ninth_bands", "ottilies_riders": "ninth_bands", "roadshow": "roadshow"}
+	for id in WBandBook.OWN:
+		var code := FileAccess.get_file_as_string("res://world/%s.gd" % src[id])
+		if not code.contains("bandmet_") or (id == "roadshow" and not code.contains("bandmet_roadshow")):
+			keys_ok = false
+			print("JOURNALFULL no meeting in %s" % id)
+		for e in WBandBook.OWN[id].ends:
+			var k := str(e[0])
+			if not (code.contains("bandend_%s_%s" % [id, k]) or code.contains("\"%s\"" % k) or code.contains("_%s\"" % k)):
+				keys_ok = false
+				print("JOURNALFULL no end %s:%s" % [id, k])
+			if (e as Array).size() > 3 and not WPlaces.PEOPLE.has(str(e[3])):
+				keys_ok = false
+				print("JOURNALFULL no one %s" % str(e[3]))
+	for e in WBands.ENDS:
+		if str(e.goes) != "" and not WBandBook.HOW.has("%s:%s" % [e.band, e.end]):
+			keys_ok = false
+			print("JOURNALFULL no way to %s:%s" % [e.band, e.end])
+	var joiner: bool = Net.JOINER_FLAGS.has("bandmet_roadshow")
+	# The page: the Bands tab is there with the switch off, and shows the ends
+	ui.open_journal()
+	await get_tree().process_frame
+	ui._jtab = "bands"
+	ui._band_sel = "lamp_walk"
+	ui._redraw()
+	await get_tree().process_frame
+	var texts: Array = ui._body.find_children("*", "Label", true, false).map(func(l): return str((l as Label).text))
+	var page: bool = ui._jtab == "bands" and texts.has("How it ended") and texts.any(func(t): return t.begins_with("◆ Name the one, and take them to Sister Agna"))
+	ui._band_sel = "roadshow"
+	ui._redraw()
+	await get_tree().process_frame
+	texts = ui._body.find_children("*", "Label", true, false).map(func(l): return str((l as Label).text))
+	var open_end: bool = texts.has(WBandBook.NO_END) and texts.any(func(t): return t.begins_with("With them: Jacinto Mora"))
+	# The ledger's raider bands are there too, with theirs, once it is on
+	Game.road_bands = true
+	bands.lay()
+	flags["bandmet_cold_pans"] = true
+	var rows_too: bool = ui.met_bands().has("cold_pans") and WBandBook.ends_of(self, "cold_pans").size() == 2 \
+		and str(WBandBook.ends_of(self, "cold_pans")[0][1]).contains("Maud at Cinderwick")
+	flags["bandslain_cold_pans"] = true
+	var broken: bool = WBandBook.ended(self, "cold_pans") == "broken"
+	ui._band_sel = "cold_pans"
+	ui._redraw()
+	await get_tree().process_frame
+	texts = ui._body.find_children("*", "Label", true, false).map(func(l): return str((l as Label).text))
+	var row_page: bool = texts.has("How it ended") and texts.any(func(t): return t.begins_with("◆ " + WBandBook.BREAK_HOW))
+	Game.road_bands = was_on
+	# The Character page: a fight's wound, tar on the legs, a skill, a gun's technique, the cat
+	ui.close_all()
+	wounds.add("light:leg")
+	_slow = 30.0
+	skills.ranks["hardy"] = 2
+	skills.ranks["second_wind"] = 1
+	skills.practise("pistol", 4000)
+	if cat == null:
+		cat = WCat.new().setup(self, WCat.FACES[0], false)
+		add_child(cat)
+	cat.cat_name = "Wick"
+	ui.open_journal()
+	await get_tree().process_frame
+	ui._jtab = "character"
+	ui._redraw()
+	for i in 3:
+		await get_tree().process_frame
+	texts = ui._body.find_children("*", "Label", true, false).map(func(l): return str((l as Label).text))
+	var has := func(t: String) -> bool: return texts.any(func(x): return str(x).begins_with(t))
+	var body := true
+	for t in ["Wounds", "Bleeding (leg): ", "Treat them on the pack's Body page.", "Tar on your legs", "Your cat", "Wick", "Hungry", "Skills",
+			"Survival: Hardy 2 of 3, Second Wind", "Learnt: Controlled pair"]:
+		if not has.call(t):
+			body = false
+			print("JOURNALFULL missing %s" % t)
+	# The People page: who has settled at your fires, with none met in a town
+	ui.close_all()
+	for f in flags.keys():
+		if str(f).begins_with("met_"):
+			flags.erase(f)
+	var r0: Dictionary = rep.duplicate()
+	rep.clear()
+	settlers.add({"id": 991, "fire": -1, "job": "hunter", "name": "Ivo", "seed": 2})
+	ui.open_journal()
+	await get_tree().process_frame
+	ui._jtab = "people"
+	ui._redraw()
+	await get_tree().process_frame
+	texts = ui._body.find_children("*", "Label", true, false).map(func(l): return str((l as Label).text))
+	var fire: bool = texts.has("At your fire") and texts.has("Ivo, hunter")
+	rep = r0
+	ui.close_all()
+	var ok := none and listed and states and ended and turned and who and keys_ok and joiner and page and open_end and rows_too and broken and row_page and body and fire
+	print("JOURNALFULL none=%s listed=%s states=%s ended=%s turned=%s who=%s keys=%s joiner=%s page=%s open=%s rows=%s broken=%s row_page=%s body=%s fire=%s"
+		% [none, listed, states, ended, turned, who, keys_ok, joiner, page, open_end, rows_too, broken, row_page, body, fire])
+	print("JOURNALFULL ok=%s" % ok)
+	get_tree().quit()
