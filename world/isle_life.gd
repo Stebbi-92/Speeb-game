@@ -138,13 +138,12 @@ static func faces_of(key: String, n: Node3D) -> ConcavePolygonShape3D:
 
 ## A fresh copy of a kit model (a .glb scene, or an .obj mesh).
 static func make(kit: String, model: String) -> Node3D:
+	if kit == "scan":
+		return WProps.node(model)   # the land's small things, drawn in code (they stand where the scans of them stood)
 	var key := kit + "/" + model
 	if not _scenes.has(key):
 		var path := KITS + key + ".glb"
-		if kit == "scan":
-			# The scanned shapes of the land (CC0, Poly Haven), each in its own folder
-			path = "res://assets/models/nature/%s/%s.gltf" % [model, model]
-		elif not ResourceLoader.exists(path):
+		if not ResourceLoader.exists(path):
 			path = KITS + key + ".obj"
 		_scenes[key] = load(path)
 	var res = _scenes[key]

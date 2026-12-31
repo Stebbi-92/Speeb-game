@@ -32,8 +32,8 @@ of what was already in the repo on 2026-12-10 (`main` @ d29ab4f); the full per-f
 | `assets/textures/towns/stillwater/*.png` | The Stillwater kit: weathered clinker planks with a weedy waterline, tarred upturned-hull roofs, the prows' painted bands, amber lamp glass (albedo, normal, ORM) | Brelm (painted in code by `tools/make_town_kit.py stillwater`) | this repository | own work | 2026-12-24 |
 | `assets/textures/towns/signs/*.png` | The hanging signs of inns and businesses: dark plank boards with a gold edge, painted with a lamp (inns), a hammer and anvil (smiths), a steaming bowl (healers), a sack and scales (goods), a jar (oil and pots), crossed guns (arms) and a loaf (bread) (albedo, normal, ORM) | Brelm (painted in code by `tools/make_town_kit.py signs`) | this repository | own work | 2026-12-26 |
 | `assets/textures/towns/rugs/*.png` | Six woven rugs for the towns' homes | Brelm (painted in code by `tools/make_town_kit.py rugs`) | this repository | own work | 2026-12-24 |
+| `assets/textures/props/*.png` | The prop kit: pine bark, silvered deadwood, pine needles, stone, tyre rubber, wicker, painted steel (blue, red, olive), rust, furniture oak, painted boards, linen, cigarette paper and cork (albedo, normal, ORM): the trees, the land's leavings and stones, the homes' furniture, the raft, the shrine and the cigarette, all drawn in code (`world/props.gd`, `world/trees.gd`, `world/furniture.gd`) | Brelm (painted in code by `tools/make_props.py`) | this repository | own work | 2026-12-31 |
 | `assets/textures/towns/shop/*.png` | Shop fronts for every kit town: striped awning canvas, and the goods heaped in crates and sacks (salt, turnips, onions, beans, potatoes, peppers, cabbages, iron bolts) | Brelm (painted in code by `tools/make_town_kit.py shop`) | this repository | own work | 2026-12-24 |
-| `assets/models/home/*` | Home furniture: GothicBed_01, gallinera_chair, painted_wooden_chair_01, wooden_stool_01, wooden_table_02, round_wooden_table_01, WoodenTable_03, wooden_bookshelf_worn, chinese_cabinet, painted_wooden_cabinet_02, GothicCommode_01, painted_wooden_cabinet, vintage_cabinet_01, ClassicNightstand_01, painted_wooden_nightstand, painted_wooden_bench, WoodenTable_01, small_wooden_table_01 (glTF, 1k textures; painted over in the painted style by `tools/paint_furniture.py`, as `*_paint_*_1k.jpg`, our own work on CC0 sources) | Poly Haven | polyhaven.com/models | CC0 | 2026-12-24 |
 
 ## Audit of what was already here (2026-12-10)
 
@@ -71,8 +71,8 @@ of what was already in the repo on 2026-12-10 (`main` @ d29ab4f); the full per-f
 Each model's own Sketchfab page was read through the Sketchfab API on 2026-12-10: all 68 are
 "CC Attribution" (CC-BY 4.0) and credited in `CREDITS.md`. Five `.glb` files carry an older author name in
 their own metadata than the one on the page today (accessories, RPG, Belarusian village, the zombie, the
-sandworm); the page's current name is the one credited, which is right. `assets/models/arms/ammo` was
-re-exported by Godot and has no source id in the file, so it was not re-checked this way.
+sandworm); the page's current name is the one credited, which is right. (`assets/models/arms/ammo`, which had no
+source id in its file, has since been replaced by rounds drawn in code.)
 
 | File | Title | Author | Source | Licence | Retrieved |
 |---|---|---|---|---|---|
@@ -100,7 +100,6 @@ re-exported by Godot and has no source id in the file, so it was not re-checked 
 | `assets/models/arms/python/python.glb` | 357 Python Revolver (Rigged/Game Ready) | Erai | https://sketchfab.com/3d-models/3b81c991e9c84236a5c03895f9ca0aa3 | CC-BY 4.0 ("CC Attribution" on the Sketchfab API, 2026-12-10) | before 2026-12 (not recorded) |
 | `assets/models/arms/rpg/rpg.glb` | RPG | Shivansh Singh | https://sketchfab.com/3d-models/2719592d101143c6addbaa4a584a0fcb | CC-BY 4.0 ("CC Attribution" on the Sketchfab API, 2026-12-10) | before 2026-12 (not recorded) |
 | `assets/models/arms/sawedoff/sawedoff.glb` | Sawed-off (Low Poly) | Berk Gedik | https://sketchfab.com/3d-models/05c564f20178457783189dfe8bed6801 | CC-BY 4.0 ("CC Attribution" on the Sketchfab API, 2026-12-10) | before 2026-12 (not recorded) |
-| `assets/models/boats/raft.glb` | Wooden Raft - Low Poly | Le Moustick | https://sketchfab.com/3d-models/7cb433ac65c04688858398e404056931 | CC-BY 4.0 ("CC Attribution" on the Sketchfab API, 2026-12-10) | before 2026-12 (not recorded) |
 | `assets/models/foes/box_cat/box_cat.glb` | Box Cat | mellting | https://sketchfab.com/3d-models/ebdf9e93ab8a4ab69f5c7e3a488c97d7 | CC-BY 4.0 ("CC Attribution" on the Sketchfab API, 2026-12-10) | before 2026-12 (not recorded) |
 | `assets/models/foes/criatura/criatura.glb` | Criatura | Mardukblake | https://sketchfab.com/3d-models/d9a5b67b5c9142e984f76b1afec1939b | CC-BY 4.0 ("CC Attribution" on the Sketchfab API, 2026-12-10) | before 2026-12 (not recorded) |
 | `assets/models/foes/golem/golem.glb` | Drugdör The Golem Animated | Phons | https://sketchfab.com/3d-models/19c1855bdb2c4cdc89da2cfb64da48cf | CC-BY 4.0 ("CC Attribution" on the Sketchfab API, 2026-12-10) | before 2026-12 (not recorded) |
@@ -109,11 +108,6 @@ re-exported by Godot and has no source id in the file, so it was not re-checked 
 | `assets/models/foes/widow/widow.glb` | Black widow (Animated, downloadable) | Andrey | https://sketchfab.com/3d-models/2429ae17b56241cd9c24a954b77443e2 | CC-BY 4.0 ("CC Attribution" on the Sketchfab API, 2026-12-10) | before 2026-12 (not recorded) |
 | `assets/models/hands/fps_arms.glb` | fps arms | DJMaesen | https://sketchfab.com/3d-models/08ec4403a47645d8ad80633abf13d39d | CC-BY 4.0 ("CC Attribution" on the Sketchfab API, 2026-12-10) | before 2026-12 (not recorded) |
 | `assets/models/isles/ruin/gargoyle.glb` | Gargoyle  (8.5K Tris) | adamvfc | https://sketchfab.com/3d-models/6ee63765c42642928c61510dac7b3df4 | CC-BY 4.0 ("CC Attribution" on the Sketchfab API, 2026-12-10) | before 2026-12 (not recorded) |
-| `assets/models/items/cigarettes/cigarettes.glb` | Cigarette packs | Noah | https://sketchfab.com/3d-models/9bd8adc4cf074a0e85277acd3d6333e9 | CC-BY 4.0 ("CC Attribution" on the Sketchfab API, 2026-12-10) | before 2026-12 (not recorded) |
 | `assets/models/mounts/saddle.glb` | Saddle | YaredGmGm | https://sketchfab.com/3d-models/e03a431c3c2a44ec9b9dced31b9cc066 | CC-BY 4.0 ("CC Attribution" on the Sketchfab API, 2026-12-10) | before 2026-12 (not recorded) |
 | `assets/models/mounts/sphynx_cat.glb` | Sphynx Cat – Rigged & Animated (10 Anims) | Animal Animator | https://sketchfab.com/3d-models/0b86bde7a8b64fd7a459035b339a790f | CC-BY 4.0 ("CC Attribution" on the Sketchfab API, 2026-12-10) | before 2026-12 (not recorded) |
 | `assets/models/ruins/ruins_falk.glb` | City Ruins Environment | falk lochmann | https://sketchfab.com/3d-models/0d32be87779243749417ec783fb3ef60 | CC-BY 4.0 ("CC Attribution" on the Sketchfab API, 2026-12-10) | before 2026-12 (not recorded) |
-| `assets/models/trees/conifer.glb` | Conifer (medium-Poly) | Sereib | https://sketchfab.com/3d-models/38fb9cc46832422fb9bded278134ad83 | CC-BY 4.0 ("CC Attribution" on the Sketchfab API, 2026-12-10) | before 2026-12 (not recorded) |
-| `assets/models/trees/coniferous_pack.glb` | Coniferous Forest Assets Pack | Dari | https://sketchfab.com/3d-models/240ce9cf0ad3474f809a59f9446e63cd | CC-BY 4.0 ("CC Attribution" on the Sketchfab API, 2026-12-10) | before 2026-12 (not recorded) |
-| `assets/models/trees/mountain_trees.glb` | Mountain Trees | Jagobo | https://sketchfab.com/3d-models/b914384f931d4b3585bd4f0bf48f0da3 | CC-BY 4.0 ("CC Attribution" on the Sketchfab API, 2026-12-10) | before 2026-12 (not recorded) |
-| `assets/models/trees/scots_pines.glb` | Scots Pine Trees Set | Maksim Batyrev | https://sketchfab.com/3d-models/422b961ff3d14e7baa7e9077572b2247 | CC-BY 4.0 ("CC Attribution" on the Sketchfab API, 2026-12-10) | before 2026-12 (not recorded) |
