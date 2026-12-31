@@ -7957,6 +7957,9 @@ class Compass extends Control:
 		if w.get("long_line") and not w.long_line.mark().is_empty():
 			var llm: Array = w.long_line.mark()
 			marks.append([llm[0], Color(0.9, 0.62, 0.55), 6.0, llm[1]])   # Orla's Long Line on the road, near
+		if w.get("dark_sailers") and not w.dark_sailers.mark().is_empty():
+			var dsm: Array = w.dark_sailers.mark()
+			marks.append([dsm[0], Color(0.72, 0.76, 0.82), 6.5, dsm[1]])   # the nearest dark light on Edda's chart
 		if w.get("wardens") and not w.wardens.mark().is_empty():
 			var wdm: Array = w.wardens.mark()
 			marks.append([wdm[0], Color(0.85, 0.8, 0.75), 6.5, wdm[1]])   # the gate the Road Wardens walk a cast-out to

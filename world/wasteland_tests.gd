@@ -33864,3 +33864,52 @@ func debug_lampless() -> void:
 	print("LAMPLESS laid=%s by_day=%s by_night=%s drawn=%s met=%s turned=%s two=%s to_benedek=%s broken=%s(%d) fouled=%s" % [laid, by_day, by_night, drawn, met, turned, two, to_benedek, broken, roused, fouled])
 	print("LAMPLESS ok=%s" % ok)
 	get_tree().quit()
+
+
+## The Dark-Sailers (the road ledger, 15): a cove where the chain sets out, the sloop dark along the lane by night;
+## met, the chart once a light burns, Sander to Corra, or every light lit and the flagship plans.
+func debug_darksailers() -> void:
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	combat_frozen = true
+	dev.god = true
+	weather.kind = "clear"
+	var ds: WDarkSailers = dark_sailers
+	for f in flags.keys():
+		if str(f).begins_with("darksail_") or str(f).begins_with("bandend_dark_sailers") or str(f).begins_with("house_") or str(f) in ["bandmet_dark_sailers", "edda_plans"]:
+			flags.erase(f)
+	var laid: bool = ds.ready() and float(terrain.height_at(ds.cove.x, ds.cove.z)) >= WIsles.SEA_Y
+	day = 3
+	clock = 12.0
+	var moored: Vector3 = ds.sloop_at()
+	clock = weather.dusk() + 2.0
+	var out1: Vector3 = ds.sloop_at()
+	var sails: bool = out1.distance_to(moored) > 50.0 and absf(out1.y - WIsles.SEA_Y) < 0.1
+	clock = 12.0
+	player.place(ds.edda_at() + Vector3(2, 0.5, 0), 0.0)
+	await get_tree().create_timer(1.0).timeout
+	var drawn: bool = not ds._nodes.is_empty() and (ds._nodes.figs as Array).size() == 6
+	var met: bool = flags.has("bandmet_dark_sailers") and ds.said.has("Captain Edda Mor: " + WDarkSailers.SAY_MEET)
+	# A light lit: the chart, and the nearest dark one marked
+	flags["house_0"] = true
+	day = 4
+	ds.meet()
+	var chart: bool = ui.is_open() and flags.has("darksail_turn") and ds.said.has(WDarkSailers.SAY_CHART) and not ds.mark().is_empty() and ds.mark()[1] != lights.houses[0].name
+	ui.close_all()
+	# Sander goes to Corra
+	ds.sander_goes()
+	var co: Array = ds.corra_options()
+	var told: String = str(co[0][1].call()) if co.size() == 1 else ""
+	var sander: bool = ds.ended() == "sander" and ds.crew().size() == 5 and told == WDarkSailers.SAY_CORRA and ds.corra_options().is_empty()
+	# Or every light lit
+	flags.erase("bandend_dark_sailers_sander")
+	for i in lights.houses.size():
+		flags["house_%d" % i] = true
+	ds.meet()
+	var lanes: bool = ds.ended() == "lanes" and flags.has("edda_plans") and ds.said.has("Captain Edda Mor: " + WDarkSailers.SAY_LANES) and ds.mark().is_empty()
+	for i in lights.houses.size():
+		flags.erase("house_%d" % i)
+	var ok := laid and sails and drawn and met and chart and sander and lanes
+	print("DARKSAIL laid=%s sails=%s drawn=%s met=%s chart=%s sander=%s lanes=%s houses=%d" % [laid, sails, drawn, met, chart, sander, lanes, lights.houses.size()])
+	print("DARKSAIL ok=%s" % ok)
+	get_tree().quit()
