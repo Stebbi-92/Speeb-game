@@ -36,9 +36,34 @@ const NEED_REP := 2
 const CARAVAN_SPEED := 1.6     ## paces a second, the pace of an ox-cart on the old road
 const CARAVAN_OUT := 1.0       ## hours after dawn it leaves
 const CARAVAN_NEAR := 45.0     ## within this of it, one walks with it
-const CARAVAN_COIN := 12
-const CARAVAN_REP := 2
+const CARAVAN_COIN := 10       ## the carter's pay for a short road; a longer one pays more (caravan_pay)
+const CARAVAN_COIN_PER := 50.0 ## a coin more for each this many paces of road
+const CARAVAN_COIN_MAX := 30
+const CARAVAN_REP := 2         ## standing at the town it comes in to (and one at the town it left)
 const CARAVAN_AMBUSH := 0.5    ## how far along the road it is set upon
+## (Caravan overhaul) What a caravan is for: it carries what its town makes, and what it carries matters. Its wagon
+## can be lost: each of its attackers within CART_REACH wears it down, and at nothing they take it, and the town it
+## was bound for goes without. Come in, its load is sold cheaper there for a few days; lost, prices there rise for a week.
+const CART_REACH := 25.0       ## attackers this near the wagon wear it down
+const CART_WEAR := 0.3         ## of the wagon's 100, each such attacker takes this much a second
+const CART_WEAR_MAX := 2.4     ## and never more than this a second, however many there are
+const CARGO_DAYS := 3          ## days a caravan's load is sold cheaper where it came in
+const CARGO_PRICE := 0.75
+const LOST_DAYS := 7           ## days prices are higher where a caravan bound there was lost
+const LOST_PRICE := 1.15
+## What each town sends out (the bible, The wider world: salt from Cinderwick, oil from the Lantern Well, iron from the
+## Kiln, glacier iron from Hearthholm, sunglass from the Reach); a town not named sends its land's own stuff.
+const CARGO := {"cinderwick": "salt_crystal", "saltreach": "salt_crystal", "lanternwell": "oil", "kiln": "red_iron", "hesk": "cloth",
+	"hearthholm": "ice_iron", "rimefold": "ice_iron", "hanging": "sunglass", "shadewell": "sunglass", "lenscamp": "lens_glass",
+	"hatchpost": "dome_steel", "stillwater": "steppe_horn", "hornring": "steppe_horn"}
+## Caravan masters (new names, by the land the caravan is in): each caravan has a named master (Peoples and factions).
+const MASTERS := {
+	"waste": ["Hadda Venn", "Corm Ashby", "Liss Tanner", "Wil Harrow", "Brannock Dale", "Ysolde Marsh", "Tam Cobble", "Merrin Coldwater"],
+	"frost": ["Hrefna Sledwright", "Ulf Kettil", "Ingrid Ice-Road"],
+	"sun": ["Tarik Ben Sadi", "Marisa Ochoa", "Nuno Sandoval"],
+	"steppe": ["Arslan of the Grass", "Saule Two-Horse", "Temir Long-Rein"],
+	"quiet": ["Vell Glasscart", "Ione Lenner", "Osk the Lamp"],
+	"domes": ["Halim Hatchward", "Neve Steelcart", "Kalan Duneson"]}
 
 const WALL_EVERY := 100.0      ## seconds between the night's comings at a wall
 const WALL_MAX := 4            ## at most this many in a night, at one town
@@ -104,6 +129,8 @@ func talk_options(pid: String) -> Array:
 			out.append([WBands.speak_label(str(jb[1])), func(): return w.bands.speak_for(jid, k)])   # (a band's lost one)
 	if pid == "sister_agna" and w.get("lamp_walk") != null:
 		out.append_array(w.lamp_walk.agna_options())   # the one the Lamp-Walk sent her
+	if pid == "benedek" and w.get("lampless") != null:
+		out.append_array(w.lampless.benedek_options())   # the marked barrel; Mattie, back at the Well
 	if pid == "orla" and w.post:
 		out.append_array(w.post.talk_options())   # the Guild Post (0.50)
 	if role == "elder" and stable_here(k):
@@ -435,6 +462,61 @@ func needs_talk(k: String) -> String:
 
 # ------------------------------------------------------------------ caravans
 
+## What a town's caravans carry (CARGO, else its land's own stuff).
+static func cargo_of(w, k: String) -> String:
+	if CARGO.has(k):
+		return str(CARGO[k])
+	if WPlaces.SETTLEMENTS.has(k) and w != null:
+		var own := str(Wasteland.HOME_STEP_STUFF.get(w.land_at(w.gpos(WPlaces.spos(k))), ""))
+		if own != "" and Items.DB.has(own):
+			return own
+	return "cloth"
+
+
+## A caravan master's name, drawn by a seed from the land's own (MASTERS; the home lands' where it has none).
+static func master_for(land: String, sd: int) -> String:
+	var names: Array = MASTERS.get(land, MASTERS.waste)
+	return str(names[absi(sd) % names.size()])
+
+
+## How much of its load a caravan's master gives each who saved it: more of a cheap load, less of a dear one.
+static func cargo_share(item: String) -> int:
+	return clampi(int(24.0 / maxf(1.0, float(Items.info(item).get("value", 6)))), 1, 4)
+
+
+## "carts of lamp oil"
+static func carts_of(item: String) -> String:
+	return "carts of %s" % Items.iname(item).to_lower()
+
+
+## What a caravan's coming or loss does to a town's prices, for one good: its load cheaper for CARGO_DAYS after it
+## came in, and everything dearer for LOST_DAYS after one bound there was lost.
+func caravan_price(k: String, id: String) -> float:
+	var m := 1.0
+	if w.flags.has("cargo:%s:%s" % [k, id]) and int(w.day) - int(w.flags["cargo:%s:%s" % [k, id]]) <= CARGO_DAYS:
+		m *= CARGO_PRICE
+	if w.flags.has("cvgone:" + k) and int(w.day) - int(w.flags["cvgone:" + k]) <= LOST_DAYS:
+		m *= LOST_PRICE
+	return m
+
+
+## (Every machine) a caravan's load has come in at a town: sold cheaper there for a few days.
+func cargo_in(k: String, item: String) -> void:
+	w.flags["cargo:%s:%s" % [k, item]] = int(w.day)
+	WNews.note(w, "cvin", k)
+
+
+## (Every machine) a caravan bound for a town was lost: its prices rise for a week, and it talks of it.
+func cargo_lost(k: String) -> void:
+	w.flags["cvgone:" + k] = int(w.day)
+	WNews.note(w, "cvlost", k)
+
+
+## What the day's carter pays each who walked with the cart, by the length of its road.
+func caravan_pay(c: Dictionary) -> int:
+	return mini(CARAVAN_COIN_MAX, CARAVAN_COIN + int(float(c.get("len", 0.0)) / CARAVAN_COIN_PER))
+
+
 ## Today's caravan, or {}: from a town with safe roads to a neighbour on the old road. {from, to, pts, len, out}
 var _cv_frame := -1
 var _cv_day := -1
@@ -482,7 +564,8 @@ func _caravan_today() -> Dictionary:
 		var length := 0.0
 		for i in pts.size() - 1:
 			length += pts[i].distance_to(pts[i + 1])
-		return {"from": a, "to": b, "pts": pts, "len": length, "out": w.weather.dawn() + CARAVAN_OUT, "day": w.day}
+		return {"from": a, "to": b, "pts": pts, "len": length, "out": w.weather.dawn() + CARAVAN_OUT, "day": w.day,
+			"master": master_for("waste", r.randi()), "cargo": cargo_of(w, a)}
 	return {}
 
 
@@ -490,6 +573,11 @@ var held := 0.0          ## seconds the day's caravan has stood while it was set
 var _held_day := -1
 var _ambushed := -1      ## the day it was set upon (host)
 var _ambush: Array = []  ## its foes (host)
+var cond := 100.0        ## what is left of the day's wagon, of 100 (the host's, told to all)
+var _cond_day := -1
+var _cond_told := 100.0  ## (host) what it was when last told to all
+var _lost := -1          ## the day its wagon was taken
+var _told_out := -1      ## (each machine) the day one at its town was told it was going out
 var _arrived := -1       ## the day it came in
 var _on_road := -1       ## the day it was last seen under way (host): a world loaded after it came in does not pay again
 var _node: Node3D
@@ -510,8 +598,25 @@ const CART_TRACK := 0.85     ## from the middle to the wheels on either side
 
 func caravan_talk(c: Dictionary) -> String:
 	var hrs: float = float(c.len) / CARAVAN_SPEED / w.DAY_SECONDS * 24.0
-	return "\"The cart goes out for %s an hour after first light. It is %d paces of old road, and it does not go fast. Walk with it, and there is %d coin in it for you at the other end.\" (It takes about %d minutes.)" % [
-		WPlaces.SETTLEMENTS[c.to].name, int(c.len / 10.0) * 10, CARAVAN_COIN, int(round(hrs / 24.0 * w.DAY_SECONDS / 60.0))]
+	var to: String = WPlaces.SETTLEMENTS[c.to].name
+	var it := str(c.get("cargo", "cloth"))
+	var when := "It went out at first light. Catch it up on the road." if caravan_along(c) >= 0.0 else "It goes out an hour after first light."
+	if is_lost(c):
+		return "\"Gone. They took the wagon on the road to %s, load and all. %s will go short this week.\"" % [to, to]
+	if _arrived == w.day:
+		return "\"In already, at %s. Come back tomorrow.\"" % to
+	return "\"%s takes the %s to %s. %s It is %d paces of old road, and it does not go fast. Past halfway they are always set upon. Keep them off the wagon and there is %d coin for you at the other end, and a share of the load. Let them take it and %s goes without.\" (It takes about %d minutes.)" % [
+		str(c.get("master", "The carter")), carts_of(it), to, when, int(c.len / 10.0) * 10, caravan_pay(c), to, int(round(hrs / 24.0 * w.DAY_SECONDS / 60.0))]
+
+
+## Whether the day's wagon was taken on the road.
+func is_lost(c: Dictionary) -> bool:
+	return not c.is_empty() and (_lost == int(c.get("day", -1)) or int(w.flags.get("cvtaken", -1)) == int(c.get("day", -1)))
+
+
+## What is left of the day's wagon, of 100.
+func cart_cond() -> float:
+	return cond if _cond_day == w.day else 100.0
 
 
 ## How far along its road the caravan is, in paces: -1 before it leaves, its length once it is in.
@@ -549,7 +654,7 @@ func host_caravan(delta: float) -> void:
 	if c.is_empty():
 		return
 	var along := caravan_along(c)
-	if along < 0.0 or _arrived == w.day:
+	if along < 0.0 or _arrived == w.day or is_lost(c):
 		return
 	var at := caravan_pos(c, along)
 	var near: Array = w.targets().filter(func(t): return t.global_position.distance_to(at) < CARAVAN_NEAR)
@@ -566,6 +671,21 @@ func host_caravan(delta: float) -> void:
 				_ambush.append(e)
 		w.shared("_w_town", ["caravan_hit", [c.from, c.to]])
 	var standing := _ambush.any(func(e): return is_instance_valid(e) and e.is_alive())
+	if standing:
+		# Its attackers at the wagon wear it down; at nothing they have it
+		var at_cart := _ambush.filter(func(e): return is_instance_valid(e) and e.is_alive() and (e as Node3D).global_position.distance_to(at) < CART_REACH).size()
+		if _cond_day != w.day:
+			_cond_day = w.day
+			cond = 100.0
+			_cond_told = 100.0
+		cond = maxf(0.0, cond - minf(CART_WEAR_MAX, CART_WEAR * at_cart) * delta)
+		if cond <= 0.0:
+			w.shared("_w_town", ["caravan_lost", [c.from, c.to, w.day]])
+			w.shared("_w_safety", [str(c.from), -WTownRoads.SAFETY_FLED, ""])   # the road it was taken on is the less safe
+			return
+		if _cond_told - cond >= 5.0:
+			_cond_told = cond
+			w.shared("_w_town", ["cart", [w.day, cond]])
 	_host_way(c, along, standing)
 	if standing:
 		if _held_day != w.day:
@@ -582,7 +702,7 @@ func host_caravan(delta: float) -> void:
 		var by: Array = []
 		for t in near:
 			by.append(w.pid_of(t))
-		w.shared("_w_town", ["caravan_in", [c.to, by, w.day]])
+		w.shared("_w_town", ["caravan_in", [c.to, by, w.day, cart_cond()]])
 
 
 ## Whether one of the fellowship stands in the cart's road, in front of it or in it.
@@ -630,21 +750,60 @@ func on_shared(op: String, args: Array) -> void:
 			_block_day = int(args[0])
 			_block_at = float(args[2])
 		"caravan_hit":
-			if not Net.dedicated and w.player and w.player.global_position.distance_to(caravan_pos(caravan_today(), caravan_along(caravan_today()))) < 200.0:
-				w.hud.notify("Shouts from the cart: the caravan is set upon! It will not move until they are down.")
+			var ch := caravan_today()
+			if not Net.dedicated and w.player and not ch.is_empty() and w.player.global_position.distance_to(caravan_pos(ch, caravan_along(ch))) < 200.0:
+				w.hud.notify("%s: \"They're on us! Keep them off the wagon, or they'll have the lot!\" The cart stands until they are down." % str(ch.get("master", "The carter")))
+				w.sfx("bell", -8, null, 1.1)
+		"cart":
+			_cond_day = int(args[0])
+			cond = float(args[1])
+			var cc := caravan_today()
+			if not Net.dedicated and w.player and not cc.is_empty() and w.player.global_position.distance_to(caravan_pos(cc, caravan_along(cc))) < 200.0:
+				if cond <= 50.0 and cond > 45.0:
+					w.hud.notify("The wagon is half broken. %s is shouting for help." % str(cc.get("master", "The carter")))
+				elif cond <= 25.0 and cond > 20.0:
+					w.hud.notify("The wagon will not hold much longer!")
+		"caravan_lost":
+			_lost = int(args[2])
+			_arrived = int(args[2])
+			w.flags["cvtaken"] = int(args[2])
+			var kl := str(args[1])
+			cargo_lost(kl)
+			if not Net.dedicated and w.player and w.player.global_position.distance_to(w.gpos(WPlaces.spos(str(args[0])))) < 2500.0:
+				w.hud.notify("The caravan to %s is taken, load and all. %s will go short this week." % [WPlaces.SETTLEMENTS[kl].name, WPlaces.SETTLEMENTS[kl].name])
+		"cargo_in":
+			cargo_in(str(args[0]), str(args[1]))
+		"cargo_lost":
+			cargo_lost(str(args[0]))
 		"held":
 			_held_day = int(args[0])
 			held = float(args[1])
 		"caravan_in":
 			_arrived = int(args[2])
 			var k := str(args[0])
-			WNews.note(w, "cvin", k)
+			var cin := caravan_today()
+			var item := str(cin.get("cargo", "")) if str(cin.get("to", "")) == k else ""
+			if item != "":
+				cargo_in(k, item)
+			else:
+				WNews.note(w, "cvin", k)
 			if Net.dedicated:
 				return
 			if Net.me() in (args[1] as Array):
-				w.give([["coin", CARAVAN_COIN]])
-				w.hud.notify("The caravan is in at %s. The carter pays you %d coin, and the town thinks better of you." % [WPlaces.SETTLEMENTS[k].name, CARAVAN_COIN])
+				var pay := caravan_pay(cin)
+				var got: Array = [["coin", pay]]
+				var whole: bool = args.size() > 3 and float(args[3]) >= 100.0
+				if item != "":
+					got.append([item, cargo_share(item) + (1 if whole else 0)])
+				w.give(got)
+				var tn: String = WPlaces.SETTLEMENTS[k].name
+				var said := "The caravan is in at %s. %s pays you %d coin and %d %s from the load%s. %s will sell it cheaper for a few days, and the town thinks better of you." % [
+					tn, str(cin.get("master", "The carter")), pay, int(got[1][1]) if got.size() > 1 else 0, Items.iname(item).to_lower() if item != "" else "goods",
+					" (not a scratch on the wagon)" if whole else "", tn]
+				w.hud.notify(said)
 				w.shared("_w_town_rep", [Net.my_name(), k, CARAVAN_REP])
+				if WPlaces.SETTLEMENTS.has(str(cin.get("from", ""))):
+					w.shared("_w_town_rep", [Net.my_name(), str(cin.from), 1])
 		"pit_start":
 			pit_on = true
 			if Net.authority() and _pit.is_empty():
@@ -687,7 +846,8 @@ func local_tick(delta: float) -> void:
 	hurt.local_tick(delta)
 	var c := caravan_today()
 	var along := caravan_along(c)
-	var show := not c.is_empty() and along >= 0.0 and along < float(c.len) - 0.5
+	_tell_out(c, along)
+	var show := not c.is_empty() and along >= 0.0 and along < float(c.len) - 0.5 and not is_lost(c)
 	var at := caravan_pos(c, along) if show else Vector3.ZERO
 	show = show and at.distance_to(w.player.global_position) < 300.0
 	if not show:
@@ -717,6 +877,7 @@ func local_tick(delta: float) -> void:
 	var pitch := -atan2(hf - hb, CART_WHEELBASE * 2.0)
 	var roll := atan2(hr - hl, CART_TRACK * 2.0)
 	_node.global_position = Vector3(at.x, (hf + hb + hl + hr) * 0.25, at.z)
+	_cart_label(c)
 	_node.rotation = Vector3(pitch, yaw, roll)
 	# It goes as far as the road says: the wheels roll that far and the carters walk it; stood (set upon), all stop
 	var moved := 0.0 if _last_along < 0.0 else clampf(along - _last_along, 0.0, 5.0)
@@ -741,12 +902,37 @@ func _ground_y(p: Vector3) -> float:
 func caravan_mark() -> Array:
 	var c := caravan_today()
 	var along := caravan_along(c)
-	if c.is_empty() or along < 0.0 or along >= float(c.len) - 0.5 or w.player == null:
+	if c.is_empty() or along < 0.0 or along >= float(c.len) - 0.5 or w.player == null or is_lost(c):
 		return []
 	var at := caravan_pos(c, along)
 	if at.distance_to(w.player.global_position) > 600.0:
 		return []
-	return [at, "Caravan to %s" % WPlaces.SETTLEMENTS[c.to].name]
+	var cc := cart_cond()
+	return [at, "%s to %s%s" % [Items.iname(str(c.get("cargo", "cloth"))), WPlaces.SETTLEMENTS[c.to].name, " (set upon, %d%%)" % int(ceil(cc)) if cc < 100.0 else ""]]
+
+
+## (Each machine) one in or by the town it leaves from is told, as it goes out, whose it is, what it carries and where.
+func _tell_out(c: Dictionary, along: float) -> void:
+	if c.is_empty() or along < 0.0 or along > 40.0 or _told_out == w.day or w.player == null or is_lost(c):
+		return
+	_told_out = w.day
+	var from: Vector3 = w.gpos(WPlaces.spos(str(c.from)))
+	if w.player.global_position.distance_to(from) > float(WPlaces.SETTLEMENTS[c.from].get("radius", 30.0)) + 80.0:
+		return
+	w.hud.notify("%s's %s go out of %s for %s. Walk with them for pay; past halfway they will be set upon." % [
+		str(c.get("master", "The carter")), carts_of(str(c.get("cargo", "cloth"))), WPlaces.SETTLEMENTS[c.from].name, WPlaces.SETTLEMENTS[c.to].name])
+
+
+## The words over the cart: whose it is, and what is left of it once it has been set upon.
+func _cart_label(c: Dictionary) -> void:
+	var lbl = _node.get_meta("label") if _node.has_meta("label") else null
+	if not is_instance_valid(lbl):
+		return
+	var cc := cart_cond()
+	var t := "%s's caravan" % str(c.get("master", "The carter")) + ("\nWagon %d%%" % int(ceil(cc)) if cc < 100.0 else "")
+	if (lbl as Label3D).text != t:
+		(lbl as Label3D).text = t
+		(lbl as Label3D).modulate = Color(0.95, 0.85, 0.6) if cc > 50.0 else (Color(1.0, 0.6, 0.3) if cc > 25.0 else Color(1.0, 0.35, 0.25))
 
 
 func _make_cart() -> Node3D:
@@ -810,7 +996,8 @@ func _make_cart() -> Node3D:
 	lbl.get_parent().remove_child(lbl)
 	n.add_child(lbl)
 	lbl.position = Vector3(0, 3.0, 0)
-	lbl.visibility_range_end = 40.0
+	lbl.visibility_range_end = 60.0
+	n.set_meta("label", lbl)
 	return n
 
 

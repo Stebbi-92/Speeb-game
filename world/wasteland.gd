@@ -54,6 +54,7 @@ var lamp_walk: WLampWalk     ## Sister Hanne's pilgrims, beacon to beacon (the r
 var quiet_choir: WQuietChoir ## Ivar the Lampman's road, and the Choir who put his lamps out (the road ledger, 5)
 var rook_brothers: WRookBrothers   ## two hunters and their dogs at the forest's edge (the road ledger, 6)
 var long_line: WLongLine     ## Orla's three wagons, round the home towns in eight days (the road ledger, 12)
+var lampless: WLampless      ## Mattie Sorrel's Unlit on the Well's cart roads (the road ledger, 14)
 var wardens: WWardens     ## the Road Wardens: the Crossing's patrols on the roads near it (Peoples and factions)
 var post: WPost           ## the Guild Post: Orla's riders, who bring bundles of goods to a camp (0.50)
 var city_life: WCityLife  ## the city's attractions: the Exchange, the pit ladder, Dagny's board, the house (0.52)
@@ -193,6 +194,7 @@ func build() -> void:
 	quiet_choir = WQuietChoir.new(self)
 	rook_brothers = WRookBrothers.new(self)
 	long_line = WLongLine.new(self)
+	lampless = WLampless.new(self)
 	city_life = WCityLife.new(self)
 	roadshow = WRoadshow.new(self)
 	chart = WChart.new(self)
@@ -850,6 +852,8 @@ func _process_ticks(delta: float) -> void:
 			rook_brothers.local_tick(delta)
 		if long_line:
 			long_line.local_tick(delta)
+		if lampless:
+			lampless.local_tick(delta)
 		if post:
 			post.local_tick(delta)
 			if city:
@@ -9534,6 +9538,8 @@ func _sea_tick(delta: float) -> void:
 				wardens.host_tick(1.0)   # Varro's Second Patrol and its ambush
 			if quiet_choir:
 				quiet_choir.host_tick(1.0)   # the Quiet Choir, roused
+			if lampless:
+				lampless.host_tick(1.0)   # the Lampless, roused
 			if post:
 				post.host_tick(1.0)
 				towns.host_wall(1.0)
@@ -12387,6 +12393,8 @@ func _rq_hello(by: int) -> void:
 			var ev: Dictionary = events.active[id]
 			if not ev.get("done", false):
 				Net.call_peer(by, "_w_event_start", [id, ev.kind, ev.pos])
+				if float(ev.get("cond", 100.0)) < 100.0:
+					Net.call_peer(by, "_w_event_step", [id, "cond", [float(ev.cond)]])   # what is left of a caravan's wagon
 	if open_sea and not open_sea.ev.is_empty():
 		var se: Dictionary = open_sea.ev
 		Net.call_peer(by, "_w_sea4", ["start", [int(se.id), str(se.kind), se.pos, se.dir, str(se.who)]])
@@ -14840,7 +14848,7 @@ func what_now() -> Array:
 		var ev: Dictionary = events.nearest(me)
 		if not ev.is_empty() and ev.pos.distance_to(me) < 500.0:   # it will not wait: it comes first
 			nd = ev.pos.distance_to(me)
-			near = {"kind": "near", "title": WEvents.KINDS[ev.kind].name, "text": "Go now: it will not wait long.", "at": ev.pos}
+			near = {"kind": "near", "title": events.title_of(ev), "text": events.goal_text(ev), "at": ev.pos}
 	var plea := town_plea(me)
 	if not plea.is_empty() and (plea.at as Vector3).distance_to(me) < nd:
 		nd = (plea.at as Vector3).distance_to(me)
