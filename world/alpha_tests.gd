@@ -2112,13 +2112,13 @@ func alpha_towns() -> void:
 		w.clock = float(c.out) + (float(c.len) / WTowns.CARAVAN_SPEED + t.held + 5.0) / w.DAY_SECONDS * 24.0
 		t.host_caravan(1.0)
 		await _frames(3)
-		_check("caravan_paid", w.inv.count("coin") == coin1 + WTowns.CARAVAN_COIN, "%d -> %d" % [coin1, w.inv.count("coin")])
+		_check("caravan_paid", w.inv.count("coin") == coin1 + t.caravan_pay(c), "%d -> %d" % [coin1, w.inv.count("coin")])
 		# The same day loaded again: the cart is already in, and does not pay twice
 		t._arrived = -1
 		t._on_road = -1
 		t.host_caravan(1.0)
 		await _frames(3)
-		_check("caravan_paid_once", t._arrived == w.day and w.inv.count("coin") == coin1 + WTowns.CARAVAN_COIN)
+		_check("caravan_paid_once", t._arrived == w.day and w.inv.count("coin") == coin1 + t.caravan_pay(c))
 	# The night at the wall: its roads gone dangerous, one of the fellowship inside
 	w.player.place(tc + Vector3(3, 1.0, 3), 0.0)
 	await _frames(30)

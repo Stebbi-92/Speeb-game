@@ -12383,6 +12383,8 @@ func _rq_hello(by: int) -> void:
 			var ev: Dictionary = events.active[id]
 			if not ev.get("done", false):
 				Net.call_peer(by, "_w_event_start", [id, ev.kind, ev.pos])
+				if float(ev.get("cond", 100.0)) < 100.0:
+					Net.call_peer(by, "_w_event_step", [id, "cond", [float(ev.cond)]])   # what is left of a caravan's wagon
 	if open_sea and not open_sea.ev.is_empty():
 		var se: Dictionary = open_sea.ev
 		Net.call_peer(by, "_w_sea4", ["start", [int(se.id), str(se.kind), se.pos, se.dir, str(se.who)]])
@@ -14836,7 +14838,7 @@ func what_now() -> Array:
 		var ev: Dictionary = events.nearest(me)
 		if not ev.is_empty() and ev.pos.distance_to(me) < 500.0:   # it will not wait: it comes first
 			nd = ev.pos.distance_to(me)
-			near = {"kind": "near", "title": WEvents.KINDS[ev.kind].name, "text": "Go now: it will not wait long.", "at": ev.pos}
+			near = {"kind": "near", "title": events.title_of(ev), "text": events.goal_text(ev), "at": ev.pos}
 	var plea := town_plea(me)
 	if not plea.is_empty() and (plea.at as Vector3).distance_to(me) < nd:
 		nd = (plea.at as Vector3).distance_to(me)
