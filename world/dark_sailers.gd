@@ -24,10 +24,10 @@ const SAY_AGAIN := "\"Sit down, I said. And put that lamp out.\""
 const SAY_CHART := "\"So one of them burns again.\" Edda unrolls a chart of the whole chain, the dark lights ringed in red. \"Here, and here, and here. Light them and we'll sail lit.\""
 const SAY_SANDER := "Sander wants to say something."
 const SAY_LATER := "I'll keep lighting."
-const SAY_SANDER_GOES := "Sander takes his cap off. \"I know who put out the star's light. I'll tell it to Corra first. She's my sister's girl.\" He rows for Lens Camp alone."
+const SAY_SANDER_GOES := "Sander takes his cap off. \"I know who put out the light we took for the star. I'll tell it to Corra first. She's my sister's girl.\" He rows for Lens Camp alone."
 const SAY_LANES := "\"My grandmother lost her star. You found her a road instead.\" Edda gives you a roll of oilcloth: the Lamp Fleet's flagship, drawn to the last nail."
 const SAY_CORRA_ASK := "Has Sander come to see you?"
-const SAY_CORRA := "\"Uncle Sander. He sat where you're sitting and told me about the night the star went dark. It was his own captain.\" Corra looks at the lens a long time. \"I'll build it anyway. Better, now.\""
+const SAY_CORRA := "\"Uncle Sander. He sat where you're sitting and told me about the night the light they steered by went dark. He thinks it was his own captain.\" Corra looks at the lens a long time. \"I'll build it anyway. Better, now.\""
 
 var w
 var said: Array = []          ## (testing aid)
