@@ -22,10 +22,10 @@ Every control can be changed in **Settings**. These are the defaults.
 | Lean round a corner | Hold Alt, then A or D |
 | Holster: put away what is in hand, or take it up again | ` |
 | Change gun | X |
-| Melee (while aiming: strike with the gun's butt) | Z |
+| Melee (while aiming: strike with the gun's butt); while building, lay pieces in rows | Z |
 | Grenade | G |
-| Gadget | T |
-| Call a kill streak | H |
+| Gadget; while building, build in balance (mirrored) | T |
+| Call a kill streak; while building, copy a building into a plan | H |
 | Dodge (the waste), Swift Cast | Q |
 | Riftwalk | V |
 | Whistle for your cat (the waste) | N |

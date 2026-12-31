@@ -364,8 +364,20 @@ A town teaches the fellowship its way of building the first time the roads about
 - **New frame pieces:** pitched roof (two back to back make a gabled roof), gable end, low wall, railing, post, and the iron fence in Defence.
 - **Fittings:** candle stand, Pawprint Stone (Speeb's pawprint in gold, makes a place snug), hanging lantern, chimney (smokes while a fire burns below), bell frame (rings at night when foes come within 40 paces), gargoyle, fountain and awning.
 - **Fittings learned from towns:** Cinderwick's chimney, the Lantern Well's hanging lantern, Mourner's Rest's bell frame, Gallowmere's gargoyle and Shadewell's awning come with that town's way. The rest open with the fires.
-- **Storeys:** floors, walls and roofs stack up to three storeys on a square. A floor may reach one square out from an upper storey as a balcony (on posts), and a roof may reach over a square beside a floor as a porch. The floor above a fire is its roof for snugness. The Yard Gate (first fire) opens a way through a yard's fence or palisade (Stefan, 25 December).
+- **Storeys:** floors, walls and roofs stack up to three storeys on a square (five from 0.53). A floor may reach one square out from an upper storey as a balcony (on posts), and a roof may reach over a square beside a floor as a porch. The floor above a fire is its roof for snugness. The Yard Gate (first fire) opens a way through a yard's fence or palisade (Stefan, 25 December).
 - **Moving and built ground:** G while building, or Move a piece in the build menu, takes up a built piece and sets it down elsewhere for nothing; a chest keeps what is in it. Nothing rises on a base's floors or in its yard, and deadwood, stone and trees under a building are gone while it stands and come back if it is taken down.
+
+### Great houses: rows, balance, plans and grandeur (0.53, awaiting Stefan's approval)
+
+As the road goes on the fellowship should be able to raise a marvellous place for themselves and their friends, not only a snug camp (Stefan, 31 December: "a marvellous palace or village for himself and friends"). Drawn from what works elsewhere: Satisfactory's row placing, Enshrouded's and Minecraft's copied buildings, Valheim's and Enshrouded's comfort, and Speeb himself, who "adores symmetry".
+
+- **Rows (Z while building):** two clicks lay a block of floors, roofs or paving (up to 8 by 8, level with the first, stepping up a rising hillside) or a run of walls, fences, hedges or columns (up to 12), paid at once; short of makings, as many as can be paid for, nearest the start.
+- **Balance (T):** a line set where the pilgrim aims; every piece set is set again mirrored across it, and paid for again.
+- **Plans (H):** a building is copied whole into a plan and set down anywhere, turned, for the makings of all its pieces. Plans are kept with the world for the fellowship and in each pilgrim's own book, so they go to every world. A plan copies looks, not steps.
+- **Five storeys** (three before), for towers and halls.
+- **Grandeur:** every piece within a fire's ground counts, more for fine stone, built-up steps, a town's look, upper storeys and many kinds of fine thing. A place mostly mirrored about one line (seven in ten) **stands in balance** and is a quarter grander. Words: bare, kept (30), handsome (90, snugger by one), grand (200, settlers bring a quarter more), marvellous (400, half again). Food is power, never upkeep: grandeur only adds.
+- **Past the village:** a grand village of ten with a High Seat is a **hold** (fourteen settlers); a marvellous hold of fourteen in balance, crowned with a dome or a tower roof, is a **palace** (eighteen).
+- **The grand pieces,** in pale smooth stone as the old temples were built, with Speeb's pawprint in gold where a piece is his and no image of him (the temples have none): Paving (start), Stone Column, Stone Archway, Carpet Runner, Hedge and Flower Bed (first fire), Tower Roof, Battlement and Chandelier (second fire), White Dome and High Seat (fifth fire, with the Watch-fire).
 
 ### Smelting (0.43)
 

@@ -17,9 +17,13 @@ const STEPS := [
 	{"name": "camp", "cap": 3},
 	{"name": "hamlet", "cap": 6, "settlers": 3, "named": true, "pieces": ["well", "cookpot"]},
 	{"name": "village", "cap": 10, "settlers": 6, "named": true, "pieces": ["well", "cookpot", "watch_fire", "gate"], "ring": 12},
+	# Past the village (0.53), a place grows by what is built in it (WBuildGrand): a grand village with a High Seat is a
+	# hold; a marvellous hold in balance, crowned with a dome or a tower roof, is a palace.
+	{"name": "hold", "cap": 14, "settlers": 10, "named": true, "pieces": ["well", "cookpot", "watch_fire", "gate", "high_seat"], "ring": 12, "grandeur": 200},
+	{"name": "palace", "cap": 18, "settlers": 14, "named": true, "pieces": ["well", "cookpot", "watch_fire", "gate", "high_seat"], "any": ["dome", "spire"], "ring": 12, "grandeur": 400, "balanced": true},
 ]
 ## The edge pieces that make a village's wall ring (a gate is asked for apart)
-const RING_KINDS := ["wall", "stonewall", "palisade", "barricade", "dome_barricade", "iron_fence", "half_wall", "window", "doorway"]
+const RING_KINDS := ["wall", "stonewall", "palisade", "barricade", "dome_barricade", "iron_fence", "half_wall", "window", "doorway", "archway", "battlement"]
 ## A guard (0.50): shoots at a raider within reach of the fire at night; pressed hard, is knocked down until dawn, never killed
 const GUARD_REACH := 40.0
 const GUARD_SHOT := 22.0     ## harm a shot
@@ -112,7 +116,7 @@ func town_name(fire: int) -> String:
 	return str(w.pieces[fire].get("name", "")) if w.pieces.has(fire) and w.pieces[fire].kind == "campfire" else ""
 
 
-## What this fire's place has grown to: 0 a camp, 1 a hamlet.
+## What this fire's place has grown to: 0 a camp, 1 a hamlet, 2 a village, 3 a hold, 4 a palace.
 func step_at(fire: int) -> int:
 	var st := 0
 	for i in range(1, STEPS.size()):
@@ -146,6 +150,14 @@ func missing_for(fire: int, i: int) -> Array:
 		var walls := ring_at(fire)
 		if walls < int(sd.ring):
 			out.append("a wall about it (%d of %d lengths)" % [walls, int(sd.ring)])
+	if sd.has("any") and not (sd.any as Array).any(func(k): return w.builder.near_kind(fp, k, GROUND)):
+		out.append("a white dome or a tower roof")
+	if sd.has("grandeur") or sd.has("balanced"):
+		var g := WBuildGrand.grandeur(w, fire)
+		if int(g.score) < int(sd.get("grandeur", 0)):
+			out.append("to be %s (grandeur %d of %d)" % [WBuildGrand.word(int(sd.grandeur)), int(g.score), int(sd.grandeur)])
+		if bool(sd.get("balanced", false)) and not bool(g.balanced):
+			out.append("to stand in balance (%d in a hundred of it mirrored, of %d)" % [roundi(float(g.balance) * 100.0), roundi(WBuildGrand.BALANCE_AT * 100.0)])
 	return out
 
 
@@ -479,7 +491,7 @@ func _work(s: Dictionary) -> void:
 	var goods: Dictionary = JOBS[s.job].goods
 	var bits: Array = []
 	# A town short of something brings half for each want (never nothing): needs slow the gifts, and no one leaves
-	var cut := pow(0.5, short_at(fire).size())
+	var cut := pow(0.5, short_at(fire).size()) * WBuildGrand.gift_mult(w, fire)   # and a grand place's bring more (0.53)
 	for id in goods:
 		var n := maxi(1, int(floor(float(goods[id]) * cut)))
 		_put(cids, id, n)

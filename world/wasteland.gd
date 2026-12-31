@@ -156,6 +156,7 @@ var _banner_on := false
 var _vigil_t := 0.0
 var _gen := RandomNumberGenerator.new()
 var _m := {}
+var build_plans: Array = []   ## the fellowship's plans of buildings, kept with the world (WBuildTools)
 
 
 # ================================================================== the land
@@ -273,7 +274,8 @@ func build() -> void:
 		"forest": ambient("amb_forest", -60), "birds": ambient("amb_birds", -60), "crickets": ambient("amb_crickets", -60),
 		"lake": ambient("amb_lake", -60), "river": ambient("amb_river", -60),
 		"village": ambient("amb_village", -60), "crowd": ambient("amb_crowd", -60), "sand": ambient("amb_sand", -60), "ash": ambient("amb_ash", -60),
-		"salt": ambient("amb_salt", -60), "tar": ambient("amb_marsh", -60), "basalt": ambient("amb_basalt", -60)}
+		"salt": ambient("amb_salt", -60), "tar": ambient("amb_marsh", -60), "basalt": ambient("amb_basalt", -60),
+		"frost": ambient("amb_frost", -60), "reach": ambient("amb_reach", -60), "steppe": ambient("amb_steppe", -60)}
 
 
 var world_seed := 0
@@ -512,6 +514,8 @@ func _make_world(sd: int, gen := GEN, steps := false) -> void:
 	heaps.plan()
 	# The dunes' wind-cut stones: after all that is planned, by their own dice, clear of all that stands
 	land_marks = WLandMarks.lay(self)
+	# The Basalt Heights' column stands: the same, by their own dice
+	land_columns = WLandColumns.lay(self)
 	spawn_pos = gpos(WPlaces.start) + Vector3(0, 0.2, 0)
 	spawn_yaw = yaw_to(spawn_pos, gpos(WPlaces.spos("cinderwick")))
 	_progress(1.0)
@@ -966,11 +970,12 @@ func _place_sounds() -> void:
 	var day_k := 0.0 if night else 1.0
 	var open := (1.0 - town) * (1.0 - cave * 0.6)
 	var wet := land == "marsh" or isle == "fen"
-	var want := {"night": (1.0 if night else 0.0) * (1.0 - town * 0.5) * (0.4 if wet or land == "forest" else 1.0), "town": maxf(small, city * 0.5) * (0.35 if night else 0.7), "cave": cave * 0.8,
+	var shore: String = str(lands.land) if lands and lands.land in WLands.SHORES else ""
+	var want := {"night": (1.0 if night else 0.0) * (1.0 - town * 0.5) * (0.4 if wet or land == "forest" or shore == "frost" else 1.0), "town": maxf(small, city * 0.5) * (0.35 if night else 0.7), "cave": cave * 0.8,
 		"village": small * day_k * 0.9, "crowd": city * (0.2 if night else 1.0),
 		"forest": (0.9 if land == "forest" and isle == "" else 0.0) * day_k * open,
 		"birds": (0.8 if isle in ["hrafn", "kala"] else 0.0) * day_k * open,
-		"crickets": (0.9 if wet or land == "forest" or isle == "kala" else 0.0) * (1.0 - day_k) * open,
+		"crickets": (0.9 if wet or land == "forest" or isle == "kala" else (0.6 if shore == "steppe" else 0.0)) * (1.0 - day_k) * open,
 		"lake": (0.8 if wet else 0.0) * open,
 		"river": (0.7 if isle == "cog" else 0.0) * open,
 		# The Rust Dunes' own: sand hissing over sand, as hard as the wind blows (WLands)
@@ -982,7 +987,12 @@ func _place_sounds() -> void:
 		# fainter at night; the tar's murmur and gulp under the water; the ground's rumble and a far vent's hiss
 		"salt": (smoothstep(0.3, 0.8, lands.salt_k) if lands and lands.land == "salt" and isle == "" else 0.0) * open * (0.6 + 0.4 * day_k),
 		"tar": (smoothstep(0.3, 0.8, lands.marsh_k) if lands and lands.land == "marsh" and isle == "" else 0.0) * open * 0.8,
-		"basalt": (smoothstep(0.3, 0.8, lands.basalt_k) if lands and lands.land == "basalt" and isle == "" else 0.0) * open}
+		"basalt": (smoothstep(0.3, 0.8, lands.basalt_k) if lands and lands.land == "basalt" and isle == "" else 0.0) * open,
+		# The Far Shores' own (WLands): the Frostmark's cold wind and far steam; the Reach's hot thin wind and its
+		# insects by day; the Steppe's grass in waves, the more as the wind blows
+		"frost": (1.0 if shore == "frost" else 0.0) * open,
+		"reach": (1.0 if shore == "sun" else 0.0) * open * (0.2 + 0.8 * day_k),
+		"steppe": (1.0 if shore == "steppe" else 0.0) * open * (0.45 + 0.55 * clampf(float(sea.wind) if sea else 0.5, 0.0, 1.0))}
 	set_room(enclosed(p))
 	# The wind rises and falls in gusts, as hard as the weather blows here, and is sheltered by a town's walls
 	if is_instance_valid(_wind_snd):
@@ -1415,6 +1425,8 @@ const KURGAN_GUARD := "mound_guard"                        ## who keeps a kurgan
 
 var sing_rings: Array = []    ## the Pale Steppe's stone rings: [where, its hum, its light]. They hum at night.
 var bell_posts: Array = []    ## the Pale Steppe's bell posts: [where, when it next rings]
+const BELL_FAR := 420.0       ## how far off a bell post is heard ringing in the wind
+var bells_far := 0            ## (testing aid) how many times a bell post was heard from far off
 var _ring_said := false
 const RING_R := 5.2            ## how near the middle one must stand to be inside a ring
 
@@ -5670,7 +5682,7 @@ func comfort(at: Vector3) -> int:
 	var walls := 0
 	for pid in pieces:
 		var pc: Dictionary = pieces[pid]
-		if pc.kind in ["wall", "window", "doorway", "stonewall", "palisade", "barricade", "dome_barricade"] and pc.pos.distance_to(at) < 8.0:
+		if pc.kind in ["wall", "window", "doorway", "stonewall", "palisade", "barricade", "dome_barricade", "archway"] and pc.pos.distance_to(at) < 8.0:
 			walls += 1
 	if walls >= 3:
 		c += 1
@@ -5684,6 +5696,7 @@ func comfort(at: Vector3) -> int:
 		if pieces[pid].kind in ["wall", "window", "doorway"] and int(pieces[pid].get("tier", 0)) > 0 and pieces[pid].pos.distance_to(at) < 8.0:
 			c += 1
 			break
+	c += WBuildGrand.comfort_bonus(self, at)   # a handsome place or grander is snugger by one (0.53)
 	return mini(c, 8)
 
 
@@ -7025,6 +7038,8 @@ func _w_news(kind: String, town: String) -> void:
 
 
 func _w_flag(f: String) -> void:
+	if f.begins_with("bandend_") and not flags.has(f):
+		WNews.note(self, f)   # the day a band's story ended, for the towns' talk of it (WBandTalk)
 	flags[f] = true
 	if f.begins_with("shrine_"):
 		for sb in shrine_bowls:
@@ -7411,8 +7426,6 @@ func _build_ruin(r: Dictionary) -> void:
 		_crate("%s_%d" % [r.id, k], p, table, rr.randf() * TAU, r.kind == "vault" and k == 1)
 
 
-## The scanned shapes of the land (CC0, Poly Haven), under assets/models/nature/<name>/.
-var _scans := {}
 
 
 var _cut_wood: StandardMaterial3D
@@ -7427,9 +7440,7 @@ func _cut_wood_mat() -> StandardMaterial3D:
 
 
 func _add_scan(parent: Node3D, key: String, size: float, at := Vector3.ZERO, turn := 0.0, reach := 420.0) -> Node3D:
-	if not _scans.has(key):
-		_scans[key] = load("res://assets/models/nature/%s/%s.gltf" % [key, key])
-	var inst: Node3D = (_scans[key] as PackedScene).instantiate()
+	var inst := WProps.node(key)   # the land's shapes, drawn in code (WProps)
 	inst.scale = Vector3.ONE * size
 	inst.rotation.y = turn
 	parent.add_child(inst)
@@ -8444,6 +8455,7 @@ func _check_satchel(id: String) -> void:
 
 ## (0.42) Scavengers at a grave, at dusk: word to the one who fell there.
 func _w_scavenged(by: String, p: Vector3) -> void:
+	WNews.note(self, "graverobbed", WNews.town_near(self, p))   # talked of in the nearest town (the Calendar, section 7)
 	if Net.dedicated or (by != "" and by != Net.my_name()):
 		return
 	var at := player.global_position
@@ -8453,6 +8465,7 @@ func _w_scavenged(by: String, p: Vector3) -> void:
 
 ## (0.42) Something has come to sit on a grave in the dark.
 func _w_grave_guard(p: Vector3) -> void:
+	WNews.note(self, "gravesat", WNews.town_near(self, p))
 	if Net.dedicated or player.global_position.distance_to(p) > WFalls.GUARD_NEAR + 20.0:
 		return
 	hud.notify("Something sits on the belongings of the fallen, and does not mean to move.")
@@ -8797,7 +8810,7 @@ func _make_node(id: int, kind: String, p: Vector3, r: RandomNumberGenerator) -> 
 	body.add_child(cs)
 	match kind:
 		"tree":
-			# A dead quiver trunk, scanned (CC0, Poly Haven), stood up as a dead tree of the waste
+			# A dead quiver trunk (WProps), stood up as a dead tree of the waste
 			var h := r.randf_range(4.0, 7.5)
 			var tr := _add_scan(n, "dead_quiver_trunk", h / 2.0, Vector3(0, -0.15, 0), r.randf() * TAU)
 			tr.rotation.x = r.randf_range(-0.08, 0.08)
@@ -8814,7 +8827,7 @@ func _make_node(id: int, kind: String, p: Vector3, r: RandomNumberGenerator) -> 
 			cs.shape = cap
 			cs.position.y = h * 0.5
 		"rock":
-			# A scanned stone (CC0, Poly Haven): a boulder, or a smaller rock grown to size
+			# One of the land's stones (WProps): a boulder, or a smaller rock grown to size
 			var s := r.randf_range(1.0, 1.8)
 			match r.randi_range(0, 2):
 				0:
@@ -10284,6 +10297,7 @@ func _apply_time(force: bool) -> void:
 
 
 var land_marks: WLandMarks   ## the lands' own standing stones (the Rust Dunes' wind-cut pillars)
+var land_columns: WLandColumns   ## the Basalt Heights' stands of six-sided columns
 var grade_now: Array = [1.0, 1.0, Color(1, 1, 1)]   ## the hour's grade just now: saturation, contrast, tint
 var dawn_mist := 0.0   ## how thick the dawn mist lies just now, 0 to 1 (a testing aid too)
 var fell_day := -99    ## the day this pilgrim last fell (the folk see it on them a day after, WNews)
@@ -10916,8 +10930,14 @@ func _steppe_tick(delta: float) -> void:
 		bp[1] = float(bp[1]) - delta
 		if float(bp[1]) <= 0.0:
 			bp[1] = randf_range(18.0, 40.0)
-			if player.global_position.distance_to(bp[0]) < 45.0:
+			var off: float = player.global_position.distance_to(bp[0])
+			if off < 45.0:
 				sfx("bell", -14, bp[0], randf_range(0.7, 0.85))
+			elif off < BELL_FAR and float(sea.wind if sea else 0.5) > 0.25:
+				# Far off over the grass, the wind rings it: the lost can walk to the sound (the bible: bell posts ring in
+				# the wind so the lost can find their way)
+				sfx("land_bell", -6.0 + float(sea.wind if sea else 0.5) * 4.0, bp[0], randf_range(0.94, 1.04))
+				bells_far += 1
 
 
 ## Spikes bite whatever presses against them.
@@ -12383,7 +12403,8 @@ func _visit_check() -> void:
 			if region == WTerrain.SEA_NAME:
 				hud.notify("The Grey Sea\nOpen water. Keep to a boat: a swimmer tires, and things live under it.")
 			elif not il.is_empty() and region == il.name:
-				if not visited.has("isle_" + str(il.key)):
+				var first_here := not visited.has("isle_" + str(il.key))
+				if first_here:
 					visited["isle_" + str(il.key)] = true
 					sfx("jingle_find", -8)
 					hud.title_card("", il.name)
@@ -12391,7 +12412,9 @@ func _visit_check() -> void:
 					# Sent by Sigrun to see the three shores (WQuests "shores"): the shore has had word of you
 					if quests.quests.has("main") and str(quests.step_of(quests.quests.main).get("t", "")) == "shores" and WBowls.of(str(il.key)).has("shore_word"):
 						hud.say(str(WBowls.of(str(il.key)).shore_word), 8.0)
-				hud.notify("%s (danger %d of %d)\n%s%s" % [il.name, tier_at(player.global_position), tiers_known(), WIsles.THEMES[il.key].text, land_warning(bn) if LAND_WARD.has(bn) else ""])
+				# A Far Shore's way, the first time (WLands.WAY): how its weather and its sounds go
+				var shore_way: String = ("\n" + str(WLands.WAY[bn])) if first_here and bn in WLands.SHORES and WLands.WAY.has(bn) else ""
+				hud.notify("%s (danger %d of %d)\n%s%s%s" % [il.name, tier_at(player.global_position), tiers_known(), WIsles.THEMES[il.key].text, shore_way, land_warning(bn) if LAND_WARD.has(bn) else ""])
 			else:
 				# The first time in a land, its way too (WLands.WAY): how it changes the walking, the fighting, the finding
 				var way: String = ("\n" + str(WLands.WAY[bn])) if WLands.WAY.has(bn) and not seen_biomes.has(bn) and bn != "ash" else ""
@@ -12651,7 +12674,7 @@ func world_data() -> Dictionary:
 	return {
 		"v": SAVE_FORMAT, "made_by": game_version(), "gen": world_gen, "uid": world_uid, "seed": world_seed, "day": day, "clock": clock, "ledger": ledger, "nights": nights, "night": night, "lit": lit, "flags": flags, "rep": rep, "safety": town_roads.safety, "deeds": town_roads.deeds,
 		"pleas": town_roads.pleas, "plea_day": town_roads.plea_day,
-		"mined": mined, "fell": woodcut.to_data(), "pieces": pcs, "piece_next": piece_next, "containers": containers, "crates": crate_days, "settlers": settlers.to_data(),
+		"mined": mined, "fell": woodcut.to_data(), "pieces": pcs, "piece_next": piece_next, "containers": containers, "crates": crate_days, "settlers": settlers.to_data(), "plans": build_plans,
 		"satchels": sat, "satchel_next": satchel_next, "quests": quests.to_data(), "tracked": quests.tracked,
 		"marks": map_marks, "rules": rules, "boats": _boats_data(), "boat_next": boat_next,
 		"weather": [weather.kind, weather.left, sea.wind_ang if sea else 0.0],
@@ -12720,6 +12743,7 @@ func apply_world(d: Dictionary) -> void:
 	piece_next = int(d.get("piece_next", 1))
 	containers = d.get("containers", {})
 	settlers.from_data(d.get("settlers", []))
+	_w_plans(d.get("plans", []))   # (older worlds have none)
 	if d.get("ledger") is Dictionary and d.ledger.get("lines") is Array:
 		ledger = {"day": int(d.ledger.get("day", -1)), "lines": (d.ledger.lines as Array).filter(func(l): return l is String)}
 	births.from_data(d.get("births", {}))   # (older worlds have none: no child yet)
@@ -13154,6 +13178,37 @@ func _rq_build(by: int, k: String, p: Vector3, yaw: float, hm := 1.0, paid = nul
 
 func _rq_unbuild(by: int, pid: int) -> void:
 	builder._rq_unbuild(by, pid)
+
+
+## (host) A pilgrim copied a building into a plan: kept with the world for the whole fellowship (0.53).
+func _rq_plan_keep(_by: int, plan) -> void:
+	if not Net.authority():
+		return
+	var c := WBuildTools.clean_plan(plan)
+	if c.is_empty() or str(c.id) == "":
+		return
+	var kept: Array = build_plans.filter(func(p): return str(p.id) != str(c.id))
+	kept.append(c)
+	while kept.size() > WBuildTools.PLANS_KEPT:
+		kept.pop_front()
+	shared("_w_plans", [kept])
+
+
+func _rq_plan_forget(_by: int, id) -> void:
+	if not Net.authority():
+		return
+	shared("_w_plans", [build_plans.filter(func(p): return str(p.id) != str(id))])
+
+
+func _w_plans(list) -> void:
+	build_plans = []
+	if list is Array:
+		for p in list:
+			var c := WBuildTools.clean_plan(p)
+			if not c.is_empty():
+				build_plans.append(c)
+	if ready_world:
+		autosave_soon(5.0)
 
 
 func _w_piece(pid: int, k: String, p: Vector3, yaw: float, hp: float, sty := "camp") -> void:
@@ -13607,6 +13662,8 @@ func _world_ready() -> void:
 	WEars.of(self)   # what is worn over the ears dulls the world from the start, not from the first shot
 	if land_marks:
 		land_marks.clear_for_pieces(pieces)   # no wind-cut stone stands in an old camp
+	if land_columns:
+		land_columns.clear_for_pieces(pieces)   # nor a basalt column
 	_clear_crates_soon()
 	if not Net.dedicated:
 		fade_far_lamps(self)

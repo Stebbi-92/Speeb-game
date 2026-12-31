@@ -3,7 +3,7 @@ extends Node3D
 ## A cigarette, lit and left to burn while you keep at whatever you are doing: building, fighting, walking.
 ## It sits at the corner of your mouth, its lit end just in sight below; smoke rises off it, and now and
 ## then you draw on it (the end flares) and let the smoke go. It burns down on its own.
-## "Cigarette packs" (Noah, CC-BY 4.0) gives the cigarette.
+## The cigarette is drawn in code (bake).
 ##
 ## How it behaves, after how a real one does:
 ## - The coal smoulders deep red (some 600 C at its face) and flares orange-yellow under a draw (near 900 C);
@@ -18,7 +18,6 @@ extends Node3D
 ## - Flicked away, the end flies, bounces and rolls, throwing a few sparks where it first strikes, and glows a
 ##   while where it comes to rest. What smoking does to you (the nicotine) is WNicotine's.
 
-const PATH := "res://assets/models/items/cigarettes/cigarettes.glb"
 const BURN := 180.0      ## seconds one lasts
 const DRAW_EVERY := 11.0 ## seconds between draws on it
 const LENGTH := 0.084    ## a cigarette's length, in metres
@@ -26,7 +25,7 @@ const STUB := 0.3        ## what is left of its length when burnt down: the filt
 const ASH := 0.012       ## the longest the ash grows on the lit end before it falls (about a centimetre)
 const ASH_GROW := 30.0   ## seconds the ash takes to grow that long, burning steadily
 const SAG := 0.35        ## how far a full length of ash bends down off the line of the cigarette (radians)
-const PAPER_R := 0.0035  ## the paper's radius, until the model is measured (paper_r)
+const PAPER_R := 0.0042  ## the paper's radius
 ## Where it sits, from the eye: the filter at the mouth below the view, the lit end before it and a touch to
 ## the right, standing up into the lower middle of the view (above the hotbar), so the glow sits on its end
 const MOUTH := Vector3(0.008, -0.09, -0.09)
@@ -155,99 +154,39 @@ func _ready() -> void:
 	_place_tip()
 
 
-## The cigarette's pieces from the pack's model, baked once: each surface's arrays with its points already
-## where they sit on a cigarette whose filter is at the origin and whose length runs along -Z (LENGTH long),
-## and its material. Shared by every cigarette.
+## The cigarette's pieces, drawn once: each surface's arrays with its points where they sit on a cigarette whose
+## filter is at the origin and whose length runs along -Z (LENGTH long), and its material. Shared by every cigarette.
 static var _baked: Array = []
-static var paper_r := PAPER_R   ## the paper's own radius, measured off the model when it is baked
+static var paper_r := PAPER_R   ## the paper's own radius
+const FILTER := 0.022           ## the cork-papered filter's length
 
 
-## The cigarette from the pack's model, its filter at the origin and its length along -Z, a cigarette's size.
-## Its true axis is taken from the paper's own cylinder, not from a box drawn square round it in the model:
-## the model lays it at a slant, and a square box's longest side ran some 16 degrees off the paper, which set
-## the lit end a couple of centimetres to the side of where its glow was put.
+## The cigarette, its filter at the origin and its length along -Z: a cork-paper filter with a thin gold line
+## where the papers meet, and the white paper, its glued seam along it. The paper is drawn in rings along its
+## length, so it burns down evenly (_shape draws its far end in to the coal).
 static func bake() -> Array:
-	if not _baked.is_empty() or not ResourceLoader.exists(PATH):
+	if not _baked.is_empty():
 		return _baked
-	var inst: Node3D = (load(PATH) as PackedScene).instantiate()
-	var cig: Node3D = null
-	for c in inst.find_children("*", "Node3D", true, false):
-		if String(c.name).begins_with("cigarette"):
-			cig = c
-			break
-	if cig == null:
-		inst.free()
-		return _baked
-	var parts := []   # [mesh, transform in the model, filter?]
-	var body_len := -1.0
-	var axis := Vector3.ZERO
-	var centre := Vector3.ZERO
-	var filt := Vector3.ZERO
-	for mi in cig.find_children("*", "MeshInstance3D", true, false):
-		var tr := Arms._chain(mi, inst)
-		var m: Mesh = (mi as MeshInstance3D).mesh
-		var la: AABB = m.get_aabb()
-		if String(mi.name).contains("filter"):
-			filt = tr * la.get_center()
-		var k := 0
-		for i in 3:
-			if la.size[i] > la.size[k]:
-				k = i
-		var u := Vector3.ZERO
-		u[k] = la.size[k]
-		var long := (tr.basis * u).length()
-		if long > body_len:   # the paper: the longest piece, its own long side is the cigarette's axis
-			body_len = long
-			axis = (tr.basis * u).normalized()
-			centre = tr * la.get_center()
-		parts.append([mi, tr])
-	# Its two ends along that axis, from every point of every piece
-	var lo := INF
-	var hi := -INF
-	for p in parts:
-		var m: Mesh = (p[0] as MeshInstance3D).mesh
-		for s in m.get_surface_count():
-			for v in (m.surface_get_arrays(s)[Mesh.ARRAY_VERTEX] as PackedVector3Array):
-				var d: float = ((p[1] as Transform3D) * v - centre).dot(axis)
-				lo = minf(lo, d)
-				hi = maxf(hi, d)
-	if (filt - centre).dot(axis) > (lo + hi) * 0.5:
-		axis = -axis   # from the filter toward the lit end
-		var t := lo
-		lo = -hi
-		hi = -t
-	var filter_end := centre + axis * lo
-	var sc := LENGTH / maxf(hi - lo, 0.0001)
-	var turn := Basis(Quaternion(axis, Vector3(0, 0, -1)))
-	for p in parts:
-		var mi: MeshInstance3D = p[0]
-		var tr: Transform3D = p[1]
-		var to := Transform3D(turn.scaled(Vector3.ONE * sc) * tr.basis, turn * ((tr.origin - filter_end) * sc))
-		var nb := (turn * tr.basis).orthonormalized()
-		for s in mi.mesh.get_surface_count():
-			var src: Array = mi.mesh.surface_get_arrays(s)
-			var arr: Array = []   # only what a plain paper needs: points, normals, its picture's place, the order
-			arr.resize(Mesh.ARRAY_MAX)
-			for k in [Mesh.ARRAY_VERTEX, Mesh.ARRAY_NORMAL, Mesh.ARRAY_TEX_UV, Mesh.ARRAY_INDEX]:
-				arr[k] = src[k]
-			var vs: PackedVector3Array = (arr[Mesh.ARRAY_VERTEX] as PackedVector3Array).duplicate()
-			for i in vs.size():
-				vs[i] = to * vs[i]
-			arr[Mesh.ARRAY_VERTEX] = vs
-			if not String(mi.name).contains("filter"):
-				var r := 0.0
-				for v in vs:
-					if v.z < -LENGTH * 0.5:   # the paper's half toward the lit end
-						r = maxf(r, Vector2(v.x, v.y).length())
-				if r > 0.001:
-					paper_r = r
-			if arr[Mesh.ARRAY_NORMAL] != null:
-				var ns: PackedVector3Array = (arr[Mesh.ARRAY_NORMAL] as PackedVector3Array).duplicate()
-				for i in ns.size():
-					ns[i] = (nb * ns[i]).normalized()
-				arr[Mesh.ARRAY_NORMAL] = ns
-			_baked.append([arr, mi.get_active_material(s)])
-	inst.free()
+	paper_r = 0.0042
+	var turn := Transform3D(Basis(Vector3.RIGHT, -PI * 0.5), Vector3.ZERO)   # the lathe's y up becomes -Z
+	var parts := [["cork", [Vector2(paper_r * 0.96, 0.0), Vector2(paper_r, 0.0004), Vector2(paper_r, FILTER)], 1.0, true],
+		["gold", [Vector2(paper_r * 1.01, FILTER - 0.0012), Vector2(paper_r * 1.01, FILTER)], 1.0, false],
+		["paper", [], 1.0, false]]
+	var pp: Array = []
+	for i in 9:
+		pp.append(Vector2(paper_r, lerpf(FILTER, LENGTH, float(i) / 8.0)))
+	parts[2][1] = pp
+	for pt in parts:
+		var b := WProps.Builder.new()
+		var m: Material = WProps.plain(Color(0.82, 0.66, 0.32), 0.45, 0.3) if pt[0] == "gold" else WProps.mat(pt[0])
+		b.lathe(m, turn, pt[1], 12, 1.0, 0.04, pt[3], pt[0] == "paper")
+		var am := b.commit()
+		var arr: Array = am.surface_get_arrays(0)
+		var out: Array = []   # only what a plain paper needs: points, normals, its picture's place
+		out.resize(Mesh.ARRAY_MAX)
+		for k in [Mesh.ARRAY_VERTEX, Mesh.ARRAY_NORMAL, Mesh.ARRAY_TEX_UV]:
+			out[k] = arr[k]
+		_baked.append([out, m])
 	return _baked
 
 

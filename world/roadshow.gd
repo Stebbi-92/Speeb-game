@@ -5,7 +5,8 @@ extends RefCounted
 ## hearth from dusk until near midnight. Every song is new, made by code from the world's seed, the day and the
 ## town (WBandSong), and none is played twice. Like the day's caravan, where they are is worked out from the clock,
 ## never simulated, so every machine sees them in the same place and hears the same song at the same moment.
-## Hearing a song through by the fire lifts the dread and steadies the nerves. Nothing of theirs is saved.
+## Hearing a song through by the fire lifts the dread and steadies the nerves. Nothing of theirs is saved but the
+## world's flag that they were heard (bandmet_roadshow, for the journal's Bands page).
 
 const OUT := 1.5            ## hours after dawn they leave, after the caravan
 const SPEED := 1.4          ## paces a second on the road, an easy walk with a guitarrón on your back
@@ -475,6 +476,8 @@ func _music(n: Dictionary, delta: float, me: Vector3) -> void:
 		w.dread.level = 0.0
 		w.player.calm_for(CALM)
 		w.hud.notify(HEARD)
+		if not w.flags.has("bandmet_roadshow"):
+			w.shared("_w_flag", ["bandmet_roadshow"])   # (met: on the journal's Bands page from now on)
 
 
 static func _warm_claps() -> void:

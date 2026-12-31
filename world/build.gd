@@ -29,9 +29,10 @@ const UPGRADES := ["wall", "window", "doorway", "floor"]
 const ACTS := {"armoury": "bench", "bed": "bedroll", "stove": "cookpot", "shelf": "chest", "floorlamp": "lamp", "tent": "bedroll", "barrel": "chest", "anvil": "bench",
 	"strongbox": "chest", "post_crate": "chest", "post_box": "postbox", "brazier": "lamp", "lamppost": "lamp", "banner": "table", "featherbed": "bedroll",
 	"lens_lamp": "lamp", "far_hearth": "cookpot", "pelt_bed": "bedroll", "grill": "cookpot", "oven": "cookpot",
-	"slope": "roof", "gable": "wall", "half_wall": "wall", "lantern": "lamp", "candles": "lamp", "paw_stone": "table", "fountain": "table", "gate": "door"}
+	"slope": "roof", "gable": "wall", "half_wall": "wall", "spire": "roof", "dome": "roof", "archway": "wall", "battlement": "half_wall",
+	"column": "pillar", "high_seat": "chair", "runner": "rug", "chandelier": "lamp", "flower_bed": "table", "lantern": "lamp", "candles": "lamp", "paw_stone": "table", "fountain": "table", "gate": "door"}
 ## The pieces that stand on a floor's edge, as walls do (one to an edge)
-const EDGE_KINDS := ["wall", "stonewall", "doorway", "window", "palisade", "barricade", "dome_barricade", "half_wall", "railing", "iron_fence", "gate"]
+const EDGE_KINDS := ["wall", "stonewall", "doorway", "window", "palisade", "barricade", "dome_barricade", "half_wall", "railing", "iron_fence", "gate", "archway", "battlement", "hedge"]
 ## The pieces _fitting draws
 const FITTINGS := ["candles", "lantern", "chimney", "bell", "gargoyle", "fountain", "paw_stone", "awning", "iron_fence", "gate"]
 ## A bell frame rings when foes come this near it at night, for anyone this near the bell
@@ -93,6 +94,8 @@ var _sure_t := 0          ## when that first click was, in ticks
 const SURE_MS := 3000
 var _mark: Node3D         ## the red mark over the piece in sight while taking down
 var _mark_pid := -1
+## Rows, balance and plans (0.53): the tools for a great house or a village
+var tools: WBuildTools
 
 
 func _ready() -> void:
@@ -102,6 +105,9 @@ func _ready() -> void:
 	_ok_m.albedo_color = Color(0.75, 0.9, 0.7, 0.35)
 	_bad_m = _ok_m.duplicate()
 	_bad_m.albedo_color = Color(1.0, 0.35, 0.3, 0.35)
+	tools = WBuildTools.new()
+	tools.b = self
+	add_child(tools)
 
 
 func kind() -> String:
@@ -152,6 +158,7 @@ func toggle() -> void:
 	if not active:
 		cancel_move()
 		set_taking(false)
+		tools.reset()
 	if not active and ghost:
 		ghost.queue_free()
 		ghost = null
@@ -164,6 +171,7 @@ func toggle() -> void:
 func choose(d: int) -> void:
 	sel = step(sel, d)
 	set_taking(false)   # choosing a piece means building again
+	tools.cancel()      # and a row begun or a plan in hand is put away
 	_hint()
 
 
@@ -307,6 +315,13 @@ func _process(_delta: float) -> void:
 		w.ui.set_upgrade_tip("", 0)
 	if moving >= 0 and not w.pieces.has(moving):
 		cancel_move()   # it was broken or taken down while carried
+	if tools.plan_active() or tools.copying:
+		if ghost:
+			ghost.visible = false
+		tools.show_extra("", {})
+		if tools.plan_active():
+			tools.show_plan()
+		return
 	var k := kind()
 	var sty: String = str(w.pieces[moving].get("style", "camp")) if moving >= 0 else style_for(k)
 	var gk := k + "|" + sty
@@ -317,11 +332,13 @@ func _process(_delta: float) -> void:
 		add_child(ghost)
 		ghost_kind = gk
 	_plan = _placement(k)
-	ghost.visible = not _plan.is_empty()
+	ghost.visible = not _plan.is_empty() and not tools.anchored(k)
+	tools.show_extra(k, _plan)
 	if _plan.is_empty():
 		return
 	ghost.global_position = _plan.pos
 	ghost.rotation.y = _plan.yaw
+	WBuildGrand.settle(w, ghost, k, _plan.pos)
 	var ok: bool = _plan.ok and (moving >= 0 or w.stock_has_all(piece_cost(k)))
 	for mi in ghost.find_children("*", "MeshInstance3D", true, false):
 		mi.material_override = _ok_m if ok else _bad_m
@@ -616,12 +633,18 @@ func _placement(k: String) -> Dictionary:
 	var at: Vector3 = to if hit.is_empty() else hit.position
 	if hit.is_empty():
 		at.y = w.terrain.height_at(at.x, at.z)
+	return place_at(k, at, hit)
+
+
+## Where a piece would go with the aim falling at `at` (on what `hit` struck, if anything): the rows, the mirror
+## and the plans of WBuildTools ask it of squares and edges away from the aim, so `reach` may be longer.
+func place_at(k: String, at: Vector3, hit: Dictionary, reach := REACH + 2.0) -> Dictionary:
 	var ci := floori(at.x / GRID)
 	var cj := floori(at.z / GRID)
 	var cell_c := Vector3((ci + 0.5) * GRID, 0, (cj + 0.5) * GRID)
 	var out := {"ok": true, "kind": k}
 	match k:
-		"floor", "roof", "slope":
+		"floor", "roof", "slope", "spire", "dome":
 			var base := _cell_base(ci, cj)
 			if base == INF:
 				return {}
@@ -652,7 +675,16 @@ func _placement(k: String) -> Dictionary:
 				out.yaw = 0.0
 				out.ok = false
 				out.key = ""
-		"pillar":
+		"paving":
+			# Flagstones on the ground over a square, laid to its slope (WBuildGrand.settle): never on a storey
+			var hs: Array = WBuildGrand.corners(w, at)
+			var avg := (float(hs[0]) + float(hs[1]) + float(hs[2]) + float(hs[3])) * 0.25
+			out.pos = Vector3(cell_c.x, avg, cell_c.z)
+			out.yaw = 0.0
+			out.key = key_of(k, out.pos, 0.0)
+			if hs.max() - hs.min() > 1.6 or _floor_top(ci, cj) != INF:
+				out.ok = false   # too steep, or a floor stands over it
+		"pillar", "column":
 			var gi := roundi(at.x / GRID)
 			var gj := roundi(at.z / GRID)
 			var c := Vector3(gi * GRID, 0, gj * GRID)
@@ -665,7 +697,7 @@ func _placement(k: String) -> Dictionary:
 			out.pos = Vector3(c.x, _nearest(hs, at.y), c.z)
 			out.yaw = 0.0
 			out.key = key_of(k, out.pos, 0.0)
-		"wall", "stonewall", "doorway", "window", "palisade", "barricade", "dome_barricade", "half_wall", "railing", "iron_fence", "gate":
+		"wall", "stonewall", "doorway", "window", "palisade", "barricade", "dome_barricade", "half_wall", "railing", "iron_fence", "gate", "archway", "battlement", "hedge":
 			var lx := at.x - cell_c.x
 			var lz := at.z - cell_c.z
 			var e := Vector3.ZERO
@@ -706,16 +738,25 @@ func _placement(k: String) -> Dictionary:
 				out.pos = Vector3(snappedf(at.x, 0.5), base, snappedf(at.z, 0.5))
 				out.yaw = w.player.yaw + rot * PI * 0.5
 				out.key = "free:%d:%d:%s" % [roundi(at.x * 2.0), roundi(at.z * 2.0), k]
+				if k == "chandelier" and not _occupied("floor:%d:%d" % [ci, cj], out.pos.y + STOREY):
+					out.ok = false   # it hangs from a ceiling: a roof or a floor a storey over it
 	if out.key != "" and _occupied(out.key, out.pos.y):
 		out.ok = false
-	if w.player.global_position.distance_to(out.pos) > REACH + 2.0:
+	if w.player.global_position.distance_to(out.pos) > reach:
 		out.ok = false
-	if w.settlement_at(out.pos, 6.0) != "":
+	if not spot_ok(out.pos):
 		out.ok = false
-	for bp in WPlaces.beacon_points():
-		if Vector2(out.pos.x, out.pos.z).distance_to(bp) < 14.0:
-			out.ok = false
 	return out
+
+
+## Whether anything may be built here at all: not in a town, nor by a beacon.
+func spot_ok(p: Vector3) -> bool:
+	if w.settlement_at(p, 6.0) != "":
+		return false
+	for bp in WPlaces.beacon_points():
+		if Vector2(p.x, p.z).distance_to(bp) < 14.0:
+			return false
+	return true
 
 
 ## Stairs aimed at a floor that stands above the pilgrim (one on posts over falling ground) go up to it: their top
@@ -761,7 +802,7 @@ func upper(k: String, p: Vector3, yaw: float) -> bool:
 			if float(f) < p.y - 1.0:
 				return true
 		return false
-	if not (k in EDGE_KINDS or k == "gable"):
+	if not (k in EDGE_KINDS or k == "gable" or k == "column"):
 		return false
 	var side := Vector3(sin(yaw), 0, cos(yaw)) * 0.75   # across the wall's line
 	for q in [p + side, p - side]:
@@ -783,7 +824,7 @@ func _settle_above(p: Vector3, yaw: float, k: String) -> void:
 		if float(pc.pos.y) < p.y + 1.0 or not is_instance_valid(pc.node):
 			continue
 		var near: bool = Vector2(pc.pos.x - p.x, pc.pos.z - p.z).length() < GRID * 0.9
-		if near and pc.kind in ["floor", "wall", "window", "doorway", "stonewall", "half_wall", "railing", "iron_fence", "palisade", "gable"] and upper(pc.kind, pc.pos, pc.yaw) and pc.node.get_meta("footed", true):
+		if near and pc.kind in ["floor", "wall", "window", "doorway", "stonewall", "half_wall", "railing", "iron_fence", "palisade", "gable", "archway", "battlement", "hedge", "column"] and upper(pc.kind, pc.pos, pc.yaw) and pc.node.get_meta("footed", true):
 			_rebuild(pid)
 
 
@@ -861,7 +902,7 @@ static func _nearest(hs: Array, y: float) -> float:
 ## for a roof, a storey over the square's floors or over a floor beside it (a porch roof, on posts). A storey a
 ## floor or a roof holds already is passed over. INF if none is free.
 const STOREY := 3.0
-const STOREYS := 3
+const STOREYS := 5   ## (0.53: five, for towers and halls; three before)
 
 func _deck_height(k: String, ci: int, cj: int, base: float, aim: float) -> float:
 	var tops := _floor_tops(ci, cj)
@@ -904,7 +945,7 @@ func _edge_base(e: Vector3, aim := -INF) -> float:
 		hs.append(w.terrain.height_at(e.x, e.z))
 	for pid in w.pieces:
 		var pc: Dictionary = w.pieces[pid]
-		if pid != _ignore and pc.kind in ["wall", "window", "doorway", "stonewall"] and Vector2(pc.pos.x - e.x, pc.pos.z - e.z).length() < 0.2:
+		if pid != _ignore and pc.kind in ["wall", "window", "doorway", "stonewall", "archway"] and Vector2(pc.pos.x - e.x, pc.pos.z - e.z).length() < 0.2:
 			var top := float(pc.pos.y) + STOREY   # on top of the wall below
 			if not hs.any(func(h): return absf(float(h) - top) < 0.5):
 				hs.append(top)
@@ -955,6 +996,14 @@ func place() -> void:
 				w.pieces[pid].node.visible = true)
 		_hint()
 		return
+	if tools.plan_active():
+		tools.place_plan()
+		return
+	if tools.copying:
+		tools.copy_aimed()
+		return
+	if tools.place_rows(_plan):
+		return
 	if _plan.is_empty() or not _plan.ok:
 		w.sfx("deny", -10)
 		return
@@ -982,6 +1031,7 @@ func place() -> void:
 	_hint.call_deferred()
 	w.shared("_rq_build", [Net.me(), k, _plan.pos, _plan.yaw, w.skills.build_hp_mult(), cost, style_for(k)])
 	w.award("build")
+	tools.after_place(k, _plan)
 	if acts(k) == "bedroll":
 		w.bedroll = _plan.pos
 		w.hud.notify("You will wake at this bedroll if you fall.")
@@ -991,11 +1041,26 @@ func place() -> void:
 ## Right click while building: puts back a piece being moved, else turns taking-down mode on or off. It never
 ## takes a piece down by itself (a click in the mode does).
 func dismantle() -> void:
+	if tools.cancel():
+		return
 	if moving >= 0 or pick_to_move:
 		cancel_move()
 		return
 	set_taking(not taking)
 	w.sfx("carve", -16, w.player.global_position, 1.6 if taking else 1.2)
+
+
+## Where the aim falls now: on what it strikes within reach, else on the ground under its end.
+func aim_point() -> Vector3:
+	var cam: Camera3D = w.player.cam
+	var from := cam.global_position
+	var to := from - cam.global_transform.basis.z * REACH
+	var q := PhysicsRayQueryParameters3D.create(from, to, 1)
+	q.exclude = [w.player.get_rid()]
+	var hit := get_world_3d().direct_space_state.intersect_ray(q)
+	if hit.is_empty():
+		return Vector3(to.x, w.terrain.height_at(to.x, to.z), to.z)
+	return hit.position
 
 
 ## The built piece in sight and within reach, or -1.
@@ -1046,18 +1111,20 @@ func restyle_pid(pid: int, s: String) -> bool:
 
 
 ## How near a pilgrim must stand to a piece for the host to build, move, restyle, raise or take it down at their
-## word: the build reach, with room for a piece's own size, a storey or two up, and a pose a moment old.
+## word: the build reach, with room for a piece's own size, a storey or two up, and a pose a moment old. A row or
+## a plan (WBuildTools, 0.53) sets pieces further off, so a new piece may be asked for up to BUILD_ASK_REACH away.
 const ASK_REACH := 14.0
+const BUILD_ASK_REACH := 70.0
 
 ## Whether the pilgrim who asks stands near enough to `p` (the host's own asks always are). A joiner far off,
 ## or not yet seen, is refused, so no one can pull down another's camp from across the waste.
-func within_ask(by: int, p: Vector3) -> bool:
+func within_ask(by: int, p: Vector3, reach := ASK_REACH) -> bool:
 	if by == Net.me() or not Net.online:
 		return true
 	var a = w.avatars.get(by)
 	if a == null or not is_instance_valid(a) or not bool(a.get("_has_pose")):
 		return false
-	return (a.get("_to") as Vector3).distance_to(p) <= ASK_REACH
+	return (a.get("_to") as Vector3).distance_to(p) <= reach
 
 
 func _rq_style(by: int, pid: int, s: String, paid = null) -> void:
@@ -1141,6 +1208,7 @@ func _rebuild(pid: int) -> void:
 	n.global_position = pc.pos
 	n.rotation.y = pc.yaw
 	pc.node = n
+	WBuildGrand.settle(w, n, pc.kind, pc.pos)
 	if pc.kind == "floor" and not up:
 		_stilts(n, pc.pos)
 	for b in n.find_children("*", "StaticBody3D", true, false):
@@ -1163,9 +1231,11 @@ func key_of(k: String, p: Vector3, yaw: float) -> String:
 	match k:
 		"floor", "roof":
 			return "%s:%d:%d" % [k, ci, cj]
-		"slope":
+		"slope", "spire", "dome":
 			return "roof:%d:%d" % [ci, cj]
-		"pillar":
+		"paving":
+			return "pave:%d:%d" % [ci, cj]
+		"pillar", "column":
 			return "post:%d:%d" % [roundi(p.x / GRID), roundi(p.z / GRID)]
 		"gable":
 			return "gable:" + _edge_key(p, yaw)
@@ -1191,7 +1261,7 @@ func _rq_build(by: int, k: String, p: Vector3, yaw: float, hm := 1.0, paid = nul
 	if not Net.authority():
 		return
 	var key := key_of(k, p, yaw)
-	if _occupied(key, p.y) or key == "door:?" or not Items.PIECES.has(k) or not within_ask(by, p):
+	if _occupied(key, p.y) or key == "door:?" or not Items.PIECES.has(k) or not within_ask(by, p, BUILD_ASK_REACH):
 		if Items.PIECES.has(k):
 			Net.call_peer(by, "_w_give", [_refund(_dearest(k), paid)])
 		return
@@ -1303,7 +1373,7 @@ func _w_move(pid: int, p: Vector3, yaw: float) -> void:
 	pc.pos = p
 	pc.yaw = yaw
 	pc.key = key_of(pc.kind, p, yaw)
-	if pc.kind in ["floor", "wall", "window", "doorway", "stonewall", "half_wall", "railing", "palisade", "gable", "door", "gate", "iron_fence", "roof", "slope", "pillar"]:
+	if pc.kind in ["floor", "wall", "window", "doorway", "stonewall", "half_wall", "railing", "palisade", "gable", "door", "gate", "iron_fence", "roof", "slope", "pillar", "archway", "battlement", "hedge", "column", "paving"]:
 		_rebuild(pid)   # its footing and posts are made again for where it now stands
 	elif is_instance_valid(pc.node):
 		pc.node.global_position = p
@@ -1406,11 +1476,17 @@ func _w_piece(pid: int, k: String, p: Vector3, yaw: float, hp: float, sty := "ca
 	w.ground_changed()   # nothing grows or rises under it (see Wasteland.built_over)
 	if k == "floor" and not up:
 		_stilts(n, p)
-	if k in ["floor", "wall", "window", "doorway", "stonewall"]:
+	if k in ["floor", "wall", "window", "doorway", "stonewall", "archway"]:
 		_settle_above(p, yaw, k)
+	WBuildGrand.settle(w, n, k, p)
 	for b in n.find_children("*", "StaticBody3D", true, false):
 		b.set_meta("piece", pid)
 	var body: StaticBody3D = n.get_meta("body")
+	if k == "high_seat":
+		w.personal_interactable(body, "Sit in the high seat", func():
+			var fire := WBuildGrand.fire_of(w, p)
+			w.hud.notify(WBuildGrand.reckoning(w, fire).replace("\n", " ") if fire >= 0 else "A high seat wants a hall about it: build it within a campfire's ground.")
+			w.sfx("carve", -18, p, 0.7))
 	match acts(k):
 		"door":
 			w.personal_interactable(body, "Open the " + _door_word(k), func(): w.shared("_rq_door", [pid]))
@@ -1654,6 +1730,9 @@ func _make_piece(k: String, is_ghost: bool, tier := 0, footing := true, sty := "
 		return n
 	if k in FITTINGS:
 		_fitting(n, body, k, is_ghost)
+		return n
+	if WBuildGrand.draws(k):
+		WBuildGrand.draw(self, n, body, k, is_ghost, footing)
 		return n
 	match k:
 		"floor":
@@ -2232,15 +2311,9 @@ func _make_piece(k: String, is_ghost: bool, tier := 0, footing := true, sty := "
 				_part(n, null, Vector3(2.2, 1.0, 1.4), Vector3(0, 0.5, 0), m.stone, true)
 				_part(n, null, Vector3(0.6, 2.6, 0.6), Vector3(0, 1.3, -0.9), m.stone, true)
 			else:
-				var alt: Node3D = load("res://assets/models/isles/grave/altar-stone.glb").instantiate()
-				alt.scale = Vector3.ONE * 2.1
-				n.add_child(alt)
-				var ob: Node3D = load("res://assets/models/isles/grave/pillar-obelisk.glb").instantiate()
-				ob.scale = Vector3.ONE * 2.6
-				ob.position = Vector3(0, 0, -1.0)
-				n.add_child(ob)
-				_paint_kit(alt, 2.1, 2)   # (worn stone, not the kit's white)
-				_paint_kit(ob, 2.6, 2)
+				var sh := MeshInstance3D.new()
+				sh.mesh = shrine_mesh()
+				n.add_child(sh)
 				var l := OmniLight3D.new()
 				l.light_color = Color(0.95, 0.7, 0.4)
 				l.light_energy = 1.2
@@ -2248,6 +2321,58 @@ func _make_piece(k: String, is_ghost: bool, tier := 0, footing := true, sty := "
 				l.position.y = 1.6
 				n.add_child(l)
 	return n
+
+
+static var _shrine: ArrayMesh
+
+
+## The shrine, drawn once: a stone altar on a step, its slab's edges worn round, Speeb's pawprint cut in its face and
+## gilded (art bible: the glyphs are white or gold, and never worn off), candles burnt down on it; behind it an
+## obelisk tapering to a point, the pawprint on it too.
+static func shrine_mesh() -> ArrayMesh:
+	if _shrine != null:
+		return _shrine
+	var b := WProps.Builder.new()
+	var stone := WProps.mat("stone", Color(0.92, 0.9, 0.86))
+	var worn := WProps.mat("stone", Color(0.78, 0.76, 0.72))
+	var gold := WProps.plain(Color(0.92, 0.74, 0.34), 0.35, 0.6)
+	var wax := WProps.plain(Color(0.9, 0.86, 0.74), 0.7)
+	b.box(worn, Transform3D(Basis.IDENTITY, Vector3(0, 0.08, 0.05)), Vector3(2.3, 0.16, 1.45), 0.03)
+	b.box(stone, Transform3D(Basis.IDENTITY, Vector3(0, 0.5, 0.05)), Vector3(1.9, 0.7, 1.1), 0.04)
+	b.box(stone, Transform3D(Basis.IDENTITY, Vector3(0, 0.93, 0.05)), Vector3(2.15, 0.16, 1.32), 0.06)
+	_pawprint(b, gold, Transform3D(Basis.IDENTITY, Vector3(0, 0.5, 0.605)), 0.5)
+	for c in [Vector3(-0.75, 1.01, 0.35), Vector3(-0.55, 1.01, 0.5), Vector3(0.7, 1.01, 0.4)]:
+		b.lathe(wax, Transform3D(Basis.IDENTITY, c), [Vector2(0.06, 0.0), Vector2(0.05, 0.02), Vector2(0.035, 0.03), Vector2(0.035, 0.12), Vector2(0.03, 0.13), Vector2(0.0, 0.135)], 10, 1.0, 0.5, true)
+	# the obelisk: a base block, a tapering shaft of four faces, a pyramid at its top
+	var oz := -1.0
+	b.box(worn, Transform3D(Basis.IDENTITY, Vector3(0, 0.15, oz)), Vector3(0.9, 0.3, 0.9), 0.03)
+	var lo := 0.32
+	var hi := 0.21
+	var y0 := 0.3
+	var y1 := 2.3
+	var corners := [Vector2(-1, -1), Vector2(1, -1), Vector2(1, 1), Vector2(-1, 1)]
+	for k in 4:
+		var c0: Vector2 = corners[k]
+		var c1: Vector2 = corners[(k + 1) % 4]
+		var p := [Vector3(c0.x * lo, y0, oz + c0.y * lo), Vector3(c1.x * lo, y0, oz + c1.y * lo), Vector3(c1.x * hi, y1, oz + c1.y * hi), Vector3(c0.x * hi, y1, oz + c0.y * hi)]
+		var out := Vector3((c0.x + c1.x) * 0.5, 0.05, (c0.y + c1.y) * 0.5)
+		var uv := [Vector2(0, 0), Vector2(lo * 2.0, 0), Vector2(lo + hi, -(y1 - y0)), Vector2(lo - hi, -(y1 - y0))]
+		b.quad(stone, p, uv, out)
+		b.ftri(stone, Vector3(c0.x * hi, y1, oz + c0.y * hi), Vector3(c1.x * hi, y1, oz + c1.y * hi), Vector3(0, y1 + 0.3, oz), Vector3(out.x, 0.6, out.z))
+	_pawprint(b, gold, Transform3D(Basis(Vector3.RIGHT, -atan2(lo - hi, y1 - y0)), Vector3(0, 1.75, oz + 0.258)), 0.28)
+	_shrine = b.commit()
+	return _shrine
+
+
+## Speeb's pawprint, gilded, standing a hair proud of a face (xf: its middle, the face's outward normal along +z), s
+## across.
+static func _pawprint(b: WProps.Builder, m: Material, xf: Transform3D, s: float) -> void:
+	var face := xf * Transform3D(Basis(Vector3.RIGHT, PI * 0.5), Vector3.ZERO)   # the lathe's y becomes the face's normal
+	b.lathe(m, face.translated_local(Vector3(0, 0, s * 0.12)).scaled_local(Vector3(1.0, 1.0, 0.85)), [Vector2(s * 0.3, 0.0), Vector2(s * 0.3, 0.006), Vector2(0.0, 0.008)], 14)
+	for k in 4:
+		var a := lerpf(-0.95, 0.95, float(k) / 3.0)
+		var at := Vector3(sin(a) * s * 0.42, 0, -cos(a) * s * 0.36 - s * 0.05)
+		b.lathe(m, face.translated_local(at), [Vector2(s * 0.11, 0.0), Vector2(s * 0.11, 0.006), Vector2(0.0, 0.008)], 10)
 
 
 ## A kit model set into a piece: scaled, turned and placed. From iron up (tier 2 and over), the

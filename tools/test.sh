@@ -18,7 +18,7 @@ check() {   # name, call, then patterns that must all be in the output
 	if [[ $call == sh:* ]]; then   # a check of its own, in a script (several programs at once)
 		GODOT=$G bash tools/${call#sh:} > "$D/$name.log" 2>&1
 	else
-		XDG_DATA_HOME=$data timeout 150 "$G" --headless --path . -- level=12 call=$call > "$D/$name.log" 2>&1
+		XDG_DATA_HOME=$data timeout ${T:-150} "$G" --headless --path . -- level=12 call=$call > "$D/$name.log" 2>&1
 	fi
 	local ok=1
 	grep -q "SCRIPT ERROR" "$D/$name.log" && ok=0
@@ -29,7 +29,7 @@ check() {   # name, call, then patterns that must all be in the output
 	# second time is "flaky", counted apart, never as a pass. RERUN=0 turns it off.
 	if [ "${RERUN:-1}" != 0 ] && [[ $call != sh:* ]]; then
 		data=$(mktemp -d)
-		XDG_DATA_HOME=$data timeout 150 "$G" --headless --path . -- level=12 call=$call > "$D/$name.again.log" 2>&1
+		XDG_DATA_HOME=$data timeout ${T:-150} "$G" --headless --path . -- level=12 call=$call > "$D/$name.again.log" 2>&1
 		local ok2=1
 		grep -q "SCRIPT ERROR" "$D/$name.again.log" && ok2=0
 		for p in "$@"; do grep -qE "$p" "$D/$name.again.log" || ok2=0; done
@@ -68,6 +68,8 @@ check ninthbands debug_ninthbands "NINTH ok=true"
 check bandjob  debug_bandjob "BANDJOB ok=true"
 check fests    debug_fests "FESTS ok=true"
 check rumours    debug_rumours "RUMOURS ok=true"
+check bandtalk    debug_bandtalk "BANDTALK ok=true"
+check calrumours debug_calrumours "CALRUMOURS ok=true"
 check lonehouse    debug_lonehouse "LONEHOUSE ok=true"
 check quickslot    debug_quickslot "QUICKSLOT ok=true"
 check landsights    debug_landsights "LANDSIGHTS ok=true"
@@ -82,6 +84,7 @@ check bandends debug_bandends "BANDENDS none=true untrusted=true pinned=true ins
 check bands    debug_bands    "BANDS far=true" "BANDS road=true" "BANDS off=true written=1[01] drawn=[1-9][0-9]* clear=true hours=true" "BANDS built=true held=true asked=true outcomes=paid,fed,fight,fight" "BANDS paid=true fed=true fought=true silent=true broken=true left=true kept=true fresh=true" "BANDS dressed=true owed=true thrice=true fire=true at_fire=true talk=true letter=true paper=true"
 check news     debug_news     "NEWS quiet=true lit=true/true/true lost=true held=true mourned=true caravans=true seventh=true face=true first=true between=true to_face=true talk=(true|none) kept=[1-9][0-9][0-9][0-9]+ kinds=17"
 check people   debug_people   "PEOPLE none=true met=true hours=true drawn=true old=true joiner=true"
+check journalfull debug_journalfull "JOURNALFULL ok=true"
 check uirule    debug_uirule   "UIRULE all=true off_sizes=0"
 check ahead     debug_ahead    "AHEAD every=true fresh_next=true none_lit=true greyed=[1-9][0-9]* hidden=true third_next=true first_open=true sides=true"
 check skillfit  debug_skillfit "SKILLFIT all=true"
@@ -120,7 +123,7 @@ check marksman   debug_marksman "MARKSMAN ladder=12\.5 hands=2\.27 mg=[0-9.]+ pi
 check gunparts   debug_gunparts "GUNPARTS shotgun=[1-9][0-9]* machine_gun=[1-9][0-9]* pistol9=[2-9][0-9]* rocket=[1-9]"
 check range     sh:range_test.sh "RANGE rows=13 targets=78 ammo=true ears=true reach=1600" "RANGE 1000 m  Steel gong: hit" "RANGE gong marks=1" "RANGE Unlit Gunman, 10[0-9] m: .*slain" "RANGE far kept=true/true" "RANGE foes made=26 of=26" "RANGE hand green=3 trained=12" "RANGE done"
 check practice   debug_practice "PRACTICE level [0-9] -> [1-9] dmg [0-9.]+ -> [0-9.]+ kept=true rose=true"
-check anatomy  debug_anatomy "ANATFRAME unlit_gun .*legs=2 limbs=4 .*bar=false" "ANAT brain dead=true nerve=true" "ANATHEAD unlit_gun brain=dead/0.0 face=alive/[1-9][0-9.]* throat=alive/2.5 upper_cord=alive/0.1" "ANATHEAD hollow brain=dead/0.0 face=alive/[1-9][0-9.]* throat=alive/2.5 upper_cord=alive/0.1" "ANATHEAD goat brain=dead/0.0 face=alive/[1-9][0-9.]* throat=alive/2.5 upper_cord=alive/0.1" "ANATHEAD tusker brain=dead/0.0" "ANATHEAD hare brain=dead/0.0" "ANATGUT unlit_gun lives=true senseless=true bleeds=true met=true hp=0\.[67]" "ANATGUT hollow lives=true senseless=true" "ANATGUT rusher lives=true senseless=true" "ANAT hearts=8 of 8" "ANAT heart acts=true down=(9|1[0-4])\.[0-9]" "ANAT limb alive=true hp=1.00 slow=0\.[2-6][0-9] artery=false" "ANAT spine alive=true back=true" "ANAT lungs n=2" "ANAT legray hit=true miss=true" "ANAT wire same=true" "ANAT says n=[1-9][0-9]* words=true" "ANAT dud trunk dead_in=0" "ANAT told n=1 heart=true bleeds=true once=true" "ANATBEAST goat .*clean=true" "ANATBEAST wild_horse .*clean=true" "ANATFRONT slim=true" "ANATSPINE shoulders/unlit_gun=legs shoulders/hollow=legs c7/unlit_gun=legs\+arms c7/hollow=legs\+arms c4/unlit_gun=down c4/hollow=down"
+check anatomy  debug_anatomy "ANATFRAME unlit_gun .*legs=2 limbs=4 .*bar=false" "ANAT brain dead=true nerve=true" "ANATHEAD unlit_gun brain=dead/0.0 face=alive/[1-9][0-9.]* throat=alive/2.5 upper_cord=alive/0.1" "ANATHEAD hollow brain=dead/0.0 face=alive/[1-9][0-9.]* throat=alive/2.5 upper_cord=alive/0.1" "ANATHEAD goat brain=dead/0.0 face=alive/[1-9][0-9.]* throat=alive/2.5 upper_cord=alive/0.1" "ANATHEAD tusker brain=dead/0.0" "ANATHEAD hare brain=dead/0.0" "ANATBEAST grey_crab .*legs=8 clean=true" "ANATBEAST glass_beetle .*legs=6 clean=true" "ANATGUT unlit_gun lives=true senseless=true bleeds=true met=true hp=0\.[67]" "ANATGUT hollow lives=true senseless=true" "ANATGUT rusher lives=true senseless=true" "ANAT hearts=8 of 8" "ANAT heart acts=true down=(9|1[0-4])\.[0-9]" "ANAT limb alive=true hp=1.00 slow=0\.[2-6][0-9] artery=false" "ANAT spine alive=true back=true" "ANAT lungs n=2" "ANAT legray hit=true miss=true" "ANAT wire same=true" "ANAT says n=[1-9][0-9]* words=true" "ANAT dud trunk dead_in=0" "ANAT told n=1 heart=true bleeds=true once=true" "ANATBEAST goat .*clean=true" "ANATBEAST wild_horse .*clean=true" "ANATFRONT slim=true" "ANATSPINE shoulders/unlit_gun=legs shoulders/hollow=legs c7/unlit_gun=legs\+arms c7/hollow=legs\+arms c4/unlit_gun=down c4/hollow=down"
 check wounds   debug_wounds "WOUNDS hits=true how=true eased=true rush=[0-9.]+ few=true" "WOUNDS small=true runs=true clots=true spares=true gift=true deep=true" "WOUNDS wrong=true broke=true tied=true bound=true kept=true" "WOUNDS leg=true arm=true chest=true knock=true fell=true packed=true" "WOUNDS kit=true kept=true old=true" "WOUNDS simple=true refused=true seen=true quick=true helped=true stops=true" "WOUNDS other=true care=true page=true" "WOUNDS dies=true woke=true"
 check great     debug_greatones "GREAT boss_ash ring=[1-9][0-9]* lane=[1-9][0-9]* fire=0 spent=true wroth false->true spent_harm=200" "GREAT boss_dunes ring=0 lane=0 fire=[1-9][0-9]* spent=false wroth false->true"
 check prayergreat debug_prayergreat "PRAYERGREAT health=true great_alive=true lost=0.0[3-5] reeled=true lesser_undone=true"
@@ -161,8 +164,8 @@ check parmour "debug_player_armour" "PARMOUR right=true"
 check tactics "debug_tactics" "TACTICS covered=true peeked=true round=true held=true rushed=true threw=true loosed=true jammed=true bolted=true crept=true"
 check packs "debug_packs" "PACKS right=true"
 check hearthless "debug_hearthless" "HEARTHLESS lone=true wait=true band=true waits=true roams=true camp=true camped=true cleared=true"
-check beasthits "debug_beasthits" "BEASTHITS tried=8 missed=none ears_crest_clear=true"
-check sculptbeast "debug_sculptbeast" "BEASTFORM built=17/17 gaits=[a-z,]*run[a-z,]* ground=0\\.0[0-7][0-9] samples=[1-9][0-9]+" "BEASTBITE struck=true bitten=true" "BEASTDEAD dead=true shown=true"
+check beasthits "debug_beasthits" "BEASTHITS tried=12 missed=none ears_crest_clear=true"
+check sculptbeast "debug_sculptbeast" "BEASTFORM built=19/19 gaits=[a-z,]*run[a-z,]* ground=0\\.0[0-7][0-9] samples=[1-9][0-9]+" "BEASTBITE struck=true bitten=true" "BEASTDEAD dead=true shown=true"
 check sculptweaver "debug_sculptform foe=ash_weaver" "SCULPTFORM built=true near=3 far=5 far_hidden=5 crowd=5 head=true moved=[1-9][0-9.]* gaits=[a-z,]*walk[a-z,]* drift=0\.0[0-2][0-9] slips=[0-9]+/[0-9]+ ground=0\.0[0-4][0-9]" "SCULPTFALL fell=true crowd=5->4"
 check sculptgaunt "debug_sculptform foe=gaunt" "SCULPTFORM built=true near=3 far=5 far_hidden=5 crowd=[0-5] head=true moved=[1-9][0-9.]* gaits=[a-z,]* drift=0\\.0[0-2][0-9] slips=[0-9]+/[0-9]+ ground=0\\.[01][0-9][0-9]" "SCULPTFALL fell=true crowd=[0-5]->[0-5]"
 check sculptnykur "debug_sculptform foe=nykur" "SCULPTFORM built=true near=3 far=5 far_hidden=5 crowd=[0-5] head=true moved=[1-9][0-9.]* gaits=[a-z,]* drift=0\\.0[0-2][0-9] slips=[0-9]+/[0-9]+ ground=0\\.0[0-6][0-9]" "SCULPTFALL fell=true crowd=[0-5]->[0-5]"
@@ -234,6 +237,8 @@ check landways  debug_landways "LANDWAYS sky=true dim=true hush=0\.5[0-9] open=1
 check growth    debug_growth   "GROWTH forest=[0-9]+ ash=[0-9]+ thick=true same=true tiles=[0-9]+ kinds=[1-4] trees=[0-9]+ batches=[0-9]+ capped=true"
 check landsounds debug_landsounds "LANDSOUNDS ash_bed=true own_beds=true kinds=true played=true forest=[1-9][0-9]* roar=(true|none) files=true"
 check landsounds2 debug_landsounds2 "LANDSOUNDS2 ok=true"
+check shoreworld debug_shoreworld "SHOREWORLD ok=true"
+check hardlands  debug_hardlands  "HARDLANDS ok=true"
 check landhours debug_landhours "LANDHOURS own_dawn=true red_dusk=true green_dawn=true mist=true thick=true g_dusk=true g_night=true g_dawn=true g_land=true painted=true mossy=[1-9][0-9]+ stones=[1-9][0-9]+ in_dunes=true clear=true same=true solid=true spared=true outward=true"
 check landweather debug_landweather "LANDWEATHER soaked=true dried=true slow=true mist=true no_mist_in_rain=true mist_gone=true"
 check build     debug_build    "BUILD up=true kept=true bed=true stove=true shelf=true snug=true"
@@ -245,7 +250,7 @@ check catfloor  debug_catfloor "CATFLOOR rode=true on_floor=true walked=true lif
 check charttable debug_charttable "CHARTTABLE rung=0 modelled=true hold=true blank=true mine=true only_new=true fresh_blank=true read_both=true refused=true saved=true old_world=true gate=true pct=[0-9]+"
 check mend      debug_mend     "MEND whole0=true hurt=true dear=[2-9] cheap=[1-9] halved=true paid=true mended=true spent=true kept=true reckoned=true keeper=true up_whole=true"
 check stow      debug_stow     "STOW both=true stacks=2 in1=true left=true spill=true none=true"
-check tiers     builder.debug_tiers "TIERS start=true first=18 refused=true built=true paid=true stone_barred=true rungs=\\[true, true, true, true\\] stone=true iron_barred=true iron=true glass_barred=true glass=true made=7/7 ward=true strong=20 anvil=true great=true shrine=true hall=true saved=true"
+check tiers     builder.debug_tiers "TIERS start=true first=19 refused=true built=true paid=true stone_barred=true rungs=\\[true, true, true, true\\] stone=true iron_barred=true iron=true glass_barred=true glass=true made=7/7 ward=true strong=20 anvil=true great=true shrine=true hall=true saved=true"
 check campkit   debug_campkit  "CAMPKIT modelled=7/7 tent=true barrel=true anvil=true"
 check stairwalk debug_stairwalk "STAIRWALK" "up=true"
 check inn       debug_inn      "INN towns=true meal=true talk=true snug=true walls=true"
@@ -335,6 +340,7 @@ check dread     debug_dread    "DREAD dark=([5-9]|1[0-9]) lamp=[2-7] drawn=true 
 check settlers  debug_settlers "SETTLERS snug=[4-8] room=true came=2 shown=2 brought=12 reloaded=true gone=true taught=true paid=true"
 check towns     debug_towns    "TOWNS early_refused=true camp_full=true told=true named=true hamlet=true room=true halved=true stayed=true tallied=true fed=true marked=true label=true kept=true"
 check village   debug_village  "VILLAGE hamlet=true told=true early_jobs=true village=true watched=true shot=true down=true alive=true up=true farmed=true traded=true"
+check grand     debug_grand    "GRAND pieces drawn=11/11 ghosts=11/11 open=11/11" "GRAND rows floors=true" "GRAND hillside .*ok=true" "GRAND short laid=3 .* ok=true" "GRAND balance mirror=true mirrored=5/5 .* balanced=true" "GRAND plan kept=true .* turned=true ok=true" "GRAND steps .* step=3 " "GRAND ok=true"
 check lastpack  debug_lastpack "LASTPACK costs=true rungs=true two=true shot=true spent=true dry=true full=true lit=true burnt=true emptied=true refilled=true laid=true once=true shared=true"
 check basemap   debug_basemap  "BASEMAP merged=true named=true camp=true cold=true labels=true apart=true compass=true"
 check kin       debug_kin      "KIN made=46/46 copies=46 in_lands=18 bad=\[\] kinds=8[0-9]"
@@ -455,6 +461,7 @@ check stuck      debug_stuck    "STUCK spots=[1-6] kept_ok=true back=true menu=t
 check escape     debug_escape   "ESCAPE dialogs=1->0 menu_kept=true menu_closed=true"
 check treebody   debug_treebody "TREEBODY bodies=[0-9]+ shapes=[0-9]+ solid=true"
 check fell       debug_fell     "FELL big land=[a-z]+ blows=1[0-2] aimed=true prompt='Cut the tree' chops=1[0-2] wood=[0-9]+ heartwood=[0-9]+ ok=true heard=chop,carve gone=true solid=false fell=1 stumps=1 batches=\+1 log_left=0" "FELL peer=true saved=true days=[3-6] early=true regrown=true dead_chops=[1-6] dead_wood=[0-9]+ dead_stumps=1"
+check drawnprops debug_drawnprops "DRAWNPROPS drawn=23/23 off=\\[\\] unpainted=\\[\\]" "DRAWNPROPS trees=17 ok=true furniture=22 ok=true rounds=6 cases=true cig=true raft=true shrine=true gone=true woods=true land=true"
 check doorwalk   debug_doorwalk "DOORWALK tried=8 inside=[7-8]"
 check townkit  debug_townkitshot "TOWNKIT houses=9 kit_houses=9 drawn=true boil=true hesk=true lantern=true kiln=true mourners=true gallowmere=true emberhollow=true lastlight=true hearthholm=true rimefold=true shadewell=true saltreach=true lenscamp=true hornring=true hanging=true stillwater=true"
 check heskstair  debug_heskstair "HESKSTAIR true/true/true true/true/true true/true/true true/true/true"
@@ -535,5 +542,11 @@ check joinfight sh:joinfight_test.sh "JOINFIGHT ok"
 check questbot  sh:questbot_test.sh "QUESTBOT ok"
 check qbotcoop  sh:qbot_coop.sh "QBOTCOOP ok"
 check shadowlights debug_shadowlights "SHADOWLIGHTS lamp_out=true lamp_lit=true hearths=[1-9][0-9]* noon_off=true night_on=true faded=true"
+# The "complete" gate (Gameplay bible 15): folk in all 17 towns fit the hour and weather; one stranger's whole day;
+# a band ended is heard of in a town; and (GATE=1 only: about 50 minutes and 14 GB) the long co-op soak.
+T=1500 check gatetowns debug_gatetowns "GATETOWNS ok=true"
+T=900 check strangerday debug_strangerday "STRANGERDAY ok=true"
+check bandheard debug_bandheard "BANDHEARD ok=true"
+[ "$GATE" = 1 ] && check gatesoak sh:gate_soak.sh "SOAKGATE agree=([0-9]+)/\\1" "SOAK bots=.* ok=true"
 echo "$pass passed, $fail failed$([ $flaky -gt 0 ] && echo ", $flaky flaky (failed once, passed on a second run)")"
 [ $fail = 0 ]

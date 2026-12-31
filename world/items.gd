@@ -540,12 +540,25 @@ const PIECES := {
 	"gate": {"name": "Yard Gate", "group": "Defence", "cost": {"wood": 5, "scrap": 1}, "hp": 260.0, "text": "A braced timber gate on a floor's or the ground's edge, for a way through a yard's palisade or fence. It opens and shuts like a door."},
 	"tripwire": {"name": "Tripwire Flare", "group": "Defence", "cost": {"scrap": 2, "oil": 1, "wood": 2}, "hp": 60.0, "text": "A wire between two stakes, a flare at one end. At night a foe that crosses it sets off the flare: it lights the ground about it and shows every foe within 40 paces for twenty seconds. It is set again a minute later."},
 	"iron_fence": {"name": "Iron Fence", "group": "Defence", "cost": {"bar_iron": 2, "stone": 2}, "hp": 500.0, "text": "Iron railings on a stone kerb, on a floor's edge. You can see and shoot through it."},
+	# The grand pieces (0.53): for a hall, a hold or a palace, in pale smooth stone as the old temples were built (WBuildGrand)
+	"paving": {"name": "Paving", "group": "Frame", "cost": {"stone": 3}, "hp": 400.0, "text": "Flagstones laid on the ground over a square, following its slope: a yard, a street, a square before a hall. Lay them in rows."},
+	"column": {"name": "Stone Column", "group": "Frame", "cost": {"stone": 8}, "hp": 600.0, "text": "A round column of pale stone a storey high, on a corner of the grid, to hold up a porch, a gallery or a hall's roof."},
+	"archway": {"name": "Stone Archway", "group": "Frame", "cost": {"stone": 12, "wood": 2}, "hp": 800.0, "text": "A round arch of pale stone on a floor's or the ground's edge, wide enough for two abreast. It counts as a wall, and walls and battlements stand on it."},
+	"spire": {"name": "Tower Roof", "group": "Frame", "cost": {"wood": 6, "stone": 2}, "hp": 300.0, "text": "A steep four-sided roof of dark slate over a square, with a gold finial: the top of a tower."},
+	"dome": {"name": "White Dome", "group": "Frame", "cost": {"stone": 18, "salt_crystal": 1, "red_iron": 1}, "hp": 900.0, "text": "A white dome on a low drum over a square, a ring of gold pawprints round its foot. It crowns a palace. Fifth fire."},
+	"battlement": {"name": "Battlement", "group": "Defence", "cost": {"stone": 8}, "hp": 700.0, "text": "A parapet of three merlons, on a wall's top or a floor's edge. Stand behind it and shoot through the gaps."},
+	"high_seat": {"name": "High Seat", "group": "Home", "cost": {"wood": 10, "stone": 6, "cloth": 4, "red_iron": 2}, "hp": 400.0, "text": "A high-backed seat on a stone dais, Speeb's pawprint in gold on its crest. Sit in it to hear how grand the place is. A hold needs one. Fifth fire."},
+	"runner": {"name": "Carpet Runner", "group": "Home", "cost": {"cloth": 5, "hide": 1}, "hp": 60.0, "text": "A long red carpet with a gold border, for a hall's floor. Makes a place snug."},
+	"chandelier": {"name": "Chandelier", "group": "Fittings", "cost": {"bar_iron": 2, "oil": 1, "scrap": 1}, "hp": 120.0, "text": "An iron ring of candles hung on a chain from the ceiling: set it on a floor with a roof or a floor over it. A bright light for a hall."},
+	"hedge": {"name": "Hedge", "group": "Fittings", "cost": {"wood": 2, "herb": 1}, "hp": 150.0, "text": "A clipped hedge on a floor's or the ground's edge, chest high: for a garden, a walk, a yard."},
+	"flower_bed": {"name": "Flower Bed", "group": "Fittings", "cost": {"stone": 3, "herb": 2}, "hp": 100.0, "text": "Ash-bloom and a few red heads in a kerb of pale stone. Makes a place snug."},
 }
 const PIECE_ORDER := ["campfire", "cookpot", "grill", "oven", "torch", "bedroll", "tent", "chest", "barrel", "strongbox", "post_box", "bench", "armoury", "anvil", "furnace", "planter", "rack", "coop", "featherbed", "portal", "lamp", "brazier", "lamppost", "shrine", "trophy_hall", "well", "smokehouse", "watch_fire",
 	"floor", "wall", "window", "doorway", "door", "roof", "stairs", "stonewall", "spikes", "palisade", "barricade", "watchtower", "tripwire", "oil_trench", "sentry",
 	"bed", "table", "chair", "shelf", "stove", "rug", "floorlamp", "keepsake_shelf", "banner", "ledger_board", "chart_table", "cat_basket", "cat_wheel", "long_table", "lens_lamp", "dome_barricade", "far_hearth", "pelt_bed",
 	"slope", "gable", "half_wall", "railing", "pillar", "iron_fence", "gate",
-	"candles", "paw_stone", "lantern", "chimney", "bell", "gargoyle", "fountain", "awning"]
+	"candles", "paw_stone", "lantern", "chimney", "bell", "gargoyle", "fountain", "awning",
+	"paving", "column", "archway", "spire", "dome", "battlement", "high_seat", "runner", "chandelier", "hedge", "flower_bed"]
 const GROUPS := ["Camp", "Frame", "Home", "Fittings", "Defence"]
 
 ## The kit model that shows a thing: in the world (a quest's find, laid on its crate) and as its picture

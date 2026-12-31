@@ -805,13 +805,26 @@ func debug_colours() -> void:
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("lands="):
 			lands = Array(a.substr(6).split(","))
-	for bi in WTerrain.BIOMES.size():
-		var bn: String = WTerrain.BIOMES[bi]
+	var all_lands: Array = WTerrain.BIOMES + WLands.SHORES
+	for bn in all_lands:
+		var bi: int = WTerrain.BIOMES.find(bn)
 		if not bn in lands:
 			continue
-		# The nearest spot to the middle that is wholly this land, on dry ground
+		# The nearest spot to the middle that is wholly this land, on dry ground (on a Far Shore, out from its heart)
 		var at := Vector2.INF
+		if bi < 0:
+			for il in terrain.isles:
+				if str(il.key) != bn:
+					continue
+				var hc: Vector2 = terrain.isle_heart(il)
+				for k in 60:
+					var q := hc + Vector2.from_angle(k * 0.7) * (90.0 + k * 7.0)
+					if land_at(Vector3(q.x, 0, q.y)) == bn and not terrain.is_water(q.x, q.y, 3.0) and settlement_at(Vector3(q.x, 0, q.y), 40.0) == "":
+						at = q
+						break
 		for r in range(200, 6000, 60):
+			if bi < 0:
+				break
 			for s in 24:
 				var a := TAU * s / 24.0
 				var p := Vector2(cos(a), sin(a)) * r
@@ -823,7 +836,13 @@ func debug_colours() -> void:
 		if at == Vector2.INF:
 			print("COLOURS no spot for %s" % bn)
 			continue
-		player.place(Vector3(at.x, terrain.height_at(at.x, at.y) + 1.0, at.y), atan2(at.x, at.y))
+		var face := atan2(at.x, at.y)
+		if bn == "basalt" and land_columns and not land_columns.stands.is_empty():
+			# The Basalt Heights by one of their column stands, looking at it
+			var st: Vector2 = land_columns.stands[0]
+			at = st + Vector2(34, 10)
+			face = yaw_to(gpos(at), gpos(st))
+		player.place(Vector3(at.x, terrain.height_at(at.x, at.y) + 1.0, at.y), face)
 		player.pitch = -0.08
 		for hr in hours:
 			weather.kind = "clear"
@@ -831,11 +850,14 @@ func debug_colours() -> void:
 			clock = float(hr)
 			night = clock > 20.5 or clock < 5.0
 			_apply_time(true)
+			# (on a machine with no GPU the waits are not drawn: only the frames before the picture)
+			RenderingServer.render_loop_enabled = false
 			await get_tree().create_timer(3.0).timeout
+			RenderingServer.render_loop_enabled = true
 			clock = float(hr)
 			_apply_time(true)
-			await get_tree().process_frame
-			await get_tree().process_frame
+			for f in 5:
+				await get_tree().process_frame
 			if DisplayServer.get_name() != "headless":
 				get_viewport().get_texture().get_image().save_png("user://colour_%s_%02d.png" % [bn, int(hr * 10.0)])
 			print("COLOURS %s %.1f at %s" % [bn, hr, at])
@@ -2014,6 +2036,12 @@ func debug_soakhost() -> void:
 		await get_tree().create_timer(1.0).timeout
 	dev.god = true
 	var mins := float(OS.get_environment("SOAK_MIN")) if OS.get_environment("SOAK_MIN") != "" else 20.0
+	var gate := OS.get_environment("SOAK_GATE") == "1"   # (tools/gate_soak.sh: the road ledger on, and checked at the end)
+	var bands0 := 0
+	if gate:
+		Game.road_bands = true
+		bands.lay()
+		bands0 = bands.rows.size()
 	print("SOAKHOST ready")
 	var t0 := Time.get_ticks_msec()
 	var kinds: Array = ["rusher", "spitter", "idol"]
@@ -2042,6 +2070,8 @@ func debug_soakhost() -> void:
 			break
 		await get_tree().create_timer(1.0).timeout
 	var last := _soak_count()
+	if gate:
+		print("SOAKGATE host %s ledger rows=%d/%d %s" % [_gate_digest(), bands.rows.size(), bands0, _gate_ledger()])
 	print("SOAKHOST end players=%d most=%d day=%d lit=%d pieces=%d nodes_grew=%d mem_grew_mb=%.0f" % [Net.players.size(), most, day, lit.size(), pieces.size(),
 		int(last.nodes) - int(first.get("nodes", last.nodes)), (float(last.mem_mb) - float(first.get("mem_mb", last.mem_mb)))])
 	get_tree().quit()
@@ -2168,6 +2198,8 @@ func debug_soakbot() -> void:
 	Input.action_release("fire")
 	var still := Net.online
 	await get_tree().create_timer(3.0).timeout   # what the host sent last arrives, then the bot leaves
+	if OS.get_environment("SOAK_GATE") == "1":
+		print("SOAKGATE bot %s" % _gate_digest())
 	print("SOAKBOT end connected=%s day=%d lit=%d pieces=%d acts=%d kinds=%d" % [still, day, lit.size(), pieces.size(), acts.values().reduce(func(a, b): return a + b, 0), acts.size()])
 	var tree := get_tree()
 	Net.leave()
@@ -4973,10 +5005,11 @@ func debug_beastshot() -> void:
 	_beast_t = 9999.0
 	var f := -player.global_transform.basis.z
 	var side := f.cross(Vector3.UP)
-	var base := player.global_position + f * 7.0
+	var base := player.global_position + f * (float(OS.get_environment("BDIST")) if OS.get_environment("BDIST") != "" else 7.0)
 	var i := 0
-	for k in ["hare", "goat", "tusker"]:
-		var q := base + side * (i - 1) * 2.6
+	var kinds: Array = Array(OS.get_environment("BEASTS").split(",")) if OS.get_environment("BEASTS") != "" else ["hare", "goat", "tusker"]   # (BEASTS=a,b,c to choose them)
+	for k in kinds:
+		var q := base + side * (i - (kinds.size() - 1) * 0.5) * (float(OS.get_environment("BGAP")) if OS.get_environment("BGAP") != "" else 2.6)
 		q.y = terrain.height_at(q.x, q.z) + 0.3
 		var b := _w_beast(950 + i, k, q)
 		b.set_physics_process(false)
@@ -4986,6 +5019,8 @@ func debug_beastshot() -> void:
 	var c := base + side * 5.5
 	builder._rq_build(1, "cookpot", Vector3(c.x, terrain.height_at(c.x, c.z), c.z), 0.0)
 	clock = 12.0 if OS.get_environment("SHOT_OUT") != "" else 19.5
+	if OS.get_environment("CLOCK") != "":
+		clock = float(OS.get_environment("CLOCK"))
 	if OS.get_environment("HITS") != "":
 		for b in beasts.values():
 			if is_instance_valid(b):
@@ -5427,7 +5462,7 @@ func debug_show_hits(body: Node) -> void:
 func debug_propshot() -> void:
 	while not ready_world:
 		await get_tree().create_timer(1.0).timeout
-	clock = 11.0
+	clock = float(OS.get_environment("CLOCK")) if OS.get_environment("CLOCK") != "" else 11.0
 	var f := -player.global_transform.basis.z
 	f.y = 0
 	f = f.normalized()
@@ -23547,7 +23582,15 @@ func debug_storeys() -> void:
 		b._rq_build(1, "floor", mid.call(ci, cj, y), 0.0)
 		await get_tree().process_frame
 	var stacked: bool = heights == [base, base + 3.0, base + 6.0] and b._floor_tops(ci, cj).size() == 3
-	var capped: bool = b._deck_height("floor", ci, cj, base, base + 9.0) == INF   # three is the most
+	# Two more (0.53: five is the most), and none past them
+	for s2 in range(3, WBuilder.STOREYS):
+		b._rq_build(1, "floor", mid.call(ci, cj, base + s2 * 3.0), 0.0)
+	await get_tree().process_frame
+	var capped: bool = b._floor_tops(ci, cj).size() == WBuilder.STOREYS and b._deck_height("floor", ci, cj, base, base + WBuilder.STOREYS * 3.0) == INF
+	for pid in pieces.keys():
+		if pieces[pid].key == "floor:%d:%d" % [ci, cj] and float(pieces[pid].pos.y) > base + 7.0:
+			_rq_unbuild(1, pid)
+	await get_tree().process_frame
 	# Walls about each storey: the aim on that storey's floor picks it
 	var edges := [[Vector3((ci + 0.5) * g, 0, cj * g), 0.0], [Vector3((ci + 0.5) * g, 0, (cj + 1) * g), 0.0],
 		[Vector3(ci * g, 0, (cj + 0.5) * g), PI * 0.5], [Vector3((ci + 1) * g, 0, (cj + 0.5) * g), PI * 0.5]]
@@ -26714,7 +26757,7 @@ func debug_anatomy() -> void:
 		Anatomy.leg_ray([g], knee - way * 4.0, knee + way * 2.0, [])
 	print("ANAT us_leg=%d" % ((Time.get_ticks_usec() - t0) / 200))
 	# a hunted beast: a clean kill, a gut shot, and a wounded one that runs
-	for k in ["goat", "hare", "tusker", "wild_horse"]:
+	for k in ["goat", "hare", "tusker", "wild_horse", "grey_crab", "glass_beetle"]:
 		var bs: WBeast = _w_beast(9000 + randi() % 900, k, at + Vector3(6, 0.1, 0))
 		for i in 3:
 			await get_tree().physics_frame
@@ -32445,6 +32488,121 @@ func debug_rumours() -> void:
 	get_tree().quit()
 
 
+## Test: how a written band's story ended is talked of in town (WBandTalk; the Calendar, section 7): heard in its
+## own town the day it ends, in the two nearest the next day and not farther, gone after a season; the day kept from
+## the first time the end is marked; the forest's ends found by the band's own place; told by the folk and at the inn.
+func debug_bandtalk() -> void:
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	combat_frozen = true
+	var k := "cinderwick"
+	player.place(gpos(WPlaces.spos(k)) + Vector3(0, 0.5, 4), 0.0)
+	for t in 60:
+		await get_tree().create_timer(0.5).timeout
+		if day_book.settled(k):
+			break
+	var towns_ok := true
+	for f in WBandTalk.TALK:
+		var e: Dictionary = WBandTalk.TALK[f]
+		towns_ok = towns_ok and str(f).begins_with("bandend_") and str(e.line) != "" and (not e.has("town") or WPlaces.SETTLEMENTS.has(str(e.town)))
+	day = 10
+	nights = 9
+	var f0 := "bandend_cold_pans_inside"
+	var line: String = WBandTalk.TALK[f0].line
+	flags.erase(f0)
+	_w_flag(f0)
+	var near: Array = WNews.near_towns(k)
+	var far_k := ""
+	for o in WPlaces.SETTLEMENTS:
+		if o != k and not o in near:
+			far_k = o
+			break
+	var own_now: bool = WNews.rumours(self, k).has(line)
+	var near_not_yet: bool = not WNews.rumours(self, str(near[0])).has(line)
+	day = 11
+	_w_flag(f0)   # marked again: still the day it first came
+	var near_next: bool = near.all(func(o): return WNews.rumours(self, str(o)).has(line))
+	var far_none: bool = not WNews.rumours(self, far_k).has(line)
+	var kept: bool = WNews.since(self, f0) == 1
+	# Told by the folk of the town
+	var told := false
+	var chat: WChatter = WChatter.ensure(self)
+	for f in get_tree().get_nodes_in_group("townsfolk"):
+		if f is WTownsfolk and f.town == k and not f.crowd.is_empty():
+			for i in 8:
+				if chat.pick_line(f) == line:
+					told = true
+			if told:
+				break
+	# And at the inn's tables
+	town_people.inn_talk(k)
+	await get_tree().create_timer(0.3).timeout
+	var inn: bool = ui.is_open() and str(ui._meet.get("say", "")).contains(line)
+	ui.close_all()
+	day = 10 + WNews.RUMOUR_DAYS + 1
+	var gone: bool = not WNews.rumours(self, k).has(line)
+	# The Quiet Choir's end, heard first in the town nearest their camp
+	day = 30
+	var fq := "bandend_quiet_choir_talk"
+	flags.erase(fq)
+	_w_flag(fq)
+	if not quiet_choir._laid:
+		quiet_choir.lay()
+	var tq := WBandTalk.town_of(self, WBandTalk.TALK[fq])
+	var choir: bool = quiet_choir.road.is_empty() or tq != "" and WNews.rumours(self, tq).has(str(WBandTalk.TALK[fq].line))
+	flags.erase(f0)
+	flags.erase(fq)
+	print("BANDTALK towns=%s own=%s near_not_yet=%s near_next=%s far=%s kept=%s told=%s inn=%s gone=%s choir=%s (%s)" % [towns_ok, own_now, near_not_yet, near_next, far_none, kept, told, inn, gone, choir, tq])
+	print("BANDTALK ok=%s" % [towns_ok and own_now and near_not_yet and near_next and far_none and kept and told and inn and gone and choir])
+	get_tree().quit()
+
+
+## Test: the Calendar's other rumours (section 7), once they stop being news: a beacon lit and a beacon lost, heard
+## everywhere; a great one fallen, everywhere, by its land; a pilgrim's grave sat upon or robbed, in the nearest town
+## only; all gone after a season.
+func debug_calrumours() -> void:
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	combat_frozen = true
+	var k := "cinderwick"
+	day = 20
+	nights = 19
+	var keep := flags.duplicate()
+	for f in flags.keys():
+		if str(f).begins_with("news:") or str(f).begins_with("lair_"):
+			flags.erase(f)
+	var none_first: bool = WNews.rumours(self, k).is_empty()
+	flags[WNews.key("lit")] = 17
+	flags[WNews.key("dark")] = 16
+	var l: Dictionary = lairs[0]
+	flags["lair_" + str(l.id)] = 17
+	var p: Vector3 = gpos(WPlaces.spos(k)) + Vector3(60, 0, 0)
+	_w_grave_guard(p)
+	_w_scavenged("nobody", p)
+	var far_k := ""
+	for o in WPlaces.SETTLEMENTS:
+		if o != k and not WNews.near_towns(k).has(o):
+			far_k = o
+			break
+	var r: Array = WNews.rumours(self, k)
+	var rf: Array = WNews.rumours(self, far_k)
+	var boss: String = WNews.mid(str(LesserSpeeb.BOSSES[str(l.boss)].name))
+	var lit_ok: bool = r.has("The hill's white again. Which one's next?") and rf.has("The hill's white again. Which one's next?")
+	var dark_ok: bool = r.has("Bootprints at the bowl, they say. Not claws.") and rf.has("Bootprints at the bowl, they say. Not claws.")
+	var great_ok: bool = r.any(func(t): return str(t).contains(boss)) and rf.any(func(t): return str(t).contains(boss))
+	var grave_ok: bool = r.any(func(t): return str(t).begins_with("Something's sitting on a pilgrim's grave")) \
+		and r.any(func(t): return str(t).begins_with("Scavengers got at a pilgrim's grave")) \
+		and not rf.any(func(t): return str(t).contains("pilgrim's grave"))
+	print("CALRUMOURS heard: ", r)
+	day = 20 + WNews.RUMOUR_DAYS + 1
+	var gone: bool = WNews.rumours(self, k).is_empty()
+	flags = keep
+	day = 20
+	print("CALRUMOURS none_first=%s lit=%s dark=%s great=%s grave=%s gone=%s" % [none_first, lit_ok, dark_ok, great_ok, grave_ok, gone])
+	print("CALRUMOURS ok=%s" % [none_first and lit_ok and dark_ok and great_ok and grave_ok and gone])
+	get_tree().quit()
+
+
 ## Test: the lone houses in the open waste (WShells.lone_barns, building step 4): each drawn from the nearest town's
 ## kit, standing (a body to walk into), with no lamp lit in it and no door the town's folk walk to, and nothing of
 ## the old bought shells left to load.
@@ -33097,6 +33255,175 @@ func debug_landsounds2() -> void:
 		and ResourceLoader.exists("res://assets/audio/amb_marsh.ogg") and ResourceLoader.exists("res://assets/audio/amb_basalt.ogg")
 	print("LANDSOUNDS2 beds=%s heard=%s" % [beds, heard])
 	print("LANDSOUNDS2 ok=%s beds=%s kinds=%s night_more=%s played=%s files=%s" % [beds_ok and kinds_ok and night_salt > day_salt and played and files, beds_ok, kinds_ok, night_salt > day_salt, played, files])
+	get_tree().quit()
+
+
+## Test: each Far Shore its own world (the audit of 31 December). On the Frostmark, the Sunward Reach and the Pale
+## Steppe the land underfoot is the shore's own, whole: its sky and light (WLands.SKY), its haze (WAir.LOOK), its own
+## sound bed and spot sounds, its own growth and none of the waste's (WGrowth.own_land), no waste land's way out
+## there (hush, carry, tar, the basalt's dark); its weather (snow and blizzards on the Frostmark, dust storms on the
+## Reach); its sights (the Frostmark's lights at night, the Reach's glare at noon); the Steppe's bell posts heard far.
+func debug_shoreworld() -> void:
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	combat_frozen = true
+	dev.god = true
+	weather.kind = "clear"
+	weather.k = 0.0
+	clock = 12.5
+	night = false
+	var got := {}
+	var ok := true
+	var bed_of := {"frost": "frost", "sun": "reach", "steppe": "steppe"}
+	var tufts := {}
+	for il in terrain.isles:
+		var key := str(il.key)
+		if not key in WLands.SHORES:
+			continue
+		var hc: Vector2 = terrain.isle_heart(il)
+		var at := hc + Vector2(70, 0)
+		for k in 40:
+			var q := hc + Vector2.from_angle(k * 0.7) * (70.0 + k * 6.0)
+			if not terrain.is_water(q.x, q.y, 1.0) and settlement_at(Vector3(q.x, 0, q.y), 30.0) == "":
+				at = q
+				break
+		player.place(gpos(at) + Vector3(0, 0.5, 0), 0.0)
+		weather.kind = "clear"
+		weather.k = 0.0
+		clock = 12.5
+		night = false
+		await get_tree().create_timer(7.0).timeout
+		var sky_ok: bool = lands.land == key and is_equal_approx(lands.shore_k, 1.0) and _cdist(lands.top, WLands.SKY[key].top) < 0.05 \
+			and _cdist(lands.hor, WLands.SKY[key].hor) < 0.05
+		var air_ok: bool = air.land == key and _cdist(air.tint, WAir.LOOK[key].fog) < 0.08
+		var beds_ok := true
+		for b in bed_of.values():
+			var v: float = _beds[b].volume_db
+			beds_ok = beds_ok and ((v > -40.0) if b == bed_of[key] else (v < -50.0))
+		for b in ["sand", "ash", "salt", "tar", "basalt", "forest"]:
+			beds_ok = beds_ok and _beds[b].volume_db < -50.0
+		var ways_ok: bool = is_equal_approx(lands.hush_at(player.global_position), 1.0) and is_equal_approx(lands.carry_at(player.global_position), 1.0) \
+			and lands.tar_at(player.global_position).is_equal_approx(Vector2.ONE) and is_equal_approx(lands.waste_wts(at.x, at.y)[0], 0.0)
+		lands.spots_heard.clear()
+		for i in 40:
+			lands._spot_t = 0.0
+			lands._spot_sounds(player.global_position, 0.5)
+		var own_spots := {"frost": ["land_geyser", "land_icegroan"], "sun": ["land_canyonfall", "land_rockping"], "steppe": ["land_grassrun"]}
+		var spots_ok: bool = not lands.spots_heard.is_empty() and lands.spots_heard.keys().all(func(k): return k in own_spots[key])
+		# What grows: sixty squares about the shore's heart, each the shore's own (or nothing, off its ground)
+		var n_tufts := 0
+		var own_growth := true
+		for j in 60:
+			var q := hc + Vector2.from_angle(j * 2.39) * float(il.r) * 0.6 * sqrt((j + 0.5) / 60.0)
+			var cl := Vector2i(int(floor(q.x / WGrowth.CELL)), int(floor(q.y / WGrowth.CELL)))
+			own_growth = own_growth and growth.own_land(Vector2((cl.x + 0.5) * WGrowth.CELL, (cl.y + 0.5) * WGrowth.CELL)) in [key, "none"]
+			n_tufts += growth.cell(cl).size() / 20
+		tufts[key] = n_tufts
+		var sights: Array = lands.sights_want()
+		var day_ok: bool = (sights[0] > 0.3 if key == "sun" else sights[0] == 0.0) and sights[3] == 0.0
+		got[key] = [sky_ok, air_ok, beds_ok, ways_ok, spots_ok, own_growth, day_ok]
+		# The weather as this land has it
+		weather.kind = "rain"
+		weather.k = 1.0
+		var wx_ok := true
+		if key == "frost":
+			wx_ok = weather.snowing() and weather.label(false) == "Snow" and weather.coming_text().begins_with("Snow")
+			weather.kind = "ashstorm"
+			arms.wear.erase("cloak")
+			wx_ok = wx_ok and weather.label(false) == "Blizzard" and weather.hardship(player.global_position).begins_with("The blizzard")
+		elif key == "sun":
+			weather.kind = "ashstorm"
+			wx_ok = weather.sand() and weather.label(false) == "Dust storm" and weather.hardship(player.global_position).begins_with("The dust") and not weather.snowing()
+		else:
+			weather.kind = "gale"
+			wx_ok = not weather.snowing() and weather.coming_text().contains("purple")
+		weather.kind = "clear"
+		weather.k = 0.0
+		# By night: the Frostmark's lights
+		clock = 23.5
+		night = true
+		_apply_time(true)
+		await get_tree().create_timer(1.0).timeout
+		var nsights: Array = lands.sights_want()
+		var night_ok: bool = (nsights[3] > 0.5) if key == "frost" else (nsights[3] == 0.0)
+		got[key].append_array([wx_ok, night_ok])
+		ok = ok and (got[key] as Array).all(func(v): return v == true)
+	# The Steppe's bell posts: heard ringing far off in the wind
+	var bells := false
+	if not bell_posts.is_empty():
+		var bp: Array = bell_posts[0]
+		var far_at := Vector2(bp[0].x, bp[0].z) + Vector2(200, 0)
+		player.place(gpos(far_at) + Vector3(0, 0.5, 0), 0.0)
+		await get_tree().physics_frame
+		var was := bells_far
+		for e in bell_posts:
+			e[1] = 0.0
+		sea.wind = 0.8
+		_steppe_tick(0.1)
+		bells = bells_far > was
+	var grown: bool = tufts.get("steppe", 0) > tufts.get("frost", 0) and tufts.get("frost", 0) > tufts.get("sun", 0) and tufts.get("sun", 0) >= 0
+	var files: bool = ResourceLoader.exists("res://assets/audio/amb_frost.ogg") and ResourceLoader.exists("res://assets/audio/amb_reach.ogg") \
+		and ResourceLoader.exists("res://assets/audio/amb_steppe.ogg") and ["land_icegroan", "land_geyser", "land_rockping", "land_canyonfall", "land_grassrun", "land_bell"].all(func(n): return Level.takes_of(n).size() == 3)
+	print("SHOREWORLD got=%s tufts=%s bells=%s grown=%s files=%s" % [got, tufts, bells, grown, files])
+	print("SHOREWORLD ok=%s" % [ok and got.size() == 3 and bells and grown and files])
+	get_tree().quit()
+
+
+static func _cdist(a: Color, b: Color) -> float:
+	return Vector3(a.r - b.r, a.g - b.g, a.b - b.b).length()
+
+
+## Test: the hard lands' own stone and growth (the audit of 31 December). The Basalt Heights' column stands are laid
+## in the basalt alone, clear of the roads and towns, the same each time; each column is solid, drawn with its faces
+## out, and gives way to a pilgrim's camp. The salt, the marsh and the basalt paint their stones; the salt grows a few
+## dead stalks, the marsh its reeds, the basalt lichen cushions.
+func debug_hardlands() -> void:
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	combat_frozen = true
+	dev.god = true
+	var lc: WLandColumns = land_columns
+	var n: int = lc.columns.size() if lc else 0
+	var in_basalt := true
+	var clear := true
+	for c in (lc.columns if lc else []):
+		var p: Vector3 = c.at
+		in_basalt = in_basalt and terrain.biome_name(p.x, p.z) == "basalt"
+		clear = clear and terrain.road_at(p.x, p.z) <= 0.0 and settlement_at(p, 10.0) == ""
+	var again := WLandColumns.lay(self)
+	var same: bool = n > 0 and again.columns.size() == n and (again.columns[0].at as Vector3).is_equal_approx(lc.columns[0].at)
+	var solid := false
+	if n > 0:
+		var c0: Dictionary = lc.columns[0]
+		var mid: Vector3 = c0.at + Vector3(0, float(c0.h) * 0.5, 0)
+		var q := PhysicsRayQueryParameters3D.create(mid + Vector3(float(c0.r) * 3.0 + 3.0, 0, 0), mid)
+		q.collision_mask = 1
+		await get_tree().physics_frame
+		await get_tree().physics_frame
+		solid = not get_world_3d().direct_space_state.intersect_ray(q).is_empty()
+	var spared := false
+	if n > 0:
+		again.clear_for_pieces({9999: {"pos": (again.columns[0].at as Vector3)}})
+		spared = again.cleared >= 1 and not again.inside(again.columns[0].at + Vector3(0, 1, 0))
+	# Faces out: every side's normal looks away from the column's middle, and the winding agrees with it (clockwise
+	# seen from the front, as Godot draws)
+	var arr: Array = WLandColumns.mesh().surface_get_arrays(0)
+	var vs: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
+	var ns: PackedVector3Array = arr[Mesh.ARRAY_NORMAL]
+	var outward := true
+	for t in range(0, vs.size(), 3):
+		var fn := (vs[t + 2] - vs[t]).cross(vs[t + 1] - vs[t]).normalized()
+		var mid3 := (vs[t] + vs[t + 1] + vs[t + 2]) / 3.0
+		var away := Vector3(mid3.x, 0, mid3.z) if absf(ns[t].y) < 0.5 else Vector3.UP
+		outward = outward and fn.dot(away) > 0.0 and ns[t].dot(away) > 0.0
+	var painted := true
+	for land in ["salt", "marsh", "basalt"]:
+		var m = WDress.land_stone(land, "rock_07", WDress._mesh_of("scan", "rock_07")[0])
+		painted = painted and m is ShaderMaterial
+	var grows := WGrowth.LANDS.has("salt") and WGrowth.LANDS.has("basalt") and (WGrowth.LANDS.marsh[1] as Array).size() >= 3
+	var stands: int = lc.stands.size() if lc else 0
+	print("HARDLANDS columns=%d stands=%d in_basalt=%s clear=%s same=%s solid=%s spared=%s outward=%s painted=%s grows=%s" % [n, stands, in_basalt, clear, same, solid, spared, outward, painted, grows])
+	print("HARDLANDS ok=%s" % [n > 20 and stands >= 8 and in_basalt and clear and same and solid and spared and outward and painted and grows])
 	get_tree().quit()
 
 
@@ -34119,8 +34446,8 @@ func debug_beasthits() -> void:
 	var through := []
 	var n := 0
 	var i := 0
-	for k in ["tusker", "hare", "sand_hare", "pale_hare"]:
-		var q := player.global_position + f * 28.0 + f.cross(Vector3.UP) * (i * 3.0 - 6.0)   # (beyond where a hare takes fright)
+	for k in ["tusker", "hare", "sand_hare", "pale_hare", "grey_crab", "glass_beetle"]:
+		var q := player.global_position + f * 28.0 + f.cross(Vector3.UP) * (i * 3.0 - 7.5)   # (beyond where a hare takes fright)
 		q.y = terrain.height_at(q.x, q.z) + 0.3
 		i += 1
 		var b: WBeast = _w_beast(7700 + i, k, q)
@@ -34134,9 +34461,11 @@ func debug_beasthits() -> void:
 			await get_tree().physics_frame
 		var hd: Vector3 = sf.head_at()
 		var tr := hd
-		var bi := sf.skel.find_bone("spine")
-		if bi >= 0:
-			tr = sf.skel.global_transform * sf.skel.get_bone_global_pose(bi).origin
+		for bn in ["spine", "body"]:   # (a crab's and a beetle's trunk is its body)
+			var bi := sf.skel.find_bone(bn)
+			if bi >= 0:
+				tr = sf.skel.global_transform * sf.skel.get_bone_global_pose(bi).origin
+				break
 		var side: Vector3 = sf.global_transform.basis.x.normalized()
 		var k_s: float = sf.global_transform.basis.get_scale().x
 		var cast := func(at: Vector3) -> Object:
@@ -34533,3 +34862,990 @@ func debug_ninthbands() -> void:
 	print("NINTH people=%s placed=%s rose=%s letter=%s(%d) thora=%s burned=%s skin=%s idris=%s ennis=%s kit=%s let_go=%s saddle=%s" % [folk_ok, placed, rose, letter, n_up, thora, burned, skin, idris, ennis, kit, let_go, saddle])
 	print("NINTH ok=%s" % ok)
 	get_tree().quit()
+
+
+## Testing aid: the journal holds every stat, skill, wound, band and person met (bible, Gameplay 15, "Nothing
+## unfinished"). The bands that keep their own ways are on the Bands page once met, even with the ledger's switch off,
+## with each written end (the one come to, those open, those shut); every end in the book is one its band can come to;
+## the Character page shows the fight's wounds, what a foe left on you, each skill learnt and each gun's techniques, and
+## your cat; and the People page shows who has settled at your fires.
+func debug_journalfull() -> void:
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	var was_on: bool = Game.road_bands
+	Game.road_bands = false
+	for f in flags.keys():
+		if str(f).begins_with("bandmet_") or str(f).begins_with("bandend_"):
+			flags.erase(f)
+	var none: bool = ui.met_bands().is_empty()
+	# Met: the Lamp-Walk (ended at Agna), the Dark-Sailers (turned), the Sweetwater Mariachi (no end written)
+	for f in ["bandmet_lamp_walk", "bandend_lamp_walk_agna", "bandmet_dark_sailers", "darksail_turn", "bandmet_roadshow"]:
+		flags[f] = true
+	var met: Array = ui.met_bands()
+	var listed: bool = met == ["lamp_walk", "dark_sailers", "roadshow"]
+	var lw: Array = WBandBook.ends_of(self, "lamp_walk")
+	var states: bool = lw.map(func(e): return str(e[3])) == ["shut", "done", "shut"]
+	var ended: bool = WBandBook.ended(self, "lamp_walk") == "agna" and ui.band_stands("lamp_walk") == str(lw[1][2])
+	var turned: bool = ui.band_stands("dark_sailers") == str(WBandBook.OWN.dark_sailers.turn[1]) \
+		and WBandBook.ends_of(self, "dark_sailers").all(func(e): return str(e[3]) == "open")
+	var who: bool = str(lw[1][1]).contains("Sister Agna at The Lantern Well") and not str(lw[1][1]).contains("{who}")
+	# Every end in the book is one its band can come to: its own key in its own code, and every raider end has a way
+	var keys_ok := true
+	var src := {"lamp_walk": "lamp_walk", "quiet_choir": "quiet_choir", "rook_brothers": "rook_brothers", "second_patrol": "wardens",
+		"long_line": "long_line", "lampless": "lampless", "dark_sailers": "dark_sailers", "low_brines": "low_brines", "gull_stack": "gull_stack",
+		"bell_followers": "ninth_bands", "dry_hands": "ninth_bands", "ottilies_riders": "ninth_bands", "roadshow": "roadshow"}
+	for id in WBandBook.OWN:
+		var code := FileAccess.get_file_as_string("res://world/%s.gd" % src[id])
+		if not code.contains("bandmet_") or (id == "roadshow" and not code.contains("bandmet_roadshow")):
+			keys_ok = false
+			print("JOURNALFULL no meeting in %s" % id)
+		for e in WBandBook.OWN[id].ends:
+			var k := str(e[0])
+			if not (code.contains("bandend_%s_%s" % [id, k]) or code.contains("\"%s\"" % k) or code.contains("_%s\"" % k)):
+				keys_ok = false
+				print("JOURNALFULL no end %s:%s" % [id, k])
+			if (e as Array).size() > 3 and not WPlaces.PEOPLE.has(str(e[3])):
+				keys_ok = false
+				print("JOURNALFULL no one %s" % str(e[3]))
+	for e in WBands.ENDS:
+		if str(e.goes) != "" and not WBandBook.HOW.has("%s:%s" % [e.band, e.end]):
+			keys_ok = false
+			print("JOURNALFULL no way to %s:%s" % [e.band, e.end])
+	var joiner: bool = Net.JOINER_FLAGS.has("bandmet_roadshow")
+	# The page: the Bands tab is there with the switch off, and shows the ends
+	ui.open_journal()
+	await get_tree().process_frame
+	ui._jtab = "bands"
+	ui._band_sel = "lamp_walk"
+	ui._redraw()
+	await get_tree().process_frame
+	var texts: Array = ui._body.find_children("*", "Label", true, false).map(func(l): return str((l as Label).text))
+	var page: bool = ui._jtab == "bands" and texts.has("How it ended") and texts.any(func(t): return t.begins_with("◆ Name the one, and take them to Sister Agna"))
+	ui._band_sel = "roadshow"
+	ui._redraw()
+	await get_tree().process_frame
+	texts = ui._body.find_children("*", "Label", true, false).map(func(l): return str((l as Label).text))
+	var open_end: bool = texts.has(WBandBook.NO_END) and texts.any(func(t): return t.begins_with("With them: Jacinto Mora"))
+	# The ledger's raider bands are there too, with theirs, once it is on
+	Game.road_bands = true
+	bands.lay()
+	flags["bandmet_cold_pans"] = true
+	var rows_too: bool = ui.met_bands().has("cold_pans") and WBandBook.ends_of(self, "cold_pans").size() == 2 \
+		and str(WBandBook.ends_of(self, "cold_pans")[0][1]).contains("Maud at Cinderwick")
+	flags["bandslain_cold_pans"] = true
+	var broken: bool = WBandBook.ended(self, "cold_pans") == "broken"
+	ui._band_sel = "cold_pans"
+	ui._redraw()
+	await get_tree().process_frame
+	texts = ui._body.find_children("*", "Label", true, false).map(func(l): return str((l as Label).text))
+	var row_page: bool = texts.has("How it ended") and texts.any(func(t): return t.begins_with("◆ " + WBandBook.BREAK_HOW))
+	Game.road_bands = was_on
+	# The Character page: a fight's wound, tar on the legs, a skill, a gun's technique, the cat
+	ui.close_all()
+	wounds.add("light:leg")
+	_slow = 30.0
+	skills.ranks["hardy"] = 2
+	skills.ranks["second_wind"] = 1
+	skills.practise("pistol", 4000)
+	if cat == null:
+		cat = WCat.new().setup(self, WCat.FACES[0], false)
+		add_child(cat)
+	cat.cat_name = "Wick"
+	ui.open_journal()
+	await get_tree().process_frame
+	ui._jtab = "character"
+	ui._redraw()
+	for i in 3:
+		await get_tree().process_frame
+	texts = ui._body.find_children("*", "Label", true, false).map(func(l): return str((l as Label).text))
+	var has := func(t: String) -> bool: return texts.any(func(x): return str(x).begins_with(t))
+	var body := true
+	for t in ["Wounds", "Bleeding (leg): ", "Treat them on the pack's Body page.", "Tar on your legs", "Your cat", "Wick", "Hungry", "Skills",
+			"Survival: Hardy 2 of 3, Second Wind", "Learnt: Controlled pair"]:
+		if not has.call(t):
+			body = false
+			print("JOURNALFULL missing %s" % t)
+	# The People page: who has settled at your fires, with none met in a town
+	ui.close_all()
+	for f in flags.keys():
+		if str(f).begins_with("met_"):
+			flags.erase(f)
+	var r0: Dictionary = rep.duplicate()
+	rep.clear()
+	settlers.add({"id": 991, "fire": -1, "job": "hunter", "name": "Ivo", "seed": 2})
+	ui.open_journal()
+	await get_tree().process_frame
+	ui._jtab = "people"
+	ui._redraw()
+	await get_tree().process_frame
+	texts = ui._body.find_children("*", "Label", true, false).map(func(l): return str((l as Label).text))
+	var fire: bool = texts.has("At your fire") and texts.has("Ivo, hunter")
+	rep = r0
+	ui.close_all()
+	var ok := none and listed and states and ended and turned and who and keys_ok and joiner and page and open_end and rows_too and broken and row_page and body and fire
+	print("JOURNALFULL none=%s listed=%s states=%s ended=%s turned=%s who=%s keys=%s joiner=%s page=%s open=%s rows=%s broken=%s row_page=%s body=%s fire=%s"
+		% [none, listed, states, ended, turned, who, keys_ok, joiner, page, open_end, rows_too, broken, row_page, body, fire])
+	print("JOURNALFULL ok=%s" % ok)
+
+
+## (0.53) The grand pieces and the builder's tools: every new piece builds, is drawn (its ghost with no collision),
+## comes back through a save; a row lays a block of floors and a run of walls at once, paid at once; balance builds
+## each piece again mirrored across its line; a building copied into a plan is set down whole elsewhere, turned; a
+## place's grandeur rises with what is built, a mirrored hall stands in balance, a handsome place is snugger, and a
+## village grown grand with a High Seat is a hold, and a marvellous one in balance under a dome a palace.
+func debug_grand() -> void:
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	clock = 12.0
+	night = false
+	combat_frozen = true
+	dev.god = true
+	flags["most_lit"] = 5
+	for i in 200:
+		inv.slots.insert(0, null)   # (a pack with room for a hall's makings)
+	for it in ["stone", "wood", "cloth", "hide", "herb", "red_iron", "bar_iron", "salt_crystal", "oil", "scrap"]:
+		inv.add(it, 600)
+	var b: WBuilder = builder
+	var tl: WBuildTools = b.tools
+	var g := WBuilder.GRID
+	var f: Vector3 = -player.global_transform.basis.z
+	f.y = 0.0
+	f = f.normalized()
+	# 1. Each new piece, built where it would go, drawn and solid; its ghost stops nothing
+	var news := ["paving", "column", "archway", "spire", "dome", "battlement", "high_seat", "runner", "chandelier", "hedge", "flower_bed"]
+	var drawn := 0
+	var ghosts_clean := 0
+	for k in news:
+		var gh: Node3D = b._make(k, true, 0, true, "camp")
+		var gm := gh.find_children("*", "MeshInstance3D", true, false).size()
+		var gc := gh.find_children("*", "CollisionShape3D", true, false).size()
+		var real: Node3D = b._make(k, false, 0, true, "camp")
+		var rm := real.find_children("*", "MeshInstance3D", true, false).size()
+		var rc := real.find_children("*", "CollisionShape3D", true, false).size()
+		if gm > 0 and rm > 0 and rc > 0:
+			drawn += 1
+		if gc == 0:
+			ghosts_clean += 1
+		gh.free()
+		real.free()
+	var opened := news.filter(func(k): return WBuildTiers.open(self, k)).size()
+	# 2. A hall about a fire, laid by rows: a block of floors, then walls along two of its edges
+	var c0: Vector3 = player.global_position + f * 16.0
+	var ci := floori(c0.x / g)
+	var cj := floori(c0.z / g)
+	# on level ground (a hall's rows on a slope step up it, and this hall is built as if level)
+	var best_fall := INF
+	var best := Vector2i(ci, cj)
+	for r in 12:
+		for t in 8:
+			var oc := Vector2i(ci + roundi(cos(TAU * t / 8.0) * r * 2.0), cj + roundi(sin(TAU * t / 8.0) * r * 2.0))
+			var lo := INF
+			var hi := -INF
+			for i in range(-1, 7):
+				for j in range(-4, 6):
+					var h: float = terrain.height_at((oc.x + i) * g, (oc.y + j) * g)
+					lo = minf(lo, h)
+					hi = maxf(hi, h)
+			if hi - lo < best_fall:
+				best_fall = hi - lo
+				best = oc
+		if best_fall < 0.6:
+			break
+	ci = best.x
+	cj = best.y
+	player.place(Vector3((ci + 2.5) * g, terrain.height_at((ci + 2.5) * g, (cj - 3.0) * g) + 1.0, (cj - 3.0) * g), 0.0)
+	await get_tree().create_timer(0.5).timeout
+	var n0: int = pieces.size()
+	tl.rows = true
+	var a: Dictionary = b.place_at("floor", Vector3((ci + 0.5) * g, 0, (cj + 0.5) * g), {}, 60.0)
+	tl._anchor = a
+	var e: Dictionary = b.place_at("floor", Vector3((ci + 4.5) * g, a.pos.y, (cj + 3.5) * g), {}, 60.0)
+	var block: Array = tl.row_plans("floor", e)
+	var stone0: int = stock_count("wood")
+	var laid: int = tl.build("floor", block)
+	await get_tree().process_frame
+	var floors_ok: bool = block.size() == 20 and laid == block.filter(func(p): return p.ok).size() and pieces.size() - n0 == laid and stone0 - stock_count("wood") == laid * 4
+	var fy: float = a.pos.y
+	# walls along the south edge, in one row
+	var wa: Dictionary = b.place_at("stonewall", Vector3((ci + 0.5) * g, fy + 0.5, cj * g), {}, 60.0)
+	tl._anchor = wa
+	var we: Dictionary = b.place_at("stonewall", Vector3((ci + 4.5) * g, fy + 0.5, cj * g), {}, 60.0)
+	var run: Array = tl.row_plans("stonewall", we)
+	var n1: int = pieces.size()
+	tl.build("stonewall", run)
+	await get_tree().process_frame
+	var walls_ok: bool = run.size() == 5 and pieces.size() - n1 == run.filter(func(p): return p.ok).size()
+	tl._anchor = {}
+	tl.rows = false
+	# 3. Balance: the north edge mirrored from the south about the hall's middle line (east to west)
+	tl.mirror = true
+	tl.axis_x = false
+	tl.axis_at = (cj + 2.0) * g
+	var m0: Dictionary = tl.mirror_of("stonewall", run[0])
+	var mirror_ok: bool = not m0.is_empty() and absf(float(m0.pos.z) - (cj + 4.0) * g) < 0.01 and m0.key == b.key_of("stonewall", m0.pos, m0.yaw)
+	var mlist: Array = run.map(func(p): return tl.mirror_of("stonewall", p))
+	tl.build("stonewall", mlist)
+	await get_tree().process_frame
+	var mirrored: int = 0
+	for p in mlist:
+		if b._occupied(str(p.key), float(p.pos.y)):
+			mirrored += 1
+	tl.mirror = false
+	# and the east and west ends, a roof, a fire, columns at the door, the hall's fittings, all mirrored by hand
+	for j in 4:
+		for x in [ci * g, (ci + 5) * g]:
+			var pw: Dictionary = b.place_at("stonewall", Vector3(x, fy + 0.5, (cj + j + 0.5) * g), {}, 60.0)
+			if pw.ok:
+				_rq_build(1, "stonewall", pw.pos, pw.yaw)
+	for i in 5:
+		for j in 4:
+			_rq_build(1, "dome" if (i == 2 and j in [1, 2]) else "roof", Vector3((ci + i + 0.5) * g, fy + 3.0, (cj + j + 0.5) * g), 0.0)
+	var mid := Vector3((ci + 2.5) * g, fy, (cj + 2.0) * g)
+	_rq_build(1, "campfire", mid + Vector3(0, 0.18, 0), 0.0)
+	_rq_build(1, "high_seat", mid + Vector3(0, 0.18, -4.5), 0.0)
+	for s in [-1.0, 1.0]:
+		_rq_build(1, "chandelier", mid + Vector3(s * 4.5, 0.18, 0), 0.0)
+		_rq_build(1, "flower_bed", mid + Vector3(s * 5.5, 0.18, 4.5), 0.0)
+		_rq_build(1, "bed", mid + Vector3(s * 5.5, 0.18, -4.5), 0.0)
+		_rq_build(1, "table", mid + Vector3(s * 3.0, 0.18, 3.0), 0.0)
+		_rq_build(1, "candles", mid + Vector3(s * 6.5, 0.18, 0), 0.0)
+		_rq_build(1, "column", Vector3((ci + 2.5) * g + s * 1.5, fy, cj * g - 3.0), 0.0)
+	_rq_build(1, "runner", mid + Vector3(0, 0.18, 2.5), 0.0)
+	await get_tree().process_frame
+	var fire := -1
+	for pid in pieces:
+		if pieces[pid].kind == "campfire":
+			fire = pid
+	var gr: Dictionary = WBuildGrand.grandeur(self, fire)
+	var balanced: bool = bool(gr.balanced) and float(gr.balance) >= WBuildGrand.BALANCE_AT
+	# a piece off to one side tips the balance a little, never to nothing
+	# 4. A plan of the hall, set down whole thirty paces east, turned a quarter
+	var any_wall := -1
+	for pid in pieces:
+		if pieces[pid].kind == "stonewall":
+			any_wall = pid
+	var plan: Dictionary = tl.make_plan(any_wall)
+	var plan_n: int = plan.pieces.size()
+	var hall_n: int = pieces.size() - n0
+	_rq_plan_keep(1, plan)
+	var kept: bool = build_plans.size() == 1 and str(build_plans[0].id) == str(plan.id)
+	tl.take_plan(str(plan.id))
+	b.rot = 1
+	var there := Vector3((ci + 16) * g, 0, (cj + 2) * g)
+	player.place(there + Vector3(0, terrain.height_at(there.x, there.z) + 1.0, -8.0), 0.0)
+	await get_tree().create_timer(0.3).timeout
+	for i in 200:
+		inv.slots.insert(0, null)
+	for it in ["stone", "wood", "cloth", "hide", "herb", "red_iron", "bar_iron", "salt_crystal", "oil", "scrap"]:
+		inv.add(it, 400)
+	var spots: Array = tl.plan_spots(there)
+	var spot_ok: int = spots.filter(func(sp): return sp.ok).size()
+	var n2: int = pieces.size()
+	tl.place_plan(there)
+	await get_tree().process_frame
+	var set_n: int = pieces.size() - n2
+	var plan_ok: bool = plan_n >= hall_n - 2 and plan_n > 40 and set_n == spot_ok and set_n * 10 >= plan_n * 8 and not tl.plan_active()
+	# turned a quarter: a wall that ran east-west now runs north-south
+	var turned := false
+	for sp in spots:
+		if sp.kind == "stonewall":
+			turned = turned or absf(sin(float(sp.yaw))) > 0.5
+	# 5. Steps past the village: settlers, a name, the village's pieces about the fire
+	pieces[fire]["name"] = "Whitehall"
+	for i in 10:
+		settlers.add({"id": 900 + i, "fire": fire, "job": "woodcutter", "name": "Oda", "seed": i})
+	var before_hold: Array = settlers.missing_for(fire, 3)
+	for k in ["well", "cookpot", "watch_fire"]:
+		_rq_build(1, k, mid + Vector3(0, 0, -16.0 - 4.0 * ["well", "cookpot", "watch_fire"].find(k)), 0.0)
+	# a gate and a ring of palisade out in the yard, mirrored about the hall's line
+	for i in 6:
+		for s in [-1.0, 1.0]:
+			_rq_build(1, "palisade" if i > 0 else "gate", Vector3((ci + i) * g, fy, (cj + 2.0) * g + s * 6.0 * g), PI * 0.5)
+	await get_tree().process_frame
+	WBuildGrand._cache.clear()
+	var g2: Dictionary = WBuildGrand.grandeur(self, fire)
+	var step: int = settlers.step_at(fire)
+	var why_hold: Array = settlers.missing_for(fire, 3)
+	var why_palace: Array = settlers.missing_for(fire, 4)
+	# comfort: a handsome place is snugger by one
+	var cf_bonus: int = WBuildGrand.comfort_bonus(self, mid)
+	# 6. Back through a save
+	var data: Dictionary = world_data()
+	var n_all: int = pieces.size()
+	var kinds_saved := {}
+	for pid in data.pieces:
+		kinds_saved[str(data.pieces[pid][0])] = true
+	var saved: bool = data.has("plans") and (data.plans as Array).size() == 1 and kinds_saved.has("dome") and kinds_saved.has("high_seat") and kinds_saved.has("column")
+	# 7. A row cut short by its makings: wood for three floors lays the three nearest where it began
+	var sc := Vector3((ci - 12) * g, 0, (cj + 1) * g)
+	player.place(sc + Vector3(0, terrain.height_at(sc.x, sc.z) + 1.0, -6.0), 0.0)
+	await get_tree().create_timer(0.3).timeout
+	inv.take("wood", inv.count("wood"))
+	var w_per: int = int(b.piece_cost("floor").get("wood", 4))
+	inv.add("wood", w_per * 3 + 1)
+	tl.rows = true
+	var sa: Dictionary = b.place_at("floor", sc + Vector3(0.5 * g, 0, 0.5 * g), {}, 60.0)
+	tl._anchor = sa
+	var short_row: Array = tl.row_plans("floor", b.place_at("floor", sc + Vector3(3.5 * g, 0, 3.5 * g), {}, 60.0))
+	var short_can: int = short_row.filter(func(p): return p.ok).size()
+	var ns: int = pieces.size()
+	var before_short: Dictionary = {}
+	for pid in pieces:
+		before_short[pid] = true
+	var short_laid: int = tl.build("floor", short_row)
+	await get_tree().process_frame
+	var nearest := true
+	for pid in pieces:
+		if not before_short.has(pid):
+			nearest = nearest and Vector2(pieces[pid].pos.x - sa.pos.x, pieces[pid].pos.z - sa.pos.z).length() < g * 1.5
+	var short_ok: bool = short_can >= 4 and short_laid == mini(3, short_can) and pieces.size() - ns == short_laid and nearest and inv.count("wood") == 1
+	tl.rows = false
+	tl._anchor = {}
+	# 8. A row on a hillside steps up it: a block of floors begun at the foot of a slope
+	var hill := Vector2i(999999, 0)
+	for r in range(4, 30):
+		for t in 12:
+			var hc := Vector2i(ci + roundi(cos(TAU * t / 12.0) * r * 2.0), cj + roundi(sin(TAU * t / 12.0) * r * 2.0))
+			var hs0: Array = []
+			for i in 4:
+				for j in 4:
+					hs0.append(terrain.height_at((hc.x + i) * g, (hc.y + j) * g))
+			if float(hs0.max()) - float(hs0.min()) > 1.4 and float(hs0.max()) - float(hs0.min()) < 2.8:
+				hill = hc
+				break
+		if hill.x != 999999:
+			break
+	var terraced: int = 0
+	var hill_ok := true
+	var hill_note := "none near"
+	if hill.x != 999999:
+		# the foot: the lowest of the block's squares
+		var foot := Vector3.ZERO
+		var foot_h := INF
+		for i in 3:
+			for j in 3:
+				var hc3 := Vector3((hill.x + i + 0.5) * g, 0, (hill.y + j + 0.5) * g)
+				var hh: float = terrain.height_at(hc3.x, hc3.z)
+				if hh < foot_h:
+					foot_h = hh
+					foot = hc3
+		player.place(foot + Vector3(0, foot_h + 1.5, 0), 0.0)
+		await get_tree().create_timer(0.3).timeout
+		inv.add("wood", 200)
+		tl.rows = true
+		var ha: Dictionary = b.place_at("floor", foot, {}, 60.0)
+		tl._anchor = ha
+		var far := Vector3((hill.x + 1.5) * g, 0, (hill.y + 1.5) * g) * 2.0 - foot
+		var hrow: Array = tl.row_plans("floor", b.place_at("floor", far, {}, 60.0))
+		var hgood: int = hrow.filter(func(p): return p.ok).size()
+		terraced = hrow.filter(func(p): return p.ok and float(p.pos.y) > float(ha.pos.y) + 0.05).size()
+		var hn: int = pieces.size()
+		var hlaid: int = tl.build("floor", hrow, true)
+		await get_tree().process_frame
+		hill_ok = terraced >= 1 and hgood >= hrow.size() - 2 and hlaid == hgood and pieces.size() - hn == hlaid
+		hill_note = "%d of %d, %d stepped up" % [hgood, hrow.size(), terraced]
+		tl.rows = false
+		tl._anchor = {}
+	print("GRAND pieces drawn=%d/%d ghosts=%d/%d open=%d/%d" % [drawn, news.size(), ghosts_clean, news.size(), opened, news.size()])
+	print("GRAND rows floors=%s (%d of %d) walls=%s (%d)" % [floors_ok, laid, block.size(), walls_ok, run.size()])
+	print("GRAND hillside %s ok=%s" % [hill_note, hill_ok])
+	print("GRAND short laid=%d of %d nearest=%s ok=%s" % [short_laid, short_can, nearest, short_ok])
+	print("GRAND balance mirror=%s mirrored=%d/%d score=%d word=%s share=%.2f balanced=%s" % [mirror_ok, mirrored, run.size(), int(gr.score), gr.word, float(gr.balance), balanced])
+	print("GRAND plan kept=%s pieces=%d hall=%d set=%d of %d turned=%s ok=%s" % [kept, plan_n, hall_n, set_n, spots.size(), turned, plan_ok])
+	print("GRAND steps before=%s step=%d score=%d word=%s hold=%s palace=%s comfort=%d" % [str(before_hold), step, int(g2.score), g2.word, str(why_hold), str(why_palace), cf_bonus])
+	print("GRAND saved=%s pieces=%d" % [saved, n_all])
+	var ok: bool = drawn == news.size() and ghosts_clean == news.size() and opened == news.size() and floors_ok and walls_ok and mirror_ok and mirrored == run.size() \
+		and balanced and kept and plan_ok and turned and saved and int(g2.score) > int(gr.score) and short_ok and hill_ok
+	print("GRAND ok=%s" % ok)
+	get_tree().quit()
+
+
+## (0.53) For the eye, not the checks (call=debug_view_grand, with a window): the grand pieces in a row on the
+## ground, then a small hall of them (columns, an archway, battlements, a tower roof and a dome, paving, a hedge,
+## flower beds, the High Seat, a runner and a chandelier), snapped from outside and in to user://shot_N.png.
+func debug_view_grand() -> void:
+	# Frames are drawn only for the shots (run with --fixed-fps 60; take this out if the game gets GPU particles)
+	RenderingServer.render_loop_enabled = false
+	while not ready_world:
+		await get_tree().create_timer(0.5).timeout
+	clock = 10.5
+	night = false
+	combat_frozen = true
+	dev.god = true
+	flags["most_lit"] = 5
+	weather.kind = "clear"
+	var b: WBuilder = builder
+	var g := WBuilder.GRID
+	var f: Vector3 = -player.global_transform.basis.z
+	f.y = 0.0
+	f = f.normalized()
+	# Lay it out on the grid, the hall's front to the south (-z) where the pilgrim stands
+	var c0: Vector3 = player.global_position + f * 14.0
+	var ci := floori(c0.x / g)
+	var cj := floori(c0.z / g)
+	var floor_y := -INF
+	for i in 5:
+		for j in 4:
+			for c in WBuildGrand.corners(self, Vector3((ci + i + 0.5) * g, 0, (cj + j + 0.5) * g)):
+				floor_y = maxf(floor_y, float(c))
+	floor_y = ceilf(floor_y * 4.0) / 4.0
+	var fy := floor_y
+	for i in 5:
+		for j in 4:
+			_rq_build(1, "floor", Vector3((ci + i + 0.5) * g, fy, (cj + j + 0.5) * g), 0.0)
+	# walls: stone, an archway in the middle of the front, windows down the sides
+	for i in 5:
+		_rq_build(1, "archway" if i == 2 else "stonewall", Vector3((ci + i + 0.5) * g, fy, cj * g), 0.0)
+		_rq_build(1, "stonewall", Vector3((ci + i + 0.5) * g, fy, (cj + 4) * g), 0.0)
+	for j in 4:
+		for x in [ci, ci + 5]:
+			_rq_build(1, "window" if j in [1, 2] else "stonewall", Vector3(x * g, fy, (cj + j + 0.5) * g), PI * 0.5)
+	await get_tree().process_frame
+	# battlements along the front's top, roofs over, a dome over the middle and tower roofs at the front corners
+	for i in 5:
+		_rq_build(1, "battlement", Vector3((ci + i + 0.5) * g, fy + 3.0, cj * g), 0.0)
+		for j in 4:
+			var k := "roof"
+			if i == 2 and j in [1, 2]:
+				k = "dome" if j == 1 else "roof"
+			if (i == 0 or i == 4) and j == 0:
+				k = "spire"
+			_rq_build(1, k, Vector3((ci + i + 0.5) * g, fy + 3.0, (cj + j + 0.5) * g), 0.0)
+	# a porch of columns before the arch, paving down to it, hedges and flower beds either side
+	for s in [-1.0, 1.0]:
+		_rq_build(1, "column", Vector3((ci + 2.5) * g + s * 1.5, terrain.height_at((ci + 2.5) * g + s * 1.5, (cj - 1) * g), (cj - 1) * g), 0.0)
+		_rq_build(1, "flower_bed", Vector3((ci + 2.5) * g + s * 4.0, terrain.height_at((ci + 2.5) * g + s * 4.0, (cj - 0.6) * g), (cj - 0.6) * g), 0.0)
+		for j in 2:
+			var hx: float = (ci + 2.5) * g + s * 3.0
+			var hz: float = (cj - 1.5 - j) * g
+			_rq_build(1, "hedge", Vector3(hx, terrain.height_at(hx, hz), hz), PI * 0.5)
+	for j in 3:
+		var pv := Vector3((ci + 2.5) * g, 0, (cj - 0.5 - j) * g)
+		var hs: Array = WBuildGrand.corners(self, pv)
+		_rq_build(1, "paving", Vector3(pv.x, (float(hs[0]) + float(hs[1]) + float(hs[2]) + float(hs[3])) * 0.25, pv.z), 0.0)
+	# inside: the runner up the middle to the High Seat, a chandelier, candles
+	var mid := Vector3((ci + 2.5) * g, fy + 0.18, (cj + 2.0) * g)
+	_rq_build(1, "runner", mid + Vector3(0, 0, -1.5), 0.0)
+	_rq_build(1, "high_seat", mid + Vector3(0, 0, 4.5), PI)
+	_rq_build(1, "chandelier", mid + Vector3(0, 0, 0.5), 0.0)
+	for s in [-1.0, 1.0]:
+		_rq_build(1, "candles", mid + Vector3(s * 2.5, 0, 4.5), 0.0)
+	for e in enemies:
+		if is_instance_valid(e):
+			e.queue_free()
+	await get_tree().create_timer(4.0).timeout
+	# 0: the front, from down the paved walk
+	var front := Vector3((ci + 2.5) * g, 0, (cj - 7.5) * g)
+	front.y = terrain.height_at(front.x, front.z)
+	player.place(front, PI)
+	player.pitch = 0.08
+	await _grand_snap(0)
+	# 1: from the south-east corner, high
+	var corner := Vector3((ci + 9.0) * g, 0, (cj - 4.0) * g)
+	corner.y = terrain.height_at(corner.x, corner.z) + 4.0
+	var look: Vector3 = Vector3((ci + 2.5) * g, fy, (cj + 2.0) * g) - corner
+	player.place(corner, atan2(-look.x, -look.z))
+	player.pitch = -0.2
+	await _grand_snap(1)
+	# 2: inside, from the arch, toward the seat
+	player.place(Vector3((ci + 2.5) * g, fy + 0.3, (cj + 0.6) * g), PI)
+	player.pitch = 0.05
+	await _grand_snap(2)
+	# 3: close on the porch: columns, hedges, a flower bed
+	player.place(Vector3((ci + 4.6) * g, terrain.height_at((ci + 4.6) * g, (cj - 2.6) * g), (cj - 2.6) * g), atan2(1.0, -0.6))
+	player.pitch = 0.0
+	await _grand_snap(3)
+	print("VIEWGRAND pieces=%d" % pieces.size())
+	get_tree().quit()
+
+
+func _grand_snap(i: int) -> void:
+	await get_tree().create_timer(1.0).timeout
+	RenderingServer.render_loop_enabled = true   # (see debug_view_grand: --fixed-fps 60)
+	for k in 6:
+		await RenderingServer.frame_post_draw
+	get_viewport().get_texture().get_image().save_png("user://shot_%d.png" % i)
+	print("snap %d" % i)
+	RenderingServer.render_loop_enabled = false
+
+
+## Test: the last imported props are drawn in code. Every prop the scans stood for draws, at the size its scan
+## stood at (so every place that sets one down keeps its look) and painted with the prop kit; the trees, the
+## homes' furniture, the rounds and cases, the cigarette, the raft and the shrine all draw; none of the old model
+## files is left to load; and the props are in the world (the forest's woods, a stone the land paints its own).
+func debug_drawnprops() -> void:
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	# each scan's size, as it stood: [size, its lowest point]
+	var was := {"barrel_03": [Vector3(0.634, 0.93, 0.639), 0.0], "barrel_stove": [Vector3(0.59, 0.856, 0.591), 0.0], "can_rusted": [Vector3(0.125, 0.151, 0.125), 0.0],
+		"cement_bag": [Vector3(0.462, 0.18, 0.7), 0.0], "dead_quiver_branch_01": [Vector3(0.255, 0.439, 0.227), 0.0], "dead_quiver_trunk": [Vector3(0.306, 1.994, 0.268), 0.0],
+		"dead_tree_trunk_02": [Vector3(4.05, 1.055, 1.056), -0.33], "dry_branches_medium_01": [Vector3(1.058, 0.34, 1.296), 0.0], "metal_jerrycan": [Vector3(0.35, 0.455, 0.172), 0.0],
+		"moon_rock_02": [Vector3(0.2465, 0.2019, 0.2513), 0.0], "namaqualand_boulder_02": [Vector3(2.524, 0.88, 1.233), 0.0], "namaqualand_boulder_03": [Vector3(2.407, 1.473, 3.065), 0.0],
+		"namaqualand_boulder_05": [Vector3(1.364, 0.534, 0.748), 0.0], "old_military_crate": [Vector3(1.812, 0.301, 0.979), 0.0], "old_tyre": [Vector3(0.6, 0.6, 0.165), 0.0],
+		"rock_07": [Vector3(0.169, 0.144, 0.32), 0.0], "root_cluster_01": [Vector3(4.117, 1.508, 2.682), 0.0], "rusted_wheel_rim_02": [Vector3(0.337, 0.338, 0.121), 0.0],
+		"tree_stump_01": [Vector3(1.426, 0.57, 1.587), -0.19], "wicker_basket_01": [Vector3(0.383, 0.117, 0.294), 0.0], "wooden_bucket_01": [Vector3(0.367, 0.55, 0.342), 0.0],
+		"wooden_crate_02": [Vector3(0.529, 0.464, 1.166), 0.0], "wooden_lantern_01": [Vector3(0.221, 0.53, 0.235), 0.0]}
+	var drawn := 0
+	var off: Array = []
+	var unpainted: Array = []
+	for nm in was:
+		var m: ArrayMesh = WProps.mesh(nm)
+		if m == null or m.get_surface_count() == 0:
+			off.append(nm + ":none")
+			continue
+		drawn += 1
+		var bb := m.get_aabb()
+		var want: Vector3 = was[nm][0]
+		# within a third of the scan's size on every side (a fifth on its longest), its foot where the scan's was
+		var longest := 0 if want.x >= want.y and want.x >= want.z else (1 if want.y >= want.z else 2)
+		for ax in 3:
+			var k := bb.size[ax] / want[ax]
+			var tol := 0.2 if ax == longest else 0.34
+			if absf(k - 1.0) > tol:
+				off.append("%s:%s=%.2f" % [nm, "xyz"[ax], k])
+		if absf(bb.position.y - float(was[nm][1])) > maxf(want.y * 0.15, 0.03):
+			off.append("%s:foot=%.2f" % [nm, bb.position.y])
+		# the big surfaces painted from the kit (a picture, never one flat colour)
+		var mat: Material = m.surface_get_material(0)
+		if not (mat is BaseMaterial3D and (mat as BaseMaterial3D).albedo_texture != null):
+			unpainted.append(nm)
+	# the trees: every kind has its shapes, bark and needles, standing on their feet at a tree's height
+	var trees := 0
+	var tree_ok := true
+	for pack in WTrees.PACKS:
+		for k in WTrees.kinds(pack):
+			trees += 1
+			var tm: ArrayMesh = k[0]
+			var tb := tm.get_aabb()
+			tree_ok = tree_ok and tm.get_surface_count() >= 2 and absf(tb.position.y) < 0.6 and float(k[2]) >= 3.0 and float(k[2]) <= 20.0 \
+				and tb.size.y >= float(k[2]) * 0.9 and float(k[1]) >= 0.18
+	# the furniture: every piece of every kind, about the size the old pieces were
+	var furn := 0
+	var furn_ok := true
+	for kind in WFurniture.SETS:
+		for i in (WFurniture.SETS[kind] as Array).size():
+			var f := WFurniture.make(kind, i)
+			var mi: MeshInstance3D = null
+			for c in f.get_children():
+				if c is MeshInstance3D:
+					mi = c
+			furn += 1
+			var fb: AABB = mi.transform * mi.mesh.get_aabb() if mi else AABB()
+			furn_ok = furn_ok and mi != null and fb.size.y > 0.3 and fb.size.y < 3.0 and fb.size.x > 0.3 and fb.size.x < 2.2 and absf(fb.position.y) < 0.01
+			f.free()
+	# rounds, cases and shells; the cigarette; the raft and the shrine
+	var rounds := 0
+	for cal in AmmoLook.CAL:
+		var r := AmmoLook.round_of(cal)
+		if r != null:
+			rounds += 1
+			r.free()
+	var spent := AmmoLook.make(AmmoLook.SPENT_SHELL)
+	var cases_ok := spent != null and absf(AmmoLook._height("762x51_case") - 0.053) < 0.003 and absf(AmmoLook._height("9x19_case") - 0.0179) < 0.002
+	if spent:
+		spent.free()
+	var cig := WSmoke.bake()
+	var cig_ok: bool = cig.size() == 3 and absf(WSmoke.paper_r - 0.0042) < 0.0005
+	var raft := WBoat.raft_mesh()
+	var rb := raft.get_aabb()
+	var raft_ok := rb.size.z > 3.5 and rb.size.z < 4.1 and rb.size.x > 2.6 and rb.size.x < 3.3 and rb.end.y < 0.75
+	var shrine := WBuilder.shrine_mesh()
+	var shrine_ok := shrine.get_surface_count() >= 2 and shrine.get_aabb().size.y > 2.4 and shrine.get_aabb().size.x > 2.0
+	# none of the old files is left
+	var gone := true
+	for p in ["res://assets/models/nature/barrel_03/barrel_03.gltf", "res://assets/models/home/GothicBed_01/GothicBed_01.gltf", "res://assets/models/trees/conifer.glb",
+		"res://assets/models/arms/ammo/ammo.glb", "res://assets/models/items/cigarettes/cigarettes.glb", "res://assets/models/boats/raft.glb"]:
+		gone = gone and not ResourceLoader.exists(p)
+	# in the world: the woods are planted from the drawn trees, and the land paints a drawn stone its own way
+	var woods := 0
+	var tree_meshes := {}
+	for t in WTrees.all():
+		tree_meshes[t[2]] = true
+	for c in get_children():
+		if not (c is Node3D) or c.get_child_count() < 2 or not (c.get_child(0) is StaticBody3D) or not (c.get_child(1) is MultiMeshInstance3D):
+			continue
+		for m in c.get_children():
+			if m is MultiMeshInstance3D and tree_meshes.has((m as MultiMeshInstance3D).multimesh.mesh):
+				woods += (m as MultiMeshInstance3D).multimesh.instance_count
+	var land = WDress.land_stone("forest", "rock_07", WDress._mesh_of("scan", "rock_07")[0])
+	var land_ok: bool = land is ShaderMaterial and bool(land.get_shader_parameter("tri"))
+	print("DRAWNPROPS drawn=%d/%d off=%s unpainted=%s" % [drawn, was.size(), off, unpainted])
+	print("DRAWNPROPS trees=%d ok=%s furniture=%d ok=%s rounds=%d cases=%s cig=%s raft=%s shrine=%s gone=%s woods=%s land=%s" % [trees, tree_ok, furn, furn_ok,
+		rounds, cases_ok, cig_ok, raft_ok, shrine_ok, gone, woods > 100, land_ok])
+	get_tree().quit()
+
+
+# ------------------------------------------------------------------ the "complete" gate (Gameplay bible, 15)
+
+## What a townsperson's day has them at now, as their own _replan works it out (read only): [place, act].
+## Night at the wall and a shot in the walls are their own reasons, and the week's market, the Seventh and a
+## funeral change a day as the Calendar says.
+func _gate_plan(f) -> Array:
+	var kind := str(weather.kind)
+	var b: Array = day_book.block(f.book, float(clock), kind) if f.hours.x < 0.0 else WCityCrowd.block_of(self, f.book, float(clock), kind, f.hours)
+	var pl: String = b[0]
+	var act: String = b[1]
+	if WTownsfolk.at_wall(self, f.town):
+		return [f.place, f._act]
+	if WTownsfolk.frightened(f.town):
+		return ["home", ""]
+	var cb: Array = WCalendar.change(self, f.town, f.book, pl, f._is_child())
+	if not cb.is_empty():
+		return [str(cb[0]), str(cb[1])]
+	if pl == "work" and f.book == "stallkeeper" and float(clock) >= WTownsfolk.UNSAFE_SHUT and WTownsfolk.unsafe(self, f.town):
+		return ["inn", "drink"]
+	return [pl, act]
+
+
+## The places out of doors that rain and ash empty (WDayBook.block), and the trades whose day is the night's.
+const GATE_OUTDOORS := ["about", "fire", "well", "stall", "yard", "edge", "craft"]
+const GATE_NIGHT_TRADES := ["nightwatch", "nightcraft", "lamp", "watch", "innkeeper", "drinker"]
+
+## Whether one townsperson in view fits the hour and the weather: "" when they do, else why not. They fit when
+## they are where their day book has them for this hour and weather and at its act, or on the way there and not
+## stuck; and, whatever the book says, nobody stands out in the rain or the ash but the gate's keepers, and nobody
+## but the night's trades is out and about in the small hours.
+func _gate_fit(f) -> String:
+	var pl: Array = _gate_plan(f)
+	var kind := str(weather.kind)
+	var h := float(clock)
+	var walking: bool = not f._way.is_empty()
+	if kind in ["rain", "ashstorm"] and not walking and str(pl[0]) in GATE_OUTDOORS:
+		return "wet:" + str(pl[0])
+	if h >= 1.0 and h < 4.0 and not walking and not f.book in GATE_NIGHT_TRADES and str(pl[0]) in ["about", "fire", "well", "stall", "edge"]:
+		return "late:" + str(pl[0])
+	if f.place != str(pl[0]):
+		return "plan:%s/%s" % [f.place, pl[0]]
+	if f._follow_t > 0.0:
+		return ""   # (a child at a trusted pilgrim's heels, by day)
+	if walking:
+		return "" if f._stuck < 2.0 else "stuck"
+	if str(pl[0]) == "home":
+		return "out_at_home"   # (seen standing in the street when their day has them indoors)
+	if str(pl[0]) == "about":
+		return "" if f.fig.stride > 0.3 or f._wait > 0.0 or f.talking_to != null or f.fig.act != "" else "idle"
+	if f._goal.is_empty():
+		return "no_spot"
+	var off: Vector3 = f.global_position - (f._goal.stand as Vector3)
+	off.y = 0.0
+	if off.length() > 1.6:
+		return "off_spot:%.1f" % off.length()
+	if str(pl[1]) != "" and f.fig.act != str(pl[1]) and f.talking_to == null and f.fig.talk_t <= 0.0:
+		return "act:%s/%s" % [f.fig.act, pl[1]]
+	return ""
+
+
+## Test (the "complete" gate; Gameplay bible 15, "Seen to live"): in each of the 17 towns, at six hours of a clear
+## day and at noon in the rain, at least 90% of the folk in view are doing something that fits the hour and the
+## weather (_gate_fit). The pilgrim stands at each town's heart; "in view" is everyone of that town drawn and out of
+## doors within 90 m. TOWNS=a,b limits it to those towns; GATE_WAIT the seconds given after each change of hour.
+func debug_gatetowns() -> void:
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	combat_frozen = true
+	dev.god = true
+	var only: Array = Array(OS.get_environment("TOWNS").split(",", false))
+	var wait_s := float(OS.get_environment("GATE_WAIT")) if OS.get_environment("GATE_WAIT") != "" else 6.0
+	var hours: Array = [[2.0, "clear"], [weather.dawn() + 0.5, "clear"], [10.0, "clear"], [12.5, "rain"], [15.0, "clear"], [weather.dusk() + 0.5, "clear"], [22.5, "clear"]]
+	var below: Array = []
+	var empty: Array = []
+	var towns_n := 0
+	var worst := 101.0
+	var why_all := {}
+	for k in WPlaces.SETTLEMENTS:
+		if not only.is_empty() and not only.has(k):
+			continue
+		towns_n += 1
+		var c := gpos(WPlaces.spos(k))
+		player.place(c + Vector3(0, 0.5, 2), 0.0)
+		for t in 40:
+			await get_tree().create_timer(0.5).timeout
+			if day_book.settled(k) or WPlaces.SETTLEMENTS[k].get("city", false):
+				break
+		var seen_day := 0
+		for hw in hours:
+			clock = float(hw[0])
+			night = clock < weather.dawn() or clock >= weather.dusk()
+			weather.kind = str(hw[1])
+			var all: Array = get_tree().get_nodes_in_group("townsfolk").filter(func(f): return is_instance_valid(f) and f.town == k and f.book != "" and not f.away)
+			# The hour as a pilgrim coming upon the town finds it: looked at from far off first (out of sight, folk are
+			# simply where their day has them), then walked into, and given a few seconds
+			for f in all:
+				f._book_t = 0.0
+			# (the city draws its crowd only about the pilgrim, already at the hour's places: it is stood in)
+			var city: bool = WPlaces.SETTLEMENTS[k].get("city", false)
+			for i in (0 if city else 20):   # (held high over the town for two seconds, past the 40 m within which folk walk to their place)
+				player.global_position = c + Vector3(0, 70, 0)
+				player.velocity = Vector3.ZERO
+				await get_tree().create_timer(0.1).timeout
+			player.place(c + Vector3(0, 0.5, 2), 0.0)
+			var t_end := Time.get_ticks_msec() + int(wait_s * (3.0 if city else 1.0) * 1000.0)
+			while Time.get_ticks_msec() < t_end:
+				await get_tree().create_timer(0.5).timeout
+				clock = float(hw[0])   # (held at the hour)
+			var seen := 0
+			var fit := 0
+			var walking := 0
+			var why := {}
+			for f in all:
+				if not is_instance_valid(f) or f._hidden or not f.visible or f.away:
+					continue
+				if f.global_position.distance_to(player.global_position) > 90.0:
+					continue
+				seen += 1
+				walking += int(not f._way.is_empty())
+				var r := _gate_fit(f)
+				if r == "":
+					fit += 1
+				else:
+					var tag := "%s %s" % [f.book, r.split(":")[0]]
+					why[tag] = int(why.get(tag, 0)) + 1
+					why_all[r.split(":")[0]] = int(why_all.get(r.split(":")[0], 0)) + 1
+			if hw[1] == "clear" and clock >= 7.0 and clock < 18.0:
+				seen_day = maxi(seen_day, seen)
+			var pct := 100.0 * fit / maxf(1.0, seen)
+			if seen > 0:
+				worst = minf(worst, pct)
+			if seen > 0 and pct < 90.0:
+				below.append("%s@%.1f%s %d/%d" % [k, float(hw[0]), "r" if hw[1] == "rain" else "", fit, seen])
+			print("GATETOWN %s h=%.1f %s seen=%d fit=%d walking=%d pct=%.0f why=%s" % [k, float(hw[0]), hw[1], seen, fit, walking, pct, why])
+		if seen_day == 0:
+			empty.append(k)
+	weather.kind = "clear"
+	clock = 12.0
+	night = false
+	print("GATETOWNS towns=%d worst=%.0f below=%s empty_by_day=%s why=%s" % [towns_n, worst, below, empty, why_all])
+	print("GATETOWNS ok=%s" % [towns_n == (WPlaces.SETTLEMENTS.size() if only.is_empty() else only.size()) and below.is_empty() and empty.is_empty()])
+	get_tree().quit()
+
+
+## Test (the "complete" gate; Gameplay bible 15, "Every face has a day"): one stranger's whole day holds together.
+## A nameless townsperson of Cinderwick (STRANGER=<trade>, "water" by default: the busiest day of the folk) is
+## followed from block to block of their day book round the whole clock, the pilgrim a few metres off. At each
+## block they reach the place and act it names within a minute, never stuck for long, never jumping while seen,
+## indoors at home by night and out of the same door in the morning, and what they say they are doing matches.
+func debug_strangerday() -> void:
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	combat_frozen = true
+	dev.god = true
+	weather.kind = "clear"
+	var k := OS.get_environment("STRANGER_TOWN") if OS.get_environment("STRANGER_TOWN") != "" else "cinderwick"
+	var trade := OS.get_environment("STRANGER") if OS.get_environment("STRANGER") != "" else "water"
+	var c := gpos(WPlaces.spos(k))
+	player.place(c + Vector3(0, 0.5, 2), 0.0)
+	for t in 40:
+		await get_tree().create_timer(0.5).timeout
+		if day_book.settled(k):
+			break
+	var f = null
+	for g in get_tree().get_nodes_in_group("townsfolk"):
+		if is_instance_valid(g) and g.town == k and g.book == trade and not day_book.residents.has(g) and not day_book.keepers.has(g) and not g.away:
+			f = g
+			break
+	if f == null:
+		print("STRANGERDAY none of trade=%s in %s" % [trade, k])
+		print("STRANGERDAY ok=false")
+		get_tree().quit()
+		return
+	# Their day, block by block, from the first after three in the morning round to the same again
+	var hs: Array = []
+	for b in WDayBook.TRADES[trade]:
+		hs.append(fposmod(day_book.hour_of(b[0]), 24.0))
+	hs.sort()
+	var start := 0
+	for i in hs.size():
+		if hs[i] >= 3.0:
+			start = i
+			break
+	var order: Array = hs.slice(start) + hs.slice(0, start) + [hs[start]]
+	var reached := 0
+	var late: Array = []
+	var jumps := 0
+	var worst_jump := 0.0
+	var stuck_max := 0.0
+	var said_bad: Array = []
+	var hid_at := Vector3.INF
+	var door_ok := true
+	var was_hidden: bool = f._hidden
+	var side := Vector3(7.0, 0.0, 0.0)
+	for h in order:
+		clock = float(h) + 0.1
+		night = clock < weather.dawn() or clock >= weather.dusk()
+		var pl: Array = _gate_plan(f)
+		f._book_t = 0.0
+		var last: Vector3 = f.global_position
+		var got := false
+		var t0 := Time.get_ticks_msec()
+		var about_t := 0.0
+		while Time.get_ticks_msec() - t0 < 70000:
+			await get_tree().process_frame
+			clock = float(h) + 0.1
+			if not is_instance_valid(f):
+				break
+			# the pilgrim keeps a few metres off, as one following them would
+			var want: Vector3 = f.global_position + side
+			if player.global_position.distance_to(want) > 3.0:
+				player.global_position = Vector3(want.x, terrain.height_at(want.x, want.z) + 1.0, want.z)
+			if f._hidden != was_hidden:
+				if f._hidden:
+					hid_at = f.global_position
+				elif hid_at != Vector3.INF and f.global_position.distance_to(hid_at) > 3.0:
+					door_ok = false
+					print("STRANGERDAY out at another door %.1f m from where they went in" % f.global_position.distance_to(hid_at))
+				was_hidden = f._hidden
+				last = f.global_position
+			if not f._hidden:
+				var step: float = f.global_position.distance_to(last)
+				if step > 2.5:
+					jumps += 1
+					worst_jump = maxf(worst_jump, step)
+					print("STRANGERDAY jump %.1f m at %.1f place=%s way=%d" % [step, clock, f.place, f._way.size()])
+			last = f.global_position
+			stuck_max = maxf(stuck_max, float(f._stuck))
+			var p := str(pl[0])
+			if p == "home":
+				got = f._hidden
+			elif p == "about":
+				if not f._hidden and f._way.is_empty() and f.place == "about":
+					about_t += get_process_delta_time()
+				got = about_t > 3.0
+			else:
+				# (there, and at it, for two seconds running)
+				if _gate_fit(f) == "" and f._way.is_empty() and not f._hidden:
+					about_t += get_process_delta_time()
+				else:
+					about_t = 0.0
+				got = about_t > 2.0
+			if got:
+				break
+		var secs := (Time.get_ticks_msec() - t0) / 1000.0
+		if got:
+			reached += 1
+		else:
+			late.append("%.1f:%s/%s(%s)" % [h, pl[0], pl[1], _gate_fit(f)])
+		var said: String = f.answer_doing()
+		var want_say := str(WTownsfolk.PLACE_SAY.get(str(pl[0]), "Just walking."))
+		if got and not said.begins_with(want_say):
+			said_bad.append("%.1f:%s" % [h, said])
+		print("STRANGERDAY %.1f %s/%s got=%s in=%.1fs at=%s act=%s hidden=%s said=\"%s\"" % [h, pl[0], pl[1], got, secs, f.place, f.fig.act, f._hidden, said])
+	var ok: bool = reached == order.size() and jumps == 0 and stuck_max < 4.0 and door_ok and said_bad.is_empty()
+	print("STRANGERDAY who=%s trade=%s town=%s blocks=%d reached=%d late=%s jumps=%d worst=%.1f stuck_max=%.1f door=%s said_bad=%s" % [f.who, trade, k, order.size(), reached, late, jumps, worst_jump, stuck_max, door_ok, said_bad])
+	print("STRANGERDAY ok=%s" % ok)
+	get_tree().quit()
+
+
+## Test (the "complete" gate; Gameplay bible 15, "Every band has a reason": "the town hears about it in a day"):
+## a band met and ended is later heard of in a town. Two ends, as a pilgrim brings them about: the Cold Pans,
+## met on the road and brought in by talk with Maud at Cinderwick; and a nameless band met and put down on its
+## road. The next day, in one of the two towns nearest each band's own town, the rumours name the band (its name,
+## its leader or its want), and one of that town's folk says it out loud. "named" asks for the band itself; "heard"
+## takes any line of a band ended there (the old "the road by X is quieter").
+func debug_bandheard() -> void:
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	combat_frozen = true
+	dev.god = true
+	Game.road_bands = true
+	bands.lay()
+	day = 10
+	nights = 9
+	clock = 12.0
+	night = false
+	# The Cold Pans: met, then brought inside by Maud's word (debug_bandends' own path)
+	flags["bandmet_cold_pans"] = true
+	rep["cinderwick"] = WTownRoads.HONOUR_FRIEND
+	var o: Array = bands.talk_options("maud")
+	if o.size() > 0:
+		o[0][1].call()
+	var talked: bool = bands.ended.has(["cold_pans", "inside"])
+	# A nameless band of another part of the waste (so neither end's news is the other's): met on its road, put down
+	var fid := ""
+	var near_c: Array = WNews.near_towns("cinderwick") + ["cinderwick"]
+	for id in bands.rows:
+		var tk: String = bands._town_of(bands.rows[id])
+		if not bands.rows[id].written and not flags.has("bandgone_" + str(id)) and WPlaces.SETTLEMENTS.has(tk) \
+				and not near_c.has(tk) and not WNews.near_towns(tk).any(func(n): return near_c.has(n)):
+			fid = id
+			break
+	var fought := false
+	var res := {}
+	for pair in [["cold_pans", "talk"], [fid, "fight"]]:
+		var id: String = pair[0]
+		if pair[1] == "fight":
+			flags["bandmet_" + fid] = true
+			bands._gone(fid, bands.rows[fid], 0)
+			fought = flags.has("bandgone_" + fid)
+		var r: Dictionary = bands.rows[id]
+		var home_k: String = bands._town_of(r)
+		var names: Array = [str(r.get("name", "")), str(r.get("leader", ""))]
+		names = names.filter(func(n): return n.length() > 3)
+		var same_day: Array = WNews.rumours(self, home_k) + WNews.of(self, home_k)
+		day = 11
+		var named := false
+		var heard := false
+		var told := false
+		var where := ""
+		var chat: WChatter = WChatter.ensure(self)
+		for nk in WNews.near_towns(home_k):
+			var lines: Array = WNews.rumours(self, nk)
+			var of_band: Array = lines.filter(func(t): return names.any(func(n): return str(t).contains(n)))
+			var any_band: Array = lines.filter(func(t): return str(t).contains("band") or names.any(func(n): return str(t).contains(n)))
+			if not any_band.is_empty():
+				heard = true
+				where = nk
+			if not of_band.is_empty():
+				named = true
+				where = nk
+			for f in get_tree().get_nodes_in_group("townsfolk"):
+				if told or not (f is WTownsfolk and f.town == nk and not f.crowd.is_empty()):
+					continue
+				for i in 8:
+					var ln: String = chat.pick_line(f)
+					if (named and of_band.has(ln)) or (not named and any_band.has(ln)):
+						told = true
+						break
+			print("BANDHEARD %s %s home=%s near=%s rumours=%s" % [pair[1], id, home_k, nk, lines])
+		day = 10
+		res[pair[1]] = {"named": named, "heard": heard, "told": told}
+		print("BANDHEARD %s band=%s ended=%s named=%s heard=%s told=%s at=%s home_same_day=%d" % [pair[1], id, talked if pair[1] == "talk" else fought, named, heard, told, where, same_day.size()])
+	var ok: bool = talked and fought and res.talk.named and res.talk.told and res.fight.heard and res.fight.told
+	Game.road_bands = false
+	print("BANDHEARD ok=%s talk_named=%s fight_named=%s" % [ok, res.talk.named, res.fight.named])
+	get_tree().quit()
+
+
+## (tools/gate_soak.sh) What every machine must agree on, as a short digest: the day, the weather, and where every
+## townsperson of every town is by their day book at ten in the morning of it (Gameplay bible 15, Co-op: "days come
+## only from seed and clock"), hashed. Two machines in one world print the same.
+func _gate_digest() -> String:
+	var rows: Array = []
+	for f in get_tree().get_nodes_in_group("townsfolk"):
+		if is_instance_valid(f) and f.town != "" and f.book != "":
+			var b: Array = day_book.block(f.book, 10.0, str(weather.kind)) if f.hours.x < 0.0 else WCityCrowd.block_of(self, f.book, 10.0, str(weather.kind), f.hours)
+			rows.append("%s|%s|%s|%s|%s" % [f.town, f.who, f.book, b[0], b[1]])
+	rows.sort()
+	return "day=%d kind=%s folk=%d folk_hash=%d" % [day, str(weather.kind), rows.size(), hash("\n".join(rows))]
+
+
+## (host, tools/gate_soak.sh) The road ledger after a long run (debug_bandsoak's rules): no body owned twice, none
+## standing that no row owns, no hail hung, every count in range.
+func _gate_ledger() -> String:
+	var owned := {}
+	var doubled := 0
+	var orphans := 0
+	for bid in bands.built:
+		for f in bands.built[bid]:
+			if is_instance_valid(f):
+				if owned.has(f.get_instance_id()):
+					doubled += 1
+				owned[f.get_instance_id()] = true
+	for e in enemies:
+		if is_instance_valid(e) and e.is_alive() and e.has_meta("ledger") and not owned.has(e.get_instance_id()):
+			orphans += 1
+	var hung := 0
+	for h in bands.hailing:
+		if float(bands.hailing[h].t) < -3.0:
+			hung += 1
+	var counts_ok: bool = bands.rows.values().all(func(r): return int(r.alive) >= 0 and int(r.alive) <= int(r.size))
+	return "doubled=%d orphans=%d hung=%d counts=%s ended=%d" % [doubled, orphans, hung, counts_ok, bands.ended.size()]
