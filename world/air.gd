@@ -2,7 +2,9 @@ class_name WAir
 extends Node3D
 ## Each land's own air: the colour and thickness of its haze, and what drifts in it about the pilgrim.
 ## Ash flakes on the Ash Plains, blown red sand in the Rust Dunes, glints over the Salt Flats, spores
-## in the Dead Forest, embers over the Basalt Heights, and low mist and marsh-lights in the Tar Marsh.
+## in the Dead Forest, embers over the Basalt Heights, and low mist and marsh-lights in the Tar Marsh. The Far
+## Shores have theirs: the Frostmark's clear cold air and its steam lying low, the Reach's thin dry air, the
+## Steppe's pale gold.
 
 const LOOK := {
 	# fog tint by day, how much thicker than plain, what drifts: [colour, size, count, fall, sideways, glow]
@@ -12,7 +14,14 @@ const LOOK := {
 	"forest": {"fog": Color(0.36, 0.55, 0.48), "thick": 1.9, "drift": [Color(0.75, 0.82, 0.55, 0.7), 0.05, 60, 0.12, 0.25, true]},
 	"basalt": {"fog": Color(0.62, 0.3, 0.24), "thick": 1.35, "drift": [Color(1.0, 0.45, 0.15, 1.0), 0.05, 45, 0.6, 0.5, true]},
 	"marsh": {"fog": Color(0.4, 0.56, 0.36), "thick": 2.3, "drift": [Color(0.7, 0.95, 0.55, 1.0), 0.06, 35, 0.08, 0.35, true]},
+	# The Far Shores: the Frostmark's air cold and clear, a storm seen an hour before it comes, steam lying low on the
+	# lava; the Reach's thin and dry, red dust at the edge of long views; the Steppe's pale, grass-dust gold
+	"frost": {"fog": Color(0.74, 0.82, 0.9), "thick": 0.8, "drift": [Color(0.95, 0.97, 1.0, 0.8), 0.03, 40, -0.1, 0.4, false]},
+	"sun": {"fog": Color(0.84, 0.72, 0.62), "thick": 0.5, "drift": [Color(0.8, 0.5, 0.3, 0.5), 0.04, 60, -0.1, 2.0, false]},
+	"steppe": {"fog": Color(0.8, 0.78, 0.68), "thick": 0.9, "drift": [Color(0.9, 0.88, 0.75, 0.6), 0.04, 50, 0.0, 1.5, false]},
 }
+## The low mist's own colour by land: the forest's and the marsh's damp grey-green, the Frostmark's white steam.
+const MIST := {"forest": Color(0.75, 0.8, 0.72, 0.16), "marsh": Color(0.75, 0.8, 0.72, 0.16), "frost": Color(0.9, 0.92, 0.95, 0.13)}
 
 var w
 var land := ""
@@ -97,14 +106,18 @@ func _process(delta: float) -> void:
 		if bn != land:
 			land = bn
 			_set_drift()
-		# The haze is the land's own, blended across the border between lands
-		var wts: PackedFloat32Array = w.terrain.weights(p.x, p.z)
+		# The haze is the land's own, blended across the border between lands (a Far Shore's is its own, whole)
 		var c := Color(0, 0, 0)
 		var th := 0.0
-		for i in 6:
-			var lk: Dictionary = LOOK[WTerrain.BIOMES[i]]
-			c += lk.fog * wts[i]
-			th += float(lk.thick) * wts[i]
+		if bn in WLands.SHORES:
+			c = LOOK[bn].fog
+			th = float(LOOK[bn].thick)
+		else:
+			var wts: PackedFloat32Array = w.terrain.weights(p.x, p.z)
+			for i in 6:
+				var lk: Dictionary = LOOK[WTerrain.BIOMES[i]]
+				c += lk.fog * wts[i]
+				th += float(lk.thick) * wts[i]
 		_want_tint = c if bn != "" else Color(0.62, 0.55, 0.46)
 		_want_thick = th if bn != "" else 1.0
 	tint = tint.lerp(_want_tint, minf(1.0, delta * 0.6))
@@ -128,7 +141,9 @@ func _set_drift() -> void:
 	_drift.direction = Vector3(1, 0, 0.3)
 	_drift.spread = 180.0
 	_mat.set_shader_parameter("glow", bool(d[5]))
-	_mist.emitting = land == "marsh" or land == "forest"
+	_mist.emitting = MIST.has(land)
+	if MIST.has(land):
+		_mist.color = MIST[land]
 
 
 ## The land's haze laid over the hour's: called after the sun and sky are set.

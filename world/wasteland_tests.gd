@@ -630,13 +630,26 @@ func debug_colours() -> void:
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("lands="):
 			lands = Array(a.substr(6).split(","))
-	for bi in WTerrain.BIOMES.size():
-		var bn: String = WTerrain.BIOMES[bi]
+	var all_lands: Array = WTerrain.BIOMES + WLands.SHORES
+	for bn in all_lands:
+		var bi: int = WTerrain.BIOMES.find(bn)
 		if not bn in lands:
 			continue
-		# The nearest spot to the middle that is wholly this land, on dry ground
+		# The nearest spot to the middle that is wholly this land, on dry ground (on a Far Shore, out from its heart)
 		var at := Vector2.INF
+		if bi < 0:
+			for il in terrain.isles:
+				if str(il.key) != bn:
+					continue
+				var hc: Vector2 = terrain.isle_heart(il)
+				for k in 60:
+					var q := hc + Vector2.from_angle(k * 0.7) * (90.0 + k * 7.0)
+					if land_at(Vector3(q.x, 0, q.y)) == bn and not terrain.is_water(q.x, q.y, 3.0) and settlement_at(Vector3(q.x, 0, q.y), 40.0) == "":
+						at = q
+						break
 		for r in range(200, 6000, 60):
+			if bi < 0:
+				break
 			for s in 24:
 				var a := TAU * s / 24.0
 				var p := Vector2(cos(a), sin(a)) * r
@@ -648,7 +661,13 @@ func debug_colours() -> void:
 		if at == Vector2.INF:
 			print("COLOURS no spot for %s" % bn)
 			continue
-		player.place(Vector3(at.x, terrain.height_at(at.x, at.y) + 1.0, at.y), atan2(at.x, at.y))
+		var face := atan2(at.x, at.y)
+		if bn == "basalt" and land_columns and not land_columns.stands.is_empty():
+			# The Basalt Heights by one of their column stands, looking at it
+			var st: Vector2 = land_columns.stands[0]
+			at = st + Vector2(34, 10)
+			face = yaw_to(gpos(at), gpos(st))
+		player.place(Vector3(at.x, terrain.height_at(at.x, at.y) + 1.0, at.y), face)
 		player.pitch = -0.08
 		for hr in hours:
 			weather.kind = "clear"
@@ -656,11 +675,14 @@ func debug_colours() -> void:
 			clock = float(hr)
 			night = clock > 20.5 or clock < 5.0
 			_apply_time(true)
+			# (on a machine with no GPU the waits are not drawn: only the frames before the picture)
+			RenderingServer.render_loop_enabled = false
 			await get_tree().create_timer(3.0).timeout
+			RenderingServer.render_loop_enabled = true
 			clock = float(hr)
 			_apply_time(true)
-			await get_tree().process_frame
-			await get_tree().process_frame
+			for f in 5:
+				await get_tree().process_frame
 			if DisplayServer.get_name() != "headless":
 				get_viewport().get_texture().get_image().save_png("user://colour_%s_%02d.png" % [bn, int(hr * 10.0)])
 			print("COLOURS %s %.1f at %s" % [bn, hr, at])
@@ -5265,7 +5287,7 @@ func debug_show_hits(body: Node) -> void:
 func debug_propshot() -> void:
 	while not ready_world:
 		await get_tree().create_timer(1.0).timeout
-	clock = 11.0
+	clock = float(OS.get_environment("CLOCK")) if OS.get_environment("CLOCK") != "" else 11.0
 	var f := -player.global_transform.basis.z
 	f.y = 0
 	f = f.normalized()
@@ -33053,6 +33075,175 @@ func debug_landsounds2() -> void:
 	get_tree().quit()
 
 
+## Test: each Far Shore its own world (the audit of 31 December). On the Frostmark, the Sunward Reach and the Pale
+## Steppe the land underfoot is the shore's own, whole: its sky and light (WLands.SKY), its haze (WAir.LOOK), its own
+## sound bed and spot sounds, its own growth and none of the waste's (WGrowth.own_land), no waste land's way out
+## there (hush, carry, tar, the basalt's dark); its weather (snow and blizzards on the Frostmark, dust storms on the
+## Reach); its sights (the Frostmark's lights at night, the Reach's glare at noon); the Steppe's bell posts heard far.
+func debug_shoreworld() -> void:
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	combat_frozen = true
+	dev.god = true
+	weather.kind = "clear"
+	weather.k = 0.0
+	clock = 12.5
+	night = false
+	var got := {}
+	var ok := true
+	var bed_of := {"frost": "frost", "sun": "reach", "steppe": "steppe"}
+	var tufts := {}
+	for il in terrain.isles:
+		var key := str(il.key)
+		if not key in WLands.SHORES:
+			continue
+		var hc: Vector2 = terrain.isle_heart(il)
+		var at := hc + Vector2(70, 0)
+		for k in 40:
+			var q := hc + Vector2.from_angle(k * 0.7) * (70.0 + k * 6.0)
+			if not terrain.is_water(q.x, q.y, 1.0) and settlement_at(Vector3(q.x, 0, q.y), 30.0) == "":
+				at = q
+				break
+		player.place(gpos(at) + Vector3(0, 0.5, 0), 0.0)
+		weather.kind = "clear"
+		weather.k = 0.0
+		clock = 12.5
+		night = false
+		await get_tree().create_timer(7.0).timeout
+		var sky_ok: bool = lands.land == key and is_equal_approx(lands.shore_k, 1.0) and _cdist(lands.top, WLands.SKY[key].top) < 0.05 \
+			and _cdist(lands.hor, WLands.SKY[key].hor) < 0.05
+		var air_ok: bool = air.land == key and _cdist(air.tint, WAir.LOOK[key].fog) < 0.08
+		var beds_ok := true
+		for b in bed_of.values():
+			var v: float = _beds[b].volume_db
+			beds_ok = beds_ok and ((v > -40.0) if b == bed_of[key] else (v < -50.0))
+		for b in ["sand", "ash", "salt", "tar", "basalt", "forest"]:
+			beds_ok = beds_ok and _beds[b].volume_db < -50.0
+		var ways_ok: bool = is_equal_approx(lands.hush_at(player.global_position), 1.0) and is_equal_approx(lands.carry_at(player.global_position), 1.0) \
+			and lands.tar_at(player.global_position).is_equal_approx(Vector2.ONE) and is_equal_approx(lands.waste_wts(at.x, at.y)[0], 0.0)
+		lands.spots_heard.clear()
+		for i in 40:
+			lands._spot_t = 0.0
+			lands._spot_sounds(player.global_position, 0.5)
+		var own_spots := {"frost": ["land_geyser", "land_icegroan"], "sun": ["land_canyonfall", "land_rockping"], "steppe": ["land_grassrun"]}
+		var spots_ok: bool = not lands.spots_heard.is_empty() and lands.spots_heard.keys().all(func(k): return k in own_spots[key])
+		# What grows: sixty squares about the shore's heart, each the shore's own (or nothing, off its ground)
+		var n_tufts := 0
+		var own_growth := true
+		for j in 60:
+			var q := hc + Vector2.from_angle(j * 2.39) * float(il.r) * 0.6 * sqrt((j + 0.5) / 60.0)
+			var cl := Vector2i(int(floor(q.x / WGrowth.CELL)), int(floor(q.y / WGrowth.CELL)))
+			own_growth = own_growth and growth.own_land(Vector2((cl.x + 0.5) * WGrowth.CELL, (cl.y + 0.5) * WGrowth.CELL)) in [key, "none"]
+			n_tufts += growth.cell(cl).size() / 20
+		tufts[key] = n_tufts
+		var sights: Array = lands.sights_want()
+		var day_ok: bool = (sights[0] > 0.3 if key == "sun" else sights[0] == 0.0) and sights[3] == 0.0
+		got[key] = [sky_ok, air_ok, beds_ok, ways_ok, spots_ok, own_growth, day_ok]
+		# The weather as this land has it
+		weather.kind = "rain"
+		weather.k = 1.0
+		var wx_ok := true
+		if key == "frost":
+			wx_ok = weather.snowing() and weather.label(false) == "Snow" and weather.coming_text().begins_with("Snow")
+			weather.kind = "ashstorm"
+			arms.wear.erase("cloak")
+			wx_ok = wx_ok and weather.label(false) == "Blizzard" and weather.hardship(player.global_position).begins_with("The blizzard")
+		elif key == "sun":
+			weather.kind = "ashstorm"
+			wx_ok = weather.sand() and weather.label(false) == "Dust storm" and weather.hardship(player.global_position).begins_with("The dust") and not weather.snowing()
+		else:
+			weather.kind = "gale"
+			wx_ok = not weather.snowing() and weather.coming_text().contains("purple")
+		weather.kind = "clear"
+		weather.k = 0.0
+		# By night: the Frostmark's lights
+		clock = 23.5
+		night = true
+		_apply_time(true)
+		await get_tree().create_timer(1.0).timeout
+		var nsights: Array = lands.sights_want()
+		var night_ok: bool = (nsights[3] > 0.5) if key == "frost" else (nsights[3] == 0.0)
+		got[key].append_array([wx_ok, night_ok])
+		ok = ok and (got[key] as Array).all(func(v): return v == true)
+	# The Steppe's bell posts: heard ringing far off in the wind
+	var bells := false
+	if not bell_posts.is_empty():
+		var bp: Array = bell_posts[0]
+		var far_at := Vector2(bp[0].x, bp[0].z) + Vector2(200, 0)
+		player.place(gpos(far_at) + Vector3(0, 0.5, 0), 0.0)
+		await get_tree().physics_frame
+		var was := bells_far
+		for e in bell_posts:
+			e[1] = 0.0
+		sea.wind = 0.8
+		_steppe_tick(0.1)
+		bells = bells_far > was
+	var grown: bool = tufts.get("steppe", 0) > tufts.get("frost", 0) and tufts.get("frost", 0) > tufts.get("sun", 0) and tufts.get("sun", 0) >= 0
+	var files: bool = ResourceLoader.exists("res://assets/audio/amb_frost.ogg") and ResourceLoader.exists("res://assets/audio/amb_reach.ogg") \
+		and ResourceLoader.exists("res://assets/audio/amb_steppe.ogg") and ["land_icegroan", "land_geyser", "land_rockping", "land_canyonfall", "land_grassrun", "land_bell"].all(func(n): return Level.takes_of(n).size() == 3)
+	print("SHOREWORLD got=%s tufts=%s bells=%s grown=%s files=%s" % [got, tufts, bells, grown, files])
+	print("SHOREWORLD ok=%s" % [ok and got.size() == 3 and bells and grown and files])
+	get_tree().quit()
+
+
+static func _cdist(a: Color, b: Color) -> float:
+	return Vector3(a.r - b.r, a.g - b.g, a.b - b.b).length()
+
+
+## Test: the hard lands' own stone and growth (the audit of 31 December). The Basalt Heights' column stands are laid
+## in the basalt alone, clear of the roads and towns, the same each time; each column is solid, drawn with its faces
+## out, and gives way to a pilgrim's camp. The salt, the marsh and the basalt paint their stones; the salt grows a few
+## dead stalks, the marsh its reeds, the basalt lichen cushions.
+func debug_hardlands() -> void:
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	combat_frozen = true
+	dev.god = true
+	var lc: WLandColumns = land_columns
+	var n: int = lc.columns.size() if lc else 0
+	var in_basalt := true
+	var clear := true
+	for c in (lc.columns if lc else []):
+		var p: Vector3 = c.at
+		in_basalt = in_basalt and terrain.biome_name(p.x, p.z) == "basalt"
+		clear = clear and terrain.road_at(p.x, p.z) <= 0.0 and settlement_at(p, 10.0) == ""
+	var again := WLandColumns.lay(self)
+	var same: bool = n > 0 and again.columns.size() == n and (again.columns[0].at as Vector3).is_equal_approx(lc.columns[0].at)
+	var solid := false
+	if n > 0:
+		var c0: Dictionary = lc.columns[0]
+		var mid: Vector3 = c0.at + Vector3(0, float(c0.h) * 0.5, 0)
+		var q := PhysicsRayQueryParameters3D.create(mid + Vector3(float(c0.r) * 3.0 + 3.0, 0, 0), mid)
+		q.collision_mask = 1
+		await get_tree().physics_frame
+		await get_tree().physics_frame
+		solid = not get_world_3d().direct_space_state.intersect_ray(q).is_empty()
+	var spared := false
+	if n > 0:
+		again.clear_for_pieces({9999: {"pos": (again.columns[0].at as Vector3)}})
+		spared = again.cleared >= 1 and not again.inside(again.columns[0].at + Vector3(0, 1, 0))
+	# Faces out: every side's normal looks away from the column's middle, and the winding agrees with it (clockwise
+	# seen from the front, as Godot draws)
+	var arr: Array = WLandColumns.mesh().surface_get_arrays(0)
+	var vs: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
+	var ns: PackedVector3Array = arr[Mesh.ARRAY_NORMAL]
+	var outward := true
+	for t in range(0, vs.size(), 3):
+		var fn := (vs[t + 2] - vs[t]).cross(vs[t + 1] - vs[t]).normalized()
+		var mid3 := (vs[t] + vs[t + 1] + vs[t + 2]) / 3.0
+		var away := Vector3(mid3.x, 0, mid3.z) if absf(ns[t].y) < 0.5 else Vector3.UP
+		outward = outward and fn.dot(away) > 0.0 and ns[t].dot(away) > 0.0
+	var painted := true
+	for land in ["salt", "marsh", "basalt"]:
+		var m = WDress.land_stone(land, "rock_07", WDress._mesh_of("scan", "rock_07")[0])
+		painted = painted and m is ShaderMaterial
+	var grows := WGrowth.LANDS.has("salt") and WGrowth.LANDS.has("basalt") and (WGrowth.LANDS.marsh[1] as Array).size() >= 3
+	var stands: int = lc.stands.size() if lc else 0
+	print("HARDLANDS columns=%d stands=%d in_basalt=%s clear=%s same=%s solid=%s spared=%s outward=%s painted=%s grows=%s" % [n, stands, in_basalt, clear, same, solid, spared, outward, painted, grows])
+	print("HARDLANDS ok=%s" % [n > 20 and stands >= 8 and in_basalt and clear and same and solid and spared and outward and painted and grows])
+	get_tree().quit()
+
+
 ## Test: the Road Wardens (WWardens; bible: Peoples and factions). Three patrols keep the roads nearest the Crossing,
 ## walking them by day and at a fire at night. They ask a pilgrim's town: one with a town to speak for them is let by
 ## and warned, and fed at their fire; one without is sent on by day and walked to the nearest gate at night.
@@ -34612,6 +34803,111 @@ func debug_journalfull() -> void:
 	print("JOURNALFULL none=%s listed=%s states=%s ended=%s turned=%s who=%s keys=%s joiner=%s page=%s open=%s rows=%s broken=%s row_page=%s body=%s fire=%s"
 		% [none, listed, states, ended, turned, who, keys_ok, joiner, page, open_end, rows_too, broken, row_page, body, fire])
 	print("JOURNALFULL ok=%s" % ok)
+
+
+## Test: the last imported props are drawn in code. Every prop the scans stood for draws, at the size its scan
+## stood at (so every place that sets one down keeps its look) and painted with the prop kit; the trees, the
+## homes' furniture, the rounds and cases, the cigarette, the raft and the shrine all draw; none of the old model
+## files is left to load; and the props are in the world (the forest's woods, a stone the land paints its own).
+func debug_drawnprops() -> void:
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	# each scan's size, as it stood: [size, its lowest point]
+	var was := {"barrel_03": [Vector3(0.634, 0.93, 0.639), 0.0], "barrel_stove": [Vector3(0.59, 0.856, 0.591), 0.0], "can_rusted": [Vector3(0.125, 0.151, 0.125), 0.0],
+		"cement_bag": [Vector3(0.462, 0.18, 0.7), 0.0], "dead_quiver_branch_01": [Vector3(0.255, 0.439, 0.227), 0.0], "dead_quiver_trunk": [Vector3(0.306, 1.994, 0.268), 0.0],
+		"dead_tree_trunk_02": [Vector3(4.05, 1.055, 1.056), -0.33], "dry_branches_medium_01": [Vector3(1.058, 0.34, 1.296), 0.0], "metal_jerrycan": [Vector3(0.35, 0.455, 0.172), 0.0],
+		"moon_rock_02": [Vector3(0.2465, 0.2019, 0.2513), 0.0], "namaqualand_boulder_02": [Vector3(2.524, 0.88, 1.233), 0.0], "namaqualand_boulder_03": [Vector3(2.407, 1.473, 3.065), 0.0],
+		"namaqualand_boulder_05": [Vector3(1.364, 0.534, 0.748), 0.0], "old_military_crate": [Vector3(1.812, 0.301, 0.979), 0.0], "old_tyre": [Vector3(0.6, 0.6, 0.165), 0.0],
+		"rock_07": [Vector3(0.169, 0.144, 0.32), 0.0], "root_cluster_01": [Vector3(4.117, 1.508, 2.682), 0.0], "rusted_wheel_rim_02": [Vector3(0.337, 0.338, 0.121), 0.0],
+		"tree_stump_01": [Vector3(1.426, 0.57, 1.587), -0.19], "wicker_basket_01": [Vector3(0.383, 0.117, 0.294), 0.0], "wooden_bucket_01": [Vector3(0.367, 0.55, 0.342), 0.0],
+		"wooden_crate_02": [Vector3(0.529, 0.464, 1.166), 0.0], "wooden_lantern_01": [Vector3(0.221, 0.53, 0.235), 0.0]}
+	var drawn := 0
+	var off: Array = []
+	var unpainted: Array = []
+	for nm in was:
+		var m: ArrayMesh = WProps.mesh(nm)
+		if m == null or m.get_surface_count() == 0:
+			off.append(nm + ":none")
+			continue
+		drawn += 1
+		var bb := m.get_aabb()
+		var want: Vector3 = was[nm][0]
+		# within a third of the scan's size on every side (a fifth on its longest), its foot where the scan's was
+		var longest := 0 if want.x >= want.y and want.x >= want.z else (1 if want.y >= want.z else 2)
+		for ax in 3:
+			var k := bb.size[ax] / want[ax]
+			var tol := 0.2 if ax == longest else 0.34
+			if absf(k - 1.0) > tol:
+				off.append("%s:%s=%.2f" % [nm, "xyz"[ax], k])
+		if absf(bb.position.y - float(was[nm][1])) > maxf(want.y * 0.15, 0.03):
+			off.append("%s:foot=%.2f" % [nm, bb.position.y])
+		# the big surfaces painted from the kit (a picture, never one flat colour)
+		var mat: Material = m.surface_get_material(0)
+		if not (mat is BaseMaterial3D and (mat as BaseMaterial3D).albedo_texture != null):
+			unpainted.append(nm)
+	# the trees: every kind has its shapes, bark and needles, standing on their feet at a tree's height
+	var trees := 0
+	var tree_ok := true
+	for pack in WTrees.PACKS:
+		for k in WTrees.kinds(pack):
+			trees += 1
+			var tm: ArrayMesh = k[0]
+			var tb := tm.get_aabb()
+			tree_ok = tree_ok and tm.get_surface_count() >= 2 and absf(tb.position.y) < 0.6 and float(k[2]) >= 3.0 and float(k[2]) <= 20.0 \
+				and tb.size.y >= float(k[2]) * 0.9 and float(k[1]) >= 0.18
+	# the furniture: every piece of every kind, about the size the old pieces were
+	var furn := 0
+	var furn_ok := true
+	for kind in WFurniture.SETS:
+		for i in (WFurniture.SETS[kind] as Array).size():
+			var f := WFurniture.make(kind, i)
+			var mi: MeshInstance3D = null
+			for c in f.get_children():
+				if c is MeshInstance3D:
+					mi = c
+			furn += 1
+			var fb: AABB = mi.transform * mi.mesh.get_aabb() if mi else AABB()
+			furn_ok = furn_ok and mi != null and fb.size.y > 0.3 and fb.size.y < 3.0 and fb.size.x > 0.3 and fb.size.x < 2.2 and absf(fb.position.y) < 0.01
+			f.free()
+	# rounds, cases and shells; the cigarette; the raft and the shrine
+	var rounds := 0
+	for cal in AmmoLook.CAL:
+		var r := AmmoLook.round_of(cal)
+		if r != null:
+			rounds += 1
+			r.free()
+	var spent := AmmoLook.make(AmmoLook.SPENT_SHELL)
+	var cases_ok := spent != null and absf(AmmoLook._height("762x51_case") - 0.053) < 0.003 and absf(AmmoLook._height("9x19_case") - 0.0179) < 0.002
+	if spent:
+		spent.free()
+	var cig := WSmoke.bake()
+	var cig_ok: bool = cig.size() == 3 and absf(WSmoke.paper_r - 0.0042) < 0.0005
+	var raft := WBoat.raft_mesh()
+	var rb := raft.get_aabb()
+	var raft_ok := rb.size.z > 3.5 and rb.size.z < 4.1 and rb.size.x > 2.6 and rb.size.x < 3.3 and rb.end.y < 0.75
+	var shrine := WBuilder.shrine_mesh()
+	var shrine_ok := shrine.get_surface_count() >= 2 and shrine.get_aabb().size.y > 2.4 and shrine.get_aabb().size.x > 2.0
+	# none of the old files is left
+	var gone := true
+	for p in ["res://assets/models/nature/barrel_03/barrel_03.gltf", "res://assets/models/home/GothicBed_01/GothicBed_01.gltf", "res://assets/models/trees/conifer.glb",
+		"res://assets/models/arms/ammo/ammo.glb", "res://assets/models/items/cigarettes/cigarettes.glb", "res://assets/models/boats/raft.glb"]:
+		gone = gone and not ResourceLoader.exists(p)
+	# in the world: the woods are planted from the drawn trees, and the land paints a drawn stone its own way
+	var woods := 0
+	var tree_meshes := {}
+	for t in WTrees.all():
+		tree_meshes[t[2]] = true
+	for c in get_children():
+		if not (c is Node3D) or c.get_child_count() < 2 or not (c.get_child(0) is StaticBody3D) or not (c.get_child(1) is MultiMeshInstance3D):
+			continue
+		for m in c.get_children():
+			if m is MultiMeshInstance3D and tree_meshes.has((m as MultiMeshInstance3D).multimesh.mesh):
+				woods += (m as MultiMeshInstance3D).multimesh.instance_count
+	var land = WDress.land_stone("forest", "rock_07", WDress._mesh_of("scan", "rock_07")[0])
+	var land_ok: bool = land is ShaderMaterial and bool(land.get_shader_parameter("tri"))
+	print("DRAWNPROPS drawn=%d/%d off=%s unpainted=%s" % [drawn, was.size(), off, unpainted])
+	print("DRAWNPROPS trees=%d ok=%s furniture=%d ok=%s rounds=%d cases=%s cig=%s raft=%s shrine=%s gone=%s woods=%s land=%s" % [trees, tree_ok, furn, furn_ok,
+		rounds, cases_ok, cig_ok, raft_ok, shrine_ok, gone, woods > 100, land_ok])
 	get_tree().quit()
 
 

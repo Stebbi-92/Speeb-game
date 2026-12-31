@@ -49,6 +49,7 @@ func _play_click() -> void:
 ## Quitting: what the game keeps outside the tree is let go, so the exit reports no leaks.
 func _exit_tree() -> void:
 	AmmoLook.release()
+	WProps.release()
 
 
 func _ready() -> void:
