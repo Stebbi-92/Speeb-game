@@ -7949,6 +7949,9 @@ class Compass extends Control:
 		if w.get("quiet_choir") and not w.quiet_choir.mark().is_empty():
 			var qm: Array = w.quiet_choir.mark()
 			marks.append([qm[0], Color(0.72, 0.72, 0.74), 6.5, qm[1]])   # the Quiet Choir's ring, while Ivar is held there
+		if w.get("rook_brothers") and not w.rook_brothers.mark().is_empty():
+			var rkm: Array = w.rook_brothers.mark()
+			marks.append([rkm[0], Color(0.8, 0.74, 0.62), 6.5, rkm[1]])   # the Watcher's ground, on the walk there with the Rooks
 		if w.get("wardens") and not w.wardens.mark().is_empty():
 			var wdm: Array = w.wardens.mark()
 			marks.append([wdm[0], Color(0.85, 0.8, 0.75), 6.5, wdm[1]])   # the gate the Road Wardens walk a cast-out to

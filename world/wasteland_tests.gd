@@ -33594,3 +33594,66 @@ func debug_quietchoir() -> void:
 	print("QUIETCHOIR laid=%s forest=%s choir_out=%s(%d,%d) drawn=%s asked=%s met=%s not_yet=%s turned=%s two=%s forced=%s(%d) talked=%s went=%s" % [laid, in_forest, choir_out, lit_half, after, drawn, asked, met, not_yet, turned, two, forced, roused, talked, went])
 	print("QUIETCHOIR ok=%s" % ok)
 	get_tree().quit()
+
+
+## The Rook Brothers (the road ledger, 6): met at the forest's edge, then asked to the Watcher's ground; going, they
+## cut heartwood and lay a stone, and are friends after; refusing, Corl goes alone and Abe walks calling him.
+func debug_rookbrothers() -> void:
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	combat_frozen = true
+	dev.god = true
+	weather.kind = "clear"
+	var r: WRookBrothers = rook_brothers
+	for f in flags.keys():
+		if str(f).begins_with("rook_") or str(f).begins_with("bandend_rook_brothers") or str(f) == "bandmet_rook_brothers":
+			flags.erase(f)
+	var laid: bool = r.ready() and r.ground() != Vector3.INF
+	var edge: bool = laid and terrain.weights(r.camp.x, r.camp.z)[3] >= 0.35
+	day = 3
+	clock = 10.0
+	var a: Vector3 = r.where()
+	clock = 10.5
+	var b: Vector3 = r.where()
+	var rounds: bool = a.distance_to(b) > 5.0 and absf(Vector2(a.x - r.camp.x, a.z - r.camp.z).length() - WRookBrothers.ROUND_R) < 1.0
+	player.place(b + Vector3(2, 0.5, 0), 0.0)
+	await get_tree().create_timer(1.0).timeout
+	var drawn: bool = not r._nodes.is_empty() and (r._nodes.figs as Array).size() == 2 and (r._nodes.dogs as Array).size() == 3
+	var met: bool = flags.has("bandmet_rook_brothers") and r.met_day() == 3 and r.said.has("Abe Rook: \"%s\"" % WRookBrothers.SAY_MEET)
+	# Another day: asked
+	day = 4
+	ui.close_all()
+	r.meet()
+	var asked: bool = ui.is_open() and r.said.has(WRookBrothers.SAY_ASK)
+	ui.close_all()
+	# Go with them: walk to the ground (the pilgrim keeping up), work, done
+	var hw0: int = inv.count("heartwood")
+	r.come()
+	var marked: bool = not r.mark().is_empty()
+	var g: Vector3 = r.ground()
+	var walked := false
+	for i in 4000:
+		player.global_position = r._go_at + Vector3(2, 0.5, 0)
+		r._go_tick(0.25, player.global_position)
+		if not r.going:
+			walked = true
+			break
+	var went: bool = walked and r.ended() == "went" and inv.count("heartwood") == hw0 + 3 and flags.has("rook_stone") and r.said.has(WRookBrothers.SAY_WORK)
+	# Friends: a pelt and a warning
+	day = 5
+	var hide0: int = inv.count("hide")
+	r.meet()
+	var friends: bool = inv.count("hide") == hide0 + 1 and r.said.any(func(x): return str(x).begins_with("Abe Rook: \"Pelt for you"))
+	# Or refused: Corl alone, Abe calling
+	flags.erase("bandend_rook_brothers_went")
+	r.refuse()
+	var alone: bool = r.ended() == "alone" and r.brothers().size() == 1
+	day = 6
+	clock = 10.0
+	player.place(r.where() + Vector3(30, 0.5, 0), 0.0)
+	await get_tree().create_timer(1.0).timeout
+	var calling: bool = r.said.has(WRookBrothers.SAY_CALL) and (r._nodes.figs as Array).size() == 1
+	var ok := laid and edge and rounds and drawn and met and asked and marked and went and friends and alone and calling
+	print("ROOKS laid=%s edge=%s rounds=%s drawn=%s met=%s asked=%s marked=%s went=%s friends=%s alone=%s calling=%s ground=%s" % [laid, edge, rounds, drawn, met, asked, marked, went, friends, alone, calling, g])
+	print("ROOKS ok=%s" % ok)
+	get_tree().quit()
