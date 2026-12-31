@@ -1420,6 +1420,20 @@ func debug_kitchen() -> void:
 	for rr in Items.RECIPES:
 		if str(rr.id) == "skewers":
 			r = rr
+	# E at the grill opens its kitchen: the dishes it cooks, and Cook opens the cooking screen
+	var body: Node = pieces[gp].node.get_meta("body")
+	(body.get_meta("on_interact") as Callable).call()
+	await get_tree().process_frame
+	var kitchen_open: bool = ui._panel_name == "kitchen"
+	var cook_btn := false
+	for b in ui._body.find_children("*", "Button", true, false):
+		if (b as Button).text == "Cook" and not (b as Button).disabled:
+			cook_btn = true
+			(b as Button).pressed.emit()
+			break
+	await get_tree().process_frame
+	var to_cook: bool = ui._panel_name == "cook" and WKitchen.can_cook("grill", ui._cook_r)
+	print("KITCHEN screen open=%s cook=%s to_cook=%s" % [kitchen_open, cook_btn, to_cook])
 	ui.open_cook(r, 2)
 	await get_tree().process_frame
 	await get_tree().process_frame

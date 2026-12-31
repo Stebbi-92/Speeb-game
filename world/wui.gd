@@ -922,6 +922,8 @@ func _redraw_now() -> void:
 			_draw_furnace()
 		"cook":
 			_draw_cook()
+		"kitchen":
+			_draw_kitchen()
 		"trade":
 			_draw_trade()
 		"planter":
@@ -3628,6 +3630,111 @@ var _cook_view: WCookView = null
 var cooked := 0   ## dishes cooked by hand (a testing aid)
 
 
+## E at a kitchen (0.52): its own screen, the dishes it cooks, each a click from the fire. The whole craft
+## list stays in the pack's Make tab.
+func open_kitchen() -> void:
+	_kitchen = kitchen_here()
+	_open("kitchen")
+
+
+func _draw_kitchen() -> void:
+	_clear()
+	_kitchen = kitchen_here()
+	var pid: int = w.builder.near_pid(w.player.global_position, "cookpot", 5.0)
+	var lit: bool = (pid >= 0 and w.burning(pid)) or (pid < 0 and w.settlement_at(w.player.global_position) != "")
+	var top := HBoxContainer.new()
+	top.add_theme_constant_override("separation", 10)
+	top.add_child(_title(WKitchen.station_name(_kitchen)))
+	var ways: Dictionary = WKitchen.STATIONS[_kitchen].ways
+	for way in ways:
+		top.add_child(_pill("%s: to %s" % [WKitchen.WAYS[way].name, WKitchen.GRADE_NAMES[int(ways[way])]], int(ways[way]) == WKitchen.FINE))
+	_body.add_child(top)
+	_close_and_rule(top)
+	if pid >= 0 and w.pieces.has(pid) and w.pieces[pid].kind != "far_hearth":
+		_body.add_child(_fuel_row(pid))
+	if not lit:
+		_body.add_child(_wrap("The fire is out. Add wood to cook.", 18, NO_C, 900))
+	_body.add_child(_wrap("Choose a dish and cook it by hand: keep the heat in its band, turn or stir it, take it off when it is done. The better it is cooked, the more it does.", 16, DIM, 1000))
+	var sc := ScrollContainer.new()
+	sc.custom_minimum_size = Vector2(1060, 470)
+	sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	_body.add_child(sc)
+	var grid := GridContainer.new()
+	grid.columns = 3
+	grid.add_theme_constant_override("h_separation", 10)
+	grid.add_theme_constant_override("v_separation", 10)
+	sc.add_child(grid)
+	var rows: Array = []
+	for r in Items.RECIPES:
+		if WKitchen.way_of(r) == "" or (r.has("needs") and not w.flags.has(r.needs)) or (r.has("fires") and not w.has_verb(int(r.fires))):
+			continue
+		var here: bool = WKitchen.can_cook(_kitchen, r) and w.trades.can_make(r)
+		var ok: bool = here and lit and w.stock_has_all(w.trades.recipe_cost(r))
+		rows.append([r, here, ok])
+	rows.sort_custom(func(a, b): return (2 if a[2] else (1 if a[1] else 0)) > (2 if b[2] else (1 if b[1] else 0)))
+	for row in rows:
+		grid.add_child(_dish_card(row[0], row[1], row[2]))
+	var foot := HBoxContainer.new()
+	foot.add_theme_constant_override("separation", 10)
+	foot.add_child(_secondary("Everything you can make", func(): open_inventory("craft")))
+	_body.add_child(foot)
+
+
+## One dish at a kitchen: what it takes, the best it can be here, and Cook (or where it is cooked instead).
+func _dish_card(r: Dictionary, here: bool, ok: bool) -> PanelContainer:
+	var card := PanelContainer.new()
+	card.custom_minimum_size = Vector2(340, 0)
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color(1, 1, 1, 0.045)
+	sb.border_color = Color(1, 1, 1, 0.08)
+	sb.set_border_width_all(1)
+	sb.set_corner_radius_all(6)
+	sb.set_content_margin_all(10)
+	card.add_theme_stylebox_override("panel", sb)
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", 6)
+	card.add_child(v)
+	var head := HBoxContainer.new()
+	head.add_theme_constant_override("separation", 10)
+	var g := WGlyph.make(str(r.id), 46)
+	g.dim = not here
+	head.add_child(g)
+	var hv := VBoxContainer.new()
+	hv.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var n: int = int(r.n) + w.skills.make_bonus(r.id) + w.trades.bonus(r)
+	hv.add_child(_label(Items.iname(r.id) + ("" if n == 1 else "  × %d" % n), 17, PALE if here else DIM))
+	var way := WKitchen.way_of(r)
+	if here:
+		var best := WKitchen.cap(_kitchen, way)
+		hv.add_child(_label("%s · best here: %s" % [WKitchen.WAYS[way].name, WKitchen.GRADE_NAMES[best]], 13, GOLD if best == WKitchen.FINE else DIM))
+	elif not w.trades.can_make(r):
+		hv.add_child(_label("Only a %s can cook this" % w.trades.tname(r.trade).to_lower(), 13, NO_C))
+	else:
+		hv.add_child(_label("Cooked at a %s" % (WKitchen.at_text(r) if r.has("at") else _ways_at(way)).to_lower(), 13, NO_C))
+	head.add_child(hv)
+	v.add_child(head)
+	var foot := HBoxContainer.new()
+	foot.add_theme_constant_override("separation", 8)
+	var cost: Dictionary = w.trades.recipe_cost(r)
+	for k in cost:
+		var c := HBoxContainer.new()
+		c.add_theme_constant_override("separation", 3)
+		c.add_child(WGlyph.make(k, 20, false))
+		c.add_child(_label(str(cost[k]), 15, OK_C if w.stock_count(k) >= int(cost[k]) else NO_C))
+		c.tooltip_text = Items.iname(k)
+		foot.add_child(c)
+	var fill := Control.new()
+	fill.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	foot.add_child(fill)
+	if here:
+		var most := _cook_most(r)
+		if most >= 2:
+			foot.add_child(_secondary("× %d" % mini(most, WKitchen.BATCH), func(): open_cook(r, mini(most, WKitchen.BATCH)), ok, 15))
+		foot.add_child(_primary("Cook", func(): open_cook(r, 1), ok, 15))
+	v.add_child(foot)
+	return card
+
+
 ## The kitchen where the pilgrim stands: the nearest cooking piece, or a town's fire ("town").
 func kitchen_here() -> String:
 	var pid: int = w.builder.near_pid(w.player.global_position, "cookpot", 5.0)
@@ -3690,7 +3797,7 @@ func _draw_cook() -> void:
 		if not ask and can:
 			open_cook(r, mini(_cook_lots, _cook_most(r)))
 		return can
-	v.on_back = func(): open_inventory("craft")
+	v.on_back = func(): open_kitchen()
 	_cook_view = v
 	_body.add_child(v)
 
