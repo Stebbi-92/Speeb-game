@@ -1,5 +1,5 @@
 shader_type spatial;
-// The land's own stone (WDress.cover): the photographed rocks keep their own grain and shape, and each land lays
+// The land's own stone (WDress.cover): the rocks keep their own grain and shape, and each land lays
 // its own colour over them. The Ash Plains' stones are grey-brown with ash settled on their tops; the Rust Dunes'
 // are red sandstone, banded where the wind has cut them, with red sand drifted on their tops; the Dead Forest's
 // are grey-green, mossed on every face that looks up (the art bible's palette by land).
@@ -67,7 +67,7 @@ void fragment() {
 		c = mix(c, top_col * (0.8 + 0.4 * n), cover);
 	}
 	ALBEDO = c;
-	ROUGHNESS = clamp(texture(rough_tex, UV).g, 0.55, 1.0);
+	ROUGHNESS = clamp(texture(rough_tex, tri ? w_pos.xz * tri_scale : UV).g, 0.55, 1.0);
 	METALLIC = 0.0;
 	if (has_normal && !tri) {
 		NORMAL_MAP = texture(normal_tex, UV).rgb;

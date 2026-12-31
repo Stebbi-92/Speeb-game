@@ -7411,8 +7411,6 @@ func _build_ruin(r: Dictionary) -> void:
 		_crate("%s_%d" % [r.id, k], p, table, rr.randf() * TAU, r.kind == "vault" and k == 1)
 
 
-## The scanned shapes of the land (CC0, Poly Haven), under assets/models/nature/<name>/.
-var _scans := {}
 
 
 var _cut_wood: StandardMaterial3D
@@ -7427,9 +7425,7 @@ func _cut_wood_mat() -> StandardMaterial3D:
 
 
 func _add_scan(parent: Node3D, key: String, size: float, at := Vector3.ZERO, turn := 0.0, reach := 420.0) -> Node3D:
-	if not _scans.has(key):
-		_scans[key] = load("res://assets/models/nature/%s/%s.gltf" % [key, key])
-	var inst: Node3D = (_scans[key] as PackedScene).instantiate()
+	var inst := WProps.node(key)   # the land's shapes, drawn in code (WProps)
 	inst.scale = Vector3.ONE * size
 	inst.rotation.y = turn
 	parent.add_child(inst)
@@ -8799,7 +8795,7 @@ func _make_node(id: int, kind: String, p: Vector3, r: RandomNumberGenerator) -> 
 	body.add_child(cs)
 	match kind:
 		"tree":
-			# A dead quiver trunk, scanned (CC0, Poly Haven), stood up as a dead tree of the waste
+			# A dead quiver trunk (WProps), stood up as a dead tree of the waste
 			var h := r.randf_range(4.0, 7.5)
 			var tr := _add_scan(n, "dead_quiver_trunk", h / 2.0, Vector3(0, -0.15, 0), r.randf() * TAU)
 			tr.rotation.x = r.randf_range(-0.08, 0.08)
@@ -8816,7 +8812,7 @@ func _make_node(id: int, kind: String, p: Vector3, r: RandomNumberGenerator) -> 
 			cs.shape = cap
 			cs.position.y = h * 0.5
 		"rock":
-			# A scanned stone (CC0, Poly Haven): a boulder, or a smaller rock grown to size
+			# One of the land's stones (WProps): a boulder, or a smaller rock grown to size
 			var s := r.randf_range(1.0, 1.8)
 			match r.randi_range(0, 2):
 				0:

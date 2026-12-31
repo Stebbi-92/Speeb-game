@@ -1175,7 +1175,7 @@ func _reload_pose(k: float, delta: float) -> void:
 		_holder.rotation.x += 0.25
 		_holder.position += Vector3(-0.03, -0.07, 0.04) + Vector3(0, sin(k * PI) * 0.01, 0)   # low enough that the hand feeding it does not cover the eye
 		if not is_instance_valid(_shell_mesh):
-			# The pack's own 12 gauge shell (see AmmoLook), crimp first into the tube; a plain one if it is missing
+			# The drawn 12 gauge shell (see AmmoLook), crimp first into the tube; a plain one if it is missing
 			_shell_mesh = AmmoLook.round_of("shell")
 			if _shell_mesh != null:
 				# Sized by the whole shell (its brass and its crimped body together) to a 12 gauge's length

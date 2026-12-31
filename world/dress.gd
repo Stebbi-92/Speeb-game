@@ -112,7 +112,7 @@ static func ground(w, n: Node3D, off: Vector3) -> Vector3:
 # ------------------------------------------------------------------ the lands
 
 ## What each land leaves lying about its ruins and camps: [kit, model, smallest, largest, solid].
-## The "scan" kit is the photographed trees, stones and leavings (Poly Haven, CC0); the rest are Kenney's kits.
+## The "scan" kit is the land's trees, stones and leavings drawn in code (WProps), named for the scans they stood in for; the rest are Kenney's kits.
 const LAND_PROPS := {
 	"ash": [["scan", "dead_tree_trunk_02", 0.6, 0.9, true], ["scan", "dead_quiver_branch_01", 2.5, 3.5, false], ["scan", "old_tyre", 1.0, 1.3, false],
 		["scan", "rock_07", 5.0, 8.0, true], ["scan", "barrel_stove", 1.0, 1.1, true], ["scan", "rusted_wheel_rim_02", 1.4, 1.8, false], ["scan", "namaqualand_boulder_05", 1.2, 2.0, true], ["grave", "fire-basket", 2.2, 2.6, false], ["scan", "dead_quiver_trunk", 1.2, 1.8, true]],
@@ -263,7 +263,7 @@ const STONE := {
 static var _stones := {}
 
 
-## The land's own paint over one photographed stone (or the stone as it is, in a land with no paint of its own).
+## The land's own paint over one of the land's stones (or the stone as it is, in a land with no paint of its own).
 static func land_stone(land: String, model: String, mesh: Mesh) -> Material:
 	var key := land + "/" + model
 	if _stones.has(key):
@@ -288,6 +288,10 @@ static func land_stone(land: String, model: String, mesh: Mesh) -> Material:
 	m.set_shader_parameter("top_k", st[3])
 	m.set_shader_parameter("band_col", st[4])
 	m.set_shader_parameter("band_k", st[5])
+	if src.uv1_triplanar:
+		# a stone drawn in code (WProps) has no UVs of its own: its grain is laid by the world, at its tile's size
+		m.set_shader_parameter("tri", true)
+		m.set_shader_parameter("tri_scale", src.uv1_scale.x)
 	_stones[key] = m
 	return m
 

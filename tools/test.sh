@@ -456,6 +456,7 @@ check stuck      debug_stuck    "STUCK spots=[1-6] kept_ok=true back=true menu=t
 check escape     debug_escape   "ESCAPE dialogs=1->0 menu_kept=true menu_closed=true"
 check treebody   debug_treebody "TREEBODY bodies=[0-9]+ shapes=[0-9]+ solid=true"
 check fell       debug_fell     "FELL big land=[a-z]+ blows=1[0-2] aimed=true prompt='Cut the tree' chops=1[0-2] wood=[0-9]+ heartwood=[0-9]+ ok=true heard=chop,carve gone=true solid=false fell=1 stumps=1 batches=\+1 log_left=0" "FELL peer=true saved=true days=[3-6] early=true regrown=true dead_chops=[1-6] dead_wood=[0-9]+ dead_stumps=1"
+check drawnprops debug_drawnprops "DRAWNPROPS drawn=23/23 off=\\[\\] unpainted=\\[\\]" "DRAWNPROPS trees=17 ok=true furniture=22 ok=true rounds=6 cases=true cig=true raft=true shrine=true gone=true woods=true land=true"
 check doorwalk   debug_doorwalk "DOORWALK tried=8 inside=[7-8]"
 check townkit  debug_townkitshot "TOWNKIT houses=9 kit_houses=9 drawn=true boil=true hesk=true lantern=true kiln=true mourners=true gallowmere=true emberhollow=true lastlight=true hearthholm=true rimefold=true shadewell=true saltreach=true lenscamp=true hornring=true hanging=true stillwater=true"
 check heskstair  debug_heskstair "HESKSTAIR true/true/true true/true/true true/true/true true/true/true"
