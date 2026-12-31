@@ -1142,6 +1142,10 @@ func set_build_bar(k: String, sel: int) -> void:
 		_build_title.text = "Moving: %s" % pc.name
 		_build_hint.text = "[center][color=#8d877b][%s] set it down here    [%s] turn it    [%s] or [%s] put it back where it was[/color][/center]" % [Game.key_text("fire"), Game.key_text("reload"), Game.key_text("grenade"), Game.key_text("aim")]
 		return
+	if w.builder.taking:
+		_build_title.text = "Taking down"
+		_build_hint.text = "[center][color=#8d877b]Aim at a piece you have built: it shows red. [%s] take it down, for half its makings back.\n[%s] back to building    wheel: choose a piece and build again[/color][/center]" % [Game.key_text("fire"), Game.key_text("aim")]
+		return
 	if w.builder.pick_to_move:
 		_build_title.text = "Move a piece"
 		_build_hint.text = "[center][color=#8d877b]Aim at a piece you have built and press [%s] to take it up.    [%s] never mind[/color][/center]" % [Game.key_text("fire"), Game.key_text("aim")]
@@ -1152,7 +1156,7 @@ func set_build_bar(k: String, sel: int) -> void:
 	if WBuildStyles.takes(k):
 		look = "    [%s] the look: %s" % [Game.key_text("swap_gun"), WBuildStyles.name_of(w.builder.style_for(k))]
 	_build_title.text = "%s" % pc.name if not WBuildStyles.takes(k) or w.builder.style_for(k) == "camp" else "%s, %s" % [pc.name, WBuildStyles.name_of(w.builder.style_for(k))]
-	_build_hint.text = "[center]%s\n[color=#8d877b]‹ %s      %s      %s ›[/color]\n[color=#8d877b][%s] choose a piece    %s on a hurt piece: mend it; on a wall or floor: build it up    [%s] move a piece%s[/color][/center]" % [cost_bb(w.builder.piece_cost(k)), prev, pc.text, next, Game.key_text("pack"), Game.key_text("interact"), Game.key_text("grenade"), look]
+	_build_hint.text = "[center]%s\n[color=#8d877b]‹ %s      %s      %s ›[/color]\n[color=#8d877b][%s] choose a piece    %s on a hurt piece: mend it; on a wall or floor: build it up    [%s] move a piece    [%s] take pieces down%s[/color][/center]" % [cost_bb(w.builder.piece_cost(k)), prev, pc.text, next, Game.key_text("pack"), Game.key_text("interact"), Game.key_text("grenade"), Game.key_text("aim"), look]
 
 
 # ------------------------------------------------------------------ the pack, and making things
@@ -7384,7 +7388,7 @@ const LOCKED_C := Color(0.86, 0.62, 0.42)   ## what a barred piece waits on
 func _draw_build_guide() -> void:
 	var top := HBoxContainer.new()
 	top.add_theme_constant_override("separation", 8)
-	top.add_child(_pill("Pick a piece and Build.    [%s] stop building    [%s] turn    wheel: next piece    aim: take down (half back)" % [Game.key_text("build"), Game.key_text("reload")], true))
+	top.add_child(_pill("Pick a piece and Build.    [%s] stop building    [%s] turn    wheel: next piece    [%s] take pieces down (half back)" % [Game.key_text("build"), Game.key_text("reload"), Game.key_text("aim")], true))
 	_body.add_child(top)
 	var split := HBoxContainer.new()
 	split.add_theme_constant_override("separation", 18)
@@ -7444,6 +7448,7 @@ func _draw_build_guide() -> void:
 	if chosen in WBuilder.UPGRADES:
 		side.add_child(_upgrade_box(chosen))
 	side.add_child(_move_button())
+	side.add_child(_take_down_button())
 
 
 ## Under the build guide's side: Move, to take up a piece already built and set it down elsewhere, for nothing.
@@ -7457,6 +7462,19 @@ func _move_button() -> Control:
 		w.builder.pick_to_move = true
 		w.builder._hint(), UiKit.LABEL, PALE)
 	b.tooltip_text = "Take up a piece you have built and set it down somewhere else, for nothing. A chest keeps what is in it. While building, [%s] on a piece does the same." % Game.key_text("grenade")
+	return b
+
+
+## Under the Move button: Take down, to turn to taking pieces down (a click then takes down the piece marked red).
+func _take_down_button() -> Control:
+	var b := _btn("Take down pieces", func():
+		close_all()
+		if not w.builder.active:
+			w.builder.toggle()
+			w.player.set_armed(false)
+		w.builder.set_taking(true)
+		w.builder._hint(), UiKit.LABEL, PALE)
+	b.tooltip_text = "Turn to taking down what you have built, for half its makings back. The piece in sight shows red and a click takes it down; one that holds goods asks a second click. While building, [%s] turns this on and off." % Game.key_text("aim")
 	return b
 
 
@@ -7606,6 +7624,23 @@ func set_upgrade_tip(k: String, t: int) -> void:
 	_up_sig = bb
 	_up_tip.text = "[center]%s[/center]" % bb if bb != "" else ""
 	_up_tip.visible = bb != ""
+
+
+## The tip under the crosshair while taking down: the piece in sight, what comes back, and what else it costs.
+func set_take_tip(k: String, tier: int, why: String, asked: bool) -> void:
+	if _up_tip == null:
+		return
+	var back := {}
+	for it in w.builder._cost_items(k, 0.5) + WBuilder.tier_back(tier):
+		back[it[0]] = int(back.get(it[0], 0)) + int(it[1])
+	var bb := "[color=#e08a7a]Take down the %s[/color]      [color=#9e988c][%s][/color]\nBack  %s" % [Items.PIECES[k].name, Game.key_text("fire"), Items.cost_text(back) if not back.is_empty() else "nothing"]
+	if why != "":
+		bb += "\n[color=#e0b070]%s%s[/color]" % [why, "  Click again to be sure." if asked else ""]
+	if bb == _up_sig:
+		return
+	_up_sig = bb
+	_up_tip.text = "[center]%s[/center]" % bb
+	_up_tip.visible = true
 
 
 ## The tip under the crosshair when [E] on the aimed piece would mend it (0.50).

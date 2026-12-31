@@ -199,7 +199,7 @@ const CONTROLS := [
 	["move_left", "Step left", [KEY_A, KEY_LEFT]], ["move_right", "Step right", [KEY_D, KEY_RIGHT]],
 	["jump", "Jump", [KEY_SPACE]], ["run", "Sprint", [KEY_SHIFT]], ["soft", "Crouch", [KEY_CTRL, KEY_C]],
 	["interact", "Interact", [KEY_E]],
-	["fire", "Fire, use, or build", [-1]], ["aim", "Aim, or take down a built piece", [-2]],
+	["fire", "Fire, use, or build", [-1]], ["aim", "Aim, or turn to taking down pieces while building", [-2]],
 	["reload", "Reload, or turn a piece", [KEY_R]], ["swap_gun", "Change gun", [KEY_X]],
 	["holster", "Holster: put away what is in hand, or take it up again", [KEY_QUOTELEFT]],
 	["fire_mode", "Fire mode: full auto, burst or single shot", [-3]], ["lean", "Lean: hold, and step left or right round a corner", [KEY_ALT]],

@@ -22911,6 +22911,64 @@ func debug_storeys() -> void:
 	get_tree().quit()
 
 
+## Test: taking down is a mode of its own (0.52). Right click while building turns to it and takes nothing down;
+## a click then takes down a bare wall at once, but a chest with goods in it only on a second click, and its goods
+## spill into a satchel that keeps; right click again, or the wheel, is building once more.
+func debug_takedown() -> void:
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	clock = 12.0
+	var g := WBuilder.GRID
+	var b: WBuilder = builder
+	var f: Vector3 = -player.global_transform.basis.z
+	f.y = 0.0
+	f = f.normalized()
+	var c0: Vector3 = player.global_position + f * 8.0
+	var ci := floori(c0.x / g)
+	var cj := floori(c0.z / g)
+	var at := func(i: int, j: int) -> Vector3: return Vector3((i + 0.5) * g, terrain.height_at((i + 0.5) * g, (j + 0.5) * g), (j + 0.5) * g)
+	b._rq_build(1, "campfire", at.call(ci, cj), 0.0)
+	b._rq_build(1, "chest", at.call(ci + 2, cj), 0.0)
+	await get_tree().process_frame
+	var fire := -1
+	var chest := -1
+	for pid in pieces:
+		if pieces[pid].kind == "campfire":
+			fire = pid
+		elif pieces[pid].kind == "chest":
+			chest = pid
+	containers["p%d" % chest] = [["wood", 7]]
+	var n0: int = pieces.size()
+	if not b.active:
+		b.toggle()
+	b.dismantle()   # right click
+	await get_tree().process_frame
+	var mode_on: bool = b.taking and pieces.size() == n0
+	b.take_down(fire)
+	await get_tree().process_frame
+	var bare_gone: bool = not pieces.has(fire)
+	var asks: String = b.holds(chest)
+	b.take_down(chest)
+	await get_tree().process_frame
+	var first_kept: bool = pieces.has(chest)
+	var s0: int = satchels.size()
+	b.take_down(chest)
+	await get_tree().process_frame
+	var second_gone: bool = not pieces.has(chest)
+	var spilled := false
+	for sid in satchels:
+		if bool(satchels[sid].get("keep", false)) and str(containers.get(sid, [])).contains("wood"):
+			spilled = true
+	spilled = spilled and satchels.size() == s0 + 1
+	b.dismantle()
+	var off_click: bool = not b.taking
+	b.set_taking(true)
+	b.choose(1)
+	var off_wheel: bool = not b.taking
+	print("TAKEDOWN mode_on=%s bare_gone=%s asks=%s first_kept=%s second_gone=%s spilled=%s off_click=%s off_wheel=%s" % [mode_on, bare_gone, asks != "", first_kept, second_gone, spilled, off_click, off_wheel])
+	get_tree().quit()
+
+
 ## Test: Saint Hesk's crowd (overhaul Phase 2, folk in three tiers; bible: Day books, Saint Hesk's Crossing).
 ## The drawn roll is out of doors by the bible's hours (many by day, few at night); in the market at mid-morning
 ## the near ones are full townspeople within 48 m and the rest a crowd drawn from afar, none beyond 150 m; the
