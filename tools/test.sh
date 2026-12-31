@@ -18,7 +18,7 @@ check() {   # name, call, then patterns that must all be in the output
 	if [[ $call == sh:* ]]; then   # a check of its own, in a script (several programs at once)
 		GODOT=$G bash tools/${call#sh:} > "$D/$name.log" 2>&1
 	else
-		XDG_DATA_HOME=$data timeout 150 "$G" --headless --path . -- level=12 call=$call > "$D/$name.log" 2>&1
+		XDG_DATA_HOME=$data timeout ${T:-150} "$G" --headless --path . -- level=12 call=$call > "$D/$name.log" 2>&1
 	fi
 	local ok=1
 	grep -q "SCRIPT ERROR" "$D/$name.log" && ok=0
@@ -29,7 +29,7 @@ check() {   # name, call, then patterns that must all be in the output
 	# second time is "flaky", counted apart, never as a pass. RERUN=0 turns it off.
 	if [ "${RERUN:-1}" != 0 ] && [[ $call != sh:* ]]; then
 		data=$(mktemp -d)
-		XDG_DATA_HOME=$data timeout 150 "$G" --headless --path . -- level=12 call=$call > "$D/$name.again.log" 2>&1
+		XDG_DATA_HOME=$data timeout ${T:-150} "$G" --headless --path . -- level=12 call=$call > "$D/$name.again.log" 2>&1
 		local ok2=1
 		grep -q "SCRIPT ERROR" "$D/$name.again.log" && ok2=0
 		for p in "$@"; do grep -qE "$p" "$D/$name.again.log" || ok2=0; done
@@ -68,6 +68,8 @@ check ninthbands debug_ninthbands "NINTH ok=true"
 check bandjob  debug_bandjob "BANDJOB ok=true"
 check fests    debug_fests "FESTS ok=true"
 check rumours    debug_rumours "RUMOURS ok=true"
+check bandtalk    debug_bandtalk "BANDTALK ok=true"
+check calrumours debug_calrumours "CALRUMOURS ok=true"
 check lonehouse    debug_lonehouse "LONEHOUSE ok=true"
 check quickslot    debug_quickslot "QUICKSLOT ok=true"
 check landsights    debug_landsights "LANDSIGHTS ok=true"
@@ -121,7 +123,7 @@ check marksman   debug_marksman "MARKSMAN ladder=12\.5 hands=2\.27 mg=[0-9.]+ pi
 check gunparts   debug_gunparts "GUNPARTS shotgun=[1-9][0-9]* machine_gun=[1-9][0-9]* pistol9=[2-9][0-9]* rocket=[1-9]"
 check range     sh:range_test.sh "RANGE rows=13 targets=78 ammo=true ears=true reach=1600" "RANGE 1000 m  Steel gong: hit" "RANGE gong marks=1" "RANGE Unlit Gunman, 10[0-9] m: .*slain" "RANGE far kept=true/true" "RANGE foes made=26 of=26" "RANGE hand green=3 trained=12" "RANGE done"
 check practice   debug_practice "PRACTICE level [0-9] -> [1-9] dmg [0-9.]+ -> [0-9.]+ kept=true rose=true"
-check anatomy  debug_anatomy "ANATFRAME unlit_gun .*legs=2 limbs=4 .*bar=false" "ANAT brain dead=true nerve=true" "ANATHEAD unlit_gun brain=dead/0.0 face=alive/[1-9][0-9.]* throat=alive/2.5 upper_cord=alive/0.1" "ANATHEAD hollow brain=dead/0.0 face=alive/[1-9][0-9.]* throat=alive/2.5 upper_cord=alive/0.1" "ANATHEAD goat brain=dead/0.0 face=alive/[1-9][0-9.]* throat=alive/2.5 upper_cord=alive/0.1" "ANATHEAD tusker brain=dead/0.0" "ANATHEAD hare brain=dead/0.0" "ANATGUT unlit_gun lives=true senseless=true bleeds=true met=true hp=0\.[67]" "ANATGUT hollow lives=true senseless=true" "ANATGUT rusher lives=true senseless=true" "ANAT hearts=8 of 8" "ANAT heart acts=true down=(9|1[0-4])\.[0-9]" "ANAT limb alive=true hp=1.00 slow=0\.[2-6][0-9] artery=false" "ANAT spine alive=true back=true" "ANAT lungs n=2" "ANAT legray hit=true miss=true" "ANAT wire same=true" "ANAT says n=[1-9][0-9]* words=true" "ANAT dud trunk dead_in=0" "ANAT told n=1 heart=true bleeds=true once=true" "ANATBEAST goat .*clean=true" "ANATBEAST wild_horse .*clean=true" "ANATFRONT slim=true" "ANATSPINE shoulders/unlit_gun=legs shoulders/hollow=legs c7/unlit_gun=legs\+arms c7/hollow=legs\+arms c4/unlit_gun=down c4/hollow=down"
+check anatomy  debug_anatomy "ANATFRAME unlit_gun .*legs=2 limbs=4 .*bar=false" "ANAT brain dead=true nerve=true" "ANATHEAD unlit_gun brain=dead/0.0 face=alive/[1-9][0-9.]* throat=alive/2.5 upper_cord=alive/0.1" "ANATHEAD hollow brain=dead/0.0 face=alive/[1-9][0-9.]* throat=alive/2.5 upper_cord=alive/0.1" "ANATHEAD goat brain=dead/0.0 face=alive/[1-9][0-9.]* throat=alive/2.5 upper_cord=alive/0.1" "ANATHEAD tusker brain=dead/0.0" "ANATHEAD hare brain=dead/0.0" "ANATBEAST grey_crab .*legs=8 clean=true" "ANATBEAST glass_beetle .*legs=6 clean=true" "ANATGUT unlit_gun lives=true senseless=true bleeds=true met=true hp=0\.[67]" "ANATGUT hollow lives=true senseless=true" "ANATGUT rusher lives=true senseless=true" "ANAT hearts=8 of 8" "ANAT heart acts=true down=(9|1[0-4])\.[0-9]" "ANAT limb alive=true hp=1.00 slow=0\.[2-6][0-9] artery=false" "ANAT spine alive=true back=true" "ANAT lungs n=2" "ANAT legray hit=true miss=true" "ANAT wire same=true" "ANAT says n=[1-9][0-9]* words=true" "ANAT dud trunk dead_in=0" "ANAT told n=1 heart=true bleeds=true once=true" "ANATBEAST goat .*clean=true" "ANATBEAST wild_horse .*clean=true" "ANATFRONT slim=true" "ANATSPINE shoulders/unlit_gun=legs shoulders/hollow=legs c7/unlit_gun=legs\+arms c7/hollow=legs\+arms c4/unlit_gun=down c4/hollow=down"
 check wounds   debug_wounds "WOUNDS hits=true how=true eased=true rush=[0-9.]+ few=true" "WOUNDS small=true runs=true clots=true spares=true gift=true deep=true" "WOUNDS wrong=true broke=true tied=true bound=true kept=true" "WOUNDS leg=true arm=true chest=true knock=true fell=true packed=true" "WOUNDS kit=true kept=true old=true" "WOUNDS simple=true refused=true seen=true quick=true helped=true stops=true" "WOUNDS other=true care=true page=true" "WOUNDS dies=true woke=true"
 check great     debug_greatones "GREAT boss_ash ring=[1-9][0-9]* lane=[1-9][0-9]* fire=0 spent=true wroth false->true spent_harm=200" "GREAT boss_dunes ring=0 lane=0 fire=[1-9][0-9]* spent=false wroth false->true"
 check prayergreat debug_prayergreat "PRAYERGREAT health=true great_alive=true lost=0.0[3-5] reeled=true lesser_undone=true"
@@ -162,8 +164,8 @@ check parmour "debug_player_armour" "PARMOUR right=true"
 check tactics "debug_tactics" "TACTICS covered=true peeked=true round=true held=true rushed=true threw=true loosed=true jammed=true bolted=true crept=true"
 check packs "debug_packs" "PACKS right=true"
 check hearthless "debug_hearthless" "HEARTHLESS lone=true wait=true band=true waits=true roams=true camp=true camped=true cleared=true"
-check beasthits "debug_beasthits" "BEASTHITS tried=8 missed=none ears_crest_clear=true"
-check sculptbeast "debug_sculptbeast" "BEASTFORM built=17/17 gaits=[a-z,]*run[a-z,]* ground=0\\.0[0-7][0-9] samples=[1-9][0-9]+" "BEASTBITE struck=true bitten=true" "BEASTDEAD dead=true shown=true"
+check beasthits "debug_beasthits" "BEASTHITS tried=12 missed=none ears_crest_clear=true"
+check sculptbeast "debug_sculptbeast" "BEASTFORM built=19/19 gaits=[a-z,]*run[a-z,]* ground=0\\.0[0-7][0-9] samples=[1-9][0-9]+" "BEASTBITE struck=true bitten=true" "BEASTDEAD dead=true shown=true"
 check sculptweaver "debug_sculptform foe=ash_weaver" "SCULPTFORM built=true near=3 far=5 far_hidden=5 crowd=5 head=true moved=[1-9][0-9.]* gaits=[a-z,]*walk[a-z,]* drift=0\.0[0-2][0-9] slips=[0-9]+/[0-9]+ ground=0\.0[0-4][0-9]" "SCULPTFALL fell=true crowd=5->4"
 check sculptgaunt "debug_sculptform foe=gaunt" "SCULPTFORM built=true near=3 far=5 far_hidden=5 crowd=[0-5] head=true moved=[1-9][0-9.]* gaits=[a-z,]* drift=0\\.0[0-2][0-9] slips=[0-9]+/[0-9]+ ground=0\\.[01][0-9][0-9]" "SCULPTFALL fell=true crowd=[0-5]->[0-5]"
 check sculptnykur "debug_sculptform foe=nykur" "SCULPTFORM built=true near=3 far=5 far_hidden=5 crowd=[0-5] head=true moved=[1-9][0-9.]* gaits=[a-z,]* drift=0\\.0[0-2][0-9] slips=[0-9]+/[0-9]+ ground=0\\.0[0-6][0-9]" "SCULPTFALL fell=true crowd=[0-5]->[0-5]"
@@ -535,5 +537,11 @@ check joinfight sh:joinfight_test.sh "JOINFIGHT ok"
 check questbot  sh:questbot_test.sh "QUESTBOT ok"
 check qbotcoop  sh:qbot_coop.sh "QBOTCOOP ok"
 check shadowlights debug_shadowlights "SHADOWLIGHTS lamp_out=true lamp_lit=true hearths=[1-9][0-9]* noon_off=true night_on=true faded=true"
+# The "complete" gate (Gameplay bible 15): folk in all 17 towns fit the hour and weather; one stranger's whole day;
+# a band ended is heard of in a town; and (GATE=1 only: about 50 minutes and 14 GB) the long co-op soak.
+T=1500 check gatetowns debug_gatetowns "GATETOWNS ok=true"
+T=900 check strangerday debug_strangerday "STRANGERDAY ok=true"
+check bandheard debug_bandheard "BANDHEARD ok=true"
+[ "$GATE" = 1 ] && check gatesoak sh:gate_soak.sh "SOAKGATE agree=([0-9]+)/\\1" "SOAK bots=.* ok=true"
 echo "$pass passed, $fail failed$([ $flaky -gt 0 ] && echo ", $flaky flaky (failed once, passed on a second run)")"
 [ $fail = 0 ]

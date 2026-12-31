@@ -189,7 +189,7 @@ static func prefetch_all() -> void:
 			ResourceLoader.load_threaded_request(p)
 const BASE := {"hare": 0.45, "goat": 0.9, "kid": 0.9, "tusker": 1.0, "musk_goat": 1.0, "red_ibex": 0.95, "saiga": 0.7,
 	"sand_hare": 0.45, "white_fox": 0.5, "steppe_wolf": 0.85, "rime_lynx": 0.85, "dune_cat": 0.7, "wild_horse": 1.15,
-	"pale_hare": 0.45, "lens_stalker": 0.8, "shelter_goat": 0.9, "shelter_dog": 0.7}   ## the kind's size its body's metres are measured at
+	"pale_hare": 0.45, "lens_stalker": 0.8, "shelter_goat": 0.9, "shelter_dog": 0.7, "grey_crab": 0.6, "glass_beetle": 0.6}   ## the kind's size its body's metres are measured at
 ## Where shots land on a real body, measured from its skinned rest pose (tools/probe_beastfit.gd), in metres at
 ## the kind's base size, head ahead (+Z): ["capsule", radius, length, centre] lies along the body;
 ## ["sphere", radius, centre]; ["box", size, centre]. Kept clear of the ground so it doesn't catch on it.
@@ -255,7 +255,8 @@ var _stepper: Stepper   ## the legs of a body whose clip has no walk, stepping t
 ## The beasts drawn in code (SculptBeast), by kind: [form, its size at the kind's BASE size]
 const FORMS := {"rime_lynx": "klynx", "dune_cat": "kdune", "lens_stalker": "klens", "white_fox": "kfox", "steppe_wolf": "kwolf",
 	"shelter_dog": "kdog", "goat": "kgoat", "kid": "kkid", "musk_goat": "kmusk", "red_ibex": "kibex", "saiga": "ksaiga",
-	"shelter_goat": "kshgoat", "wild_horse": "hwild", "tusker": "ktusk", "hare": "khare", "sand_hare": "ksand", "pale_hare": "kpale"}
+	"shelter_goat": "kshgoat", "wild_horse": "hwild", "tusker": "ktusk", "hare": "khare", "sand_hare": "ksand", "pale_hare": "kpale",
+	"grey_crab": "kcrab", "glass_beetle": "kbeetle"}
 var _form: SculptForm
 var _bite_t := 0.0
 
@@ -400,6 +401,8 @@ func _build() -> void:
 			var tr = w.get("terrain") if w else null
 			var gy: float = float(tr.height_at(x, z)) if tr != null and tr.has_method("height_at") else global_position.y
 			return gy if absf(gy - global_position.y) < 20.0 else global_position.y
+		if kind == "glass_beetle":
+			SculptBeast.glass_dome(_form, _glass_mat())
 		if not HITS.has(_hk()):
 			SculptForm.fit_hits(self, _form)   # shots land on its head and trunk, not only the post through its middle
 		return

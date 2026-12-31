@@ -492,3 +492,184 @@ static func _hare_head(hcap: Callable) -> void:
 		hcap.call("head", Vector3(s * .008, 1.075, 1.135), Vector3(s * .008, 1.055, 1.13), .008, .006, 7, true)   # the long teeth
 		for j in 3:   # whiskers, fine and pale
 			hcap.call("head", Vector3(s * .06, 1.085 - j * .012, 1.1), Vector3(s * .17, 1.1 - j * .03, 1.07), .0016, .0008, 7, true)
+
+
+# ---------------------------------------------------------------- the shore's and the glass's small beasts
+
+## The Grey Crab of the Domes coast (bible, Gameplay 0.35: "grey crabs ... on the bunker coast", their shells wanted
+## by the far errands): a flat grey shell rough with knobs and wider than long, two claws held up before it, the
+## right the heavier, eyes on stalks, four legs a side. Drawn facing +X, so that as the beast goes ahead (+Z) the
+## crab goes as crabs go, sideways; to strike it turns to face what it pinches.
+static func crab() -> Dictionary:
+	var P := func(x: float, y: float, z: float) -> Vector3: return Vector3(z, y, -x)   # (its own front, +Z, laid along +X)
+	var B := [["body", "", P.call(0, .17, 0)], ["head", "body", P.call(0, .19, .12)]]
+	var C := []
+	var cap := func(b: String, a: Vector3, e: Vector3, r1: float, r2: float, m := 11, rigid := false) -> void:
+		C.append([b, P.call(a.x, a.y, a.z), P.call(e.x, e.y, e.z), r1, r2, m, rigid])
+	# the shell: flat, broad before and drawn in behind, a rim along its front edge
+	cap.call("body", Vector3(-.14, .18, .02), Vector3(.14, .18, .02), .085, .085)
+	cap.call("body", Vector3(-.07, .17, -.06), Vector3(.07, .17, -.06), .075, .075)
+	cap.call("body", Vector3(-.18, .185, .065), Vector3(.18, .185, .065), .045, .04)
+	cap.call("body", Vector3(0, .13, .0), Vector3(0, .13, -.05), .08, .07)   # the belly under it
+	for i in 9:   # knobs and ridges on its back, barnacled
+		var p := Vector3(sin(i * 2.1) * .11, .255 - absf(sin(i * 2.1)) * .03, .06 - (i % 4) * .04)
+		cap.call("body", p, p, .012 + (i % 3) * .005, .012, 1, true)
+	# eyes on stalks, and the small mouthparts under them
+	for s in [-1.0, 1.0]:
+		cap.call("head", Vector3(s * .035, .21, .1), Vector3(s * .045, .29, .12), .009, .007, 2, true)
+		cap.call("head", Vector3(s * .046, .298, .122), Vector3(s * .046, .298, .122), .014, .014, 2, true)
+		cap.call("head", Vector3(s * .02, .15, .11), Vector3(s * .015, .13, .13), .012, .008, 2, true)
+	# the claws: an arm of two joints, then the pincer, its moving finger over the fixed one (the right is the bigger)
+	for s in [-1.0, 1.0]:
+		var S := "L" if s < 0 else "R"
+		var big := 1.25 if s > 0 else 1.0
+		var sh := Vector3(s * .12, .16, .09)
+		var el := Vector3(s * .19, .21, .17)
+		var wr := Vector3(s * .12, .24, .25)
+		B.append(["arm" + S, "body", P.call(sh.x, sh.y, sh.z)])
+		B.append(["claw" + S, "arm" + S, P.call(el.x, el.y, el.z)])
+		B.append(["pinch" + S, "claw" + S, P.call(wr.x, wr.y, wr.z)])
+		cap.call("arm" + S, sh, el, .028, .026)
+		cap.call("claw" + S, el, wr, .03 * big, .036 * big)
+		cap.call("pinch" + S, wr, wr + Vector3(-s * .015, -.01, .09 * big), .045 * big, .02 * big)   # the hand and its fixed finger
+		cap.call("pinch" + S, wr + Vector3(-s * .01, -.01, .08 * big), wr + Vector3(-s * .025, -.015, .13 * big), .014 * big, .004, 2, true)
+		cap.call("pinch" + S, wr + Vector3(0, .03 * big, .02), wr + Vector3(-s * .02, .025 * big, .12 * big), .018 * big, .006, 2, true)   # the moving finger, dark-tipped
+	var legs := []
+	var off := []
+	for i in 4:
+		for s in [-1.0, 1.0]:
+			var S := ("L" if s < 0 else "R") + str(i)
+			var z := .06 - i * .055
+			var hip := Vector3(s * .17, .16, z)
+			var knee := Vector3(s * .25, .19, z * 1.3)
+			var tip := Vector3(s * .3, 0, z * 1.5 - .01)
+			B.append(["fem" + S, "body", P.call(hip.x, hip.y, hip.z)])
+			B.append(["tib" + S, "fem" + S, P.call(knee.x, knee.y, knee.z)])
+			B.append(["tip" + S, "tib" + S, P.call(tip.x, tip.y, tip.z)])
+			cap.call("fem" + S, hip, knee, .016, .012)
+			cap.call("tib" + S, knee, knee, .013, .013)
+			cap.call("tib" + S, knee, tip + Vector3(0, .03, 0), .012, .007)
+			cap.call("tip" + S, tip + Vector3(0, .03, 0), tip, .007, .002, 2, true)
+			var tp: Vector3 = P.call(tip.x, tip.y, tip.z)
+			legs.append({"chain": ["fem" + S, "tib" + S, "tip" + S], "home": Vector2(tp.x, tp.z), "up": Vector3.ZERO,
+				"pole": P.call(s * .4, 1, 0), "lift": .06, "end": tp, "nofoot": true})
+			off.append(((i + (1 if s > 0 else 0)) % 2) * .5 + i * .06)
+	var still := []
+	for o in off:
+		still.append(0)
+	return {"key": "kcrab", "crab": true, "hit_clear": .02, "warn": Color(.1, .1, .1), "flesh": Color(.62, .66, .72), "dust_k": .25, "pupil": 0.0, "grain": 2.5,
+		"cell": .008, "k": .016, "sigma": .011, "bones": B, "caps": C, "legs": legs, "tall": .3, "run_at": 1.5,
+		"gaits": {"stand": {"v": 0.0, "f": 1.0 / 3.0, "duty": .6, "off": off},
+			"walk": {"v": .5, "f": 2.0, "duty": .6, "off": off},
+			"run": {"v": 1.6, "f": 4.0, "duty": .5, "off": off},
+			"strike": {"v": 0.0, "f": 1.0 / 1.2, "duty": 1.0, "off": still}}}
+
+
+## A crab's movement: its claws held up and working at the stand; to strike it turns to face, rears and pinches.
+static func crab_pose(ph_: float, g: String, rot: Dictionary, add: Dictionary) -> Array:
+	var a := ph_ * TAU
+	for S in ["L", "R"]:
+		var s := -1.0 if S == "L" else 1.0
+		rot["arm" + S] = Vector3(0, 0, .1 * sin(a * 2.0 + s))
+		rot["pinch" + S] = Vector3(0, .15 * maxf(0.0, sin(a * 3.0 + s)), 0)
+	match g:
+		"stand":
+			add["body"] = Vector3(0, .004 * sin(a * 2.0), 0)
+			rot["head"] = Vector3(0, .1 * sin(a), 0)
+		"walk", "run":
+			add["body"] = Vector3(0, .005 * cos(a * 4.0), 0)
+			rot["body"] = Vector3(.04 * sin(a * 2.0), 0, 0)
+		"strike":
+			var turn := SculptForm._sm(0, .25, ph_) * (1.0 - SculptForm._sm(.8, 1.0, ph_))
+			var snap := SculptForm._sm(.45, .55, ph_) * (1.0 - SculptForm._sm(.6, .85, ph_))
+			rot["body"] = Vector3(0, -PI * .5 * turn, -.25 * turn)   # faces it, and rears
+			add["body"] = Vector3(0, .03 * turn, 0)
+			for S in ["L", "R"]:
+				rot["claw" + S] = Vector3(0, 0, .6 * snap * (-1.0 if S == "L" else 1.0))
+				rot["pinch" + S] = Vector3(0, .5 * (1.0 - snap) * turn, 0)
+	return []
+
+
+## The Glass-Back Beetle of Quietglass (bible, Deep lore: "the beetles grew backs of glass from what they ate"): a
+## low dark body, wet-shining, under a high dome (drawn as the beast's own glass over it, near); a small head with
+## jaws and long feelers; six short legs. The skin's dome is dark: far off, and under the glass, it is its shape.
+static func beetle() -> Dictionary:
+	var B := [["body", "", Vector3(0, .12, 0)], ["head", "body", Vector3(0, .12, .23)]]
+	var C := []
+	var cap := func(b: String, a: Vector3, e: Vector3, r1: float, r2: float, m := 2, rigid := false) -> void:
+		C.append([b, a, e, r1, r2, m, rigid])
+	cap.call("body", Vector3(0, .11, .15), Vector3(0, .1, -.2), .085, .07)   # the underbody
+	cap.call("body", Vector3(0, .15, .1), Vector3(0, .14, .18), .07, .06)   # the shield behind the head
+	cap.call("body", Vector3(0, .18, .04), Vector3(0, .18, -.1), .15, .14)   # the dome, under its glass
+	cap.call("head", Vector3(0, .12, .2), Vector3(0, .11, .27), .05, .04)
+	for s in [-1.0, 1.0]:
+		cap.call("head", Vector3(s * .035, .14, .26), Vector3(s * .035, .14, .26), .012, .012, 2, true)   # eyes
+		cap.call("head", Vector3(s * .02, .09, .29), Vector3(s * .005, .085, .33), .009, .002, 10, true)   # jaws
+		cap.call("head", Vector3(s * .025, .14, .28), Vector3(s * .07, .2, .38), .005, .003, 2, true)   # feelers
+		cap.call("head", Vector3(s * .07, .2, .38), Vector3(s * .1, .19, .45), .003, .002, 2, true)
+	var legs := []
+	var off := []
+	for i in 3:
+		for s in [-1.0, 1.0]:
+			var S := ("L" if s < 0 else "R") + str(i)
+			var z := .12 - i * .12
+			var hip := Vector3(s * .08, .1, z)
+			var knee := Vector3(s * .19, .17, z * 1.2)
+			var tip := Vector3(s * .26, 0, z * 1.4)
+			B.append(["fem" + S, "body", hip])
+			B.append(["tib" + S, "fem" + S, knee])
+			B.append(["tip" + S, "tib" + S, tip])
+			cap.call("fem" + S, hip, knee, .02, .016)
+			cap.call("tib" + S, knee, tip + Vector3(0, .02, 0), .015, .008)
+			cap.call("tip" + S, tip + Vector3(0, .02, 0), tip, .008, .003, 7, true)
+			legs.append({"chain": ["fem" + S, "tib" + S, "tip" + S], "home": Vector2(tip.x, tip.z), "up": Vector3.ZERO,
+				"pole": Vector3(s * .4, 1, 0), "lift": .05, "end": tip, "nofoot": true})
+			off.append(((i + (1 if s > 0 else 0)) % 2) * .5)   # (the tripod: three feet down while three swing)
+	var still := []
+	for o in off:
+		still.append(0)
+	return {"key": "kbeetle", "beetle": true, "hit_clear": .02, "warn": Color(.1, .1, .1), "pupil": 0.0, "grain": 2.5,
+		"cell": .008, "k": .016, "sigma": .011, "bones": B, "caps": C, "legs": legs, "tall": .35, "run_at": 1.2,
+		"gaits": {"stand": {"v": 0.0, "f": 1.0 / 3.0, "duty": .6, "off": off},
+			"walk": {"v": .4, "f": 2.0, "duty": .55, "off": off},
+			"run": {"v": 1.2, "f": 4.0, "duty": .5, "off": off},
+			"strike": {"v": 0.0, "f": 1.0 / 1.2, "duty": 1.0, "off": still}}}
+
+
+## The beetle's back of grown glass over its drawn body, riding on its body's bone (glass: the beast's glass, with
+## the fog's light in it).
+static func glass_dome(f: SculptForm, glass: Material) -> void:
+	if f.skel == null or f.skel.find_bone("body") < 0:
+		return
+	var at := BoneAttachment3D.new()
+	at.bone_name = "body"
+	f.skel.add_child(at)
+	var shell := MeshInstance3D.new()
+	var sm := SphereMesh.new()
+	sm.radius = 0.18
+	sm.height = 0.2
+	sm.is_hemisphere = true
+	shell.mesh = sm
+	shell.material_override = glass
+	shell.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	shell.scale = Vector3(1.0, 1.15, 1.25)
+	shell.position = Vector3(0, 0.02, -0.03)   # (from the body's bone, at 0.12: over the dark dome under it)
+	shell.name = "Glass"
+	at.add_child(shell)
+
+
+static func beetle_pose(ph_: float, g: String, rot: Dictionary, add: Dictionary) -> Array:
+	var a := ph_ * TAU
+	match g:
+		"stand":
+			rot["head"] = Vector3(.05 * sin(a * 2.0), .15 * sin(a), 0)
+		"walk", "run":
+			add["body"] = Vector3(0, .003 * cos(a * 4.0), 0)
+			rot["body"] = Vector3(0, .03 * sin(a * 2.0), 0)
+		"strike":
+			var rear := SculptForm._sm(0, .35, ph_) * (1.0 - SculptForm._sm(.75, 1.0, ph_))
+			var bite := SculptForm._sm(.45, .55, ph_) * (1.0 - SculptForm._sm(.6, .8, ph_))
+			rot["body"] = Vector3(-.25 * rear, 0, 0)
+			add["body"] = Vector3(0, .03 * rear, .06 * bite)
+			rot["head"] = Vector3(.3 * bite - .2 * rear, 0, 0)
+	return []
