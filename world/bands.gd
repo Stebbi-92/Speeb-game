@@ -91,7 +91,17 @@ const WANTS := {
 		"note": "%s paid what they owed, and left the road."},
 	"settle": {"text": "A place to settle", "fire": "Somewhere to stop. That's all I want. Somewhere to stop.", "offer": "There's room at my fire.",
 		"note": ""},
+	# (Peoples and factions: the hail's fifth answer, take a job.) One of theirs held in the nearest town: the pilgrim
+	# gives their word to speak for them there, and does, at Kin. Then the band is owed, and stays on the road.
+	"held": {"text": "One of theirs held in a town", "fire": "They've got one of ours in the cells. We don't leave without them.",
+		"offer": "I'll speak for your lost one at %s.", "note": "%s's lost one walked free. They're owed now."},
 }
+const PICK_WANTS := ["food", "cure", "debt", "settle"]   ## what a drawn band is rolled to want (as it always was)
+const HELD_ODDS := 4   ## one drawn band in this many wants one of theirs back instead (by its id, not the roll)
+## Said at the town when the pilgrim speaks for them: [at Kin, not yet]
+const SAY_JOB := "Then go and say it. We'll wait."
+const SPEAK_FOR := "Speak for the one %s are missing."
+const SPOKEN := ["\"For you? Then they walk. Tell them to come to the gate at dusk.\"", "\"Speak for a raider? You're not kin here. Not yet.\""]
 const DEBT_EACH := 4         ## coin a head, for a band's debt
 
 const TALK_R := 50.0       ## a pilgrim this near the fire (and farther than a hail) hears them talk
@@ -199,7 +209,9 @@ func lay() -> void:
 				"leader": "%s %s" % [LEADERS[rr.randi() % LEADERS.size()], BYNAMES[rr.randi() % BYNAMES.size()]],
 				"land": land, "size": rr.randi_range(3, 5), "route": "day" if rr.randf() < 0.6 else "dawn",
 				"toll": "salt" if rr.randf() < 0.5 else "coin", "meet": HAILS[rr.randi() % HAILS.size()],
-				"colour": FILL_COLOURS[rr.randi() % FILL_COLOURS.size()], "wear": FILL_WEAR[rr.randi() % FILL_WEAR.size()], "past": rr.randi() % PAST_SAID.size(), "want": WANTS.keys()[rr.randi() % WANTS.size()]}
+				"colour": FILL_COLOURS[rr.randi() % FILL_COLOURS.size()], "wear": FILL_WEAR[rr.randi() % FILL_WEAR.size()], "past": rr.randi() % PAST_SAID.size(), "want": PICK_WANTS[rr.randi() % PICK_WANTS.size()]}
+			if posmod(hash("held:" + id), HELD_ODDS) == 0:
+				b.want = "held"
 			rows[id] = _row(id, b, camp, false)
 	for id in kept:
 		if rows.has(id):
@@ -393,6 +405,8 @@ func host_tick(dt: float) -> void:
 			continue
 		if r.settle and not built.has(id):
 			_settle_tick(id, r, dt)
+		if str(r.get("want", "")) == "held" and w.flags.has("bandjobdone_" + id) and not w.flags.has("bandend_%s_held" % id):
+			end_band(id, "held")   # (a joiner spoke for them)
 		var at := where(r)
 		var near := INF
 		var who: Node3D = null
@@ -597,6 +611,14 @@ func answer(id: String, by: int, said: String) -> void:
 	var r: Dictionary = rows[id]
 	hailing.erase(id)
 	var out := ""
+	if said == "job" and not r.written and str(r.get("want", "")) == "held":
+		answered.append([id, said, "job"])
+		r.let_day = int(w.day)
+		var tk := _town_of(r)
+		if not w.flags.has(job_flag(id, tk)):
+			w.shared("_w_flag", [job_flag(id, tk)])
+		w.shared("_w_band_says", [id, _leader_at(id), SAY_JOB])
+		return
 	if said in ["cure", "debt", "settle"] and not r.written and str(r.get("want", "")) == said:
 		answered.append([id, said, said])
 		w.shared("_w_band_says", [id, _leader_at(id), AFTER.fed[2]])   # "We owe you now. We pay what we owe."
@@ -943,7 +965,7 @@ func end_of(id: String, end: String) -> Dictionary:
 		if str(x.band) == id and str(x.end) == end:
 			return x
 	if rows.has(id) and not rows[id].written and str(rows[id].get("want", "")) == end and str(WANTS.get(end, {}).get("note", "")) != "":
-		return {"band": id, "end": end, "goes": "in", "note": str(WANTS[end].note) % str(rows[id].name)}
+		return {"band": id, "end": end, "goes": "owed" if end == "held" else "in", "note": str(WANTS[end].note) % str(rows[id].name)}
 	return {}
 
 
@@ -1138,7 +1160,7 @@ func on_hail(id: String, by: int, at: Vector3, line: String, band_name: String, 
 	_ui = WHail.new()
 	var ch: Array = choices(toll, town) if toll >= 0 else owed_choices()
 	var want := str(rows.get(id, {}).get("want", "")) if rows.has(id) and not rows[id].written else ""
-	if toll >= 0 and want in ["cure", "debt", "settle"]:
+	if toll >= 0 and want in ["cure", "debt", "settle", "held"]:
 		ch.insert(ch.size() - 1, want_offer(id, want))
 	if id == CAUSEWAY and w.flags.has("bandturn_causeway_folk") and not w.flags.has("bandend_causeway_folk_moss"):
 		if w.inv.count("fen_moss") >= 1:
@@ -1198,7 +1220,42 @@ func want_offer(id: String, want: String) -> Array:
 			return ["debt", str(WANTS.debt.offer) % n, "" if w.inv.count("coin") >= n else "Not enough coin."]
 		"settle":
 			return ["settle", str(WANTS.settle.offer), "" if fire_with_room(rows[id].camp) >= 0 else "No fire of yours has room."]
+		"held":
+			var tk := _town_of(rows[id])
+			return ["job", str(WANTS.held.offer) % WPlaces.place_name(tk), "You've given them your word." if w.flags.has(job_flag(id, tk)) else ""]
 	return []
+
+
+## The town's option, for a band by its name: "Speak for the one the Ash Crew are missing."
+static func speak_label(band_name: String) -> String:
+	return SPEAK_FOR % (("the " + band_name.substr(4)) if band_name.begins_with("The ") else band_name)
+
+
+## The flag of the pilgrim's word, to speak for a band's lost one at town k.
+static func job_flag(id: String, k: String) -> String:
+	return "bandjob_%s@%s" % [id, k]
+
+
+## The words given to speak for a band's lost one at town k, not yet kept: [[band id, band name]].
+func jobs_at(k: String) -> Array:
+	var out: Array = []
+	for f in w.flags:
+		var fs := str(f)
+		if fs.begins_with("bandjob_") and fs.ends_with("@" + k):
+			var id := fs.trim_prefix("bandjob_").trim_suffix("@" + k)
+			if not w.flags.has("bandjobdone_" + id) and not w.flags.has("bandgone_" + id):
+				out.append([id, str(rows[id].name) if rows.has(id) else "band"])
+	return out
+
+
+## Spoken for at town k: at Kin the lost one walks, and the band is owed from then on; else not yet.
+func speak_for(id: String, k: String) -> String:
+	if int(w.rep.get(k, 0)) < WTownRoads.HONOUR_WARDEN:
+		return SPOKEN[1]
+	w.shared("_w_flag", ["bandjobdone_" + id])
+	if rows.has(id):
+		end_band(id, "held")
+	return SPOKEN[0]
 
 
 func debt_of(id: String) -> int:
@@ -1285,7 +1342,7 @@ func say(id: String, key: String) -> void:
 					break
 			if left == FOOD_GIVE:
 				key = "silent"
-	if key != "silent" and not key in ["share", "pass", "cure", "debt", "settle", "grease", "moss"]:
+	if key != "silent" and not key in ["share", "pass", "cure", "debt", "settle", "grease", "moss", "job"]:
 		w.hud.notify("You: \"%s\"" % (SAY.get(key, "") if key != "standing" and key != "bluff" else ("I'm known there. Ask them." if key == "standing" else "They'd hang you for this.")))
 	w.shared("_rq_band_answer", [id, Net.me(), key])
 

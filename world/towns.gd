@@ -98,6 +98,10 @@ func talk_options(pid: String) -> Array:
 		var c := caravan_today()
 		if not c.is_empty() and c.from == k:
 			out.append(["Is a caravan going out?", func(): return caravan_talk(c), "work"])
+	if role in ["elder", "captain", "warden"] and w.get("bands") != null:
+		for jb in w.bands.jobs_at(k):
+			var jid := str(jb[0])
+			out.append([WBands.speak_label(str(jb[1])), func(): return w.bands.speak_for(jid, k)])   # (a band's lost one)
 	if pid == "orla" and w.post:
 		out.append_array(w.post.talk_options())   # the Guild Post (0.50)
 	if role == "elder" and stable_here(k):

@@ -33,6 +33,25 @@ const SAY_FIRE := "Sit. The fire's shared, and the pot."
 const SAY_ESCORT := "No town speaks for you, and it's dark. We walk you to %s's gate."
 const SAY_GATE := "%s's gate. Go in, and stay in till light."
 
+## Varro's Second Patrol (the road ledger, 11): Warden-Sergeant Ilse Marten and four riders, who ride a circuit of
+## the Crossing's roads over four days. Ride with them, and the Widows of the Gallows Road or the Seventh Gate,
+## whichever still rides, fall on them; hold the ambush, and they are owed and ride to the pilgrim's next Hunger
+## Night; let them fall, and Ilse comes home alone and never rides out again.
+const SECOND := "second_patrol"
+const SECOND_NAMES := ["Ilse Marten", "Tomas", "Gudrun", "Hal Oak", "Hob Oak", "Petrik"]
+const SECOND_N := 5            ## Ilse and four (the Oaks are twins; one of them rides each day)
+const RIDE_WITH := 45.0        ## a pilgrim this near is riding with them
+const RIDE_SECS := 30.0        ## and for this long, on a day after the first, before the ambush comes
+const AMBUSH_FROM := 0.3       ## between these parts of their road
+const AMBUSH_TO := 0.7
+const HOLD_SECS := 150.0       ## the ambush is held if every foe is down by then
+const AMBUSH_BANDS := ["gallows_widows", "seventh_gate"]
+const SAY_SECOND := "Your town? Good. Ride with us to the river."
+const SAY_AMBUSH := "Ambush! Off the road, and hold!"
+const SAY_HELD := "Every rider home. That's a debt, pilgrim. We'll ride to your fire on the next Hunger Night."
+const SAY_FALLEN := "Ilse rides for the Crossing alone."
+const SAY_VIGIL := "The Second rides in to your fire. \"We said we'd come. Get some sleep. We'll watch.\""
+
 var w
 var patrols: Array = []     ## [{ri, a, b, pts, len, camp}]
 var _nodes := {}            ## patrol index -> {root, figs, fire, lamp}
@@ -40,6 +59,13 @@ var _met := {}              ## "day:patrol:by night" -> true: spoken to once eac
 var escort := {}            ## {pi, town, figs} while two of them walk a cast-out to a gate
 var _laid := false
 var said: Array = []        ## (testing aid) what they said
+var second := {}            ## the Second Patrol's roads: {roads: [road index]} (its patrol entry is today's)
+var _second_day := -999
+var _ride := 0.0            ## (host) seconds today a pilgrim has ridden with the Second
+var _ride_day := -1
+var _ambush_t := 0.0        ## (host) seconds the ambush has gone on
+var _ambush_foes: Array = []   ## (host)
+var _ambush_at := {}        ## day -> where the Second stood when it was set upon (each machine, when it heard)
 var fed_n := 0              ## (testing aid) suppers shared
 
 
@@ -68,7 +94,69 @@ func lay() -> void:
 		var ln := 0.0
 		for i in pts.size() - 1:
 			ln += pts[i].distance_to(pts[i + 1])
-		patrols.append({"ri": int(o[1]), "a": str(road[0]), "b": str(road[1]), "pts": pts, "len": ln, "camp": at_along(pts, ln * 0.5)})
+		patrols.append({"ri": int(o[1]), "a": str(road[0]), "b": str(road[1]), "pts": pts, "len": ln, "camp": at_along(pts, ln * 0.5), "n": SQUAD})
+	# The Second Patrol: the roads out of the Crossing, one a day round the circuit
+	var hr: Array = []
+	for ri in WPlaces.roads.size():
+		var road: Array = WPlaces.roads[ri]
+		if (str(road[0]) == "hesk" or str(road[1]) == "hesk") and PackedVector2Array(road[2]).size() >= 2:
+			hr.append(ri)
+	second = {"roads": hr} if not hr.is_empty() else {}
+	_second_day = -999
+	_second_today()
+
+
+## The Second's patrol entry for today (the last of patrols), on today's road of its circuit; none once it has fallen.
+func _second_today() -> void:
+	if second.is_empty() or int(w.day) == _second_day:
+		return
+	_second_day = int(w.day)
+	if not patrols.is_empty() and bool(patrols[-1].get("second", false)):
+		patrols.pop_back()
+	var hr: Array = second.roads
+	var ri := int(hr[posmod(posmod(int(w.day), 4), hr.size())])
+	var road: Array = WPlaces.roads[ri]
+	var pts := PackedVector2Array(road[2])
+	var ln := 0.0
+	for i in pts.size() - 1:
+		ln += pts[i].distance_to(pts[i + 1])
+	patrols.append({"ri": ri, "a": str(road[0]), "b": str(road[1]), "pts": pts, "len": ln, "camp": at_along(pts, ln * 0.5), "n": SECOND_N,
+		"second": true})
+
+
+func second_index() -> int:
+	return patrols.size() - 1 if not patrols.is_empty() and bool(patrols[-1].get("second", false)) else -1
+
+
+func fallen() -> bool:
+	return w.flags.has("bandend_%s_fallen" % SECOND)
+
+
+func held() -> bool:
+	return w.flags.has("bandend_%s_held" % SECOND)
+
+
+## The ambush today, if one has begun and is not yet over.
+func ambushed() -> bool:
+	return w.flags.has("patrol_ambush_%d" % int(w.day)) and not held() and not fallen()
+
+
+## The night the owed Second keeps watch at the pilgrim's fire: the next Hunger Night after it was held, once.
+func vigil_fire() -> Vector3:
+	if not held() or w.get("post") == null or not night_now() or not WCalendar.seventh(w):
+		return Vector3.INF
+	var key := "patrol_vigil_%d" % int(w.nights)
+	for f in w.flags:
+		if str(f).begins_with("patrol_vigil_") and str(f) != key:
+			return Vector3.INF   # (kept once already)
+	var fid: int = w.post.home_fire()
+	if fid < 0 or not w.pieces.has(fid):
+		return Vector3.INF
+	if not w.flags.has(key) and Net.authority():
+		w.shared("_w_flag", [key])
+		if w.player and (w.pieces[fid].pos as Vector3).distance_to(w.player.global_position) < 80.0:
+			_say(w.pieces[fid].pos, SAY_VIGIL)
+	return w.pieces[fid].pos
 
 
 static func at_along(pts: PackedVector2Array, a: float) -> Vector2:
@@ -101,15 +189,35 @@ func along(p: Dictionary) -> Vector2:
 func spots(pi: int) -> Array:
 	var p: Dictionary = patrols[pi]
 	var out: Array = []
+	var n := int(p.get("n", SQUAD))
+	if bool(p.get("second", false)):
+		var vf := vigil_fire()
+		if vf != Vector3.INF:
+			for i in n:
+				var th := TAU * float(i) / n + 0.9
+				var at := vf + Vector3(sin(th), 0, cos(th)) * 3.2
+				at.y = w.terrain.height_at(at.x, at.z)
+				out.append([at, atan2(at.x - vf.x, at.z - vf.z), false])   # facing out, watching
+			return out
+		if ambushed():
+			var d := int(w.day)
+			if not _ambush_at.has(d):
+				_ambush_at[d] = along(p)
+			var al0: Vector2 = _ambush_at[d]
+			for i in n:
+				var a := clampf(al0.x - al0.y * SPACE * 0.6 * i, 0.0, float(p.len))
+				var here := at_along(p.pts, a) + Vector2(1.2 * (i % 2 * 2 - 1), 0)
+				out.append([w.gpos(here), float(i) * 1.3, false])
+			return out
 	if night_now():
 		var c: Vector3 = w.gpos(p.camp)
-		for i in SQUAD:
-			var th := TAU * float(i) / SQUAD + 0.4
+		for i in n:
+			var th := TAU * float(i) / n + 0.4
 			var at := c + Vector3(sin(th), 0, cos(th)) * SIT_R
 			out.append([at, atan2(c.x - at.x, c.z - at.z), false])
 		return out
 	var al := along(p)
-	for i in SQUAD:
+	for i in n:
 		var a := clampf(al.x - al.y * SPACE * i, 0.0, float(p.len))
 		var here := at_along(p.pts, a)
 		var ahead := at_along(p.pts, clampf(a + al.y * 2.0, 0.0, float(p.len)))
@@ -123,8 +231,12 @@ func local_tick(delta: float) -> void:
 		return
 	if not _laid:
 		lay()
+	_second_today()
 	var pp: Vector3 = w.player.global_position
 	for pi in patrols.size():
+		if bool(patrols[pi].get("second", false)) and fallen():
+			_free(pi)
+			continue
 		var sp := spots(pi)
 		if (sp[0][0] as Vector3).distance_to(pp) > SHOW:
 			_free(pi)
@@ -139,8 +251,11 @@ func _draw(pi: int, sp: Array, delta: float) -> void:
 	if nd.is_empty() or not is_instance_valid(nd.root):
 		nd = _make(pi)
 		_nodes[pi] = nd
-	var dark := night_now()
-	for i in SQUAD:
+	var n: int = (nd.figs as Array).size()
+	var vigil := bool(patrols[pi].get("second", false)) and vigil_fire() != Vector3.INF
+	var dark := night_now() and not vigil
+	var standing := bool(patrols[pi].get("second", false)) and (ambushed() or vigil)
+	for i in n:
 		var f: Figure = nd.figs[i]
 		var at: Vector3 = sp[i][0]
 		var was: Vector3 = f.global_position
@@ -150,12 +265,13 @@ func _draw(pi: int, sp: Array, delta: float) -> void:
 		var moved := Vector2(at.x - was.x, at.z - was.z).length()
 		f.stride = move_toward(f.stride, 1.0 if bool(sp[i][2]) and moved > 0.001 and moved < 3.0 else 0.0, delta * 3.0)
 		f.walk += clampf(moved, 0.0, 1.0) * 1.4
+		f.hold = standing   # rifles up, holding the road (or watching from the fire)
 	var fire: Node3D = nd.fire
 	fire.visible = dark
 	if dark:
 		fire.global_position = w.gpos(patrols[pi].camp)
 	var lamp: Node3D = nd.lamp
-	var last: Figure = nd.figs[SQUAD - 1]
+	var last: Figure = nd.figs[n - 1]
 	if dark:
 		var c: Vector3 = w.gpos(patrols[pi].camp)
 		lamp.global_position = c + Vector3(0.0, 0.0, SIT_R + 0.9)   # the pole planted by the fire
@@ -171,8 +287,9 @@ func _make(pi: int) -> Dictionary:
 	root.name = "Wardens%d" % pi
 	w.add_child(root)
 	var figs: Array = []
-	for i in SQUAD:
-		var look := Figure.seeded(hash("warden:%d:%d" % [pi, i]))
+	var sec := bool(patrols[pi].get("second", false))
+	for i in int(patrols[pi].get("n", SQUAD)):
+		var look := Figure.seeded(hash("warden:%s:%d" % ["second" if sec else str(pi), i]))
 		look.coat = 1    # the road-coat
 		look.dye = 0     # grey
 		look.trim = 2    # the Crossing's red
@@ -214,7 +331,7 @@ func _make(pi: int) -> Dictionary:
 	l.omni_range = 10.0
 	l.position.y = 2.5
 	lamp.add_child(l)
-	var lbl: Label3D = w.label3d("Road Wardens", Vector3.ZERO, 0.3, Color(0.85, 0.8, 0.75), 0.0, true)
+	var lbl: Label3D = w.label3d("Varro's Second Patrol" if sec else "Road Wardens", Vector3.ZERO, 0.3, Color(0.85, 0.8, 0.75), 0.0, true)
 	lbl.get_parent().remove_child(lbl)
 	figs[0].add_child(lbl)
 	lbl.position = Vector3(0, 2.3, 0)
@@ -329,6 +446,12 @@ func _meet(pi: int, sp: Array, pp: Vector3) -> void:
 			_say(c, SAY_FIRE)
 			w.food = minf(100.0, float(w.food) + SUPPER)
 			fed_n += 1
+		elif bool(patrols[pi].get("second", false)):
+			_say(c, SAY_SECOND)   # Ilse
+			if not w.flags.has("bandmet_" + SECOND):
+				w.shared("_w_flag", ["bandmet_" + SECOND])
+				w.shared("_w_flag", ["patrol_met_%d" % int(w.day)])
+			return
 		else:
 			_say(c, SAY_ASK)
 			_say(c, SAY_VOUCHED % WPlaces.place_name(town))
@@ -413,3 +536,84 @@ func mark() -> Array:
 	if escort.is_empty():
 		return []
 	return [w.gpos(WPlaces.spos(str(escort.town))), "%s's gate" % WPlaces.place_name(str(escort.town))]
+
+
+# ------------------------------------------------------------------ the Second's ambush (host)
+
+## The band that falls on the Second: the Widows or the Seventh Gate, whichever still rides; or "".
+func ambushers() -> String:
+	var bands = w.get("bands")
+	if bands == null:
+		return ""
+	for id in AMBUSH_BANDS:
+		if bands.rows.has(id) and int(bands.rows[id].alive) > 0 and not bool(bands.rows[id].broken) and not bool(bands.rows[id].settled) \
+				and not w.flags.has("bandgone_" + id):
+			return id
+	return ""
+
+
+## (host) Once a second: a pilgrim riding with the Second, on a day after they met it, past the first part of its road,
+## brings the ambush; then it is held when every foe is down, or the Second falls when it runs too long or the
+## pilgrim leaves them to it.
+func host_tick(dt: float) -> void:
+	var si := second_index()
+	if si < 0 or held() or fallen() or not w.flags.has("bandmet_" + SECOND) or w.get("weather") == null:
+		return
+	var p: Dictionary = patrols[si]
+	var lead: Vector3 = spots(si)[0][0]
+	var tg: Array = w.targets()
+	var near: Array = tg.filter(func(t): return (t.global_position as Vector3).distance_to(lead) < RIDE_WITH)
+	if ambushed():
+		_ambush_t += dt
+		var up: Array = _ambush_foes.filter(func(e): return is_instance_valid(e) and e.is_alive())
+		if up.is_empty() and _ambush_t > 2.0:
+			w.shared("_w_flag", ["bandend_%s_held" % SECOND])
+			w.shared("_w_flag", ["bandowed_" + SECOND])
+			_tell_all(lead, SAY_HELD)
+		elif _ambush_t > HOLD_SECS or not tg.any(func(t): return (t.global_position as Vector3).distance_to(lead) < 150.0):
+			w.shared("_w_flag", ["bandend_%s_fallen" % SECOND])
+			for e in up:
+				if e.has_method("seek"):
+					e.seek(lead, 30.0)
+			_tell_all(lead, SAY_FALLEN)
+		return
+	if night_now() or near.is_empty() or w.flags.has("patrol_met_%d" % int(w.day)):
+		return
+	if _ride_day != int(w.day):
+		_ride_day = int(w.day)
+		_ride = 0.0
+	_ride += dt
+	var al := along(p)
+	var part := al.x / maxf(1.0, float(p.len))
+	var band := ambushers()
+	if _ride < RIDE_SECS or part < AMBUSH_FROM or part > AMBUSH_TO or band == "":
+		return
+	_ambush(band, lead)
+
+
+func _ambush(band: String, at: Vector3) -> void:
+	_ambush_t = 0.0
+	_ambush_foes.clear()
+	w.shared("_w_flag", ["patrol_ambush_%d" % int(w.day)])
+	var r: Dictionary = w.bands.rows[band]
+	var rr := RandomNumberGenerator.new()
+	rr.seed = hash([int(w.world_seed), band, int(w.day), "ambush"])
+	var kinds: Array = WHearthless.roster(rr, clampi(int(r.alive), 3, 6), WHearthless.early(w))
+	for k in kinds:
+		var e = w._spawn_near(k, at, 18.0, 30.0, true)
+		if e == null:
+			continue
+		e.set_meta("ambush", true)
+		e.set_meta("raid", true)
+		if e.has_method("seek"):
+			e.seek(at, 60.0)
+		_ambush_foes.append(e)
+	if not _ambush_foes.is_empty():
+		w.shared("_w_band_dress", [_ambush_foes.map(func(f): return int(f.net_id)), r.colour, str(r.wear)])
+	_tell_all(at, SAY_AMBUSH)
+
+
+## Said to everyone near (the host decides; each machine hears it).
+func _tell_all(at: Vector3, line: String) -> void:
+	said.append(line)
+	w.shared("_w_band_says", [SECOND, at + Vector3(0, 2.1, 0), line])

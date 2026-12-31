@@ -26,6 +26,32 @@ func debug_embers() -> void:
 	get_tree().quit()
 
 
+## Test: the HUD's top right names the land you stand in, and follows you into another.
+func debug_hud_land() -> void:
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	_visit_check()
+	var here: String = hud.name_label.text
+	var first_ok: bool = here == terrain.region_name(player.global_position.x, player.global_position.z) and here != "Survivor" and here != ""
+	# walk till the land underfoot is another
+	var moved := false
+	var to := ""
+	for r in range(200, 4000, 200):
+		for a in 8:
+			var p := player.global_position + Vector3(cos(a * TAU / 8.0), 0, sin(a * TAU / 8.0)) * float(r)
+			var rn: String = terrain.region_name(p.x, p.z)
+			if rn != here and WTerrain.BIOME_NAMES.values().has(rn):
+				player.place(Vector3(p.x, terrain.height_at(p.x, p.z) + 1.0, p.z), 0.0)
+				_visit_check()
+				to = rn
+				moved = hud.name_label.text == rn
+				break
+		if to != "":
+			break
+	print("HUDLAND here=%s to=%s first=%s moved=%s" % [here, to, first_ok, moved])
+	get_tree().quit()
+
+
 ## Test: the map is black till walked, the sea and its isles too; a lit beacon shows the land about it;
 ## an older map's known ground carries over.
 func debug_fog() -> void:
@@ -6529,6 +6555,50 @@ func debug_gunfeel() -> void:
 	get_tree().quit()
 
 
+## Test: the sniper stays on the glass after its shot while the aim is held, and the bolt is worked on the next pull of
+## the trigger (which fires nothing); the pull after that fires. From the hip, or with the aim let go, it works itself.
+func debug_boltscope() -> void:
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	player.max_health = 100000.0
+	player.health = 100000.0
+	arms.owned.append("sniper")
+	arms.primary = "sniper"
+	arms.parts["sniper"] = ["scope"]
+	arms.mounts["sniper"] = ["scope"]
+	rearm()
+	await get_tree().create_timer(0.5).timeout
+	var wpn = player.weapon
+	wpn.shells = 5
+	wpn._cool = 0.0
+	wpn._reloading = false
+	wpn.debug_aim = true
+	await get_tree().create_timer(1.0).timeout
+	var on_glass: bool = wpn.scoped_now
+	wpn._try_fire()
+	var fired: bool = wpn.shells == 4 and wpn._bolt_due
+	await get_tree().create_timer(0.8).timeout
+	var stayed: bool = wpn.scoped_now and wpn._bolt_due
+	# The next pull works the bolt and fires nothing
+	wpn._try_fire()
+	var worked: bool = wpn.shells == 4 and not wpn._bolt_due and wpn._working > 0.0
+	while wpn._cool > 0.0:
+		await get_tree().process_frame
+	wpn._try_fire()
+	var again: bool = wpn.shells == 3 and wpn._bolt_due
+	# The aim let go: the bolt is worked by itself
+	wpn.debug_aim = false
+	await get_tree().create_timer(0.6).timeout
+	var let_go: bool = not wpn._bolt_due
+	while wpn._cool > 0.0:
+		await get_tree().process_frame
+	wpn._try_fire()
+	await get_tree().create_timer(0.6).timeout
+	var hip: bool = wpn.shells == 2 and not wpn._bolt_due
+	print("BOLTSCOPE on_glass=%s fired=%s stayed=%s worked=%s again=%s let_go=%s hip=%s" % [on_glass, fired, stayed, worked, again, let_go, hip])
+	get_tree().quit()
+
+
 ## Testing aid: the scans that came as one piece have their moving parts cut out (pump, slide, magazine).
 func debug_gunparts() -> void:
 	while not ready_world:
@@ -8621,6 +8691,21 @@ func debug_basepack() -> void:
 	ui.close_all()
 	var d := world_data()
 	var saved: bool = d.ledger.lines.size() == lines.size()
+	# Up close, looking square at the board (not its legs), the look finds it and "Read the ledger" shows
+	var ln: Node3D = pieces[ids.ledger_board].node
+	var face: Vector3 = ln.global_transform * Vector3(0, 1.35, 0)
+	var reach := true
+	for dist in [0.8, 1.5, 2.5]:
+		player.cam.global_position = ln.global_transform * Vector3(0, 1.35, dist)
+		player.cam.look_at(face)
+		player.ray.force_raycast_update()
+		var hit = player.ray.get_collider() if player.ray.is_colliding() else null
+		if not (hit is Object and (hit as Object).has_meta("on_interact") and str((hit as Object).get_meta("prompt", "")) == "Read the ledger"):
+			reach = false
+	player.cam.position = Vector3.ZERO
+	player.cam.rotation = Vector3.ZERO
+	# The post box's bar names the story to finish, not a raw flag
+	reach = reach and WBuildTiers.need_text(WBuildTiers.RUNGS[WBuildTiers.rung_of("post_box")].need) == "Finish The Guild Post"
 	# The cat at its basket mends
 	if cat == null:
 		cat = WCat.new().setup(self, WCat.FACES[0], false)
@@ -8642,8 +8727,8 @@ func debug_basepack() -> void:
 	var one_basket: bool = cat.global_position.distance_to(pieces[ids.cat_basket].pos) > 5.0
 	kit = kit0
 	other.queue_free()
-	print("BASEPACK rungs=%s modelled=%d/5 drank=%s snug_well=%s hung=%s smoked=%s longer=%s refused=%s shown=%s tallied=%s board=%s saved=%s mends=%s one=%s" % [
-		rungs, modelled, drank, snug_well, hung, smoked, longer, refused, shown, tallied, board, saved, mends, one_basket])
+	print("BASEPACK rungs=%s modelled=%d/5 drank=%s snug_well=%s hung=%s smoked=%s longer=%s refused=%s shown=%s tallied=%s board=%s reach=%s saved=%s mends=%s one=%s" % [
+		rungs, modelled, drank, snug_well, hung, smoked, longer, refused, shown, tallied, board, reach, saved, mends, one_basket])
 	get_tree().quit()
 
 
@@ -16453,6 +16538,44 @@ func debug_kits() -> void:
 	print("KITS friend_sees=%s" % seen)
 	print("KITS home=%s unfed=%s fed=%s capped=%s away=%s born=%s small=%s norides=%s petted=%s follows=%s grown=%s rides=%s saved=%s back=%s goatkid=%s thaw=%s" % [
 		home, unfed, fed, capped, away, born_ok, small, norides, petted, follows, grown, rides, saved, back, at_side, thaw])
+	get_tree().quit()
+
+
+## A kit grows across nights slept before midnight (to 0.52 the clock went back to dawn with no new day, and a kit
+## stayed "rideable in 4 days"); its label counts down; a world that lost those days has them back on load.
+func debug_kit_nights() -> void:
+	await get_tree().create_timer(2.0).timeout
+	var k := WCat.new().setup(self, "floofspeeb", false)
+	k.cat_name = "Runar"
+	add_child(k)
+	k.global_position = gpos(Vector2(player.global_position.x + 3.0, player.global_position.z))
+	clock = 21.0
+	k.born = world_hours()
+	await get_tree().create_timer(0.3).timeout
+	var four: bool = k.young() and k._label.text.contains("in 4 days")
+	var d0 := day
+	var h0 := world_hours()
+	await _w_sleep_through()
+	var on: bool = day == d0 + 1 and world_hours() > h0 and absf(clock - weather.dawn()) < 0.5
+	await get_tree().create_timer(0.3).timeout
+	var counts: bool = k._label.text.contains("in 4 days") or k._label.text.contains("in 3 days")
+	for i in 4:
+		clock = 21.0
+		await _w_sleep_through()
+	await get_tree().create_timer(0.3).timeout
+	var grown: bool = not k.young() and k.can_ride() and not k._label.text.contains("kit")
+	# A nap and a broken night past midnight count a day too
+	clock = 23.0
+	var d1 := day
+	await nap()
+	var napped: bool = day == d1 + 1 and clock < 2.0
+	# An old world: 10 nights, but still day 3; given its days back
+	var wd := world_data()
+	wd["day"] = 3
+	wd["nights"] = 10
+	apply_world(wd)
+	var mended: bool = day == 11
+	print("KITNIGHTS four=%s on=%s counts=%s grown=%s napped=%s mended=%s" % [four, on, counts, grown, napped, mended])
 	get_tree().quit()
 
 
@@ -27122,7 +27245,23 @@ func debug_landhours() -> void:
 	var fake := {9999: {"pos": (again.stones[0].at as Vector3)}}
 	again.clear_for_pieces(fake)
 	var spared: bool = again.cleared >= 1 and not again.inside(again.stones[0].at + Vector3(0, 1, 0))
-	print("LANDHOURS own_dawn=%s red_dusk=%s green_dawn=%s mist=%s thick=%s g_dusk=%s g_night=%s g_dawn=%s g_land=%s painted=%s mossy=%d stones=%d in_dunes=%s clear=%s same=%s solid=%s spared=%s" % [own_dawn, red_dusk, green_dawn, mist, thick, g_dusk, g_night, g_dawn, g_land, painted, mossy, n, in_dunes, clear, same, solid, spared])
+	# Drawn outside out: every shape's faces look away from its middle, so none is see-through
+	var outward := true
+	for sh in WLandMarks.SHAPES.size():
+		var arr: Array = WLandMarks.mesh(sh).surface_get_arrays(0)
+		var vs: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
+		var ns: PackedVector3Array = arr[Mesh.ARRAY_NORMAL]
+		var out_n := 0
+		var side := 0
+		for vi in vs.size():
+			var flat := Vector2(vs[vi].x, vs[vi].z)
+			if flat.length() < 0.2:
+				continue
+			side += 1
+			if Vector2(ns[vi].x, ns[vi].z).dot(flat) > 0.0:
+				out_n += 1
+		outward = outward and side > 0 and out_n > side * 0.9
+	print("LANDHOURS own_dawn=%s red_dusk=%s green_dawn=%s mist=%s thick=%s g_dusk=%s g_night=%s g_dawn=%s g_land=%s painted=%s mossy=%d stones=%d in_dunes=%s clear=%s same=%s solid=%s spared=%s outward=%s" % [own_dawn, red_dusk, green_dawn, mist, thick, g_dusk, g_night, g_dawn, g_land, painted, mossy, n, in_dunes, clear, same, solid, spared, outward])
 	get_tree().quit()
 
 
@@ -32345,7 +32484,7 @@ func debug_wardens() -> void:
 	dev.god = true
 	weather.kind = "clear"
 	wardens.lay()
-	var n_patrols: int = wardens.patrols.size()
+	var n_patrols: int = wardens.patrols.filter(func(p): return not bool(p.get("second", false))).size()
 	var keep_rep := rep.duplicate()
 	for k in rep.keys():
 		rep[k] = 0
@@ -32491,3 +32630,219 @@ func debug_unlitroad() -> void:
 	print("UNLITROAD ok=%s" % ok)
 	get_tree().quit()
 
+
+## Testing aid: in trade, an amount typed in the box is bought or sold, and comes down to what can be had.
+func debug_tradeamount() -> void:
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	var pid: String = WPlaces.PEOPLE.keys()[0]
+	for k in WPlaces.PEOPLE:
+		if Items.STOCK.has(WPlaces.PEOPLE[k].role) and "bandage" in town_roads.stock_at(WPlaces.PEOPLE[k].role, WPlaces.PEOPLE[k].at):
+			pid = k
+			break
+	inv.take("bandage", inv.count("bandage"))
+	inv.take("salt", inv.count("salt"))
+	inv.add("salt", 400)
+	ui.open_dialogue(pid)
+	await get_tree().process_frame
+	var field_of := func() -> LineEdit:
+		for n in ui._body.find_children("*", "LineEdit", true, false):
+			return n
+		return null
+	ui._tsel = "bandage"
+	ui._tside = "buy"
+	ui._trade()
+	var price: int = ui.buy_price("bandage", WPlaces.PEOPLE[pid].at)
+	var f: LineEdit = field_of.call()
+	var shown := f != null
+	f.text = "7"
+	f.text_changed.emit("7")
+	f.text_submitted.emit("7")
+	var bought := inv.count("bandage") == 7 and inv.count("salt") == 400 - 7 * price
+	# Too many comes down to what the salt pays for
+	var salt_left := inv.count("salt")
+	f = field_of.call()
+	f.text = "99999"
+	f.text_submitted.emit(f.text)
+	var capped := inv.count("bandage") == 7 + salt_left / price and inv.count("salt") == salt_left % price
+	ui._tside = "sell"
+	ui._trade()
+	var had := inv.count("bandage")
+	var s0 := inv.count("salt")
+	f = field_of.call()
+	f.text = "3"
+	f.text_submitted.emit("3")
+	var sold := inv.count("bandage") == had - 3 and inv.count("salt") == s0 + 3 * ui.sell_price("bandage")
+	f = field_of.call()
+	f.text = "abc"
+	f.text_submitted.emit("abc")
+	var junk := inv.count("bandage") == had - 3
+	print("TRADEAMOUNT shown=%s bought=%s capped=%s sold=%s junk=%s price=%d" % [shown, bought, capped, sold, junk, price])
+	get_tree().quit()
+
+
+## Test: take a job, the hail's fifth answer (Peoples and factions; the road ledger's fill, "A lost member held in a
+## town"). A drawn band that wants one of theirs back offers it in the hail; given, the pilgrim's word lets them by and
+## the town's elder hears it; spoken there short of Kin it is not yet heard, and at Kin the lost one walks and the band
+## is owed, still on the road.
+func debug_bandjob() -> void:
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	combat_frozen = true
+	dev.god = true
+	if not bands._laid:
+		bands.lay()
+	var held_n := 0
+	var pick := ""
+	var town := ""
+	var who := ""
+	for id in bands.rows:
+		var r: Dictionary = bands.rows[id]
+		if r.written:
+			continue
+		if str(r.want) == "held":
+			held_n += 1
+		var tk: String = bands._town_of(r)
+		for pid in WPlaces.PEOPLE:
+			if str(WPlaces.PEOPLE[pid].get("at", "")) == tk and str(WPlaces.PEOPLE[pid].get("role", "")) in ["elder", "captain", "warden"] and pick == "" \
+					and not towns.refuses(pid):
+				pick = id
+				town = tk
+				who = pid
+	if pick != "":
+		bands.rows[pick].want = "held"   # (any drawn band whose town has someone to hear it, made to want it)
+	var offered := false
+	var answered := false
+	var asked := false
+	var not_yet := false
+	var walked := false
+	if pick != "":
+		var off: Array = bands.want_offer(pick, "held")
+		offered = str(off[0]) == "job" and str(off[2]) == "" and str(off[1]).contains(WPlaces.place_name(town))
+		bands.hailing[pick] = {"by": Net.me(), "t": 0.0}
+		bands.answer(pick, Net.me(), "job")
+		await get_tree().process_frame
+		answered = flags.has(WBands.job_flag(pick, town)) and int(bands.rows[pick].let_day) == day and str(bands.want_offer(pick, "held")[2]) != ""
+		var opts: Array = towns.talk_options(who)
+		var sp: Array = opts.filter(func(o): return str(o[0]) == WBands.speak_label(str(bands.rows[pick].name)))
+		asked = sp.size() == 1
+		rep[town] = WTownRoads.HONOUR_WARDEN - 1
+		if asked:
+			not_yet = str((sp[0][1] as Callable).call()) == WBands.SPOKEN[1] and not flags.has("bandgone_" + pick)
+			rep[town] = WTownRoads.HONOUR_WARDEN
+			walked = str((sp[0][1] as Callable).call()) == WBands.SPOKEN[0]
+			await get_tree().process_frame
+			walked = walked and flags.has("bandjobdone_" + pick) and flags.has("bandowed_" + pick) and not flags.has("bandgone_" + pick) \
+				and str(bands.rows[pick].mood) == "owed" and bands.jobs_at(town).is_empty()
+	var ok := held_n > 0 and offered and answered and asked and not_yet and walked
+	print("BANDJOB held=%d band=%s town=%s offered=%s answered=%s asked=%s not_yet=%s walked=%s" % [held_n, pick, town, offered, answered, asked, not_yet, walked])
+	print("BANDJOB ok=%s" % ok)
+	get_tree().quit()
+
+
+## Test: Varro's Second Patrol (WWardens; the road ledger, 11). Ilse's five ride a road out of the Crossing; met by
+## one a town speaks for, "Ride with us to the river." Ridden with on a later day, the Widows or the Seventh Gate fall
+## on them: held, they are owed, and keep watch at the pilgrim's fire on the next Hunger Night; left too long, they
+## fall, and are never on the road again.
+func debug_secondpatrol() -> void:
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	combat_frozen = true
+	dev.god = true
+	weather.kind = "clear"
+	Game.road_bands = true
+	bands.lay()
+	wardens.lay()
+	for f in flags.keys():
+		if str(f).begins_with("patrol_") or str(f).contains(WWardens.SECOND):
+			flags.erase(f)
+	var keep_rep := rep.duplicate()
+	rep["hesk"] = WTownRoads.HONOUR_FRIEND + 1
+	var si: int = wardens.second_index()
+	var five: bool = si >= 0 and int(wardens.patrols[si].n) == WWardens.SECOND_N
+	# Met, by day
+	nights = 0
+	day = 2
+	clock = 10.0
+	wardens._second_today()
+	si = wardens.second_index()
+	player.place(wardens.spots(si)[0][0] + Vector3(4, 0.5, 0), 0.0)
+	await get_tree().create_timer(1.0).timeout
+	var met: bool = wardens.said.has(WWardens.SAY_SECOND) and flags.has("bandmet_" + WWardens.SECOND) and flags.has("patrol_met_2")
+	var nd: Dictionary = wardens._nodes.get(si, {})
+	var drawn: bool = not nd.is_empty() and (nd.figs as Array).size() == WWardens.SECOND_N
+	# Not ambushed on the day they met
+	wardens._ride = 99.0
+	wardens._ride_day = day
+	wardens.host_tick(1.0)
+	var not_first: bool = not wardens.ambushed()
+	# A later day, ridden with, halfway along: the ambush
+	var band: String = wardens.ambushers()
+	day = 3
+	wardens._second_today()
+	si = wardens.second_index()
+	var p: Dictionary = wardens.patrols[si]
+	for k in 200:
+		clock = weather.dawn() + 0.05 * k
+		var part: float = wardens.along(p).x / float(p.len)
+		if part > 0.45 and part < 0.55:
+			break
+	player.place(wardens.spots(si)[0][0] + Vector3(4, 0.5, 0), 0.0)
+	await get_tree().create_timer(0.5).timeout
+	wardens._ride = 99.0
+	wardens._ride_day = day
+	wardens.host_tick(1.0)
+	var ambushed: bool = band != "" and wardens.ambushed() and not wardens._ambush_foes.is_empty() and wardens.said.has(WWardens.SAY_AMBUSH)
+	# Held: every foe down
+	for e in wardens._ambush_foes:
+		if is_instance_valid(e) and e.is_alive():
+			e.die(false)
+	for i in 4:
+		wardens.host_tick(1.0)
+	var held: bool = wardens.held() and flags.has("bandowed_" + WWardens.SECOND) and not wardens.ambushed() and wardens.said.has(WWardens.SAY_HELD)
+	# The next Hunger Night: at the pilgrim's fire
+	var fire_at: Vector3 = player.global_position + Vector3(6, 0, 0)
+	fire_at.y = terrain.height_at(fire_at.x, fire_at.z)
+	bedroll = fire_at + Vector3(2, 0, 0)
+	pieces[99100] = {"kind": "campfire", "pos": fire_at}
+	nights = 6
+	clock = weather.dusk() + 1.0
+	night = true
+	var vf: Vector3 = wardens.vigil_fire()
+	var vs: Array = wardens.spots(si)
+	var vigil: bool = vf.distance_to(fire_at) < 0.5 and (vs[0][0] as Vector3).distance_to(fire_at) < 4.0 and flags.has("patrol_vigil_6")
+	nights = 13
+	var once: bool = wardens.vigil_fire() == Vector3.INF
+	pieces.erase(99100)
+	night = false
+	nights = 0
+	# Fallen: another world's day, the ambush let run too long
+	flags.erase("bandend_%s_held" % WWardens.SECOND)
+	day = 5
+	wardens._second_today()
+	si = wardens.second_index()
+	p = wardens.patrols[si]
+	for k in 200:
+		clock = weather.dawn() + 0.05 * k
+		var part2: float = wardens.along(p).x / float(p.len)
+		if part2 > 0.45 and part2 < 0.55:
+			break
+	player.place(wardens.spots(si)[0][0] + Vector3(4, 0.5, 0), 0.0)
+	await get_tree().create_timer(0.5).timeout
+	wardens._ride = 99.0
+	wardens._ride_day = day
+	wardens.host_tick(1.0)
+	var again: bool = wardens.ambushed()
+	wardens._ambush_t = WWardens.HOLD_SECS + 1.0
+	wardens.host_tick(1.0)
+	await get_tree().create_timer(1.0).timeout
+	var fell: bool = again and wardens.fallen() and wardens.said.has(WWardens.SAY_FALLEN) and not wardens._nodes.has(si)
+	for e in wardens._ambush_foes:
+		if is_instance_valid(e) and e.is_alive():
+			e.die(false)
+	for k in keep_rep:
+		rep[k] = keep_rep[k]
+	var ok: bool = five and met and drawn and not_first and ambushed and held and vigil and once and fell
+	print("SECONDPATROL five=%s met=%s drawn=%s not_first=%s band=%s ambushed=%s foes=%d held=%s vigil=%s once=%s fell=%s" % [five, met, drawn, not_first, band, ambushed, wardens._ambush_foes.size(), held, vigil, once, fell])
+	print("SECONDPATROL ok=%s" % ok)
+	get_tree().quit()

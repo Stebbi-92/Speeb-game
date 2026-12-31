@@ -248,7 +248,7 @@ func _refresh() -> void:
 				_box(Vector3(0.76, 0.06, 1.02), Vector3(0, 0.8, 0.05), _mat(Color(0.9, 0.72, 0.3)), _bard)
 	_label.text = cat_name if not wild else ("A stray cat" + (" (fed %d of 3)" % fed if fed > 0 else ""))
 	if young():
-		_label.text = "%s (a kit: rideable in %d days)" % [cat_name, ceili((KIT_GROW_H - (w.world_hours() - born)) / 24.0)]
+		_label.text = _kit_text()
 	_label.modulate = Color(0.95, 0.85, 0.55) if not wild else Color(0.85, 0.82, 0.75)
 	_label.visible = not ridden
 	if puppet:
@@ -278,6 +278,11 @@ func pace(sprint: bool, delta: float) -> float:
 			winded = true
 		return base * SPRINT * (WSkills.TORC_PACE if torc else 1.0)
 	return base * WALK
+
+
+## A kit's name and the days left until it can be ridden.
+func _kit_text() -> String:
+	return "%s (a kit: rideable in %d days)" % [cat_name, maxi(1, ceili((KIT_GROW_H - (w.world_hours() - born)) / 24.0))]
 
 
 ## A kit, still too small to ride.
@@ -313,6 +318,8 @@ func _process(delta: float) -> void:
 		_body.scale = Vector3.ONE * lerpf(KIT_SMALL, 1.0, grown_k())
 		if _was_young and not young():
 			_refresh()   # grown: saddled, and it will carry you
+		elif young() and _rest <= 0.0 and _label:
+			_label.text = _kit_text()   # (the days left count down as they pass, not only when it was last set)
 		_was_young = young()
 	_shy = maxf(0.0, _shy - delta)
 	_basket_t -= delta
