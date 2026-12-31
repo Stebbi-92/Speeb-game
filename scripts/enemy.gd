@@ -1681,6 +1681,7 @@ func _spider_move(delta: float, p: Node3D, dist: float, frozen: bool) -> void:
 		var hop := absf(sin(_t * 13.0)) * minf(1.0, pace / 5.0)
 		_box.position.y = -float(spec.radius) + hop * 0.14
 		_box.rotation.z = sin(_t * 13.0) * 0.12 * minf(1.0, pace / 5.0)
+		_box_follow()
 	if _tail:
 		_tail.rotation.x = -0.6 + sin(_t * 2.2) * 0.25
 		_tail.rotation.y = sin(_t * 1.7) * 0.4
@@ -1952,8 +1953,105 @@ func _build_box_cat() -> void:
 	_box.add_child(m)
 	_box.position.y = -float(spec.radius)
 	add_child(_box)
+	_box_tall = k * b.size.y
 	for mi in m.find_children("*", "MeshInstance3D", true, false):
-		(mi as MeshInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+		var mm := mi as MeshInstance3D
+		mm.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+		# Its file draws it unlit and faintly glowing, so at night it shone white across the waste: lit like the rest
+		for si in mm.mesh.get_surface_count():
+			var mat := mm.get_active_material(si)
+			if mat is StandardMaterial3D:
+				if not _box_lit.has(mat):
+					var lit := (mat as StandardMaterial3D).duplicate() as StandardMaterial3D
+					lit.shading_mode = BaseMaterial3D.SHADING_MODE_PER_PIXEL
+					lit.emission_enabled = false
+					lit.metallic = 0.0
+					lit.roughness = 0.95
+					lit.specular_mode = BaseMaterial3D.SPECULAR_DISABLED
+					_box_lit[mat] = lit
+				mm.set_surface_override_material(si, _box_lit[mat])
+	_box_hits()
+
+
+## (0.52) The Box Cat's body, in shares of its height from its feet (measured from its model): a great box of a head
+## on a small upright body, short legs and little arms. Its head is most of it.
+const BOX_HEAD := [Vector3(0, 0.665, 0), Vector3(0.5, 0.43, 0.33)]    ## centre, size
+const BOX_SKULL_R := 0.17     ## the round skull inside the box, and the brain in that (Anatomy.brain_of)
+const BOX_HIPS := 0.2
+const BOX_NECK := 0.45
+const BOX_TRUNK_R := 0.11
+const BOX_LEGS := [[Vector3(0.07, 0.2, 0), Vector3(0.07, 0.02, 0)], [Vector3(-0.07, 0.2, 0), Vector3(-0.07, 0.02, 0)]]
+const BOX_LEG_R := 0.06
+const BOX_ARMS := [[Vector3(0.16, 0.41, 0), Vector3(0.28, 0.3, 0.02)], [Vector3(-0.16, 0.41, 0), Vector3(-0.28, 0.3, 0.02)]]
+const BOX_ARM_R := 0.045
+static var _box_lit := {}     ## the model's own material -> the lit one every Box Cat wears
+var _box_tall := 1.0          ## its height, in metres of its own (the box node's) measure
+var _box_hb: AnimatableBody3D
+
+
+## Where a shot lands on a Box Cat: its head and trunk, on the hit layer, riding its hop and sway (see
+## past_posts: shots pass over its upright post, which stood in the air beside its little body and over its ears).
+func _box_hits() -> void:
+	var t := _box_tall
+	var hb := AnimatableBody3D.new()
+	hb.sync_to_physics = false
+	hb.name = "Hits"
+	hb.collision_layer = SculptForm.HIT_LAYER
+	hb.collision_mask = 0
+	hb.set_meta("foe", self)
+	add_child(hb)
+	_box_hb = hb
+	var head := CollisionShape3D.new()
+	head.name = "Hit"
+	var bx := BoxShape3D.new()
+	bx.size = (BOX_HEAD[1] as Vector3) * t
+	head.shape = bx
+	head.position = (BOX_HEAD[0] as Vector3) * t
+	hb.add_child(head)
+	# (its legs and arms are struck as every form's are, by its frame's limbs: Anatomy.leg_ray)
+	for pt in [[Vector3(0, BOX_HIPS - 0.02, 0), Vector3(0, BOX_NECK, 0), BOX_TRUNK_R]]:
+		var a: Vector3 = (pt[0] as Vector3) * t
+		var b: Vector3 = (pt[1] as Vector3) * t
+		var cs := CollisionShape3D.new()
+		cs.name = "Hit"
+		var c := CapsuleShape3D.new()
+		c.radius = float(pt[2]) * t
+		c.height = a.distance_to(b) + 2.0 * c.radius
+		cs.shape = c
+		cs.transform = SculptForm._hit_place(a, b)
+		hb.add_child(cs)
+	_box_follow()
+
+
+func _box_follow() -> void:
+	if _box_hb:
+		_box_hb.transform = _box.transform
+		_box_hb.collision_layer = SculptForm.HIT_LAYER if _alive and not hidden else 0
+
+
+## Where its parts are, for its wounds (Anatomy.frame_of), when it has no drawn form or bones to ask: {} for any but a
+## Box Cat. Its frame rides its hop and sway; its legs and arms are the little ones it has.
+func anat_frame() -> Dictionary:
+	if _box == null or not is_instance_valid(_box):
+		return {}
+	var t := _box.global_transform * Transform3D(Basis.from_scale(Vector3.ONE * _box_tall), Vector3.ZERO)
+	var limbs := []
+	for l in BOX_LEGS:
+		var a: Vector3 = t * (l[0] as Vector3)
+		var b: Vector3 = t * (l[1] as Vector3)
+		limbs.append({"at": [a, a.lerp(b, 0.5), b, b], "r": BOX_LEG_R * _box_tall * _box.global_basis.get_scale().x, "leg": true})
+	for l in BOX_ARMS:
+		var a: Vector3 = t * (l[0] as Vector3)
+		var b: Vector3 = t * (l[1] as Vector3)
+		limbs.append({"at": [a, a.lerp(b, 0.5), b, b], "r": BOX_ARM_R * _box_tall * _box.global_basis.get_scale().x, "leg": false})
+	var c: Vector3 = BOX_HEAD[0]
+	var fr := Anatomy._frame(t * Vector3(0, BOX_HIPS, 0), t * Vector3(0, BOX_NECK, 0), t * c, _box.global_basis.z.normalized(), limbs)
+	var hd := (BOX_HEAD[1] as Vector3).z * 0.5
+	fr.skull = [t * (c - Vector3(0, 0, hd * 0.6)), t * (c + Vector3(0, 0, hd * 0.6))]
+	fr.head = fr.skull[0]
+	fr.head_r = BOX_SKULL_R * _box_tall * _box.global_basis.get_scale().x
+	fr.head_up = _box.global_basis.y.normalized()
+	return fr
 
 
 ## A body of its own, scanned, in place of the drawn one: brought to its height, feet on the ground, walking as it goes.
@@ -2106,6 +2204,31 @@ func _build_scan(cs: CollisionShape3D) -> void:
 	if opt.has("hits"):
 		_add_hits(opt.hits, g, float(spec.size) / g if opt.get("hits_k", false) else 1.0)
 
+
+
+## A ray's first strike, past the upright post of any foe whose drawn body has hit parts of its own (a "Hits" body on
+## the hit layer that follows its pose): the post is only what it stands and is pushed by, so a shot that would meet it
+## in the air beside a man, above a beast's back or beside a Box Cat flies on to the body itself, or past it (0.52:
+## measured by debug_anataudit, a man was struck some 32 cm before his skin, and a shot a hand beside him still struck).
+## Its legs and arms are struck by its frame's limbs (Anatomy.leg_ray), as before.
+static func past_posts(space: PhysicsDirectSpaceState3D, q: PhysicsRayQueryParameters3D) -> Dictionary:
+	var r := space.intersect_ray(q)
+	for i in 4:
+		if r.is_empty() or not (r.collider is LesserSpeeb) or not (r.collider as LesserSpeeb)._struck_by_parts():
+			return r
+		var ex := q.exclude
+		ex.append((r.collider as LesserSpeeb).get_rid())
+		q.exclude = ex
+		r = space.intersect_ray(q)
+	return r
+
+
+## The kinds whose hit parts do not yet keep up with their drawn bodies (the flyers' bob, the sea forms' swell: a shot at
+## a Mite or a Weed Eel met none of them, debug_anataudit): their post still takes the shot.
+const POST_STANDS := ["spitter", "swarm", "mite", "serpent", "lampeater"]
+
+func _struck_by_parts() -> bool:
+	return get_node_or_null("Hits") != null and (boss != "" or not kind in POST_STANDS)
 
 ## A long body is struck where it is, not only up a post through its middle: its own shapes, measured from its
 ## posed silhouette (see SCANS), in metres at the form's size with the ground at 0 and its head ahead (+Z).
@@ -4053,6 +4176,8 @@ func die(slain: bool) -> void:
 	if has_meta("wanted") or has_meta("tale"):
 		set_meta("fell_slain", slain)   # (a tale's beast too, WIsleFolk)   # a town's named one (WWanted): slain, or only gone
 	collision_layer = 0
+	if _box_hb:
+		_box_hb.collision_layer = 0   # (a Box Cat goes flat at once: nothing is left to stop a round)
 	level.sfx("dissolve", -4, global_position)
 	if slain:
 		if spec.get("size", 1.0) >= 1.5:
@@ -4894,6 +5019,9 @@ func _fit_shape(cs: CollisionShape3D) -> void:
 
 ## Where a shot does the most harm: the head, and how near to its middle counts.
 func weak_point() -> Array:
+	if _box and is_instance_valid(_box):
+		# The Box Cat's head is the box (its drawn Speeb head is hidden)
+		return [_box.global_transform * ((BOX_HEAD[0] as Vector3) * _box_tall), 0.5 * (BOX_HEAD[1] as Vector3).y * _box_tall * _box.global_basis.get_scale().x]
 	if not is_instance_valid(head) or kind in ["saucer", "bloater"]:
 		return []
 	if _fb and not _scan and is_instance_valid(_fb.head_node) and _fb.head_node is MeshInstance3D:

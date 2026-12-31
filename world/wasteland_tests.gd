@@ -14003,6 +14003,44 @@ func debug_boxcat() -> void:
 			var ab: AABB = (mi as MeshInstance3D).global_transform * (mi as MeshInstance3D).get_aabb()
 			tall = maxf(tall, ab.size.y)
 	print("BOXCAT made=%d name=%s boxed=%s closed=%s hp=%.0f tall=%.2f" % [cats.size(), cats[0].spec.name, cats[0]._box != null, d1 < d0, cats[0].hp, tall])
+	# (0.52) Struck where its body is: its great box of a head and its little trunk, not the post about them; its wounds
+	# by its own frame (a brain in the box, organs in the trunk); and lit like the rest at night, not glowing
+	combat_frozen = true
+	var c: LesserSpeeb = cats[0]
+	for o in cats:
+		if o != c and is_instance_valid(o):
+			o.free()
+	c.global_position = player.global_position + Vector3(0, 0, -6)
+	c.rotation = Vector3.ZERO
+	c.velocity = Vector3.ZERO
+	for i in 4:
+		await get_tree().physics_frame
+	var space := get_world_3d().direct_space_state
+	var t: float = c._box_tall
+	var box: Transform3D = c._box.global_transform
+	var ray := func(p: Vector3) -> Dictionary:
+		var q := PhysicsRayQueryParameters3D.create(p + Vector3(0, 0, 4), p - Vector3(0, 0, 4), 2 | SculptForm.HIT_LAYER)
+		q.exclude = [player.get_rid()]
+		var r := LesserSpeeb.past_posts(space, q)
+		return r if not r.is_empty() and SculptForm.foe_of(r.collider) == c else {}
+	var head_r: Dictionary = ray.call(box * (Vector3(0, 0.62, 0) * t))
+	var trunk_r: Dictionary = ray.call(box * (Vector3(0, 0.33, 0) * t))
+	var beside: Dictionary = ray.call(box * (Vector3(0.24, 0.3, 0) * t))   # in the air beside its trunk, inside the old post
+	var fr := Anatomy.frame_of(c)
+	var wp: Array = c.weak_point()
+	var crit := not wp.is_empty() and (wp[0] as Vector3).distance_to(box * (Vector3(0, 0.62, 0) * t)) < float(wp[1])
+	var brain := Anatomy.path(fr, c.body.plan, head_r.get("position", Vector3.ZERO), Vector3(0, 0, -1), 0.5, 0.006) if not head_r.is_empty() else {}
+	var chest := Anatomy.path(fr, c.body.plan, trunk_r.get("position", Vector3.ZERO), Vector3(0, 0, -1), 0.4, 0.006) if not trunk_r.is_empty() else {}
+	var legs: int = fr.limbs.filter(func(l): return l.leg).size()
+	var lit := true
+	for mi in c._box.find_children("*", "MeshInstance3D", true, false):
+		for si in (mi as MeshInstance3D).mesh.get_surface_count():
+			var m := (mi as MeshInstance3D).get_active_material(si) as StandardMaterial3D
+			if m and (m.shading_mode == BaseMaterial3D.SHADING_MODE_UNSHADED or m.emission_enabled):
+				lit = false
+	print("BOXCATHIT own=%s head=%s trunk=%s beside=%s crit=%s brain=%s chest=%s legs=%d limbs=%d lit=%s" % [
+		not c.anat_frame().is_empty(), not head_r.is_empty(), not trunk_r.is_empty(), not beside.is_empty(), crit,
+		brain.get("organs", []).any(func(o): return o in ["brain", "skull", "face"]), not chest.get("organs", []).is_empty(), legs, fr.limbs.size(), lit])
 	get_tree().quit()
 
 
@@ -32689,3 +32727,156 @@ func debug_secondpatrol() -> void:
 	print("SECONDPATROL five=%s met=%s drawn=%s not_first=%s band=%s ambushed=%s foes=%d held=%s vigil=%s once=%s fell=%s" % [five, met, drawn, not_first, band, ambushed, wardens._ambush_foes.size(), held, vigil, once, fell])
 	print("SECONDPATROL ok=%s" % ok)
 	get_tree().quit()
+
+
+## Testing aid: every foe's body against where it is struck and what is inside it. Each kind, variant and great one is
+## raised alone; its drawn meshes, as posed, are given a shape of their own on a layer of their own (AUDIT_LAYER), and
+## rays from the four sides and from above say how much of what is seen a shot finds (cov), how much of what a shot
+## finds is empty air (spill), how far the foe's struck point lies from the drawn skin (gap, m), how many shots stop on
+## its upright post short of its drawn body (post), and how many shots that strike the drawn body meet something in
+## its anatomy (met). hips/neck/head: of six ways, how many find the drawn skin around that part of its frame.
+## only=a,b,c: those alone.
+const AUDIT_LAYER := 1 << 19
+
+func debug_anataudit() -> void:
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	await _debug_home()
+	combat_frozen = true
+	player.set_physics_process(false)
+	var at: Vector3 = _fall_spots().flat[1]
+	var all: Array = LesserSpeeb.KINDS.keys() + LesserSpeeb.VARIANTS.keys() + LesserSpeeb.BOSSES.keys()
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("only="):
+			all = Array(a.substr(5).split(","))
+	var space := get_world_3d().direct_space_state
+	for k in all:
+		var e := _fall_foe(k, at)
+		if e == null:
+			print("AUDIT %s none" % k)
+			continue
+		for i in 30:
+			if is_instance_valid(e) and e._buried > 0.0:
+				e._buried = 0.0   # (a lurker risen, to be seen)
+				e._was_buried = 0.0
+			await get_tree().physics_frame
+		if not is_instance_valid(e):
+			print("AUDIT %s gone" % k)
+			continue
+		e.velocity = Vector3.ZERO
+		print(await _audit_one(e, k, space))
+		if is_instance_valid(e):
+			e.free()
+		await get_tree().physics_frame
+	get_tree().quit()
+
+
+func _audit_one(e: LesserSpeeb, k: String, space: PhysicsDirectSpaceState3D) -> String:
+	var raw := "raw" in OS.get_cmdline_user_args()
+	var src := "box"
+	if e.get("_sculpt") or e.get("_form") or (e.get("_fb") and e._fb.get("form")):
+		src = "form"
+	elif not e.anat_frame().is_empty():
+		src = "own"
+	elif e._bones() != null and not Slump.roles_of(e._bones()).is_empty():
+		src = "rig"
+	# its drawn skin, as it stands, on a layer of its own
+	var skins: Array = []
+	var bb := AABB()
+	var first := true
+	for mi in e.find_children("*", "MeshInstance3D", true, false):
+		var m := mi as MeshInstance3D
+		if not m.is_visible_in_tree() or m.mesh == null or m.get_aabb().size.length() < 0.01:
+			continue
+		var mesh: Mesh = m.mesh
+		if m.skin != null and m.get_node_or_null(m.skeleton) is Skeleton3D:
+			var baked = m.bake_mesh_from_current_skeleton_pose()
+			if baked != null:
+				mesh = baked
+		var sh = mesh.create_trimesh_shape()
+		if sh == null:
+			continue
+		var sb := StaticBody3D.new()
+		sb.collision_layer = AUDIT_LAYER
+		sb.collision_mask = 0
+		var cs := CollisionShape3D.new()
+		cs.shape = sh
+		sb.add_child(cs)
+		add_child(sb)
+		sb.global_transform = m.global_transform
+		skins.append(sb)
+		var ab: AABB = m.global_transform * mesh.get_aabb()
+		bb = ab if first else bb.merge(ab)
+		first = false
+	if skins.is_empty():
+		return "AUDIT %s src=%s noskin" % [k, src]
+	await get_tree().physics_frame
+	if not is_instance_valid(e):
+		for sb in skins:
+			sb.free()
+		return "AUDIT %s gone" % k
+	var hits_n := 0
+	var hb := e.get_node_or_null("Hits")
+	if hb:
+		hits_n = hb.get_child_count()
+	for c0 in e.get_children():
+		if c0 is CollisionShape3D and c0.name.begins_with("Hit"):
+			hits_n += 1
+	var fr := Anatomy.frame_of(e)
+	var plan: Dictionary = e.body.plan if e.body else Anatomy.plan_of(e.kind)
+	var ex: Array[RID] = [player.get_rid()]
+	var n_vis := 0
+	var n_foe := 0
+	var n_both := 0
+	var n_post := 0
+	var n_met := 0
+	var gap := 0.0
+	var c := bb.get_center()
+	var reach := bb.size.length() + 2.0
+	var ways := [Vector3.FORWARD, Vector3.BACK, Vector3.LEFT, Vector3.RIGHT, Vector3(0, -1, 1).normalized()]
+	var deep := 0.6 * clampf(float(e.spec.size), 0.5, 2.0)
+	for d: Vector3 in ways:
+		var u := d.cross(Vector3.UP if absf(d.y) < 0.9 else Vector3.RIGHT).normalized()
+		var v := u.cross(d).normalized()
+		var half := bb.size.length() * 0.5
+		for i in 14:
+			for j in 14:
+				var p := c + u * lerpf(-half, half, (i + 0.5) / 14.0) + v * lerpf(-half, half, (j + 0.5) / 14.0)
+				var from := p - d * reach
+				var to := p + d * reach
+				var qv := PhysicsRayQueryParameters3D.create(from, to, AUDIT_LAYER)
+				var hv := space.intersect_ray(qv)
+				var qf := PhysicsRayQueryParameters3D.create(from, to, 2 | SculptForm.HIT_LAYER)
+				qf.exclude = ex
+				var hf := space.intersect_ray(qf) if raw else LesserSpeeb.past_posts(space, qf)
+				hf = Arms._or_leg(self, hf, from, to, [])   # (legs and arms are struck by the frame's limbs)
+				var on_foe := not hf.is_empty() and SculptForm.foe_of(hf.collider) == e
+				if not hv.is_empty():
+					n_vis += 1
+					var pw := Anatomy.path(fr, plan, hv.position, d, deep, 0.006)
+					if not pw.organs.is_empty() or int(pw.limb) >= 0 or pw.head:
+						n_met += 1
+				if on_foe:
+					n_foe += 1
+				if on_foe and not hv.is_empty():
+					n_both += 1
+					var g: float = (hf.position as Vector3).distance_to(hv.position)
+					gap += g
+					if hf.collider == e and g > 0.15 and e.find_child("Hits", false, false) != null:
+						n_post += 1
+	var inside := func(p: Vector3) -> int:
+		var n := 0
+		for d in [Vector3.UP, Vector3.DOWN, Vector3.LEFT, Vector3.RIGHT, Vector3.FORWARD, Vector3.BACK]:
+			var q := PhysicsRayQueryParameters3D.create(p + d * reach, p, AUDIT_LAYER)
+			q.hit_from_inside = false
+			if not space.intersect_ray(q).is_empty():
+				n += 1
+		return n
+	var br := Anatomy.brain_of(fr)
+	var line := "AUDIT %s src=%s parts=%d vis=%.2fx%.2fx%.2f long=%.2f up=%.2f hips=%d neck=%d head=%d brain=%d cov=%d spill=%d gap=%.2f post=%d met=%d" % [
+		k, src, hits_n, bb.size.x, bb.size.y, bb.size.z, fr.long, (fr.up as Vector3).y, inside.call(fr.hips), inside.call(fr.neck), inside.call(fr.head), inside.call(br[0]),
+		roundi(100.0 * n_both / maxf(n_vis, 1)), roundi(100.0 * (n_foe - n_both) / maxf(n_foe, 1)), gap / maxf(n_both, 1), roundi(100.0 * n_post / maxf(n_both, 1)), roundi(100.0 * n_met / maxf(n_vis, 1))]
+	for sb in skins:
+		sb.free()
+	return line
+
