@@ -76,8 +76,8 @@ Too hot, and the outside burns before the inside is done; too cool, and it comes
 | 1 Storied Fittings | 2 Rare Fittings, 6 Red Iron, 2 Clockwork | Learned during the main story |
 | 2 Fine Fittings | 8 Scrap Iron, 2 Salt Crystal | Learned during the main story |
 | 1 Raft | 16 Deadwood, 4 Cloth |  |
-| 1 Sloop | 30 Deadwood, 6 Heartwood, 10 Cloth, 6 Scrap Iron | Learned during the main story |
-| 1 Longboat | 50 Deadwood, 12 Heartwood, 14 Cloth, 10 Scrap Iron, 2 Salt Crystal | Learned during the main story |
+| 1 Sloop Keel | 8 Deadwood, 4 Heartwood | Learned during the main story |
+| 1 Longboat Keel | 12 Deadwood, 6 Heartwood | Learned during the main story |
 | 1 Rag-Bag Hull | 14 Deadwood, 2 Heartwood, 2 Cloth | The Wrights' Lift-Book |
 | 1 Rag-Bag Bag | 10 Cloth, 3 Hide, 2 Tar | The Wrights' Lift-Book |
 | 1 Rag-Bag Rigging | 4 Cloth, 4 Scrap Iron | The Wrights' Lift-Book |

@@ -213,7 +213,17 @@ func _sea() -> void:
 	for k in WBoat.KINDS:
 		var b: Dictionary = WBoat.KINDS[k]
 		t += "| %s | %d | %d | %s |\n" % [b.name, int(b.seats), int(b.hp), b.text]
-	t += "\nMake a boat at a workbench, then use it from your pack at the shore to launch it. The first aboard takes the helm. Boats run aground in the shallows. Hold the use key on a hurt boat to mend it with 4 wood.\n"
+	t += "\nMake a raft at a workbench, then use it from your pack at the shore to launch it. The first aboard takes the helm. Boats run aground in the shallows. Hold the use key on a hurt boat to mend it with 4 wood.\n"
+	t += "\n## Building a boat\n\nThe sloop and the longboat are built on the shore. Their books teach a keel, made at a workbench. Use the keel from your pack on dry ground near deep water to lay it down, then walk up to the frame and use it to add the next stage from your own pack. Anyone in the fellowship can bring a stage, so the cost can be shared. Once every stage is on, use it once more to launch it: it slides off its cradle into the water.\n"
+	for k in WBoat.STAGES:
+		t += "\n**%s**\n\n| Stage | Where | Cost |\n|---|---|---|\n" % WBoat.KINDS[k].name
+		var first := true
+		for st in WBoat.STAGES[k]:
+			var bits: Array = []
+			for m in st.cost:
+				bits.append("%d %s" % [int(st.cost[m]), Items.iname(m)])
+			t += "| %s | %s | %s |\n" % [str(st.name).substr(4).capitalize(), "Workbench, then laid on the shore" if first else "At the frame", ", ".join(bits)]
+			first = false
 	t += "\n## Lost books\n\nRead a lost book and the whole fellowship learns what it teaches.\n\n"
 	for id in Items.LAND_BOOKS + Items.ISLE_BOOKS.values():
 		var info: Dictionary = Items.info(id)

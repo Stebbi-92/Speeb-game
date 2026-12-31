@@ -9507,7 +9507,7 @@ func debug_verbs() -> void:
 	var none: bool = not has_verb(1) and not has_verb(4)
 	flags["most_lit"] = 6
 	_verb_books()
-	var books: bool = flags.has("book_ship") and flags.has("book_longboat") and _recipe_shown("longboat")
+	var books: bool = flags.has("book_ship") and flags.has("book_longboat") and _recipe_shown("longboat_keel")
 	var travel: bool = has_verb(4) and not has_verb(7)
 	flags["most_lit"] = 9
 	lit = was_lit
@@ -9811,6 +9811,153 @@ func debug_sea() -> void:
 	get_tree().quit()
 
 
+## Testing aid (boat building, 0.53): the Shipwright's Folio teaches the sloop's keel, not a whole sloop, and
+## the stages of each boat sum to what it cost made whole. A keel is laid on the shore and the sloop is on the
+## stocks: it cannot be boarded, and a stage is not added from a pack short of it. Every stage goes on; the
+## world kept and loaded midway keeps how far it was built. Whole, it is launched, slides into the water and
+## is boarded. A stage brought for one already added goes back into the pack. A longboat keel is laid too.
+func debug_boatyard() -> void:
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	clock = 12.0
+	player.max_health = 100000.0
+	player.health = 100000.0
+	flags["book_ship"] = true
+	flags["book_longboat"] = true
+	var sums := true
+	for k in WBoat.STAGES:
+		var tot := {}
+		for st in WBoat.STAGES[k]:
+			for m in st.cost:
+				tot[m] = int(tot.get(m, 0)) + int(st.cost[m])
+		var keel_r: Dictionary = {}
+		for r in Items.RECIPES:
+			if r.id == WBoat.KEEL_ITEM[k]:
+				keel_r = r.cost
+		sums = sums and tot == Items.OLD_MAKINGS[k] and keel_r == WBoat.STAGES[k][0].cost
+	print("BOATYARD recipe=%s old_recipe=%s sums=%s" % [_recipe_shown("sloop_keel") and _recipe_shown("longboat_keel"), _recipe_shown("sloop") or _recipe_shown("longboat"), sums])
+	var il0: Dictionary = terrain.isles[0]
+	var c0: Vector2 = il0.c
+	var dir2 := c0 / maxf(absf(c0.x), absf(c0.y))
+	var shore := dir2 * 1700.0
+	for k in 1400:
+		var q := dir2 * (1000.0 + k * 1.0)
+		var wet := true
+		for j in 6:
+			var r := q + dir2 * j * 6.0
+			if terrain.height_at(r.x, r.y) >= WIsles.SEA_Y + 0.6:
+				wet = false
+				break
+		if wet:
+			shore = q
+			break
+	if player.mount:
+		dismount()
+	if player.vessel != null and is_instance_valid(player.vessel):
+		_leave_boat(player.vessel)
+	_debug_room()
+	for b0 in boats.values():
+		if is_instance_valid(b0):
+			b0.queue_free()
+	boats.clear()
+	await get_tree().physics_frame
+	# Lay the keel on dry ground by the water: from a little inland, facing the sea
+	inv.add("sloop_keel", 1)
+	var laid := false
+	var sea_yaw := atan2(-dir2.x, -dir2.y)   # the player looks along -basis.z
+	for i in 12:
+		var at := shore - dir2 * (6.0 + i * 2.0)
+		player.place(gpos(at) + Vector3(0, 0.3, 0), sea_yaw)
+		await get_tree().physics_frame
+		var ahead: Vector3 = player.global_position - player.global_transform.basis.z * 4.0
+		if terrain.is_water(ahead.x, ahead.z, -0.1) or WBoat.water_near(self, ahead, "sloop") == Vector3.INF:
+			continue
+		laid = launch_boat("sloop_keel")
+		if laid:
+			break
+	await get_tree().create_timer(0.5).timeout
+	var b: WBoat = null
+	for bb in boats.values():
+		if is_instance_valid(bb) and bb.kind == "sloop":
+			b = bb
+	print("BOATYARD laid=%s stocks=%s built=%d left_pack=%d dry=%s" % [laid, b != null and b.stocks, b.built if b else -1, inv.count("sloop_keel"),
+		b != null and not terrain.is_water(b.global_position.x, b.global_position.z, -0.1)])
+	if b == null:
+		get_tree().quit()
+		return
+	player.place(gpos(Vector2(b.global_position.x, b.global_position.z) - dir2 * 3.0) + Vector3(0, 0.5, 0), sea_yaw)
+	await get_tree().physics_frame
+	# Not to be boarded on the stocks; a stage is not added from a pack short of it
+	for m in ["wood", "heartwood", "scrap", "cloth", "salt_crystal"]:
+		inv.take(m, inv.count(m))
+	inv.add("wood", 7)
+	inv.add("heartwood", 2)
+	boat_used(b)
+	await get_tree().create_timer(0.4).timeout
+	print("BOATYARD boardable=%s short=%s built=%d wood=%d" % [player.vessel == b or not b.riders.is_empty(), b.built == 1, b.built, inv.count("wood")])
+	# Bring all of it: the ribs, then the planking; keep the world and load it midway
+	inv.add("wood", 30)
+	inv.add("heartwood", 10)
+	inv.add("scrap", 10)
+	inv.add("cloth", 12)
+	for i in 2:
+		boat_used(b)
+		await get_tree().create_timer(0.3).timeout
+	var bd := _boats_data()
+	var kept_e: Array = bd.get(b.id, [])
+	var bid := b.id
+	b.queue_free()
+	boats.erase(bid)
+	await get_tree().physics_frame
+	if kept_e.size() > 4:
+		_w_boat(bid, str(kept_e[0]), kept_e[1], float(kept_e[2]), float(kept_e[3]), kept_e[4])
+	b = boats.get(bid)
+	print("BOATYARD kept=%s built=%d" % [b != null and b.stocks, b.built if b else -1])
+	if b == null:
+		get_tree().quit()
+		return
+	for i in 2:
+		boat_used(b)
+		await get_tree().create_timer(0.3).timeout
+	print("BOATYARD built=%d whole=%s sail_shown=%s cradle=%s light=%s" % [b.built, b.ready_to_launch(), b._sail_n != null and b._sail_n.visible, b._cradle.visible, b.shows_light()])
+	# Launch it, and it slides down into the water and can be boarded
+	boat_used(b)
+	await get_tree().create_timer(WBoat.SLIDE_S + 1.0).timeout
+	var afloat := terrain.is_water(b.global_position.x, b.global_position.z, 0.5) and absf(b.global_position.y - WIsles.SEA_Y) < 0.6
+	boat_used(b)
+	await get_tree().create_timer(0.5).timeout
+	print("BOATYARD launched=%s afloat=%s cradle=%s aboard=%s" % [not b.stocks, afloat, b._cradle.visible, player.vessel == b])
+	if player.vessel == b:
+		_leave_boat(b)
+		await get_tree().create_timer(0.3).timeout
+	var kept_after: Array = _boats_data().get(b.id, [])
+	# A stage brought for one another pilgrim had just added: it goes back into the pack
+	var w0 := inv.count("wood")
+	_rq_hull_stage(b.id, "sloop", 1, Net.me())
+	await get_tree().physics_frame
+	print("BOATYARD refund=%s saved_afloat=%s" % [inv.count("wood") == w0 + 8, kept_after.size() == 4])
+	# A longboat keel lays down beside it, its first stage on
+	inv.add("longboat_keel", 1)
+	var lb_laid := false
+	for i in 48:
+		var at: Vector2 = shore - dir2 * (4.0 + (i % 12) * 2.0) + Vector2(dir2.y, -dir2.x) * float([14.0, -14.0, 28.0, -28.0][floori(i / 12.0)])
+		player.place(gpos(at) + Vector3(0, 0.3, 0), sea_yaw)
+		await get_tree().physics_frame
+		var ahead: Vector3 = player.global_position - player.global_transform.basis.z * 4.0
+		if terrain.is_water(ahead.x, ahead.z, -0.1) or WBoat.water_near(self, ahead, "longboat") == Vector3.INF:
+			continue
+		lb_laid = launch_boat("longboat_keel")
+		if lb_laid:
+			break
+	await get_tree().create_timer(0.5).timeout
+	var lb: WBoat = null
+	for bb in boats.values():
+		if is_instance_valid(bb) and bb.kind == "longboat":
+			lb = bb
+	print("BOATYARD longboat=%s stocks=%s wants=%s" % [lb_laid, lb != null and lb.stocks, lb.next_stage().get("id", "") if lb else ""])
+	get_tree().quit()
+
+
 ## Testing aid: a raft is launched from the shore, boarded, paddled out and stepped off; a sloop
 ## with the book runs under sail; a wrecked boat throws its crew in the water.
 func debug_boat() -> void:
@@ -10062,11 +10209,11 @@ func debug_books() -> void:
 		first = _book_for("r3_0", rr)
 		if first != "":
 			break
-	var hidden := not _recipe_shown("sloop")
+	var hidden := not _recipe_shown("sloop_keel")
 	inv.add("book_ship", 1)
 	var read := read_book("book_ship")
 	await get_tree().create_timer(0.2).timeout
-	var shown := _recipe_shown("sloop")
+	var shown := _recipe_shown("sloop_keel")
 	inv.add("book_ship", 1)
 	var again := read_book("book_ship")
 	print("BOOKS isle=%s first=%s hidden=%s read=%s shown=%s again=%s" % [isle_book, first, hidden, read, shown, again])
@@ -10750,7 +10897,7 @@ func debug_crowd() -> void:
 	var label: String = (pieces[900].node.get_meta("bed_label") as Label3D).text if pieces[900].node.has_meta("bed_label") else "?"
 	# The longboat
 	var lb_seats := int(WBoat.KINDS.longboat.seats) == 8 and WBoat.SEATS.longboat.size() == 8
-	var recipe := Items.RECIPES.any(func(r): return r.id == "longboat")
+	var recipe := Items.RECIPES.any(func(r): return r.id == "longboat_keel")
 	print("CROWD one=%d four=%d eight=%d hp1=%.2f hp_up=%s boss8=%.2f capped=%s" % [one, four, eight, hp1, b_hp > a_hp * 1.3, boss8, capped])
 	print("CROWD bed mine=%s saved=%s given=%s freed=%s label='%s'" % [mine, saved, given, freed, label])
 	print("CROWD longboat seats=%s recipe=%s max=%d trials=%d" % [lb_seats, recipe, Net.MAX_PLAYERS, Net.MAX_TRIALS])

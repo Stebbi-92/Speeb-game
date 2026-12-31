@@ -138,7 +138,31 @@ Swimming costs breath, and running in the water costs much more. Out of breath i
 | Sloop | 4 | 420 | A small boat with a mast. Raise the sail and run before the wind; steer with the walking keys. |
 | Longboat | 8 | 640 | A long boat with oars and a mast, for a whole fellowship. Slower to turn than a sloop. |
 
-Make a boat at a workbench, then use it from your pack at the shore to launch it. The first aboard takes the helm. Boats run aground in the shallows. Hold the use key on a hurt boat to mend it with 4 wood.
+Make a raft at a workbench, then use it from your pack at the shore to launch it. The first aboard takes the helm. Boats run aground in the shallows. Hold the use key on a hurt boat to mend it with 4 wood.
+
+## Building a boat
+
+The sloop and the longboat are built on the shore. Their books teach a keel, made at a workbench. Use the keel from your pack on dry ground near deep water to lay it down, then walk up to the frame and use it to add the next stage from your own pack. Anyone in the fellowship can bring a stage, so the cost can be shared. Once every stage is on, use it once more to launch it: it slides off its cradle into the water.
+
+**Sloop**
+
+| Stage | Where | Cost |
+|---|---|---|
+| Keel | Workbench, then laid on the shore | 8 Deadwood, 4 Heartwood |
+| Ribs | At the frame | 8 Deadwood, 2 Heartwood |
+| Planking | At the frame | 12 Deadwood, 4 Scrap Iron |
+| Mast and rigging | At the frame | 2 Deadwood, 4 Cloth, 2 Scrap Iron |
+| Sail | At the frame | 6 Cloth |
+
+**Longboat**
+
+| Stage | Where | Cost |
+|---|---|---|
+| Keel | Workbench, then laid on the shore | 12 Deadwood, 6 Heartwood |
+| Ribs | At the frame | 12 Deadwood, 4 Heartwood |
+| Planking | At the frame | 18 Deadwood, 6 Scrap Iron, 2 Salt Crystal |
+| Oars, mast and rigging | At the frame | 8 Deadwood, 2 Heartwood, 6 Cloth, 4 Scrap Iron |
+| Sail | At the frame | 8 Cloth |
 
 ## The Rag-Bag
 
@@ -157,8 +181,8 @@ A makeshift airship: a short boat's hull hung under a patched bag of grey sailcl
 
 Read a lost book and the whole fellowship learns what it teaches.
 
-- **The Shipwright's Folio**: The Sloop-wright's drawings, salt-stained. Teaches the Sloop. The fifth fire brings it.
-- **The Longboat-wright's Book**: Eight oars and a long keel. Teaches the Longboat. The sixth fire brings it.
+- **The Shipwright's Folio**: The Sloop-wright's drawings, salt-stained. Teaches the Sloop: its keel is made at a workbench and the boat is built on the shore. The fifth fire brings it.
+- **The Longboat-wright's Book**: Eight oars and a long keel. Teaches the Longboat: its keel is made at a workbench and the boat is built on the shore. The sixth fire brings it.
 - **The Wrights' Lift-Book**: Drawings the Wrights made for Castellan Dren. Teaches the five parts of the Rag-Bag. Gaffer Brine has it once you have finished a near isle.
 - **The Furrier's Pattern**: How to cut and sew hides fur-side in. Teaches the Fur Coat and Fur Hood.
 - **The Herbwife's Notes**: Pressed flowers and careful measures. Teaches a cheaper salve.

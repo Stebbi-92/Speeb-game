@@ -1365,7 +1365,7 @@ func _draw_pack() -> void:
 	if info.kind == "spirit":
 		side.add_child(_wrap("Cold. Rest by a fire to kindle it." if w.spirits.is_spent(s.id) else "Ready to call.", 16, DIM))
 	if info.kind in ["food", "medicine", "boat", "book", "brew", "spirit", "smoke"] or s.id in ["horse_frame", WAirship.PART_ITEM.hull]:
-		side.add_child(_action({"food": "Eat", "boat": "Launch", "book": "Read", "brew": "Drink", "spirit": "Call", "smoke": "Light one", "horse": "Set down", "ragbag": "Set down"}.get(info.kind, "Use"), func(): _use_item(_sel), "Right click"))
+		side.add_child(_action("Lay down" if WBoat.KEEL_OF.has(s.id) else {"food": "Eat", "boat": "Launch", "book": "Read", "brew": "Drink", "spirit": "Call", "smoke": "Light one", "horse": "Set down", "ragbag": "Set down"}.get(info.kind, "Use"), func(): _use_item(_sel), "Right click"))
 	if info.kind == "wear":
 		var sid: String = s.id
 		side.add_child(_action("Wear", func(): _wear(sid); _sel = -1; _redraw(), "Right click"))

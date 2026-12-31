@@ -11104,6 +11104,8 @@ func _w_slain(p: Vector3, kind: String, by := 0) -> void:
 
 ## Puts a boat from the pack into the water at the shore before you.
 func launch_boat(item: String) -> bool:
+	if WBoat.KEEL_OF.has(item):
+		return WBoat.lay_keel(self, item)   # boat building: a keel is laid on the shore, not launched
 	var k := {"raft": "raft", "sloop": "sloop", "longboat": "longboat"}.get(item, "") as String
 	if k == "":
 		return false
@@ -11185,8 +11187,7 @@ func _w_boat(bid: int, k: String, p: Vector3, yaw: float, hp: float, extra := {}
 	var b: WBoat = (WAirship.new() if k == WAirship.KIND else WBoat.new()).setup(self, bid, k)
 	b.yaw = yaw
 	b.hp = hp
-	if b is WAirship:
-		(b as WAirship).extra_set(extra)
+	b.extra_set(extra)   # the Rag-Bag's parts and oil; a boat on the stocks, how far it is built
 	add_child(b)
 	b.global_position = p
 	b.net_set(p, yaw, 0.0, 0)
@@ -11197,6 +11198,11 @@ func _w_boat(bid: int, k: String, p: Vector3, yaw: float, hp: float, extra := {}
 
 ## Interact on a boat: board it (the helm first), step off it. Holding it mends a hurt one (mend_boat).
 func boat_used(b: WBoat) -> void:
+	if b.stocks:
+		b.stocks_used()
+		return
+	if b._slide > 0.0:
+		return   # still sliding down into the water
 	if b.riders.has(Net.me()):
 		_leave_boat(b)
 		return
@@ -11228,7 +11234,7 @@ func _rq_board(bid: int, by: int) -> void:
 	if not Net.authority() or not boats.has(bid):
 		return
 	var b: WBoat = boats[bid]
-	if b.riders.has(by):
+	if b.riders.has(by) or b.stocks:
 		return
 	var seat := b.free_seat()
 	if seat < 0:
@@ -11391,6 +11397,56 @@ func _w_boat_gone(bid: int, wrecked: bool) -> void:
 	b.queue_free()
 	if ready_world:
 		autosave_soon(5.0)
+
+
+## Boat building: a keel laid on the shore (WBoat.lay_keel). The host makes the boat, on the stocks.
+func _rq_keel(_by: int, k: String, p: Vector3, yaw: float) -> void:
+	if not Net.authority() or not WBoat.STAGES.has(k):
+		return
+	var bid := boat_next
+	boat_next += 1
+	shared("_w_boat", [bid, k, p, yaw, float(WBoat.KINDS[k].hp), {"stocks": true, "built": 1}])
+
+
+## A stage added to a boat on the stocks, if it is the one it wants next. One brought for a stage another
+## pilgrim has just added goes back into their pack.
+func _rq_hull_stage(bid: int, k: String, at: int, by: int) -> void:
+	if not Net.authority():
+		return
+	var b = boats.get(bid)
+	if is_instance_valid(b) and b.stocks and b.kind == k and b.built == at:
+		shared("_w_hull_built", [bid, at + 1, by])
+		return
+	var st: Array = WBoat.STAGES.get(k, [])
+	if at < 0 or at >= st.size():
+		return
+	var back: Array = []
+	for m in st[at].cost:
+		back.append([m, int(st[at].cost[m])])
+	Net.call_peer(by, "_w_give", [back])
+
+
+func _w_hull_built(bid: int, n: int, by: int) -> void:
+	if boats.has(bid) and is_instance_valid(boats[bid]):
+		boats[bid].built_set(n, by)
+		if ready_world:
+			autosave_soon(3.0)
+
+
+## A whole boat launched from the stocks into the water at p.
+func _rq_hull_launch(bid: int, p: Vector3) -> void:
+	if not Net.authority() or not boats.has(bid) or not is_instance_valid(boats[bid]) or not boats[bid].ready_to_launch():
+		return
+	if not terrain.is_water(p.x, p.z, 1.0) or p.distance_to(boats[bid].global_position) > WBoat.LAY_REACH + 4.0:
+		return
+	shared("_w_hull_launch", [bid, Vector3(p.x, WIsles.SEA_Y, p.z)])
+
+
+func _w_hull_launch(bid: int, p: Vector3) -> void:
+	if boats.has(bid) and is_instance_valid(boats[bid]) and boats[bid].stocks:
+		boats[bid].launch_to(p)
+		if ready_world:
+			autosave_soon(5.0)
 
 
 ## The Rag-Bag's hull set down (WAirship.set_down): the host makes it, one to a world.
@@ -12589,7 +12645,8 @@ func _boats_data() -> Dictionary:
 	for bid in boats:
 		var b: WBoat = boats[bid]
 		if is_instance_valid(b):
-			out[bid] = [b.kind, Game.world_pos(b), b.yaw, b.hp] + ([(b as WAirship).extra_data()] if b is WAirship else [])
+			var ex: Dictionary = b.extra_data()
+			out[bid] = [b.kind, Game.world_pos(b), b.yaw, b.hp] + ([ex] if b is WAirship or not ex.is_empty() else [])
 	return out
 
 
