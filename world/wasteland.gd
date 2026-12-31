@@ -50,6 +50,7 @@ var wanted: WWanted      ## the towns' wanted notices: named champions with a pr
 var festivals: WFestivals  ## a town's festival on the first day of each season
 var towns: WTowns          ## what a town is for: its smith, healer, coffer, needs, caravans and wall (0.41)
 var unlit_road: WUnlitRoad   ## the Unlit by the road, offering a kindness (Peoples and factions)
+var lamp_walk: WLampWalk     ## Sister Hanne's pilgrims, beacon to beacon (the road ledger, 4)
 var wardens: WWardens     ## the Road Wardens: the Crossing's patrols on the roads near it (Peoples and factions)
 var post: WPost           ## the Guild Post: Orla's riders, who bring bundles of goods to a camp (0.50)
 var city_life: WCityLife  ## the city's attractions: the Exchange, the pit ladder, Dagny's board, the house (0.52)
@@ -185,6 +186,7 @@ func build() -> void:
 	post = WPost.new(self)
 	wardens = WWardens.new(self)
 	unlit_road = WUnlitRoad.new(self)
+	lamp_walk = WLampWalk.new(self)
 	city_life = WCityLife.new(self)
 	roadshow = WRoadshow.new(self)
 	chart = WChart.new(self)
@@ -830,6 +832,8 @@ func _process_ticks(delta: float) -> void:
 			wardens.local_tick(delta)
 		if unlit_road:
 			unlit_road.local_tick(delta)
+		if lamp_walk:
+			lamp_walk.local_tick(delta)
 		if post:
 			post.local_tick(delta)
 			if city:
@@ -11704,6 +11708,11 @@ func damage_player(amount: float, from: Vector3, how := "") -> void:
 		sfx("bell", -6, null, 1.3)
 		hud.hitmarker(false, true)
 		hud.notify("The beacons' blessing takes the blow. It will not again until tomorrow night.")
+		return
+	# Sister Hanne's blessing (the Lamp-Walk): the first blow of the night after the one among them is sent away
+	if not lethal and amount > 0.5 and lamp_walk and lamp_walk.bless_takes():
+		sfx("bell", -6, null, 1.3)
+		hud.hitmarker(false, true)
 		return
 	# (0.52, the systems review B1, B2) A round knows where it struck: head, trunk, arm or leg by its height on the
 	# body, and only the pieces worn over that place guard it. Every other blow lands by the dice, on all one wears.

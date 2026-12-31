@@ -3461,6 +3461,66 @@ func debug_chestname() -> void:
 	get_tree().quit()
 
 
+## Testing aid: a chest opened with a deep pack (46 places and the pouch), saved to SHOT_OUT, and how the screen
+## sits: CHESTUI fits=true when the pack scrolls inside the window and every button is inside it.
+func debug_chestshot() -> void:
+	var shot := OS.get_environment("SHOT_OUT")
+	if shot != "":
+		# Nothing is drawn while it waits (the picture needs --fixed-fps 60; take this out if the game gets GPU particles)
+		RenderingServer.render_loop_enabled = false
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	inv.grow(46)
+	for id in ["wood", "scrap", "cloth", "bandage", "bone"]:
+		inv.add(id, 9)
+	inv.add("wood", 40)
+	builder._rq_build(1, "chest", player.global_position + Vector3(3, 0, 0), 0.0)
+	await get_tree().create_timer(0.5).timeout
+	var pid := -1
+	for k in pieces:
+		if pieces[k].kind == "chest":
+			pid = k
+	_rq_open(1, "p%d" % pid)
+	await get_tree().create_timer(0.8).timeout
+	# Each UI size, the largest last (it is the one left on screen for the picture)
+	var line := ""
+	var all_fit := true
+	for sc in Game.UI_SCALES.size():
+		Game.ui_scale = sc
+		Game.apply_display()
+		ui._redraw()
+		for i in 3:
+			await get_tree().process_frame
+		var vr := get_viewport().get_visible_rect()
+		var vp := Rect2(Vector2.ZERO, Vector2(vr.size.x, vr.size.x * 9.0 / 16.0))
+		var fr: Rect2 = ui._frame.get_global_rect()
+		var out := 0
+		for c in ui._frame.find_children("*", "Button", true, false):
+			if not (c as Control).is_visible_in_tree():
+				continue
+			var clipped := false
+			var p: Node = c.get_parent()
+			while p != null and p != ui._frame:
+				clipped = clipped or p is ScrollContainer
+				p = p.get_parent()
+			if not clipped and not fr.grow(1.0).encloses((c as Control).get_global_rect()):
+				out += 1
+		var fits := fr.size.y <= vp.size.y + 1.0 and fr.size.x <= vp.size.x + 1.0 and out == 0
+		var tall := 0
+		for c in ui._frame.find_children("*", "ScrollContainer", true, false):
+			tall = maxi(tall, int((c as Control).size.y))
+		fits = fits and tall >= 400   # the pack shows a good part of itself, not two rows
+		all_fit = all_fit and fits
+		line += " %d:%s" % [sc, "ok" if fits else "frame=%dx%d,out=%d,scroll=%d" % [int(fr.size.x), int(fr.size.y), out, tall]]
+	print("CHESTUI fits=%s slots=%d%s" % [all_fit, inv.slots.size(), line])
+	if shot != "":
+		RenderingServer.render_loop_enabled = true
+		for i in 5:
+			await RenderingServer.frame_post_draw
+		get_viewport().get_texture().get_image().save_png(shot)
+	get_tree().quit()
+
+
 func debug_skillshot() -> void:
 	while not ready_world:
 		await get_tree().create_timer(1.0).timeout
@@ -33159,3 +33219,87 @@ func _audit_one(e: LesserSpeeb, k: String, space: PhysicsDirectSpaceState3D) -> 
 		sb.free()
 	return line
 
+
+## The Lamp-Walk (the road ledger, 4): Hanne's pilgrims walk beacon to beacon by day and ring a lit one by night;
+## once met, a lamp of their ring goes out each night, and the one by it is the Unlit; named, sent away or talked out.
+func debug_lampwalk() -> void:
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	combat_frozen = true
+	dev.god = true
+	weather.kind = "clear"
+	var lw: WLampWalk = lamp_walk
+	for f in flags.keys():
+		if str(f).begins_with("lampwalk_") or str(f).begins_with("hanne_bless_") or str(f).begins_with("bandend_lamp_walk") or str(f) == "bandmet_lamp_walk":
+			flags.erase(f)
+	if lit.size() < 2:
+		lit = [0, 1]
+	# By day, on the road between two lit beacons, walking
+	day = 5
+	clock = 12.0
+	var c: Array = lw.centre()
+	var lg: Array = lw.leg()
+	var between: bool = not c.is_empty() and bool(c[1]) and lg[0] != lg[1]
+	player.place(c[0] + Vector3(2, 0.5, 0), 0.0)
+	await get_tree().create_timer(1.0).timeout
+	var drawn: bool = not lw._nodes.is_empty() and (lw._nodes.figs as Array).size() == 7
+	var met: bool = flags.has("bandmet_lamp_walk") and lw.said.has("Sister Hanne: \"%s\"" % WLampWalk.SAY_MEET)
+	# By night, a lamp out, the Unlit by it
+	clock = weather.dusk() + 1.0
+	night = true
+	nights += 1
+	var c2: Array = lw.centre()
+	player.place(c2[0] + Vector3(8, 0.5, 0), 0.0)
+	await get_tree().create_timer(1.0).timeout
+	var lo := lw.lamp_out()
+	var dark := 0
+	for lp in lw._nodes.ring:
+		if not (lp.get_meta("light") as OmniLight3D).visible:
+			dark += 1
+	var guilty: Figure = null
+	for i in lw._nodes.who.size():
+		if str(lw._nodes.who[i]) == WLampWalk.MEMBERS[lw.unlit()]:
+			guilty = lw._nodes.figs[i]
+	var apart: bool = guilty != null and guilty.global_position.distance_to(c2[0]) > WLampWalk.RING_R and guilty.sit < 0.5
+	var turned: bool = lo >= 0 and dark == 1 and flags.has("lampwalk_turn") and lw.said.has(WLampWalk.SAY_OUT)
+	# Named: wrong one defended, right one owns it; sent away, a blessing for the next night
+	clock = 12.0
+	night = false
+	day += 1
+	ui.close_all()
+	lw.meet()
+	var asked: bool = ui.is_open()
+	ui.close_all()
+	var wrong_i := (lw.unlit() + 1) % WLampWalk.MEMBERS.size()
+	lw.point_at(wrong_i)
+	var defended: bool = lw.said.has("Sister Hanne: " + WLampWalk.SAY_WRONG % WLampWalk.MEMBERS[wrong_i])
+	lw.point_at(lw.unlit())
+	var owned: bool = ui.is_open()
+	ui.close_all()
+	lw.send_away()
+	var sent: bool = lw.ended() == "sent" and lw.walking().size() == 6 and not lw.walking().has(WLampWalk.MEMBERS[lw.unlit()])
+	night = true
+	nights += 1
+	var b1: bool = lw.bless_takes()
+	var b2: bool = lw.bless_takes()
+	var blessed: bool = b1 and not b2 and lw.lamp_out() == -1
+	# Or to Agna: away for the night, then whole, no lamp out
+	flags.erase("bandend_lamp_walk_sent")
+	night = false
+	lw.to_agna()
+	var away: bool = lw.walking().size() == 6
+	var opts: Array = lw.agna_options()
+	if not opts.is_empty():
+		opts[0][1].call()
+	night = true
+	var agna: bool = opts.size() == 1 and lw.ended() == "agna" and lw.walking().size() == 7 and lw.lamp_out() == -1
+	# Or let be: one lost, lamps still going out
+	flags.erase("bandend_lamp_walk_agna")
+	flags.erase("lampwalk_to_agna")
+	lw.let_be()
+	clock = weather.dusk() + 1.0
+	var lost: bool = lw.walking().size() == 6 and lw.lamp_out() >= 0
+	var ok := between and drawn and met and turned and apart and asked and defended and owned and sent and blessed and away and agna and lost
+	print("LAMPWALK between=%s drawn=%s met=%s turned=%s apart=%s asked=%s defended=%s owned=%s sent=%s blessed=%s away=%s agna=%s lost=%s" % [between, drawn, met, turned, apart, asked, defended, owned, sent, blessed, away, agna, lost])
+	print("LAMPWALK ok=%s" % ok)
+	get_tree().quit()
