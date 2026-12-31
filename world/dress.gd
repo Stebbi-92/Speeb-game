@@ -15,6 +15,8 @@ static func kp(parent: Node3D, kit: String, model: String, local: Vector3, yaw :
 		var f := WFire.make(0.35, true, false)
 		f.position = Vector3(bb.get_center().x, bb.end.y * 0.85, bb.get_center().z)
 		n.add_child(f)
+	elif model == "fountain-round":
+		WFountain.on_kit(n)   # (a fountain that runs)
 	return n
 
 
