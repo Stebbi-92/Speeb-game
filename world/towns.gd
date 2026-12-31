@@ -92,8 +92,9 @@ func _init(world) -> void:
 func talk_options(pid: String) -> Array:
 	var pd: Dictionary = WPlaces.PEOPLE.get(pid, {})
 	var k := str(pd.get("at", ""))
+	var ledger := ledger_word(pid)
 	if not WPlaces.SETTLEMENTS.has(k):
-		return []
+		return ledger   # (the near isles' folk: only what a road band has brought them)
 	var role := str(pd.get("role", ""))
 	var out: Array = []
 	if refuses(pid):
@@ -127,12 +128,7 @@ func talk_options(pid: String) -> Array:
 		for jb in w.bands.jobs_at(k):
 			var jid := str(jb[0])
 			out.append([WBands.speak_label(str(jb[1])), func(): return w.bands.speak_for(jid, k)])   # (a band's lost one)
-	if pid == "sister_agna" and w.get("lamp_walk") != null:
-		out.append_array(w.lamp_walk.agna_options())   # the one the Lamp-Walk sent her
-	if pid == "benedek" and w.get("lampless") != null:
-		out.append_array(w.lampless.benedek_options())   # the marked barrel; Mattie, back at the Well
-	if pid == "corra" and w.get("dark_sailers") != null:
-		out.append_array(w.dark_sailers.corra_options())   # Sander, come to tell her about the star
+	out.append_array(ledger)
 	if pid == "orla" and w.post:
 		out.append_array(w.post.talk_options())   # the Guild Post (0.50)
 	if role == "elder" and stable_here(k):
@@ -143,10 +139,26 @@ func talk_options(pid: String) -> Array:
 	return out
 
 
+## What the road ledger's bands have given one to say (the road ledger, 4 to 16).
+func ledger_word(pid: String) -> Array:
+	var out: Array = []
+	if pid == "sister_agna" and w.get("lamp_walk") != null:
+		out.append_array(w.lamp_walk.agna_options())   # the one the Lamp-Walk sent her
+	if pid == "benedek" and w.get("lampless") != null:
+		out.append_array(w.lampless.benedek_options())   # the marked barrel; Mattie, back at the Well
+	if pid == "corra" and w.get("dark_sailers") != null:
+		out.append_array(w.dark_sailers.corra_options())   # Sander, come to tell her about the star
+	if pid in ["nell", "solveig"] and w.get("low_brines") != null:
+		out.append_array(w.low_brines.word(pid))   # the false lamps off Kalaja
+	return out
+
+
 ## Whether this one of the city's quarters turns the fellowship away: the cast-out are not served there until the
 ## little towns speak for them (WTownBuild.city_earned).
 func refuses(pid: String) -> bool:
 	var pd: Dictionary = WPlaces.PEOPLE.get(pid, {})
+	if w.get("low_brines") != null and w.low_brines.croft_shut(pid):
+		return true   # (the road ledger, 16: a share of the Brines' wrecking, and the Keeper's Croft is shut)
 	return bool(pd.get("city", false)) and not w.town_build.city_earned()
 
 
@@ -157,6 +169,8 @@ const REFUSALS := [
 ]
 
 func refusal(pid: String) -> String:
+	if w.get("low_brines") != null and w.low_brines.croft_shut(pid):
+		return WLowBrines.SAY_SHUT
 	return REFUSALS[absi(hash(pid)) % REFUSALS.size()]
 
 
