@@ -233,6 +233,8 @@ func row_plans(k: String, end: Dictionary) -> Array:
 				if k != "paving":
 					_level(k, p, a)
 				_add_unique(out, seen, p)
+		# nearest the first square first, so a row cut short by its makings grows out from where it began
+		out.sort_custom(func(x, y): return Vector2(x.pos.x - a.pos.x, x.pos.z - a.pos.z).length_squared() < Vector2(y.pos.x - a.pos.x, y.pos.z - a.pos.z).length_squared())
 		return out
 	var dir := Vector3.ZERO
 	if k in WBuildGrand.POSTS:
@@ -254,8 +256,10 @@ func row_plans(k: String, end: Dictionary) -> Array:
 
 
 ## A row of floors or roofs is laid level with where it began, as a floor laid beside another is: each square at
-## the first one's height, on posts where the ground falls away (up to three metres), refused where it rises above.
+## the first one's height, on posts where the ground falls away (up to three metres); where the ground rises above
+## it, that square steps up onto the ground as a floor laid alone would, so a row on a hillside is terraced, not holed.
 func _level(k: String, p: Dictionary, a: Dictionary) -> void:
+	var own: Dictionary = p.duplicate()
 	var y := float(a.pos.y)
 	p.pos = Vector3(p.pos.x, y, p.pos.z)
 	if k == "slope":
@@ -268,6 +272,11 @@ func _level(k: String, p: Dictionary, a: Dictionary) -> void:
 		var tops: Array = b._floor_tops(ci, cj)
 		if tops.is_empty():
 			var hs: Array = WBuildGrand.corners(_w(), p.pos)
+			if y < float(hs.max()) - 0.3 and bool(own.ok) and float(own.pos.y) > y and not b._occupied(str(own.key), float(own.pos.y)) and b.spot_ok(own.pos):
+				# the ground rises above the row here: this square steps up onto it, as one laid alone would
+				for f in own:
+					p[f] = own[f]
+				return
 			ok = ok and y >= float(hs.max()) - 0.3 and y - float(hs.min()) <= 3.0
 		else:
 			ok = ok and tops.size() < WBuilder.STOREYS and tops.any(func(t): return absf(y - float(t) - WBuilder.STOREY) < 0.1 or absf(y - float(t)) < 0.1) and not tops.any(func(t): return absf(y - float(t)) < 0.1)
@@ -324,10 +333,14 @@ func place_rows(at_plan: Dictionary) -> bool:
 		return true
 	var list: Array = row_plans(k, at_plan)
 	if mirror:
-		for p in list.duplicate():
+		# each piece beside its mirror, so a row cut short by its makings is still in balance
+		var both: Array = []
+		for p in list:
+			both.append(p)
 			var mp := mirror_of(k, p)
 			if not mp.is_empty():
-				list.append(mp)
+				both.append(mp)
+		list = both
 	var n := build(k, list)
 	if n > 0:
 		_anchor = {}
@@ -363,11 +376,17 @@ func build(k: String, list: Array, quiet := false) -> int:
 		_w().sfx("deny", -10)
 		return 0
 	var one: Dictionary = b.piece_cost(k)
+	var wanted := good.size()
+	var n := mini(wanted, affordable(one))
+	if n <= 0:
+		_w().hud.notify("You lack the makings for even one: %s." % Items.cost_text(one))
+		_w().sfx("deny", -10)
+		return 0
+	good = good.slice(0, n)   # as many as the makings run to, nearest where the row began
 	var total := {}
 	for it in one:
-		total[it] = int(one[it]) * good.size()
+		total[it] = int(one[it]) * n
 	if not _w().stock_pay(total):
-		_w().hud.notify("You lack the makings for %d: %s." % [good.size(), Items.cost_text(total)])
 		_w().sfx("deny", -10)
 		return 0
 	var sty: String = b.style_for(k)
@@ -375,9 +394,23 @@ func build(k: String, list: Array, quiet := false) -> int:
 		_w().shared("_rq_build", [Net.me(), k, p.pos, p.yaw, _w().skills.build_hp_mult(), one, sty])
 	_w().award("build")
 	_w().sfx("carve", -4, good[0].pos)
-	if not quiet and good.size() > 1:
-		_w().hud.notify("%d %s laid%s." % [good.size(), _plural(Items.PIECES[k].name), "" if good.size() == list.size() else " (%d could not stand)" % (list.size() - good.size())])
-	return good.size()
+	if not quiet and (n > 1 or n < list.size()):
+		var notes: Array = []
+		if wanted < list.size():
+			notes.append("%d could not stand" % (list.size() - wanted))
+		if n < wanted:
+			notes.append("the makings ran out %d short" % (wanted - n))
+		_w().hud.notify("%d %s laid%s." % [n, _plural(Items.PIECES[k].name) if n != 1 else Items.PIECES[k].name.to_lower(), "" if notes.is_empty() else " (%s)" % ", ".join(notes)])
+	return n
+
+
+## How many of a piece the pack and the home's chests can pay for.
+func affordable(one: Dictionary) -> int:
+	var n := 1 << 30
+	for it in one:
+		if int(one[it]) > 0:
+			n = mini(n, _w().stock_count(it) / int(one[it]))
+	return 0 if n == 1 << 30 else n
 
 
 static func _plural(nm: String) -> String:
@@ -399,19 +432,23 @@ func _sum_cost(kinds: Array) -> Dictionary:
 
 
 ## What laying the row now would cost and how many it holds ([count, cost]), for the build bar.
+## [pieces that can stand, their whole cost, pieces in the row, how many the makings run to]
 func row_info() -> Array:
 	var good: Array = _last.filter(func(p): return bool(p.ok))
 	var n := good.size()
+	var all := _last.size()
 	if mirror:
 		for p in _last:
 			var mp := mirror_of(str(_anchor.get("kind", b.kind())), p)
-			if not mp.is_empty() and bool(mp.ok):
-				n += 1
+			if not mp.is_empty():
+				all += 1
+				if bool(mp.ok):
+					n += 1
 	var one: Dictionary = b.piece_cost(b.kind())
 	var total := {}
 	for it in one:
 		total[it] = int(one[it]) * n
-	return [n, total]
+	return [n, total, all, mini(n, affordable(one))]
 
 
 # ------------------------------------------------------------------ plans
@@ -661,6 +698,11 @@ func plan_cost() -> Dictionary:
 		if bool(sp.ok):
 			kinds.append(sp.kind)
 	return _sum_cost(kinds)
+
+
+## [pieces of the plan in hand that can stand where it is aimed, pieces in it]
+func plan_fit() -> Array:
+	return [_plan_spots.filter(func(sp): return bool(sp.ok)).size(), _plan_spots.size()]
 
 
 ## (from WBuilder.place) Sets the plan in hand down, piece by piece in the order it goes up. What cannot stand

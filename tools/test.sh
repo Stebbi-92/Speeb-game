@@ -338,7 +338,7 @@ check dread     debug_dread    "DREAD dark=([5-9]|1[0-9]) lamp=[2-7] drawn=true 
 check settlers  debug_settlers "SETTLERS snug=[4-8] room=true came=2 shown=2 brought=12 reloaded=true gone=true taught=true paid=true"
 check towns     debug_towns    "TOWNS early_refused=true camp_full=true told=true named=true hamlet=true room=true halved=true stayed=true tallied=true fed=true marked=true label=true kept=true"
 check village   debug_village  "VILLAGE hamlet=true told=true early_jobs=true village=true watched=true shot=true down=true alive=true up=true farmed=true traded=true"
-check grand     debug_grand    "GRAND pieces drawn=11/11 ghosts=11/11 open=11/11" "GRAND rows floors=true" "GRAND balance mirror=true mirrored=5/5 .* balanced=true" "GRAND plan kept=true .* turned=true ok=true" "GRAND steps .* step=3 " "GRAND ok=true"
+check grand     debug_grand    "GRAND pieces drawn=11/11 ghosts=11/11 open=11/11" "GRAND rows floors=true" "GRAND hillside .*ok=true" "GRAND short laid=3 .* ok=true" "GRAND balance mirror=true mirrored=5/5 .* balanced=true" "GRAND plan kept=true .* turned=true ok=true" "GRAND steps .* step=3 " "GRAND ok=true"
 check lastpack  debug_lastpack "LASTPACK costs=true rungs=true two=true shot=true spent=true dry=true full=true lit=true burnt=true emptied=true refilled=true laid=true once=true shared=true"
 check basemap   debug_basemap  "BASEMAP merged=true named=true camp=true cold=true labels=true apart=true compass=true"
 check kin       debug_kin      "KIN made=46/46 copies=46 in_lands=18 bad=\[\] kinds=8[0-9]"
