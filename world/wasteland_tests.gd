@@ -33714,3 +33714,73 @@ func debug_longline() -> void:
 	print("LONGLINE route=%s rest=%s drawn=%s met=%s marked=%s paid=%s turned=%s asked=%s through=%s orla=%s broke=%s" % [route, rest, drawn, met, marked, paid, turned, asked, through, orla, broke])
 	print("LONGLINE ok=%s" % ok)
 	get_tree().quit()
+
+
+## The Lampless (the road ledger, 14): by day at their dry well, by night on the Well's cart roads; met, then the turn
+## from Benedek; the ends at Mattie: to Benedek (oil after), broken (they rise; all down), or the measure (a flask fouled).
+func debug_lampless() -> void:
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	combat_frozen = true
+	dev.god = true
+	weather.kind = "clear"
+	var lp: WLampless = lampless
+	for f in flags.keys():
+		if str(f).begins_with("lampless_") or str(f).begins_with("bandend_lampless") or str(f) in ["bandmet_lampless", "unlit_pact"]:
+			flags.erase(f)
+	var laid: bool = lp.ready() and absf(Vector2(lp.camp.x, lp.camp.z).distance_to(WPlaces.spos("lanternwell")) - WLampless.SOUTH) < 1.0
+	day = 4
+	clock = 12.0
+	var by_day: bool = lp.where().distance_to(lp.camp) < 4.0
+	clock = weather.dusk() + 2.0
+	var a: Vector3 = lp.where()
+	clock = weather.dusk() + 3.0
+	var b: Vector3 = lp.where()
+	var by_night: bool = not lp.tonight().is_empty() and a.distance_to(b) > 5.0 and a.distance_to(lp.camp) > 20.0
+	player.place(b + Vector3(2, 0.5, 0), 0.0)
+	await get_tree().create_timer(1.0).timeout
+	var drawn: bool = not lp._nodes.is_empty() and (lp._nodes.figs as Array).size() == 4
+	var met: bool = flags.has("bandmet_lampless") and lp.said.has("Mattie Sorrel: " + WLampless.SAY_MEET)
+	# The turn, from Benedek
+	var opts: Array = lp.benedek_options()
+	var told: String = str(opts[0][1].call()) if opts.size() == 1 else ""
+	var turned: bool = told == WLampless.SAY_BENEDEK_TURN and flags.has("lampless_turn") and lp.benedek_options().is_empty()
+	ui.close_all()
+	lp.meet()
+	var two: bool = ui.is_open() and lp.said.has(WLampless.SAY_ASK)
+	ui.close_all()
+	# To Benedek: Mattie at the Well, oil a week
+	lp.bring()
+	var o0: int = inv.count("beacon_oil")
+	var bo: Array = lp.benedek_options()
+	if bo.size() == 1:
+		bo[0][1].call()
+	var to_benedek: bool = lp.ended() == "benedek" and lp.who().size() == 1 and inv.count("beacon_oil") == o0 + WLampless.OILS and lp.benedek_options().is_empty()
+	# Broken: they rise, all down
+	flags.erase("bandend_lampless_benedek")
+	clock = 12.0
+	player.place(lp.camp + Vector3(3, 0.5, 0), 0.0)
+	lp.break_them()
+	lp.host_tick(1.0)
+	var roused: int = lp._foes.size()
+	for e in lp._foes:
+		if is_instance_valid(e):
+			e.die(false)
+	await get_tree().create_timer(0.5).timeout
+	lp.host_tick(1.0)
+	var broken: bool = roused > 0 and lp.ended() == "broken" and lp.where() == Vector3.INF
+	# The measure, with the pact: one flask fouled at dusk
+	flags.erase("bandend_lampless_broken")
+	flags.erase("lampless_fight")
+	flags["unlit_pact"] = true
+	inv.add("beacon_oil", 1)
+	var b0: int = inv.count("beacon_oil")
+	lp.give_measure()
+	clock = weather.dusk() + 0.5
+	lp._foul_tick()
+	var fouled: bool = lp.ended() == "measure" and inv.count("beacon_oil") == b0 - 1 and flags.has("lampless_fouled") and lp.said.has(WLampless.SAY_FOULED)
+	flags.erase("unlit_pact")
+	var ok := laid and by_day and by_night and drawn and met and turned and two and to_benedek and broken and fouled
+	print("LAMPLESS laid=%s by_day=%s by_night=%s drawn=%s met=%s turned=%s two=%s to_benedek=%s broken=%s(%d) fouled=%s" % [laid, by_day, by_night, drawn, met, turned, two, to_benedek, broken, roused, fouled])
+	print("LAMPLESS ok=%s" % ok)
+	get_tree().quit()

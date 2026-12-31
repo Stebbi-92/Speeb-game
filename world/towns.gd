@@ -104,6 +104,8 @@ func talk_options(pid: String) -> Array:
 			out.append([WBands.speak_label(str(jb[1])), func(): return w.bands.speak_for(jid, k)])   # (a band's lost one)
 	if pid == "sister_agna" and w.get("lamp_walk") != null:
 		out.append_array(w.lamp_walk.agna_options())   # the one the Lamp-Walk sent her
+	if pid == "benedek" and w.get("lampless") != null:
+		out.append_array(w.lampless.benedek_options())   # the marked barrel; Mattie, back at the Well
 	if pid == "orla" and w.post:
 		out.append_array(w.post.talk_options())   # the Guild Post (0.50)
 	if role == "elder" and stable_here(k):
