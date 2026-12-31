@@ -814,7 +814,7 @@ const JOINER_W := [
 ## The world's marks (flags) a joiner may set, by the start of their names: things found, given, met or
 ## learnt by one pilgrim. Never the ending, a vow, a rite or a great one's token, which the host sets.
 const JOINER_FLAGS := ["favour_found_", "shrine_", "found_", "delvefind_", "rarefind_", "seafind_", "felled_", "cove_letter",
-	"honour_gift_", "ruth_met", "heap_", "salvtip_", "salvage_", "smokefriend:", "need_", "bandnote_", "bandturn_", "bandmoss_", "met_", "blinkcoal_", "cl_", "bandjob", "bandmet_second_patrol", "patrol_met_", "unlit_kind_", "unlit_snub_", "unlit_snuffed_", "ruth_sent", "bandmet_lamp_walk", "bandend_lamp_walk_", "lampwalk_", "hanne_bless_"]
+	"honour_gift_", "ruth_met", "heap_", "salvtip_", "salvage_", "smokefriend:", "need_", "bandnote_", "bandturn_", "bandmoss_", "met_", "blinkcoal_", "cl_", "bandjob", "bandmet_second_patrol", "patrol_met_", "unlit_kind_", "unlit_snub_", "unlit_snuffed_", "ruth_sent", "bandmet_lamp_walk", "bandend_lamp_walk_", "lampwalk_", "hanne_bless_", "bandmet_quiet_choir", "bandend_quiet_choir_", "choir_"]
 var debug_refusals := "netrefused" in OS.get_cmdline_user_args() or OS.get_environment("BRELM_NETREFUSED") != ""   ## (for the tests: say each joiner's word refused)
 
 
