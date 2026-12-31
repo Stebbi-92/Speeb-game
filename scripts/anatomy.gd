@@ -136,7 +136,11 @@ static func frame_of(b: Node3D) -> Dictionary:
 	if f == null and fb and fb.get("form"):
 		f = fb.form
 	var fr := {}
-	if f and is_instance_valid(f):
+	if b.has_method("great_frame"):
+		fr = b.great_frame()   # (0.52) a great one's scanned body, from its hit capsules
+	if not fr.is_empty():
+		pass
+	elif f and is_instance_valid(f):
 		fr = _of_form(f)
 	if fr.is_empty() and b.has_method("anat_frame"):
 		fr = b.anat_frame()   # (a foe's is {} unless it has one of its own: the Box Cat)

@@ -408,22 +408,24 @@ static func smoke_tex() -> Texture2D:
 ## The great ones of the waste, one to a land, each in its lair. Each wears the body of a lesser kind
 ## ("base") grown vast, and has ways of its own: slam (the ground breaks around it), brood (it brings
 ## forth lesser forms), volley (a fan of bolts), blink (watched too long, it is suddenly elsewhere).
+## (0.52) "hp_k" in a line below gives that great one more health than its "hp" (danger tier and fellowship size
+## still apply on top). None has one yet: the prayer, which undid a great one outright, was why they fell so fast.
 const BOSSES := {
-	"boss_ash": {"name": "The Cinder Matron", "base": "elite", "hp": 2400.0, "size": 3.2, "speed": 3.2, "bite": 40.0, "radius": 1.6, "grow": 1.0, "ways": ["slam", "brood", "charge"], "brood": "swarm", "land": "ash"},
-	"boss_dunes": {"name": "The Sand Choir", "base": "spitter", "hp": 1700.0, "size": 2.6, "speed": 4.0, "bite": 0.0, "radius": 1.3, "grow": 1.0, "ways": ["volley", "brood", "rain"], "brood": "spider", "land": "dunes"},
-	"boss_salt": {"name": "The White Disc", "base": "saucer", "hp": 2000.0, "size": 1.0, "speed": 4.0, "bite": 0.0, "radius": 3.2, "grow": 2.0, "ways": ["volley", "rain", "charge"], "land": "salt"},
-	"boss_forest": {"name": "The Long Watcher", "base": "unseen", "hp": 1600.0, "size": 1.3, "speed": 5.5, "bite": 50.0, "radius": 1.1, "grow": 1.9, "ways": ["blink", "charge"], "land": "forest"},
-	"boss_basalt": {"name": "The Basalt Idol", "base": "idol", "hp": 2600.0, "size": 3.0, "speed": 2.2, "bite": 45.0, "radius": 1.5, "grow": 1.0, "ways": ["slam", "volley", "charge"], "land": "basalt"},
-	"boss_marsh": {"name": "The Tar Mother", "base": "spider", "hp": 1800.0, "size": 0.8, "speed": 6.0, "bite": 35.0, "radius": 1.3, "grow": 2.6, "ways": ["brood", "rain", "charge"], "brood": "spider", "land": "marsh"},
+	"boss_ash": {"name": "The Cinder Matron", "base": "elite", "hp": 2400.0, "size": 3.2, "speed": 3.2, "bite": 40.0, "radius": 1.6, "grow": 1.0, "ways": ["slam", "brood", "charge"], "brood": "swarm", "land": "ash", "weak": {"blast": 1.5}, "tough": {"fire": 0.2}, "shell": {"on": ["high"], "gap": ["low"], "k": 0.3, "gap_k": 1.3}, "text": "Her back is a crust of cinder that turns rounds. Her belly glows through it: get low and shoot under her, or crack her with a blast. Fire feeds her."},
+	"boss_dunes": {"name": "The Sand Choir", "base": "spitter", "hp": 1700.0, "size": 2.6, "speed": 4.0, "bite": 0.0, "radius": 1.3, "grow": 1.0, "ways": ["volley", "brood", "rain"], "brood": "spider", "land": "dunes", "weak": {"blast": 1.3}, "tough": {"fire": 0.5}, "shell": {"on": ["body"], "gap": ["head"], "k": 0.3, "gap_k": 1.5}, "text": "Its rings are sand-scoured plate. Its mouth is open while it sings: shoot into it."},
+	"boss_salt": {"name": "The White Disc", "base": "saucer", "hp": 2000.0, "size": 1.0, "speed": 4.0, "bite": 0.0, "radius": 3.2, "grow": 2.0, "ways": ["volley", "rain", "charge"], "land": "salt", "weak": {"bullet": 1.25}, "tough": {"shot": 0.5}, "text": "It keeps high and far. Buckshot scatters before it reaches; a rifle's round does not."},
+	"boss_forest": {"name": "The Long Watcher", "base": "unseen", "hp": 1600.0, "size": 1.3, "speed": 5.5, "bite": 50.0, "radius": 1.1, "grow": 1.9, "ways": ["blink", "charge"], "land": "forest", "weak": {"shot": 1.4, "blade": 1.3}, "tough": {"bullet": 0.75}, "text": "Thin, and hard to hit from far off. When it is suddenly behind you, it is close: a shotgun or a blade."},
+	"boss_basalt": {"name": "The Basalt Idol", "base": "idol", "hp": 2600.0, "size": 3.0, "speed": 2.2, "bite": 45.0, "radius": 1.5, "grow": 1.0, "ways": ["slam", "volley", "charge"], "land": "basalt", "weak": {"blunt": 1.7, "blast": 1.6}, "tough": {"fire": 0.3}, "shell": {"on": ["thick"], "gap": ["thin"], "k": 0.25, "gap_k": 1.2}, "text": "Stone over all its bulk. Its joints are not: shoot the limbs where they bend, or break the stone with heavy blows and blasts."},
+	"boss_marsh": {"name": "The Tar Mother", "base": "spider", "hp": 1800.0, "size": 0.8, "speed": 6.0, "bite": 35.0, "radius": 1.3, "grow": 2.6, "ways": ["brood", "rain", "charge"], "brood": "spider", "land": "marsh", "weak": {"fire": 2.0, "blast": 1.3}, "tough": {"bullet": 0.6, "shot": 0.8}, "text": "Rounds sink into her tar and stop. Tar burns."},
 	# The great ones of the far sea and the Far Shores (0.16): land is the isle they keep
-	"boss_quiet": {"name": "The Archivist", "base": "unseen", "hp": 2600.0, "size": 1.5, "speed": 5.0, "bite": 46.0, "radius": 1.2, "grow": 2.1, "ways": ["line", "volley", "ambush"], "land": "quiet"},
-	"boss_domes": {"name": "The Lantern-Breaker", "base": "unlit_brute", "hp": 2800.0, "size": 1.7, "speed": 4.2, "bite": 48.0, "radius": 1.1, "grow": 1.0, "ways": ["charge", "brood", "volley"], "brood": "tunnel_unlit", "land": "domes"},
-	"boss_frost": {"name": "The Glacier Mother", "base": "idol", "hp": 3400.0, "size": 3.4, "speed": 2.0, "bite": 52.0, "radius": 1.7, "grow": 1.0, "ways": ["slam", "quake", "rain"], "land": "frost"},
-	"boss_sun": {"name": "The Dry River", "base": "spitter", "hp": 2900.0, "size": 2.8, "speed": 4.2, "bite": 0.0, "radius": 1.4, "grow": 1.0, "ways": ["volley", "rain", "brood"], "brood": "canyon_strider", "land": "sun"},
-	"boss_steppe": {"name": "The Spine-King", "base": "elite", "hp": 3200.0, "size": 3.4, "speed": 3.6, "bite": 50.0, "radius": 1.7, "grow": 1.0, "ways": ["charge", "slam", "brood"], "brood": "grass_stalker", "land": "steppe"},
+	"boss_quiet": {"name": "The Archivist", "base": "unseen", "hp": 2600.0, "size": 1.5, "speed": 5.0, "bite": 46.0, "radius": 1.2, "grow": 2.1, "ways": ["line", "volley", "ambush"], "land": "quiet", "weak": {"shot": 1.5, "blunt": 1.4}, "tough": {"bullet": 0.7}, "text": "A single round passes through glass and does little. A spread of shot, or a heavy blow, shatters it."},
+	"boss_domes": {"name": "The Lantern-Breaker", "base": "unlit_brute", "hp": 2800.0, "size": 1.7, "speed": 4.2, "bite": 48.0, "radius": 1.1, "grow": 1.0, "ways": ["charge", "brood", "volley"], "brood": "tunnel_unlit", "land": "domes", "plate": 900.0, "weak": {"blade": 1.2}, "tough": {"shot": 0.8}, "text": "Oilskins over iron. Shoot over the plate at his head, or wear the plate away with piercing rounds and heavy blows."},
+	"boss_frost": {"name": "The Glacier Mother", "base": "idol", "hp": 3400.0, "size": 3.4, "speed": 2.0, "bite": 52.0, "radius": 1.7, "grow": 1.0, "ways": ["slam", "quake", "rain"], "land": "frost", "weak": {"fire": 1.8, "blast": 1.4, "blunt": 1.4}, "shell": {"on": ["thick"], "gap": ["thin"], "k": 0.25, "gap_k": 1.2}, "text": "Ice over all its bulk; its joints are bare. Fire melts it, and heavy blows crack it."},
+	"boss_sun": {"name": "The Dry River", "base": "spitter", "hp": 2900.0, "size": 2.8, "speed": 4.2, "bite": 0.0, "radius": 1.4, "grow": 1.0, "ways": ["volley", "rain", "brood"], "brood": "canyon_strider", "land": "sun", "weak": {"blast": 1.5}, "tough": {"fire": 0.25}, "shell": {"on": ["body"], "gap": ["head"], "k": 0.3, "gap_k": 1.5}, "text": "Sun-baked plate down all its length. Shoot into its mouth, or blast it. It does not burn."},
+	"boss_steppe": {"name": "The Spine-King", "base": "elite", "hp": 3200.0, "size": 3.4, "speed": 3.6, "bite": 50.0, "radius": 1.7, "grow": 1.0, "ways": ["charge", "slam", "brood"], "brood": "grass_stalker", "land": "steppe", "weak": {"shot": 1.3}, "shell": {"on": ["high"], "gap": ["low"], "k": 0.3, "gap_k": 1.3}, "text": "Spines of bone along its back turn rounds. Its belly is soft, and it charges close: meet it with a shotgun."},
 	# The ninth vigil's: what the Mouth sends up to put out the last fire (see WMouth). It pours itself over the
 	# bowl ("smother"), calls up the fouled, and is held to the lip it rose from
-	"boss_mouth": {"name": "The Voice Below", "base": "spitter", "hp": 3600.0, "size": 3.4, "speed": 3.4, "bite": 0.0, "radius": 1.7, "grow": 1.0, "ways": ["smother", "volley", "rain", "brood", "line", "quake"], "brood": ["drowned", "kelp_drowner", "drowned"], "land": "mouth"},
+	"boss_mouth": {"name": "The Voice Below", "base": "spitter", "hp": 3600.0, "size": 3.4, "speed": 3.4, "bite": 0.0, "radius": 1.7, "grow": 1.0, "ways": ["smother", "volley", "rain", "brood", "line", "quake"], "brood": ["drowned", "kelp_drowner", "drowned"], "land": "mouth", "weak": {"blast": 1.3, "fire": 1.3}, "tough": {"shot": 0.7}, "shell": {"on": ["body"], "gap": ["head"], "k": 0.35, "gap_k": 1.4}, "text": "Black plate the length of it. Its mouth is the way in. Blasts and fire bite."},
 }
 const IDOL_CODES := ["goldspeeb", "marblespeeb", "jadespeeb", "obsidianspeeb", "fossilspeeb"]
 
@@ -540,6 +542,7 @@ func setup(c: String, k: String, lvl: Level) -> LesserSpeeb:
 			spec[key] = VARIANTS[variant][key]
 	hp = spec.hp * Game.difficulty_scale("hp") * HP_K
 	if boss != "":
+		hp *= float(spec.get("hp_k", 1.0))
 		hp *= WCrowd.boss(lvl) if Game.wasteland else 1.0 + 0.6 * maxi(0, lvl.targets().size() - 1)
 	max_hp = hp
 	_early_range()
@@ -2203,7 +2206,316 @@ func _build_scan(cs: CollisionShape3D) -> void:
 	cs.position.y = -r + cap.height * 0.5
 	if opt.has("hits"):
 		_add_hits(opt.hits, g, float(spec.size) / g if opt.get("hits_k", false) else 1.0)
+	if boss != "" and _scan_skel:
+		_fit_bone_hits(m)
 
+
+## (0.52) A great one is struck where its body is, as it is posed: a capsule about each of its bones' share of its
+## skin, measured once at rest (the main axis of the points each bone carries most), on a moving body on the hit
+## layer that follows the bones every frame. Before, a great one was one upright post of its radius: the Sand
+## Choir's long worm was struck in the air about its middle and not along its body or at its head.
+## Shots pass over the post of a great one that has these (past_posts), so only its body is struck.
+const SHELL_TURNS := ["bullet", "shot", "blade"]   ## what a great one's shell turns; blasts, fire and heavy blows are not turned
+static var shell_rang := 0   ## (for the tests) blows a shell turned
+static var shell_gaps := 0   ## (for the tests) blows that found a gap
+var _shell_ring_ms := 0
+const BONE_HIT_MIN := 0.015   ## a bone carrying less of its skin than this gives its points to its parent's
+const BONE_HIT_MOST := 28     ## at most this many capsules
+const BONE_HIT_R := 0.85      ## a capsule's radius takes in this share of its points
+static var _bone_hit_fits := {}   ## a model's path -> its capsules [bone, a, b, radius] in each bone's rest space
+var _bone_hits := []          ## [shape, bone, a, b, radius in the skeleton's measure]
+var _bone_hit_body: AnimatableBody3D
+
+
+func _fit_bone_hits(m: Node3D) -> void:
+	var path: String = SCANS[_sk][0]
+	if not _bone_hit_fits.has(path):
+		var opt: Dictionary = SCANS[_sk][5]
+		_bone_hit_fits[path] = _measure_bone_hits(m, _scan_skel, str(opt.get("bone", "")), float(opt.get("turn", 0.0)))
+	var fits: Array = _bone_hit_fits[path]
+	if fits.is_empty():
+		return
+	var hb := AnimatableBody3D.new()
+	hb.sync_to_physics = false
+	hb.name = "Hits"
+	hb.collision_layer = SculptForm.HIT_LAYER
+	hb.collision_mask = 0
+	hb.set_meta("foe", self)
+	add_child(hb)
+	_bone_hit_body = hb
+	for f in fits:
+		var cs := CollisionShape3D.new()
+		cs.name = "Hit"
+		var c := CapsuleShape3D.new()
+		c.radius = 0.1
+		c.height = 0.3
+		cs.shape = c
+		hb.add_child(cs)
+		_bone_hits.append([cs, int(f[0]), f[1], f[2], float(f[3]), f[4], Vector3.ZERO, Vector3.ZERO])
+
+
+## Its capsules, from its skin at rest: each point goes to the bone that carries most of it, a bone with too few
+## points gives them to its parent, and each bone's points are fitted with a capsule along their longest way.
+static func _measure_bone_hits(m: Node3D, sk: Skeleton3D, head_bone := "", turn := 0.0) -> Array:
+	var pts := {}   # bone -> Array of points, in the skeleton's rest space (an Array: a packed one would be copied)
+	var total := 0
+	for mi in m.find_children("*", "MeshInstance3D", true, false):
+		var mm := mi as MeshInstance3D
+		if mm.mesh == null or mm.skin == null or mm.get_node_or_null(mm.skeleton) != sk:
+			continue
+		var skin := mm.skin
+		for si in mm.mesh.get_surface_count():
+			var arr: Array = mm.mesh.surface_get_arrays(si)
+			var v: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
+			var bones = arr[Mesh.ARRAY_BONES]
+			var wts = arr[Mesh.ARRAY_WEIGHTS]
+			if bones == null or wts == null or v.is_empty():
+				continue
+			var per: int = (bones.size() / v.size())
+			for i in range(0, v.size(), 2):
+				var p: Vector3 = v[i]
+				var sum := Vector3.ZERO
+				var wsum := 0.0
+				var top := -1
+				var top_w := 0.0
+				for j in per:
+					var bi: int = bones[i * per + j]
+					var wj: float = wts[i * per + j]
+					if wj <= 0.0 or bi >= skin.get_bind_count():
+						continue
+					var bone := skin.get_bind_bone(bi)
+					if bone < 0:
+						bone = sk.find_bone(skin.get_bind_name(bi))
+					if bone < 0:
+						continue
+					sum += (sk.get_bone_global_rest(bone) * skin.get_bind_pose(bi) * p) * wj
+					wsum += wj
+					if wj > top_w:
+						top_w = wj
+						top = bone
+				if top < 0 or wsum <= 0.0:
+					continue
+				if not pts.has(top):
+					pts[top] = []
+				(pts[top] as Array).append(sum / wsum)
+				total += 1
+	if total == 0:
+		return []
+	# Too few points for a bone of their own: to its parent (the smallest first, so that a chain gathers upward)
+	var floor_n := int(ceil(total * BONE_HIT_MIN))
+	while true:
+		var small := -1
+		for b in pts:
+			if (pts[b] as Array).size() < floor_n and sk.get_bone_parent(b) >= 0 and (small < 0 or (pts[b] as Array).size() < (pts[small] as Array).size()):
+				small = b
+		if small < 0:
+			if pts.size() <= BONE_HIT_MOST:
+				break
+			floor_n = int(floor_n * 1.5) + 1
+			continue
+		var up := sk.get_bone_parent(small)
+		if not pts.has(up):
+			pts[up] = []
+		(pts[up] as Array).append_array(pts[small])
+		pts.erase(small)
+	var out := []
+	for b in pts:
+		var ps: Array = pts[b]
+		if ps.size() < 4:
+			continue
+		var c := Vector3.ZERO
+		for q: Vector3 in ps:
+			c += q
+		c /= ps.size()
+		# Its longest way: the first axis of its spread, by a few rounds of the power method
+		var xx := 0.0; var xy := 0.0; var xz := 0.0; var yy := 0.0; var yz := 0.0; var zz := 0.0
+		for q: Vector3 in ps:
+			var d := q - c
+			xx += d.x * d.x; xy += d.x * d.y; xz += d.x * d.z
+			yy += d.y * d.y; yz += d.y * d.z; zz += d.z * d.z
+		var ax := Vector3(1, 0.7, 0.3).normalized()
+		for it in 12:
+			var n := Vector3(xx * ax.x + xy * ax.y + xz * ax.z, xy * ax.x + yy * ax.y + yz * ax.z, xz * ax.x + yz * ax.y + zz * ax.z)
+			if n.length() < 1e-9:
+				break
+			ax = n.normalized()
+		var lo := INF
+		var hi := -INF
+		var off := PackedFloat32Array()
+		for q: Vector3 in ps:
+			var t := (q - c).dot(ax)
+			lo = minf(lo, t)
+			hi = maxf(hi, t)
+			off.append(((q - c) - ax * t).length())
+		off.sort()
+		var r: float = maxf(off[int((off.size() - 1) * BONE_HIT_R)], 0.001)
+		# (the capsule's round ends reach to the points' ends)
+		var a_t := minf(lo + r, (lo + hi) * 0.5)
+		var b_t := maxf(hi - r, (lo + hi) * 0.5)
+		var rest := sk.get_bone_global_rest(b).affine_inverse()
+		out.append([b, rest * (c + ax * a_t), rest * (c + ax * b_t), r, [], c])
+	_tag_bone_hits(out, m, sk, head_bone, turn)
+	return out
+
+
+## Where on the body each capsule is, for a great one's shell: "head" (about its head bone, or the one furthest
+## ahead), "high" and "low" (the top and bottom third of its height), "thick" and "thin" (against its thickest
+## part: thin is a limb, a joint, a tail), and "body" (all but the head).
+static func _tag_bone_hits(out: Array, m: Node3D, sk: Skeleton3D, head_bone: String, turn: float) -> void:
+	if out.is_empty():
+		return
+	var to_m := Arms._chain(sk, m)
+	var ahead := Basis(Vector3.UP, turn).inverse() * Vector3(0, 0, 1)
+	var lo := INF
+	var hi := -INF
+	var most_r := 0.0
+	for f in out:
+		var c: Vector3 = to_m * (f[5] as Vector3)
+		lo = minf(lo, c.y - float(f[3]))
+		hi = maxf(hi, c.y + float(f[3]))
+		most_r = maxf(most_r, float(f[3]))
+	var hb := sk.find_bone(head_bone) if head_bone != "" else -1
+	var head_at := to_m * sk.get_bone_global_rest(hb).origin if hb >= 0 else Vector3.ZERO
+	var head_i := -1
+	var best := INF
+	for i in out.size():
+		var c: Vector3 = to_m * (out[i][5] as Vector3)
+		var score := c.distance_to(head_at) if hb >= 0 else -c.dot(ahead)
+		if score < best:
+			best = score
+			head_i = i
+	for i in out.size():
+		var f: Array = out[i]
+		var c: Vector3 = to_m * (f[5] as Vector3)
+		var y := (c.y - lo) / maxf(hi - lo, 0.001)
+		var tags: Array = []
+		tags.append("head" if i == head_i else "body")
+		if y > 0.62:
+			tags.append("high")
+		elif y < 0.38:
+			tags.append("low")
+		tags.append("thin" if float(f[3]) < most_r * 0.5 else "thick")
+		f[4] = tags
+		f.resize(5)
+
+
+## (0.52) What a great one's insides do. It is hardy (Anatomy.HARDY): no one wound fells it. A blow to what would
+## fell a lesser form (its brain, its heart, its spine, every leg of a spider) is a deep wound instead: it loses
+## GREAT_VITAL of its life and reels, and its body is whole again for the next. Stunned (a skull, a cord), it reels.
+const GREAT_VITAL := 0.12
+const GREAT_BLEED := 0.5      ## of its blood lost, the share of its life it loses
+const GREAT_REEL_MOST := 2.5
+static var great_vitals := 0  ## (for the tests)
+
+var _great_reel_ms := -100000
+
+func _great_wounds() -> void:
+	if body.out_t > 0.0:
+		# (not again for a while: a stream of head shots does not hold it reeling)
+		if Time.get_ticks_msec() - _great_reel_ms > 6000:
+			_great_reel_ms = Time.get_ticks_msec()
+			_stagger = maxf(_stagger, minf(body.out_t, GREAT_REEL_MOST))
+		body.out_t = 0.0
+	if body.dead or body.nerve or body.cut:
+		great_vitals += 1
+		hp -= max_hp * GREAT_VITAL
+		_stagger = maxf(_stagger, 1.5)
+		level.sfx("great_roar", 4, global_position, 1.1)
+		var h := body.hardy
+		body = Anatomy.Body.new(kind)
+		body.hardy = h
+
+
+## Where a great one's parts are now, from its hit capsules (Anatomy.frame_of): its head where its weak point is, its
+## trunk the thick capsules from nearest its head (neck) to furthest (hips), its limbs the thin ones.
+func great_frame() -> Dictionary:
+	if _bone_hits.is_empty() or not is_instance_valid(_bone_hit_body):
+		return {}
+	var wp := weak_point()
+	var hd: Vector3 = wp[0] if not wp.is_empty() else global_position
+	var tr := _bone_hit_body.global_transform
+	var trunk := []
+	var thin := []
+	for h in _bone_hits:
+		var tags: Array = h[5]
+		if tags.has("head"):
+			continue
+		var a: Vector3 = tr * (h[6] as Vector3)
+		var b: Vector3 = tr * (h[7] as Vector3)
+		(thin if tags.has("thin") else trunk).append([a, b, (h[0].shape as CapsuleShape3D).radius, tags.has("low")])
+	if trunk.is_empty():
+		trunk = thin
+		thin = []
+	if trunk.is_empty():
+		return {}
+	var neck: Vector3 = trunk[0][0]
+	var hips: Vector3 = trunk[0][0]
+	for c in trunk:
+		for p in [c[0], c[1]]:
+			if (p as Vector3).distance_to(hd) < neck.distance_to(hd):
+				neck = p
+			if (p as Vector3).distance_to(hd) > hips.distance_to(hd):
+				hips = p
+	var mid := hips.lerp(neck, 0.5)
+	var limbs := []
+	for c in thin:
+		var a: Vector3 = c[0]
+		var b: Vector3 = c[1]
+		if b.distance_to(mid) < a.distance_to(mid):
+			var t := a
+			a = b
+			b = t
+		limbs.append({"at": [a, a.lerp(b, 0.5), b, b], "r": float(c[2]), "leg": bool(c[3])})
+	return Anatomy._frame(hips, neck, hd, global_transform.basis.z.normalized(), limbs)
+
+
+## Where a blow went in (its first way's entry), as the tags of the nearest of its capsules; [] if none is known.
+func _struck_tags(ways: Array) -> Array:
+	if _bone_hits.is_empty() or ways.is_empty() or not is_instance_valid(_bone_hit_body):
+		return []
+	var at: Vector3 = _bone_hit_body.to_local(ways[0][0])
+	var best := INF
+	var tags: Array = []
+	for h in _bone_hits:
+		var a: Vector3 = h[6]
+		var b: Vector3 = h[7]
+		var ab := b - a
+		var t := clampf((at - a).dot(ab) / maxf(ab.length_squared(), 1e-6), 0.0, 1.0)
+		var d := at.distance_to(a + ab * t) - (h[0].shape as CapsuleShape3D).radius
+		if d < best:
+			best = d
+			tags = h[5]
+	return tags
+
+
+static func _has_any(tags: Array, want: Array) -> bool:
+	for t in want:
+		if tags.has(t):
+			return true
+	return false
+
+
+## Its capsules follow its bones as it is posed.
+func _follow_bone_hits() -> void:
+	if _bone_hits.is_empty() or not is_instance_valid(_scan_skel) or not _scan_skel.is_inside_tree():
+		return
+	_bone_hit_body.collision_layer = SculptForm.HIT_LAYER if _alive and not hidden else 0
+	var to_hb := _bone_hit_body.global_transform.affine_inverse() * _scan_skel.global_transform
+	var k := to_hb.basis.get_scale().x
+	for h in _bone_hits:
+		var t: Transform3D = to_hb * _scan_skel.get_bone_global_pose(int(h[1]))
+		var a: Vector3 = t * (h[2] as Vector3)
+		var b: Vector3 = t * (h[3] as Vector3)
+		var cs := h[0] as CollisionShape3D
+		var c := cs.shape as CapsuleShape3D
+		var r: float = float(h[4]) * k
+		var ht := maxf(a.distance_to(b) + 2.0 * r, 2.0 * r + 0.01)
+		if absf(c.radius - r) > 0.01 * r or absf(c.height - ht) > 0.01 * ht:
+			c.radius = r
+			c.height = ht
+		cs.transform = SculptForm._hit_place(a, b)
+		h[6] = a
+		h[7] = b
 
 
 ## A ray's first strike, past the upright post of any foe whose drawn body has hit parts of its own (a "Hits" body on
@@ -2230,7 +2542,9 @@ static func past_posts(space: PhysicsDirectSpaceState3D, q: PhysicsRayQueryParam
 const POST_STANDS := ["spitter", "swarm", "mite", "serpent", "lampeater"]
 
 func _struck_by_parts() -> bool:
-	return get_node_or_null("Hits") != null and (boss != "" or not kind in POST_STANDS)
+	# (a great one's bone-following capsules, _fit_bone_hits; any other form's drawn parts)
+	return not _bone_hits.is_empty() or (get_node_or_null("Hits") != null and (boss != "" or not kind in POST_STANDS))
+
 
 ## A long body is struck where it is, not only up a post through its middle: its own shapes, measured from its
 ## posed silhouette (see SCANS), in metres at the form's size with the ground at 0 and its head ahead (+Z).
@@ -2431,6 +2745,7 @@ func _scan_tick(pace: float) -> void:
 			# its legs step at its pace over its clip, which plays as it is
 			_scan_legs.pace = pace
 			_scan_anim.speed_scale = 1.0
+	_follow_bone_hits()
 	if _scan_skel and _scan_bone >= 0:
 		var opt: Dictionary = SCANS[_sk][5]
 		var at: Vector3 = (_scan_skel.global_transform * _scan_skel.get_bone_global_pose(_scan_bone)).origin
@@ -3077,8 +3392,8 @@ func hurt(amount: float, from_dir: Vector3) -> bool:
 	var raw := amount   # what a puppet sends on: the host weighs weakness, plate and guard itself
 	if not harm_kind in ["bullet", "shot"]:
 		amount *= HP_K   # the quarter more health is met only by gunfire: blades, blasts and fire bite as before
-	if harm_kind != "" and boss == "":
-		# A blunt blow is a blade's to a form that has no word on blunt harm
+	if harm_kind != "":
+		# A blunt blow is a blade's to a form that has no word on blunt harm (a great one's own words too, 0.52)
 		var hk := harm_kind
 		if hk == "dud":
 			hk = "blunt"
@@ -3119,6 +3434,22 @@ func hurt(amount: float, from_dir: Vector3) -> bool:
 				cns_drop = false   # (a round stopped in a helmet reaches no brain)
 				level.sfx("gs_hit_armour_s" if harm_kind in ["bullet", "shot"] else "hit_metal", -10, global_position + Vector3(0, 0.5, 0), 0.7)
 				_stagger = maxf(_stagger, 0.25 if part == "vest" else 0.5)   # it knocks the wind out of them, or rings the head
+	if boss != "" and spec.has("shell") and harm_kind in SHELL_TURNS and not harm_head and not plated:
+		# (0.52) A great one's shell turns rounds and edges; its gaps take them more (see _struck_tags)
+		var tags := _struck_tags(ways)
+		var sh: Dictionary = spec.shell
+		if _has_any(tags, sh.get("gap", [])):
+			amount *= float(sh.get("gap_k", 1.0))
+			shell_gaps += 1
+		elif _has_any(tags, sh.get("on", [])):
+			amount *= minf(1.0, float(sh.k) * maxf(harm_pierce, 0.5))
+			plated = true
+			shell_rang += 1
+			if Time.get_ticks_msec() - _shell_ring_ms > 120:
+				_shell_ring_ms = Time.get_ticks_msec()
+				level.sfx("hit_metal", -8, global_position + Vector3(0, 0.6, 0), 0.8)
+				if not ways.is_empty():
+					_sparks(ways[0][0], from_dir)
 	if full and not plated and amount > 0.5:
 		bleed(from_dir, amount)
 	if puppet:
@@ -3158,8 +3489,11 @@ func hurt(amount: float, from_dir: Vector3) -> bool:
 			_prey_t = PREY_EVERY * 2.0
 		_alarm(by.global_position if by else global_position)
 	var torn := amount
-	if boss == "" and body:
+	if body and (boss == "" or not _bone_hits.is_empty() or _fb != null or kind == "saucer"):
+		# (0.52) a great one too: what a round meets inside it counts (its organs, its limbs; see _great_wounds)
 		torn = _inside(ways, amount, full and not plated)
+		if boss != "":
+			torn = maxf(torn, amount)   # (a great one's limbs and joints are where it is struck: they count whole)
 		_mark_wounds(ways, full and not plated)
 	hp -= torn
 	if human() and boss == "":
@@ -3169,6 +3503,8 @@ func hurt(amount: float, from_dir: Vector3) -> bool:
 			FoeCare.under_fire(self)
 	if _tac:
 		_tac.struck(torn / maxf(max_hp, 1.0))
+	if boss != "" and body:
+		_great_wounds()
 	if boss == "" and body and body.dead:
 		hp = 0.0
 	_flash = 1.0 if full else 0.3
@@ -3357,6 +3693,18 @@ func _carry_wounds() -> void:
 
 ## Its wounds go on: it bleeds, its breath fails, it falls senseless and may come round. True while it is down.
 func _wounds_tick(delta: float) -> bool:
+	if body != null and boss != "" and body.wounded():
+		# A great one bleeds as its wounds do, but does not faint nor bleed out: the blood it loses is life lost
+		var was := body.blood
+		body.tick(delta, Vector2(velocity.x, velocity.z).length() > 2.0)
+		hp -= maxf(0.0, was - body.blood) * max_hp * GREAT_BLEED
+		body.blood = 1.0
+		body.air = 1.0
+		body.faint = false
+		if hp <= 0.0 and _alive:
+			die(true)
+			return true
+		return false
 	if body == null or boss != "" or not body.wounded():
 		return false
 	body.tick(delta, Vector2(velocity.x, velocity.z).length() > 2.0)
