@@ -5,6 +5,9 @@ extends Node3D
 
 const HANDS_RANGE := 45.0
 const HANDS_CONE := 0.82
+## A great one is not undone by a prayer: it loses this share of its life and reels a moment (0.52)
+const HANDS_GREAT := 0.04
+const HANDS_GREAT_REEL := 1.5
 const CLAW_RANGE := 34.0
 const CENSER_REACH := 10.0
 
@@ -614,6 +617,7 @@ func _grapple_rope() -> void:
 
 
 ## The Praying Hands: a blast of tiny haloed Speebs pours forth, and every hostile form before Brelm is undone.
+## A great one only reels, and loses a little of its life (HANDS_GREAT).
 func _pray(lvl) -> void:
 	faith = 0.0
 	refresh()
@@ -649,7 +653,11 @@ func _pray(lvl) -> void:
 			get_tree().create_timer(delay, false).timeout.connect(func():
 				if is_instance_valid(e) and e.is_alive():
 					lvl.burst(e.global_position, Color(1.0, 0.9, 0.6))
-					e.hurt(100000.0, fwd))
+					if e is LesserSpeeb and e.boss != "":
+						e._stagger = maxf(e._stagger, HANDS_GREAT_REEL)
+						e.hurt(e.max_hp * HANDS_GREAT, fwd)
+					else:
+						e.hurt(100000.0, fwd))
 	if slain >= 5:
 		Game.reveal_deed("pray5")
 	if slain > 0:

@@ -4226,6 +4226,163 @@ func debug_greatones() -> void:
 	get_tree().quit()
 
 
+## Test (0.52): a great one has its listed health (times its hp_k), and a prayer only takes HANDS_GREAT of it and
+## makes it reel, while a lesser form beside it is undone.
+func debug_prayergreat() -> void:
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	await _debug_home()
+	clock = 12.0
+	player.health = 999999.0
+	player.max_health = 999999.0
+	var fwd := -player.cam.global_transform.basis.z
+	fwd.y = 0.0
+	fwd = fwd.normalized()
+	var b := spawn_at("boss_ash", player.global_position + fwd * 14.0 + Vector3(0, 2, 0))
+	b.set_meta("raid", true)
+	var e := spawn_at("rusher", player.global_position + fwd * 9.0 + Vector3(2, 1, 0))
+	e.set_meta("raid", true)
+	await get_tree().physics_frame
+	combat_frozen = true
+	var listed := float(LesserSpeeb.BOSSES.boss_ash.hp) * LesserSpeeb.HP_K * Game.difficulty_scale("hp") * WCrowd.boss(self)
+	var health_ok: bool = is_equal_approx(b.max_hp, listed * float(LesserSpeeb.BOSSES.boss_ash.get("hp_k", 1.0)))
+	var h0: float = b.hp
+	player.relics._pray(self)
+	await get_tree().create_timer(1.3).timeout
+	var lost: float = (h0 - b.hp) / b.max_hp if is_instance_valid(b) else 1.0
+	print("PRAYERGREAT health=%s great_alive=%s lost=%.2f reeled=%s lesser_undone=%s" % [health_ok, is_instance_valid(b) and b.is_alive(),
+		lost, is_instance_valid(b) and b._stagger > 0.0, not is_instance_valid(e) or not e.is_alive()])
+	get_tree().quit()
+
+
+## Test (0.52): every great one with a scanned body is struck on its body: rays from all round at its middle height
+## strike its hit parts (not its post), and a ray through the air beside its post, where no body is, strikes nothing.
+func debug_greathits() -> void:
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	await _debug_home()
+	clock = 12.0
+	player.health = 999999.0
+	player.max_health = 999999.0
+	var out := []
+	var all_ok := true
+	for k in LesserSpeeb.BOSSES:
+		if not LesserSpeeb.SCANS.has(k):
+			continue
+		var at := player.global_position + Vector3(0, 2, -30)
+		var e := spawn_at(k, at)
+		e.set_meta("raid", true)
+		for i in 20:
+			await get_tree().physics_frame
+		combat_frozen = true
+		await get_tree().physics_frame
+		var space := get_world_3d().direct_space_state
+		var parts: int = e._bone_hits.size()
+		# Rays at the middle of each capsule from outside, from eight ways round: each must land on its hit parts
+		var on := 0
+		var tried := 0
+		for h in e._bone_hits:
+			var mid: Vector3 = (h[0] as Node3D).global_position
+			for w in 2:
+				var a := TAU * randf()
+				var from := mid + Vector3(cos(a), 0.3, sin(a)) * 40.0
+				var q := PhysicsRayQueryParameters3D.create(from, mid + (mid - from).normalized() * 2.0, 2 | SculptForm.HIT_LAYER)
+				var r := LesserSpeeb.past_posts(space, q)
+				tried += 1
+				if not r.is_empty() and SculptForm.foe_of(r.collider) == e:
+					on += 1
+		var share := float(on) / maxf(tried, 1.0)
+		var ok := parts >= 3 and share > 0.7
+		all_ok = all_ok and ok
+		out.append("%s=%d/%.2f" % [k, parts, share])
+		combat_frozen = false
+		e.die(false)
+		await get_tree().create_timer(0.5).timeout
+	print("GREATHITS ok=%s %s" % [all_ok, " ".join(out)])
+	get_tree().quit()
+
+
+## Test (0.52): each great one asks for its own way in. A round on the Sand Choir's rings or the Basalt Idol's bulk is
+## turned, one into the Choir's mouth or the Idol's joints bites more; piercing rounds go through more of the shell;
+## a blast is not turned; the Tar Mother burns; the Lantern-Breaker wears plate.
+func debug_greatshell() -> void:
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	await _debug_home()
+	clock = 12.0
+	player.health = 999999.0
+	player.max_health = 999999.0
+	var out := []
+	for k in ["boss_dunes", "boss_basalt", "boss_ash"]:
+		var e := spawn_at(k, player.global_position + Vector3(0, 2, -30))
+		e.set_meta("raid", true)
+		for i in 20:
+			await get_tree().physics_frame
+		combat_frozen = true
+		await get_tree().physics_frame
+		var sh: Dictionary = e.spec.shell
+		var back := Vector3(sin(e.head.rotation.y), 0, cos(e.head.rotation.y))   # (struck from behind: the Idol turns shots off its face)
+		var on_k := []
+		var gap_k := []
+		var pierce_k := []
+		for h in e._bone_hits:
+			var tags: Array = h[5]
+			var mid: Vector3 = (h[0] as Node3D).global_position
+			for pierce in [1.0, 2.0]:
+				e.hp = e.max_hp
+				LesserSpeeb.harm_kind = "bullet"
+				LesserSpeeb.harm_pierce = pierce
+				LesserSpeeb.harm_ways = {e: [[mid, back, 0.5, 1.0]]}
+				e.hurt(100.0, back)
+				var took: float = (e.max_hp - e.hp) / 100.0
+				if LesserSpeeb._has_any(tags, sh.gap):
+					if pierce == 1.0:
+						gap_k.append(took)
+				elif LesserSpeeb._has_any(tags, sh.on):
+					(on_k if pierce == 1.0 else pierce_k).append(took)
+		LesserSpeeb.harm_ways = {}
+		LesserSpeeb.harm_pierce = 1.0
+		e.hp = e.max_hp
+		LesserSpeeb.harm_kind = "blast"
+		e.hurt(100.0, back)
+		var blast: float = (e.max_hp - e.hp) / (100.0 * LesserSpeeb.HP_K)
+		# Its insides: a frame from its capsules, and a round through its head meets what is there
+		var fr_ok: bool = not e.great_frame().is_empty() and not Anatomy.frame_of(e).is_empty()
+		Anatomy.struck = {}
+		var v0 := LesserSpeeb.great_vitals
+		var wp: Array = e.weak_point()
+		var hp0: float = e.hp
+		LesserSpeeb.harm_kind = "bullet"
+		for n in 6:
+			LesserSpeeb.harm_ways = {e: [[wp[0] - back * float(wp[1]) * 0.9, back, 2.0, 1.0]]}
+			LesserSpeeb.harm_head = true
+			e.hurt(60.0, back)
+		LesserSpeeb.harm_head = false
+		LesserSpeeb.harm_ways = {}
+		out.append("%s_frame=%s organs=%s reeled=%s" % [k, fr_ok, not Anatomy.struck.is_empty(), e._stagger > 0.0])
+		LesserSpeeb.harm_kind = ""
+		var avg := func(a: Array) -> float: return a.reduce(func(x, y): return x + y, 0.0) / maxf(a.size(), 1.0)
+		out.append("%s on=%.2f gap=%.2f pierce=%.2f blast=%.2f n=%d/%d" % [k, avg.call(on_k), avg.call(gap_k), avg.call(pierce_k), blast, on_k.size(), gap_k.size()])
+		combat_frozen = false
+		e.die(false)
+		await get_tree().create_timer(0.3).timeout
+	var tar := spawn_at("boss_marsh", player.global_position + Vector3(0, 2, -30))
+	tar.set_meta("raid", true)
+	await get_tree().physics_frame
+	LesserSpeeb.harm_kind = "fire"
+	tar.hurt(100.0, Vector3(0, 0, -1))
+	LesserSpeeb.harm_kind = ""
+	out.append("marsh_fire=%.2f" % ((tar.max_hp - tar.hp) / (100.0 * LesserSpeeb.HP_K)))
+	tar.die(false)
+	var lb := spawn_at("boss_domes", player.global_position + Vector3(0, 2, -30))
+	lb.set_meta("raid", true)
+	await get_tree().physics_frame
+	out.append("breaker_plate=%d" % int(lb.plate))
+	lb.die(false)
+	print("GREATSHELL " + " ".join(out))
+	get_tree().quit()
+
+
 ## Test: the great ones fight in learnable loops; their worst tricks (the Idol's rings, the Disc's line,
 ## the Watcher's ambush) are each shown before they land.
 func debug_patterns() -> void:
@@ -9140,7 +9297,7 @@ func debug_danger5() -> void:
 	# (every form has HP_K more health since 0.45)
 	var foe_ok: bool = e != null and is_equal_approx(e.max_hp, float(LesserSpeeb.KINDS.rusher.hp) * LesserSpeeb.HP_K * TIER_HP[4] * WCrowd.hp(self))
 	var b := spawn_at("boss_frost", shore + Vector3(5, 2, 0))
-	var boss_ok: bool = b != null and b.max_hp < float(LesserSpeeb.BOSSES.boss_frost.get("hp", b.max_hp)) * LesserSpeeb.HP_K * TIER_HP[4] * 0.99
+	var boss_ok: bool = b != null and b.max_hp < float(LesserSpeeb.BOSSES.boss_frost.get("hp", b.max_hp)) * LesserSpeeb.HP_K * float(LesserSpeeb.BOSSES.boss_frost.get("hp_k", 1.0)) * TIER_HP[4] * 0.99
 	print("DANGER5 before=%d after=%d waste_max=%d foe=%s boss=%s lists=%s" % [before, after, waste_max, foe_ok, boss_ok, TIER_HP.size() == 5 and TIER_HARM.size() == 5 and WDread.TIER_RATE.size() == 5 and WSpirits.TIER_BITE.size() == 5])
 	get_tree().quit()
 
