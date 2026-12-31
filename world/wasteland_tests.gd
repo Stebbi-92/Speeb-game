@@ -4798,10 +4798,11 @@ func debug_beastshot() -> void:
 	_beast_t = 9999.0
 	var f := -player.global_transform.basis.z
 	var side := f.cross(Vector3.UP)
-	var base := player.global_position + f * 7.0
+	var base := player.global_position + f * (float(OS.get_environment("BDIST")) if OS.get_environment("BDIST") != "" else 7.0)
 	var i := 0
-	for k in ["hare", "goat", "tusker"]:
-		var q := base + side * (i - 1) * 2.6
+	var kinds: Array = Array(OS.get_environment("BEASTS").split(",")) if OS.get_environment("BEASTS") != "" else ["hare", "goat", "tusker"]   # (BEASTS=a,b,c to choose them)
+	for k in kinds:
+		var q := base + side * (i - (kinds.size() - 1) * 0.5) * (float(OS.get_environment("BGAP")) if OS.get_environment("BGAP") != "" else 2.6)
 		q.y = terrain.height_at(q.x, q.z) + 0.3
 		var b := _w_beast(950 + i, k, q)
 		b.set_physics_process(false)
@@ -4811,6 +4812,8 @@ func debug_beastshot() -> void:
 	var c := base + side * 5.5
 	builder._rq_build(1, "cookpot", Vector3(c.x, terrain.height_at(c.x, c.z), c.z), 0.0)
 	clock = 12.0 if OS.get_environment("SHOT_OUT") != "" else 19.5
+	if OS.get_environment("CLOCK") != "":
+		clock = float(OS.get_environment("CLOCK"))
 	if OS.get_environment("HITS") != "":
 		for b in beasts.values():
 			if is_instance_valid(b):
@@ -26539,7 +26542,7 @@ func debug_anatomy() -> void:
 		Anatomy.leg_ray([g], knee - way * 4.0, knee + way * 2.0, [])
 	print("ANAT us_leg=%d" % ((Time.get_ticks_usec() - t0) / 200))
 	# a hunted beast: a clean kill, a gut shot, and a wounded one that runs
-	for k in ["goat", "hare", "tusker", "wild_horse"]:
+	for k in ["goat", "hare", "tusker", "wild_horse", "grey_crab", "glass_beetle"]:
 		var bs: WBeast = _w_beast(9000 + randi() % 900, k, at + Vector3(6, 0.1, 0))
 		for i in 3:
 			await get_tree().physics_frame
@@ -34059,8 +34062,8 @@ func debug_beasthits() -> void:
 	var through := []
 	var n := 0
 	var i := 0
-	for k in ["tusker", "hare", "sand_hare", "pale_hare"]:
-		var q := player.global_position + f * 28.0 + f.cross(Vector3.UP) * (i * 3.0 - 6.0)   # (beyond where a hare takes fright)
+	for k in ["tusker", "hare", "sand_hare", "pale_hare", "grey_crab", "glass_beetle"]:
+		var q := player.global_position + f * 28.0 + f.cross(Vector3.UP) * (i * 3.0 - 7.5)   # (beyond where a hare takes fright)
 		q.y = terrain.height_at(q.x, q.z) + 0.3
 		i += 1
 		var b: WBeast = _w_beast(7700 + i, k, q)
@@ -34074,9 +34077,11 @@ func debug_beasthits() -> void:
 			await get_tree().physics_frame
 		var hd: Vector3 = sf.head_at()
 		var tr := hd
-		var bi := sf.skel.find_bone("spine")
-		if bi >= 0:
-			tr = sf.skel.global_transform * sf.skel.get_bone_global_pose(bi).origin
+		for bn in ["spine", "body"]:   # (a crab's and a beetle's trunk is its body)
+			var bi := sf.skel.find_bone(bn)
+			if bi >= 0:
+				tr = sf.skel.global_transform * sf.skel.get_bone_global_pose(bi).origin
+				break
 		var side: Vector3 = sf.global_transform.basis.x.normalized()
 		var k_s: float = sf.global_transform.basis.get_scale().x
 		var cast := func(at: Vector3) -> Object:
