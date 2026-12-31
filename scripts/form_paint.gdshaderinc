@@ -16,6 +16,7 @@ uniform vec3 fur_pale : source_color = vec3(0.85, 0.82, 0.76);   // and its pale
 uniform float fur_spots = 0.0;   // how marked it is: spots (a lynx's faint ones), from none to bold
 uniform float fur_rings = 0.0;   // rings on its tail (a dune cat's), so many a metre of tail
 uniform float fur_tail = -99.0;  // where its tail begins (behind this, in its own length)
+uniform float dust_k = 1.0;   // how high the ash dust climbs, against the usual (a crab is all "low down")
 uniform vec3 flesh = vec3(1.0);   // the skin's tint (a drowned child's hands, grey with the tar)
 uniform float pupil = 0.0;   // (forms) a slit of a pupil in each glowing eye, turned always to whoever looks at it
 uniform vec3 hide = vec3(1.0);   // the hide's colour against the Ash Plains' charred grey (a Dune Lurker's is red sand)
@@ -311,7 +312,7 @@ void paint(vec3 r_p, vec3 r_n, float r_m, float r_o, out vec3 pAlb, out vec3 pEm
  }
  if (m < 1.5 || (m > 5.5 && m < 8.5) || m > 8.5) {
   pAlb *= mix(0.68, 1.12, top);                        // light from above, dark below
-  float dust = smoothstep(m > 11.5 ? 0.16 : (m > 8.5 ? 0.7 : 0.28), 0.0, r_p.y) * (0.6 + 0.4*fbm(p*8.0));
+  float dust = smoothstep((m > 11.5 ? 0.16 : (m > 8.5 ? 0.7 : 0.28)) * dust_k, 0.0, r_p.y) * (0.6 + 0.4*fbm(p*8.0));
   pAlb = mix(pAlb, vec3(0.56,0.51,0.45), dust*0.75);    // ash dust on feet and shins
   pRough = mix(pRough, 0.95, dust);
  }
