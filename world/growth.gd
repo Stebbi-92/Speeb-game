@@ -20,8 +20,21 @@ const LANDS := {
 		[3, 1.2, Color(0.52, 0.47, 0.4), 0.55, 1.0, 2.2]]],
 	"ash": [4, [[1, 5, Color(0.58, 0.54, 0.45), 0.4, 0.8], [2, 1, Color(0.5, 0.42, 0.32), 0.4, 0.7], [5, 1.0, Color(0.5, 0.48, 0.44), 0.7, 1.1, 1.6]]],
 	"dunes": [2, [[1, 1, Color(0.66, 0.58, 0.34), 0.6, 1.1], [4, 0.8, Color(0.42, 0.3, 0.2), 0.7, 1.3, 0.0]]],
-	"marsh": [6, [[1, 1, Color(0.36, 0.4, 0.22), 0.8, 1.4]]],
+	# The marsh: sedge, and reeds standing tall at the water, a little dead bracken
+	"marsh": [8, [[1, 3, Color(0.36, 0.4, 0.22), 0.8, 1.4], [1, 2, Color(0.3, 0.33, 0.18), 1.3, 2.1], [2, 0.6, Color(0.36, 0.26, 0.15), 0.6, 1.0]]],
+	# The salt: hardly anything, a few dead white stalks bleached by it
+	"salt": [1, [[2, 1, Color(0.86, 0.84, 0.78), 0.3, 0.6]]],
+	# The basalt: short grey-green tufts where lichen and grit gather, and wiry dark grass in its cracks
+	"basalt": [3, [[1, 2, Color(0.42, 0.46, 0.36), 0.25, 0.5], [1, 1, Color(0.32, 0.32, 0.26), 0.4, 0.8]]],
+	# The Far Shores (the art bible's ruling hues): the Frostmark's short moss-green grass over the lava, pale tufts
+	# and low ochre heath, a few ferns (none on the snow or the bare rock); the Reach's dry tufts and thorn, few and far
+	# between; the Pale Steppe's silver-grey grass taller than a pilgrim, a sea of it, shorter at its edges
+	"frost": [12, [[1, 6, Color(0.32, 0.46, 0.22), 0.3, 0.6], [1, 2, Color(0.5, 0.52, 0.36), 0.35, 0.7], [2, 1, Color(0.42, 0.3, 0.2), 0.3, 0.55], [0, 0.6, Color(0.26, 0.36, 0.18), 0.5, 0.9]]],
+	"sun": [2, [[1, 2, Color(0.5, 0.36, 0.22), 0.4, 0.8], [4, 1, Color(0.42, 0.27, 0.18), 0.6, 1.1, 0.0]]],
+	"steppe": [16, [[1, 6, Color(0.44, 0.42, 0.34), 1.2, 2.1], [1, 3, Color(0.4, 0.38, 0.3), 0.6, 1.1], [2, 0.3, Color(0.4, 0.31, 0.2), 0.6, 1.0]]],
 }
+## Past the waste's rim the lands' noise means nothing: each isle and Far Shore grows its own (an isle its base land's)
+const SHORE_GROWTH := ["frost", "sun", "steppe"]
 const KINDS := 6
 ## Each kind's accent, where the atlas marks it (the art bible's accents: spore violet, hot yellow, ember orange)
 const ACCENT := [Color(0, 0, 0), Color(0, 0, 0), Color(0, 0, 0), Color(0.6, 0.36, 0.78), Color(0.95, 0.76, 0.19), Color(0.88, 0.46, 0.18)]
@@ -30,6 +43,7 @@ var w
 var _cells := {}          ## Vector2i -> PackedFloat32Array (20 floats a tuft: transform, colour, its kind)
 var _at := Vector2i(1 << 30, 0)
 var _t := 0.0
+var wave := 0.3           ## how strongly the wind runs over the grass in waves just now (the shader's)
 
 
 func setup(world) -> WGrowth:
@@ -203,6 +217,16 @@ func _process(delta: float) -> void:
 		return
 	_t = 0.25
 	var p: Vector3 = w.player.global_position
+	# The wind runs over the grass in waves: on the Pale Steppe every blade moves with it, elsewhere less
+	var ls = w.get("lands")
+	var wind: float = clampf(float(w.sea.wind), 0.0, 1.0) if w.get("sea") and w.sea else 0.5
+	var steppe := 1.0 if ls != null and str(ls.land) == "steppe" else 0.0
+	wave = lerpf(wave, (0.3 + 0.7 * steppe) * (0.35 + 0.65 * wind), 0.3)
+	var wa: float = w.sea.wind_ang if w.get("sea") and w.sea else 0.6
+	var m := material_override as ShaderMaterial
+	if m:
+		m.set_shader_parameter("wave", wave)
+		m.set_shader_parameter("wind_dir", Vector2(cos(wa), sin(wa)))
 	var under: bool = w.hall != null and w.hall.inside(p)
 	visible = not under
 	if under:
@@ -236,6 +260,17 @@ func relay(p: Vector3) -> void:
 	multimesh.visible_instance_count = n
 
 
+## Past the waste's rim, what a square grows is its isle's or Far Shore's own ("" in the waste, where the lands' sway
+## decides): a Far Shore its own land, another isle its base land. None out on the open sea.
+func own_land(q: Vector2) -> String:
+	if maxf(absf(q.x), absf(q.y)) <= WTerrain.N * WTerrain.CELL * 0.5:
+		return ""
+	var il: Dictionary = w.terrain.isle_at(q.x, q.y, 1.2) if w.terrain.has_method("isle_at") else {}
+	if il.is_empty():
+		return "none"
+	return str(il.key) if str(il.key) in SHORE_GROWTH else str(il.get("base", "none"))
+
+
 ## One square's tufts: from the seed and the square alone. None on roads, in towns and camps, or under water.
 func cell(k: Vector2i) -> PackedFloat32Array:
 	var out := PackedFloat32Array()
@@ -246,12 +281,13 @@ func cell(k: Vector2i) -> PackedFloat32Array:
 	var g := Vector3(mid.x, 0, mid.y)
 	if w.settlement_at(g, 6.0) != "" or w.base_at(g, 4.0) >= 0 or w.gentle_at(g) and t.biome_name(mid.x, mid.y) != "ash":
 		return out
-	var wts: PackedFloat32Array = t.weights(mid.x, mid.y)
 	var r := RandomNumberGenerator.new()
 	r.seed = hash([int(w.world_seed), k.x, k.y, "growth"])
+	var own := own_land(mid)
+	var wts: PackedFloat32Array = t.weights(mid.x, mid.y) if own == "" else PackedFloat32Array()
 	for land in LANDS:
 		var li: int = WTerrain.BIOMES.find(land)
-		var sway: float = wts[li] if li >= 0 else 0.0
+		var sway: float = (1.0 if land == own else 0.0) if own != "" else (wts[li] if li >= 0 else 0.0)
 		if sway < 0.25:
 			continue
 		var spec: Array = LANDS[land]
@@ -274,6 +310,9 @@ func cell(k: Vector2i) -> PackedFloat32Array:
 			if land == "dunes" and t.normal_at(x, z).y > 0.985 and r.randf() < 0.5:
 				continue
 			var y: float = t.height_at(x, z)
+			# On an isle or a Far Shore: nothing on the bare rock of its slopes, nor on the Frostmark's snow
+			if own != "" and (t.normal_at(x, z).y < 0.78 or own == "frost" and y - WIsles.SEA_Y > float(WIsles.THEMES.frost.get("snow", 999.0)) - 6.0):
+				continue
 			var s := r.randf_range(float(pick[3]), float(pick[4]))
 			var b := Basis(Vector3.UP, r.randf() * TAU).scaled(Vector3(s, s * r.randf_range(0.85, 1.2), s))
 			var col: Color = (pick[2] as Color).lerp(Color(0.5, 0.45, 0.35), r.randf_range(0.0, 0.25))

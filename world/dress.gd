@@ -254,11 +254,18 @@ static func cover(w) -> void:
 const ROCKS := ["rock_07", "moon_rock_02", "namaqualand_boulder_02", "namaqualand_boulder_03", "namaqualand_boulder_05"]
 ## Each land's stone: [tint, how much of the stone's own hue is kept, what lies on its tops, how much, its beds' colour,
 ## how plain the beds show]. Grey-brown ash on the plains' stones; red banded sandstone under red sand in the dunes;
-## grey-green stone, mossed on every top, in the forest (the art bible's ruling hues).
+## grey-green stone, mossed on every top, in the forest; salt-crusted on the flats, slimed in the marsh, lichened
+## on the basalt (the art bible's ruling hues).
 const STONE := {
 	"ash": [Color(1.02, 0.98, 0.93), 0.6, Color(0.62, 0.58, 0.52), 0.5, Color(0.5, 0.5, 0.5), 0.0],
 	"dunes": [Color(1.3, 0.8, 0.56), 0.3, Color(0.78, 0.45, 0.26), 0.5, Color(0.64, 0.34, 0.2), 0.4],
 	"forest": [Color(0.84, 0.94, 0.84), 0.45, Color(0.25, 0.36, 0.14), 0.85, Color(0.5, 0.5, 0.5), 0.0],
+	# The hard lands' (each land its own world, the audit of 31 December): white salt crusted on the flats' stones,
+	# the crust thickest on their tops; black-brown marsh stone, a sick green slime on its tops; blue-black basalt
+	# with grey-green lichen. The tints are the ones the walls built in each already had (WLeavings.stone_mat).
+	"salt": [Color(1.235, 1.2, 1.13), 0.25, Color(0.92, 0.9, 0.86), 0.7, Color(0.5, 0.5, 0.5), 0.0],
+	"marsh": [Color(0.59, 0.54, 0.47), 0.4, Color(0.24, 0.29, 0.13), 0.55, Color(0.5, 0.5, 0.5), 0.0],
+	"basalt": [Color(0.5, 0.52, 0.59), 0.15, Color(0.4, 0.44, 0.36), 0.3, Color(0.5, 0.5, 0.5), 0.0],
 }
 static var _stones := {}
 

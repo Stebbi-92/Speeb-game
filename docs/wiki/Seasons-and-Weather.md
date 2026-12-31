@@ -20,6 +20,12 @@ A season lasts 5 days. The nights grow longer or shorter with it.
 
 An ash storm chokes anyone whose face is not covered. Salt frost bites at night unless you dress warm (a fur coat, or two warm things) or keep near a fire. In your camp or in a town, the weather does not reach you.
 
+Each land has its weather its own way. In the Rust Dunes an ash storm is a red sand storm, and rain falls thin. On the Far Shores:
+
+- **The Frostmark**: rain comes as snow, and an ash storm is a blizzard. A blizzard does not choke you, it cuts through thin clothes: dress warm or keep near a fire. On a clear night green and violet lights hang in the sky.
+- **The Sunward Reach**: rain barely reaches the ground, and an ash storm is a red dust storm. Cover your face.
+- **The Pale Steppe**: its storms come purple over the grass. Its bell posts ring in the wind, and you can hear them a long way off: walk to the sound when you are lost.
+
 ## The seventh night
 
 Every seventh night the great raid comes, in three waves, for the camp you keep or for you. You are warned two nights ahead. Beat it back, and the forms leave what they carried.

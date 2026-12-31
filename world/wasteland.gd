@@ -273,7 +273,8 @@ func build() -> void:
 		"forest": ambient("amb_forest", -60), "birds": ambient("amb_birds", -60), "crickets": ambient("amb_crickets", -60),
 		"lake": ambient("amb_lake", -60), "river": ambient("amb_river", -60),
 		"village": ambient("amb_village", -60), "crowd": ambient("amb_crowd", -60), "sand": ambient("amb_sand", -60), "ash": ambient("amb_ash", -60),
-		"salt": ambient("amb_salt", -60), "tar": ambient("amb_marsh", -60), "basalt": ambient("amb_basalt", -60)}
+		"salt": ambient("amb_salt", -60), "tar": ambient("amb_marsh", -60), "basalt": ambient("amb_basalt", -60),
+		"frost": ambient("amb_frost", -60), "reach": ambient("amb_reach", -60), "steppe": ambient("amb_steppe", -60)}
 
 
 var world_seed := 0
@@ -511,6 +512,8 @@ func _make_world(sd: int, gen := GEN, steps := false) -> void:
 	heaps.plan()
 	# The dunes' wind-cut stones: after all that is planned, by their own dice, clear of all that stands
 	land_marks = WLandMarks.lay(self)
+	# The Basalt Heights' column stands: the same, by their own dice
+	land_columns = WLandColumns.lay(self)
 	spawn_pos = gpos(WPlaces.start) + Vector3(0, 0.2, 0)
 	spawn_yaw = yaw_to(spawn_pos, gpos(WPlaces.spos("cinderwick")))
 	_progress(1.0)
@@ -964,11 +967,12 @@ func _place_sounds() -> void:
 	var day_k := 0.0 if night else 1.0
 	var open := (1.0 - town) * (1.0 - cave * 0.6)
 	var wet := land == "marsh" or isle == "fen"
-	var want := {"night": (1.0 if night else 0.0) * (1.0 - town * 0.5) * (0.4 if wet or land == "forest" else 1.0), "town": maxf(small, city * 0.5) * (0.35 if night else 0.7), "cave": cave * 0.8,
+	var shore: String = str(lands.land) if lands and lands.land in WLands.SHORES else ""
+	var want := {"night": (1.0 if night else 0.0) * (1.0 - town * 0.5) * (0.4 if wet or land == "forest" or shore == "frost" else 1.0), "town": maxf(small, city * 0.5) * (0.35 if night else 0.7), "cave": cave * 0.8,
 		"village": small * day_k * 0.9, "crowd": city * (0.2 if night else 1.0),
 		"forest": (0.9 if land == "forest" and isle == "" else 0.0) * day_k * open,
 		"birds": (0.8 if isle in ["hrafn", "kala"] else 0.0) * day_k * open,
-		"crickets": (0.9 if wet or land == "forest" or isle == "kala" else 0.0) * (1.0 - day_k) * open,
+		"crickets": (0.9 if wet or land == "forest" or isle == "kala" else (0.6 if shore == "steppe" else 0.0)) * (1.0 - day_k) * open,
 		"lake": (0.8 if wet else 0.0) * open,
 		"river": (0.7 if isle == "cog" else 0.0) * open,
 		# The Rust Dunes' own: sand hissing over sand, as hard as the wind blows (WLands)
@@ -980,7 +984,12 @@ func _place_sounds() -> void:
 		# fainter at night; the tar's murmur and gulp under the water; the ground's rumble and a far vent's hiss
 		"salt": (smoothstep(0.3, 0.8, lands.salt_k) if lands and lands.land == "salt" and isle == "" else 0.0) * open * (0.6 + 0.4 * day_k),
 		"tar": (smoothstep(0.3, 0.8, lands.marsh_k) if lands and lands.land == "marsh" and isle == "" else 0.0) * open * 0.8,
-		"basalt": (smoothstep(0.3, 0.8, lands.basalt_k) if lands and lands.land == "basalt" and isle == "" else 0.0) * open}
+		"basalt": (smoothstep(0.3, 0.8, lands.basalt_k) if lands and lands.land == "basalt" and isle == "" else 0.0) * open,
+		# The Far Shores' own (WLands): the Frostmark's cold wind and far steam; the Reach's hot thin wind and its
+		# insects by day; the Steppe's grass in waves, the more as the wind blows
+		"frost": (1.0 if shore == "frost" else 0.0) * open,
+		"reach": (1.0 if shore == "sun" else 0.0) * open * (0.2 + 0.8 * day_k),
+		"steppe": (1.0 if shore == "steppe" else 0.0) * open * (0.45 + 0.55 * clampf(float(sea.wind) if sea else 0.5, 0.0, 1.0))}
 	set_room(enclosed(p))
 	# The wind rises and falls in gusts, as hard as the weather blows here, and is sheltered by a town's walls
 	if is_instance_valid(_wind_snd):
@@ -1413,6 +1422,8 @@ const KURGAN_GUARD := "mound_guard"                        ## who keeps a kurgan
 
 var sing_rings: Array = []    ## the Pale Steppe's stone rings: [where, its hum, its light]. They hum at night.
 var bell_posts: Array = []    ## the Pale Steppe's bell posts: [where, when it next rings]
+const BELL_FAR := 420.0       ## how far off a bell post is heard ringing in the wind
+var bells_far := 0            ## (testing aid) how many times a bell post was heard from far off
 var _ring_said := false
 const RING_R := 5.2            ## how near the middle one must stand to be inside a ring
 
@@ -10282,6 +10293,7 @@ func _apply_time(force: bool) -> void:
 
 
 var land_marks: WLandMarks   ## the lands' own standing stones (the Rust Dunes' wind-cut pillars)
+var land_columns: WLandColumns   ## the Basalt Heights' stands of six-sided columns
 var grade_now: Array = [1.0, 1.0, Color(1, 1, 1)]   ## the hour's grade just now: saturation, contrast, tint
 var dawn_mist := 0.0   ## how thick the dawn mist lies just now, 0 to 1 (a testing aid too)
 var fell_day := -99    ## the day this pilgrim last fell (the folk see it on them a day after, WNews)
@@ -10914,8 +10926,14 @@ func _steppe_tick(delta: float) -> void:
 		bp[1] = float(bp[1]) - delta
 		if float(bp[1]) <= 0.0:
 			bp[1] = randf_range(18.0, 40.0)
-			if player.global_position.distance_to(bp[0]) < 45.0:
+			var off: float = player.global_position.distance_to(bp[0])
+			if off < 45.0:
 				sfx("bell", -14, bp[0], randf_range(0.7, 0.85))
+			elif off < BELL_FAR and float(sea.wind if sea else 0.5) > 0.25:
+				# Far off over the grass, the wind rings it: the lost can walk to the sound (the bible: bell posts ring in
+				# the wind so the lost can find their way)
+				sfx("land_bell", -6.0 + float(sea.wind if sea else 0.5) * 4.0, bp[0], randf_range(0.94, 1.04))
+				bells_far += 1
 
 
 ## Spikes bite whatever presses against them.
@@ -12381,7 +12399,8 @@ func _visit_check() -> void:
 			if region == WTerrain.SEA_NAME:
 				hud.notify("The Grey Sea\nOpen water. Keep to a boat: a swimmer tires, and things live under it.")
 			elif not il.is_empty() and region == il.name:
-				if not visited.has("isle_" + str(il.key)):
+				var first_here := not visited.has("isle_" + str(il.key))
+				if first_here:
 					visited["isle_" + str(il.key)] = true
 					sfx("jingle_find", -8)
 					hud.title_card("", il.name)
@@ -12389,7 +12408,9 @@ func _visit_check() -> void:
 					# Sent by Sigrun to see the three shores (WQuests "shores"): the shore has had word of you
 					if quests.quests.has("main") and str(quests.step_of(quests.quests.main).get("t", "")) == "shores" and WBowls.of(str(il.key)).has("shore_word"):
 						hud.say(str(WBowls.of(str(il.key)).shore_word), 8.0)
-				hud.notify("%s (danger %d of %d)\n%s%s" % [il.name, tier_at(player.global_position), tiers_known(), WIsles.THEMES[il.key].text, land_warning(bn) if LAND_WARD.has(bn) else ""])
+				# A Far Shore's way, the first time (WLands.WAY): how its weather and its sounds go
+				var shore_way: String = ("\n" + str(WLands.WAY[bn])) if first_here and bn in WLands.SHORES and WLands.WAY.has(bn) else ""
+				hud.notify("%s (danger %d of %d)\n%s%s%s" % [il.name, tier_at(player.global_position), tiers_known(), WIsles.THEMES[il.key].text, shore_way, land_warning(bn) if LAND_WARD.has(bn) else ""])
 			else:
 				# The first time in a land, its way too (WLands.WAY): how it changes the walking, the fighting, the finding
 				var way: String = ("\n" + str(WLands.WAY[bn])) if WLands.WAY.has(bn) and not seen_biomes.has(bn) and bn != "ash" else ""
@@ -13605,6 +13626,8 @@ func _world_ready() -> void:
 	WEars.of(self)   # what is worn over the ears dulls the world from the start, not from the first shot
 	if land_marks:
 		land_marks.clear_for_pieces(pieces)   # no wind-cut stone stands in an old camp
+	if land_columns:
+		land_columns.clear_for_pieces(pieces)   # nor a basalt column
 	_clear_crates_soon()
 	if not Net.dedicated:
 		fade_far_lamps(self)

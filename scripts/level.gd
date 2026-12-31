@@ -2300,6 +2300,12 @@ static func _reach(name: String) -> Vector2:
 		return Vector2(140.0, 300.0)   # a booming dune is heard far over the sand (WLands)
 	if name.begins_with("land_saltcrack"):
 		return Vector2(120.0, 260.0)   # nothing stands in the way on the Salt Flats (WLands)
+	if name.begins_with("land_icegroan") or name.begins_with("land_geyser"):
+		return Vector2(140.0, 300.0)   # the Frostmark's glacier and geysers, heard across the lava (WLands)
+	if name.begins_with("land_bell"):
+		return Vector2(220.0, 460.0)   # a bell post rung by the wind, heard far over the Pale Steppe's grass
+	if name.begins_with("land_canyonfall"):
+		return Vector2(60.0, 140.0)    # the Reach's canyon walls throw it on
 	if name.begins_with("step_"):
 		return Vector2(15.0, 35.0)   # a cat's paws (the only placed "step_" sound): heard near, not across the dunes
 	return Vector2(30.0, 65.0)
