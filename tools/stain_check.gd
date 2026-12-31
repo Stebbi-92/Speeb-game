@@ -334,12 +334,9 @@ func _wounded() -> void:
 	lvl.add_child(g)
 	g.global_position = Vector3(-1.2, 0, 12)
 	g.rotation.y = PI * 0.5
-	var gm: Node3D = (load("res://assets/models/beasts/boar_male.glb") as PackedScene).instantiate()
+	var gm := SculptForm.new()   # (the tusker, drawn in code)
 	g.add_child(gm)
-	var long := _bounds(g)
-	gm.scale *= 1.9 / maxf(long.size.x, long.size.z)
-	await get_tree().process_frame
-	gm.position.y -= _bounds(g).position.y
+	gm.setup("ktusk", 1.1)
 	await get_tree().process_frame
 	for b in [f, g]:
 		var box := _bounds(b)

@@ -52,6 +52,24 @@ const CATS := {
 	"kshgoat": {"hs": 1.35, "S": Vector3(.55, .72, .7), "girth": 1.0, "limb": .72, "ears": "lop", "tail": .2, "tail_up": true, "ruff": false, "paws": .95,
 		"eyes": 2, "head": "goat", "hoof": true, "neck_up": .2, "horns": "sweep", "horn": .65, "ridges": 0, "beard": .8, "collar": true,
 		"hide": Color(.46, .44, .4), "dark": Color(.22, .21, .2), "pale": Color(.8, .78, .74), "spots": .3, "rings": 0.0, "eye": Color("b89040")},
+	# the first lands' own (bible, Foes: "Tuskers: wild pigs grown big on ash-tubers. Dangerous when cornered", with "a
+	# shield of gristle over the shoulder that turns soft rounds"): heavy before and light behind, a crest of bristles
+	# down the back, a wedge of a head ending in a snout's disc, tusks curling up out of the lower jaw, cloven hooves
+	"ktusk": {"hs": 1.45, "S": Vector3(.6, .62, .9), "girth": 1.8, "limb": 1.45, "ears": "boar", "tail": .3, "ruff": false, "paws": .8,
+		"eyes": 2, "head": "boar", "hoof": true, "crest": 1.0, "shield": 1.0, "haunch": .9,
+		"hide": Color(.22, .19, .17), "dark": Color(.1, .085, .08), "pale": Color(.38, .33, .28), "spots": 0.0, "rings": 0.0, "eye": Color("6a4428")},
+	# the hares: a round head with great eyes on its sides, ears longer than the head, a hunched back over big
+	# haunches and long hind feet, a white scut; they go by bounds even slowly, the forefeet down and the hind ones
+	# swung past them (the Ash Hare grey-brown; the Sunward's sand-gold; Quietglass's pale, its ears tipped dark)
+	"khare": {"hs": 1.7, "S": Vector3(.3, .27, .32), "girth": 1.5, "limb": .95, "ears": "hare", "tail": .2, "tail_up": true, "ruff": false,
+		"paws": .8, "eyes": 2, "head": "hare", "haunch": 1.3, "hind_foot": 1.0, "bound": true,
+		"hide": Color(.5, .45, .38), "dark": Color(.3, .26, .2), "pale": Color(.86, .82, .74), "spots": 0.0, "rings": 0.0, "eye": Color("4a2e18")},
+	"ksand": {"hs": 1.7, "S": Vector3(.28, .27, .32), "girth": 1.35, "limb": .9, "ears": "hare", "tail": .2, "tail_up": true, "ruff": false,
+		"paws": .8, "eyes": 2, "head": "hare", "haunch": 1.25, "hind_foot": 1.05, "bound": true,
+		"hide": Color(.8, .62, .4), "dark": Color(.52, .36, .2), "pale": Color(.95, .88, .72), "spots": 0.0, "rings": 0.0, "eye": Color("5a3418")},
+	"kpale": {"hs": 1.7, "S": Vector3(.3, .27, .32), "girth": 1.5, "limb": .95, "ears": "hare", "ear_tips": true, "tail": .2, "tail_up": true,
+		"ruff": false, "paws": .8, "eyes": 2, "head": "hare", "haunch": 1.3, "hind_foot": 1.0, "bound": true,
+		"hide": Color(.88, .9, .92), "dark": Color(.62, .66, .7), "pale": Color(.98, .98, 1.0), "spots": 0.0, "rings": 0.0, "eye": Color("3a3030")},
 }
 
 
@@ -84,7 +102,26 @@ static func cat(k: String) -> Dictionary:
 	cap.call("chest", Vector3(0, .8, .36), Vector3(0, .78, .16), .18 * lean, .16 * lean)   # the brisket
 	cap.call("spine", Vector3(0, .94, .12), Vector3(0, .9, -.34), .19 * lean, .16 * lean)
 	cap.call("spine", Vector3(0, .8, .0), Vector3(0, .82, -.3), .14 * lean, .12 * lean)   # the belly, drawn up
-	cap.call("pelvis", Vector3(0, .91, -.36), Vector3(0, .9, -.64), .2 * lean, .19 * lean)
+	var hn: float = L.get("haunch", 1.0)
+	cap.call("pelvis", Vector3(0, .91, -.36), Vector3(0, .9, -.64), .2 * lean * hn, .19 * lean * hn)
+	if L.get("shield", 0.0) > 0.0:
+		# the tusker's shield: gristle grown thick over the shoulders, the forequarters humped and deep under it
+		cap.call("chest", Vector3(0, 1.08, .42), Vector3(0, 1.04, .12), .25, .2)
+		for s in [-1.0, 1.0]:
+			cap.call("chest", Vector3(s * .16, 1.0, .4), Vector3(s * .17, .9, .2), .17, .14)
+	var crest_from := C.size()
+	if L.get("crest", 0.0) > 0.0:
+		# the crest: bristles standing in a ridge from the poll to the rump, tallest over the shoulders
+		for i in 13:
+			var t := i / 12.0
+			var z := lerpf(.72, -.6, t)
+			var y: float = lerpf(1.12, .98, t) + (.1 if L.has("shield") else 0.0) * (1.0 - absf(t - .25) * 2.0)
+			var hgt: float = .2 * (1.0 - t * .6) * float(L.crest)
+			var bn := "neck" if t < .12 else ("chest" if t < .45 else ("spine" if t < .75 else "pelvis"))
+			cap.call(bn, Vector3(0, y - .02, z), Vector3(0, y + hgt, z - .07), .05, .012)
+			for sd in [-1.0, 1.0]:   # (and either side of the ridge, shorter, laid back)
+				cap.call(bn, Vector3(sd * .03, y - .03, z - .03), Vector3(sd * .045, y + hgt * .7, z - .1), .035, .01, 12, true)
+	var crest_to := C.size()
 	for s in [-1.0, 1.0]:
 		cap.call("chest", Vector3(s * .13, 1.03, .4), Vector3(s * .11, .96, .26), .1, .08)   # the shoulder blades, standing as it walks
 	# the neck and head: a cat's round skull, short muzzle, eyes ahead
@@ -96,8 +133,14 @@ static func cat(k: String) -> Dictionary:
 		cap.call("neck", Vector3(0, 1.04, .7), Vector3(0, 1.1 + nu, .84 - .3 * nu), .13 * G, .11 * G)
 	var dog: bool = L.get("head", "cat") == "dog"
 	var goat: bool = L.get("head", "cat") == "goat"
+	var boar: bool = L.get("head", "cat") == "boar"
+	var hare: bool = L.get("head", "cat") == "hare"
 	if goat:
 		_goat_head(L, hcap)
+	elif boar:
+		_boar_head(hcap)
+	elif hare:
+		_hare_head(hcap)
 	elif not dog:
 		hcap.call("head", Vector3(0, 1.17, .88), Vector3(0, 1.16, .97), .16, .15)   # the cranium
 		hcap.call("head", Vector3(0, 1.09, 1.03), Vector3(0, 1.07, 1.12), .1, .085)   # the muzzle, short
@@ -128,6 +171,10 @@ static func cat(k: String) -> Dictionary:
 	var eyes: Array = [[Vector3(.074, 1.2, 1.088), .032]] if L.get("head", "cat") == "cat" else [[Vector3(.075, 1.205, 1.07), .028]]
 	if goat:
 		eyes = [[Vector3(.092, 1.19, .99), .028]]   # set wide on the sides of the head, to see all round
+	elif boar:
+		eyes = [[Vector3(.128, 1.2, .945), .026]]   # small for its head, set back under the brow, ringed with bare skin
+	elif hare:
+		eyes = [[Vector3(.112, 1.2, .97), .038]]   # great and dark, on the sides: it sees behind itself
 	if L.eyes == 4:
 		eyes = [[Vector3(.078, 1.195, 1.07), .042], [Vector3(.045, 1.265, 1.035), .02]]   # lenses, and two lesser above
 	for e in eyes:
@@ -137,11 +184,17 @@ static func cat(k: String) -> Dictionary:
 			hcap.call("head", at, at, r, r, 2, true)
 			# a dark, wet eye with its light deep in it (the shine at the back of a cat's eye)
 			hcap.call("head", at + Vector3(0, 0, r * .62), at + Vector3(0, 0, r * .62), r * .42, r * .42, 3, true)
+			if L.get("head", "cat") == "boar":
+				hcap.call("head", at - Vector3(s * r * .35, 0, r * .1), at - Vector3(s * r * .35, 0, r * .1), r * 1.12, r * 1.12, 11, true)   # the bare lids
 			if L.eyes != 4:
 				hcap.call("head", at + Vector3(-s * r * .8, r * 1.25, -r * .6), at + Vector3(s * r * .6, r * 1.35, -r * .4), r * .35, r * .3)   # the brow over it
 			else:
 				hcap.call("head", at + Vector3(0, 0, r * .1), at + Vector3(0, 0, r * .1), r * 1.1, r * 1.1, 7, true)   # its rim, like horn
-	# the ears
+	# the ears (no hit part about them: a shot through a hare's ear is no shot to its head)
+	var no_hit := {}
+	for i in range(crest_from, crest_to):
+		no_hit[i] = true   # (nor about the bristles standing over its back)
+	var ears_from := C.size()
 	for s in [-1.0, 1.0]:
 		match L.ears:
 			"tuft":
@@ -163,11 +216,22 @@ static func cat(k: String) -> Dictionary:
 			"lop":
 				hcap.call("head", Vector3(s * .085, 1.22, .87), Vector3(s * .17, 1.16, .88), .045, .04)   # out,
 				hcap.call("head", Vector3(s * .17, 1.16, .88), Vector3(s * .19, 1.0, .9), .04, .022)   # and hanging
+			"boar":
+				hcap.call("head", Vector3(s * .075, 1.27, .84), Vector3(s * .12, 1.39, .79), .05, .01)   # small, pricked, fringed
+				hcap.call("head", Vector3(s * .074, 1.275, .855), Vector3(s * .113, 1.36, .815), .03, .007, 11, true)
+			"hare":
+				# longer than the head, up and laid a little back, a little apart
+				hcap.call("head", Vector3(s * .05, 1.29, .85), Vector3(s * .1, 1.78, .66), .055, .035)
+				hcap.call("head", Vector3(s * .052, 1.31, .875), Vector3(s * .098, 1.72, .69), .036, .02, 11, true)
+				if L.get("ear_tips", false):
+					hcap.call("head", Vector3(s * .095, 1.7, .685), Vector3(s * .102, 1.8, .655), .034, .02, 10, true)
 			"dog":
 				hcap.call("head", Vector3(s * .09, 1.27, .86), Vector3(s * .13, 1.36, .88), .06, .045)   # up at the root,
 				hcap.call("head", Vector3(s * .13, 1.36, .88), Vector3(s * .15, 1.29, .97), .045, .012)   # and tipped over
 			_:
 				hcap.call("head", Vector3(s * .09, 1.26, .84), Vector3(s * .14, 1.36, .7), .055, .01)   # laid back
+	for i in range(ears_from, C.size()):
+		no_hit[i] = true
 	if L.ruff:
 		for i in 5:   # the ruff: fur hanging from the cheeks
 			var y := 1.1 - i * .04
@@ -219,13 +283,18 @@ static func cat(k: String) -> Dictionary:
 		B.append(["thigh" + Sd, "pelvis", V.call(s * .18, .86, -.58)])
 		B.append(["shin" + Sd, "thigh" + Sd, V.call(s * .2, .5, -.42)])
 		B.append(["meta" + Sd, "shin" + Sd, V.call(s * .2, .24, -.72)])
-		cap.call("thigh" + Sd, Vector3(s * .16, .9, -.56), Vector3(s * .2, .52, -.42), .19 * G, .1 * LB)
+		cap.call("thigh" + Sd, Vector3(s * .16, .9, -.56), Vector3(s * .2, .52, -.42), .19 * G * hn, .1 * LB * hn)
 		cap.call("shin" + Sd, Vector3(s * .2, .5, -.42), Vector3(s * .2, .24, -.72), .08 * LB, .06 * LB)
 		cap.call("meta" + Sd, Vector3(s * .2, .24, -.72), Vector3(s * .2, .06, -.64), .06 * LB, .058 * LB)
 		if L.get("hoof", false):
 			cap.call("meta" + Sd, Vector3(s * .2, .09, -.66), Vector3(s * .2, .05, -.64), .05 * LB, .05 * LB)   # the pastern
 			cap.call("meta" + Sd, Vector3(s * .2, .05, -.65), Vector3(s * .2, .016, -.6), .05 * pw, .06 * pw, 10, true)   # the hoof
 			cap.call("meta" + Sd, Vector3(s * .2, .11, -.69), Vector3(s * .2, .1, -.7), .02, .02, 10, true)   # the dewclaws
+		elif L.get("hind_foot", 0.0) > 0.0:
+			# a hare's hind foot: long, furred beneath, lying along the ground
+			var hf: float = L.hind_foot
+			cap.call("meta" + Sd, Vector3(s * .2, .06, -.66), Vector3(s * .2, .045, -.66 + .32 * hf), .07 * pw, .06 * pw)
+			cap.call("meta" + Sd, Vector3(s * .2, .015, -.62), Vector3(s * .2, .014, -.66 + .32 * hf), .045 * pw, .04 * pw, 10, true)
 		else:
 			cap.call("meta" + Sd, Vector3(s * .2, .06, -.64), Vector3(s * .2, .055, -.55), .075 * pw, .07 * pw)   # the paw
 			cap.call("meta" + Sd, Vector3(s * .2, .015, -.62), Vector3(s * .2, .012, -.53), .05 * pw, .045 * pw, 10, true)   # its pads
@@ -246,12 +315,18 @@ static func cat(k: String) -> Dictionary:
 		legs.append({"chain": ["arm" + Sd, "fore" + Sd, "hand" + Sd], "home": Vector2(s * .22 * S.x, .56 * S.z),
 			"up": Vector3(0, .12 * S.y, -.1 * S.z), "pole": Vector3(0, -.2, -1), "lift": .14 * S.y, "end": V.call(s * .22, 0, .58)})
 	var cell := .022 * minf(S.x, S.y) / .5
-	return {"key": k, "graze": goat, "warn": L.eye, "hide": L.hide, "fur": {"dark": L.dark, "pale": L.pale, "spots": L.spots, "rings": L.rings, "tail_z": -.74 * S.z},
-		"grain": .5 / S.y, "cell": cell, "k": cell * 1.9, "sigma": cell * 1.35, "bones": B, "caps": C, "legs": legs,
+	var run_off := [0, .1, .55, .65]
+	var walk_off := [0, .25, .5, .75]
+	if L.get("bound", false):
+		# (the legs go hind, fore, hind, fore: both forefeet down a little apart, then both hind ones past them)
+		run_off = [0, .5, .06, .58]
+		walk_off = [0, .5, .08, .6]
+	return {"key": k, "graze": goat or boar or hare, "boar": boar, "hare": hare, "warn": L.eye, "hide": L.hide, "fur": {"dark": L.dark, "pale": L.pale, "spots": L.spots, "rings": L.rings, "tail_z": -.74 * S.z},
+		"no_hit": no_hit, "hit_clear": .03 if L.get("bound", false) else .12, "grain": .5 / S.y, "cell": cell, "k": cell * 1.9, "sigma": cell * 1.35, "bones": B, "caps": C, "legs": legs,
 		"tall": 1.3 * S.y, "run_at": 4.8 * S.y,
 		"gaits": {"stand": {"v": 0.0, "f": 1.0 / 3.5, "duty": .6, "off": [0, .5, .25, .75]},
-			"walk": {"v": 2.4 * S.y, "f": 1.0, "duty": .64, "off": [0, .25, .5, .75]},   # (strides as long as it is tall)
-			"run": {"v": 12.0 * S.y, "f": 2.4, "duty": .36, "off": [0, .1, .55, .65]},
+			"walk": {"v": 2.4 * S.y, "f": 1.0, "duty": .5 if L.get("bound", false) else .64, "off": walk_off},   # (strides as long as it is tall)
+			"run": {"v": 12.0 * S.y, "f": 2.4, "duty": .36, "off": run_off},
 			"strike": {"v": 0.0, "f": 1.0, "duty": 1.0, "off": [0, 0, 0, 0]}}}
 
 
@@ -294,6 +369,16 @@ static func cat_pose(d: Dictionary, ph_: float, g: String, rot: Dictionary, add:
 			rot["pelvis"] = Vector3(-.14 * fl, 0, 0)
 			rot["neck"] = Vector3(.1 - .05 * fl, 0, 0)
 			rot["head"] = Vector3(-.1 + .05 * fl, 0, 0)
+		"strike" when d.get("boar", false):
+			# it gores: head down and driving in, then the head tossed up and aside to rip with the tusks
+			var low := SculptForm._sm(0, .3, ph_) * (1.0 - SculptForm._sm(.55, .7, ph_))
+			var drive := SculptForm._sm(.25, .5, ph_) * (1.0 - SculptForm._sm(.7, 1.0, ph_))
+			var toss := SculptForm._sm(.45, .6, ph_) * (1.0 - SculptForm._sm(.75, 1.0, ph_))
+			add["body"] = Vector3(0, -.04 * low * S, .25 * drive * S)
+			rot["body"] = Vector3(.06 * low, 0, 0)
+			rot["neck"] = Vector3(.45 * low - .5 * toss, .25 * toss, 0)
+			rot["head"] = Vector3(.2 * low - .3 * toss, .2 * toss, .25 * toss)
+			rot["jaw"] = Vector3(.05 + .15 * toss, 0, 0)
 		"strike":
 			var crouch := SculptForm._sm(0, .35, ph_) * (1.0 - SculptForm._sm(.4, .5, ph_))
 			var leap := SculptForm._sm(.38, .55, ph_) * (1.0 - SculptForm._sm(.75, 1.0, ph_))
@@ -372,3 +457,38 @@ static func _horns(L: Dictionary, hcap: Callable) -> void:
 					var q: Vector3 = (pts[i] as Vector3).lerp(pts[i + 1], (j + .5) / float(L.ridges))
 					var rr := lerpf(r1, r2, (j + .5) / float(L.ridges))
 					hcap.call("head", q, q, rr * 1.18, rr * 1.18, 1, true)
+
+
+## A tusker's head: a long wedge from a broad brow down to the snout's flat disc, the cheeks heavy, a small mouth,
+## and the tusks: the lower curling up and out past the lip, worn sharp against the smaller upper ones.
+static func _boar_head(hcap: Callable) -> void:
+	hcap.call("head", Vector3(0, 1.2, .83), Vector3(0, 1.17, .93), .14, .13)   # the poll and brow
+	hcap.call("head", Vector3(0, 1.16, .94), Vector3(0, 1.05, 1.22), .11, .06)   # the face, a wedge
+	for s in [-1.0, 1.0]:
+		hcap.call("head", Vector3(s * .075, 1.09, .9), Vector3(s * .06, 1.04, 1.04), .085, .05)   # the heavy cheeks
+		hcap.call("head", Vector3(s * .05, 1.2, .96), Vector3(s * .04, 1.17, 1.02), .03, .02)   # the brow over the eye
+	hcap.call("head", Vector3(0, 1.047, 1.235), Vector3(0, 1.045, 1.245), .05, .05, 10, true)   # the snout's disc
+	for s in [-1.0, 1.0]:
+		hcap.call("head", Vector3(s * .018, 1.045, 1.282), Vector3(s * .018, 1.045, 1.284), .008, .013, 2, true)   # nostrils
+	hcap.call("jaw", Vector3(0, .99, .9), Vector3(0, .985, 1.16), .07, .04)
+	hcap.call("jaw", Vector3(0, 1.005, 1.05), Vector3(0, 1.0, 1.15), .03, .025, 2, true)   # the mouth's dark
+	for s in [-1.0, 1.0]:
+		var pts := [Vector3(s * .04, 1.0, 1.12), Vector3(s * .065, 1.035, 1.135), Vector3(s * .085, 1.075, 1.12), Vector3(s * .09, 1.11, 1.09)]
+		for i in pts.size() - 1:
+			hcap.call("jaw", pts[i], pts[i + 1], .017 - i * .004, .013 - i * .0045, 7, true)   # the tusk, ivory
+		hcap.call("head", Vector3(s * .045, 1.04, 1.13), Vector3(s * .062, 1.06, 1.12), .011, .005, 7, true)   # the upper, worn
+
+
+## A hare's head: round, the muzzle blunt and soft over a cleft lip, whiskered, the eyes great on its sides.
+static func _hare_head(hcap: Callable) -> void:
+	hcap.call("head", Vector3(0, 1.18, .87), Vector3(0, 1.16, .96), .145, .135)   # the skull
+	hcap.call("head", Vector3(0, 1.11, 1.0), Vector3(0, 1.09, 1.09), .1, .085)   # the muzzle
+	for s in [-1.0, 1.0]:
+		hcap.call("head", Vector3(s * .035, 1.08, 1.1), Vector3(s * .035, 1.07, 1.12), .045, .04)   # the whisker pads
+		hcap.call("head", Vector3(s * .09, 1.12, .95), Vector3(s * .09, 1.1, 1.0), .08, .065)   # the cheeks
+	hcap.call("head", Vector3(0, 1.115, 1.14), Vector3(0, 1.105, 1.15), .022, .02, 10, true)   # the nose, bare
+	hcap.call("jaw", Vector3(0, 1.03, .96), Vector3(0, 1.035, 1.08), .06, .045)
+	for s in [-1.0, 1.0]:
+		hcap.call("head", Vector3(s * .008, 1.075, 1.135), Vector3(s * .008, 1.055, 1.13), .008, .006, 7, true)   # the long teeth
+		for j in 3:   # whiskers, fine and pale
+			hcap.call("head", Vector3(s * .06, 1.085 - j * .012, 1.1), Vector3(s * .17, 1.1 - j * .03, 1.07), .0016, .0008, 7, true)

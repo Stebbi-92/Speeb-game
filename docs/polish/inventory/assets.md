@@ -235,8 +235,6 @@ Licence column for Sketchfab rows: each .glb's embedded Sketchfab metadata says 
 | models/arms/python | revolver (hands) | Erai | CC-BY 4.0 | OK-CC-BY | |
 | models/arms/rpg | rocket launcher | credited to "Shivansh Singh", https://skfb.ly/osVyW | CC-BY 4.0 | OK-CC-BY | FIX CREDIT: embedded author "DoobiDooba", source https://sketchfab.com/3d-models/rpg-2719592d101143c6addbaa4a584a0fcb |
 | models/arms/sawedoff | Hand Cannon | Berk Gedik | CC-BY 4.0 | OK-CC-BY | |
-| models/beasts/rabbit_rigged.glb | hares | FourthGreen | CC-BY 4.0 | OK-CC-BY | |
-| models/beasts/boar_male.glb | Ash Tusker | "Wild Boar - Male", Dakta.Grower.Nzl | CC-BY 4.0 | OK-CC-BY | |
 | models/boats/raft.glb | raft | Le Moustick | CC-BY 4.0 | OK-CC-BY | |
 | models/ruins/ruins_falk.glb | rubble | "City Ruins Environment", falk lochmann | CC-BY 4.0 | OK-CC-BY | |
 | models/isles/ruin/gargoyle.glb | stone watchers | "Gargoyle (8.5K Tris)", adamvfc | CC-BY 4.0 | OK-CC-BY | |

@@ -172,16 +172,9 @@ func _box(size: Vector3, pos: Vector3, m: Material, parent: Node3D = null) -> Me
 
 ## Real bodies (CC-BY 4.0, see CREDITS.md): [file, size in metres, measured "long" or "tall"], at the kind's own size.
 const MODELS := {
-	"hare": ["res://assets/models/beasts/rabbit_rigged.glb", 0.62, "long"],
-	# (the boar was made facing 42 degrees off its own axes, by its hooves and its head: turned a quarter, it went
-	# sideways, half crabwise)
-	"tusker": ["res://assets/models/beasts/boar_male.glb", 1.7, "long", 0.733,
-		{"idle": "Arm_Boar|Idle_1", "walk": "Arm_Boar|Walk_F_IP", "trot": "Arm_Boar|Trot_F_IP", "run": "Arm_Boar|Run_F_IP"}, "fur"],
 	# The far beasts wear bodies already here, resized and recoated (CC-BY 4.0, see CREDITS.md). The last entry:
 	# {horse_coat: [material, colour] (its hair's lie kept), hide: nodes not
 	# drawn (the Nykur's tack), die: its own fall, steps: legs by Stepper}
-	"sand_hare": ["res://assets/models/beasts/rabbit_rigged.glb", 0.62, "long"],
-	"pale_hare": ["res://assets/models/beasts/rabbit_rigged.glb", 0.62, "long"],
 }
 ## [file, size, measured "long" or "tall", turn to face ahead, clips {idle, walk, trot, run}, a coat made for it]
 static var _bounds := {}
@@ -262,7 +255,7 @@ var _stepper: Stepper   ## the legs of a body whose clip has no walk, stepping t
 ## The beasts drawn in code (SculptBeast), by kind: [form, its size at the kind's BASE size]
 const FORMS := {"rime_lynx": "klynx", "dune_cat": "kdune", "lens_stalker": "klens", "white_fox": "kfox", "steppe_wolf": "kwolf",
 	"shelter_dog": "kdog", "goat": "kgoat", "kid": "kkid", "musk_goat": "kmusk", "red_ibex": "kibex", "saiga": "ksaiga",
-	"shelter_goat": "kshgoat", "wild_horse": "hwild"}
+	"shelter_goat": "kshgoat", "wild_horse": "hwild", "tusker": "ktusk", "hare": "khare", "sand_hare": "ksand", "pale_hare": "kpale"}
 var _form: SculptForm
 var _bite_t := 0.0
 
