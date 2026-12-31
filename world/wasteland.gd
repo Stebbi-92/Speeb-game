@@ -53,6 +53,7 @@ var unlit_road: WUnlitRoad   ## the Unlit by the road, offering a kindness (Peop
 var lamp_walk: WLampWalk     ## Sister Hanne's pilgrims, beacon to beacon (the road ledger, 4)
 var quiet_choir: WQuietChoir ## Ivar the Lampman's road, and the Choir who put his lamps out (the road ledger, 5)
 var rook_brothers: WRookBrothers   ## two hunters and their dogs at the forest's edge (the road ledger, 6)
+var long_line: WLongLine     ## Orla's three wagons, round the home towns in eight days (the road ledger, 12)
 var wardens: WWardens     ## the Road Wardens: the Crossing's patrols on the roads near it (Peoples and factions)
 var post: WPost           ## the Guild Post: Orla's riders, who bring bundles of goods to a camp (0.50)
 var city_life: WCityLife  ## the city's attractions: the Exchange, the pit ladder, Dagny's board, the house (0.52)
@@ -191,6 +192,7 @@ func build() -> void:
 	lamp_walk = WLampWalk.new(self)
 	quiet_choir = WQuietChoir.new(self)
 	rook_brothers = WRookBrothers.new(self)
+	long_line = WLongLine.new(self)
 	city_life = WCityLife.new(self)
 	roadshow = WRoadshow.new(self)
 	chart = WChart.new(self)
@@ -842,6 +844,8 @@ func _process_ticks(delta: float) -> void:
 			quiet_choir.local_tick(delta)
 		if rook_brothers:
 			rook_brothers.local_tick(delta)
+		if long_line:
+			long_line.local_tick(delta)
 		if post:
 			post.local_tick(delta)
 			if city:

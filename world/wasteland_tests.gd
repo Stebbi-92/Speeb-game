@@ -33657,3 +33657,60 @@ func debug_rookbrothers() -> void:
 	print("ROOKS laid=%s edge=%s rounds=%s drawn=%s met=%s asked=%s marked=%s went=%s friends=%s alone=%s calling=%s ground=%s" % [laid, edge, rounds, drawn, met, asked, marked, went, friends, alone, calling, g])
 	print("ROOKS ok=%s" % ok)
 	get_tree().quit()
+
+
+## Orla's Long Line (the road ledger, 12): three wagons round the home towns; met, walked with and paid at the yard;
+## another day the crate is seen; the ends at Bertil: through, Orla, or broken open (Bertil to the pilgrim's fire).
+func debug_longline() -> void:
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	combat_frozen = true
+	dev.god = true
+	weather.kind = "clear"
+	var ll: WLongLine = long_line
+	for f in flags.keys():
+		if str(f).begins_with("longline_") or str(f).begins_with("bandend_long_line") or str(f) in ["bandmet_long_line", "marro_buyer_told"]:
+			flags.erase(f)
+	# Day 8: Crossing to Cinderwick, on the road
+	day = 8
+	clock = 12.0
+	var lg: Array = ll.leg()
+	var route: bool = lg[0] == "hesk" and lg[1] == "cinderwick" and bool(lg[2]) and ll.moving()
+	day = 9
+	var rest: bool = not ll.leg()[2] and not ll.moving()
+	day = 8
+	player.place(ll._bertil_at() + Vector3(1.5, 0.5, 0), 0.0)
+	await get_tree().create_timer(1.0).timeout
+	var drawn: bool = not ll._nodes.is_empty() and (ll._nodes.wagons as Array).size() == 3 and (ll._nodes.figs as Array).size() == 4 + WLongLine.GUARDS
+	var met: bool = flags.has("bandmet_long_line") and ll.said.has("Bertil Crane: \"%s\"" % WLongLine.SAY_MEET)
+	var marked: bool = not ll.mark().is_empty()
+	# Walked to the yard: paid
+	var coin0: int = inv.count("coin")
+	clock = weather.dusk() - WLongLine.IN_BEFORE + 0.1
+	player.place(ll.lead_at() + Vector3(3, 0.5, 0), 0.0)
+	await get_tree().create_timer(1.0).timeout
+	var paid: bool = inv.count("coin") == coin0 + WLongLine.PAY
+	# Another leg (day 10, Cinderwick to the Well): past halfway by the third wagon, the crate
+	day = 10
+	clock = (weather.dawn() + WLongLine.OUT_AFTER + weather.dusk() - WLongLine.IN_BEFORE) * 0.5 + 1.0
+	player.place(ll.at(WLongLine.GAP * 2.0) + Vector3(3, 0.5, 0), 0.0)
+	await get_tree().create_timer(1.0).timeout
+	var turned: bool = flags.has("longline_turn") and ll.said.has(WLongLine.SAY_CRATE)
+	ui.close_all()
+	ll.meet()
+	var asked: bool = ui.is_open() and ll.said.has(WLongLine.SAY_ASK)
+	ui.close_all()
+	var c1: int = inv.count("coin")
+	ll.let_through()
+	var through: bool = ll.ended() == "through" and inv.count("coin") == c1 + WLongLine.THANKS
+	flags.erase("bandend_long_line_through")
+	ll.to_orla()
+	var orla: bool = ll.ended() == "orla" and flags.has("marro_buyer_told")
+	flags.erase("bandend_long_line_orla")
+	var ic: int = inv.count("icon")
+	ll.break_open()
+	var broke: bool = ll.ended() == "broke" and inv.count("icon") == ic + 1 and not ll.crew().has("Bertil Crane")
+	var ok := route and rest and drawn and met and marked and paid and turned and asked and through and orla and broke
+	print("LONGLINE route=%s rest=%s drawn=%s met=%s marked=%s paid=%s turned=%s asked=%s through=%s orla=%s broke=%s" % [route, rest, drawn, met, marked, paid, turned, asked, through, orla, broke])
+	print("LONGLINE ok=%s" % ok)
+	get_tree().quit()
