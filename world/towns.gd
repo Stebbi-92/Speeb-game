@@ -131,6 +131,8 @@ func talk_options(pid: String) -> Array:
 		out.append_array(w.lamp_walk.agna_options())   # the one the Lamp-Walk sent her
 	if pid == "benedek" and w.get("lampless") != null:
 		out.append_array(w.lampless.benedek_options())   # the marked barrel; Mattie, back at the Well
+	if pid == "corra" and w.get("dark_sailers") != null:
+		out.append_array(w.dark_sailers.corra_options())   # Sander, come to tell her about the star
 	if pid == "orla" and w.post:
 		out.append_array(w.post.talk_options())   # the Guild Post (0.50)
 	if role == "elder" and stable_here(k):
