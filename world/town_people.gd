@@ -280,6 +280,10 @@ func _person(pid: String, p: Vector3, yaw: float) -> void:
 	w.personal_interactable(body, "Speak with %s" % pd.name, func(): w.ui.open_dialogue(pid))
 	var lbl := w.label3d("%s\n%s" % [pd.name, pd.title], p + Vector3(0, 2.25, 0), 0.32, Color(0.92, 0.88, 0.78), 0.0, true)
 	lbl.visibility_range_end = 18.0
+	# Close enough to speak, the name fades: at arm's length it filled the middle of the screen over their face
+	lbl.visibility_range_begin = 3.5
+	lbl.visibility_range_begin_margin = 1.5
+	lbl.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
 	w.people[pid] = {"node": f, "pos": p, "fig": dressed, "yaw": yaw, "label": lbl}
 	if str(pd.get("role", "")) == "smith":
 		# The hammer and the forge, a little behind them (overhaul Phase 1: towns heard as they work)

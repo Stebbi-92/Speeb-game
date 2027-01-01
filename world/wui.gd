@@ -1124,8 +1124,9 @@ func _stack_middle(left_top: float, lw: float) -> void:
 	var bottom := low
 	if low - nh - sh - 6.0 < below + 8.0:
 		bottom = above   # too short a screen: over the crosshair
-	narr.offset_left = -mid * 0.5
-	narr.offset_right = mid * 0.5
+	var nw: float = hud.even_width(narr, mid)   # its words evenly over its lines, never one alone beneath
+	narr.offset_left = -nw * 0.5
+	narr.offset_right = nw * 0.5
 	narr.offset_bottom = bottom - size.y
 	narr.offset_top = narr.offset_bottom - 150.0
 	sub.offset_left = -mid * 0.5
@@ -1145,6 +1146,8 @@ func _refresh_keys() -> void:
 		sig += Game.key_text(r[0]) + "|"
 	if sig == _keys_sig:
 		return
+	if _keys_sig != "":
+		skills_changed()   # the level line names the skills key too: a pad picked up (or put down) changes it
 	_keys_sig = sig
 	for c in _keys.get_children():
 		c.queue_free()

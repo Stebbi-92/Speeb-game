@@ -205,8 +205,12 @@ func _ready() -> void:
 		qv.add_child(l)
 	root.add_child(_quest)
 
-	name_label = _label("", 18, DIM, HORIZONTAL_ALIGNMENT_RIGHT)
+	# The land underfoot: gold with a shadow, as the quest's name is (grey without one was lost against a pale sky)
+	name_label = _label("", 18, GOLD, HORIZONTAL_ALIGNMENT_RIGHT)
 	name_label.add_theme_font_override("font", title_font)
+	name_label.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.9))
+	name_label.add_theme_constant_override("shadow_offset_x", 1)
+	name_label.add_theme_constant_override("shadow_offset_y", 1)
 	name_label.set_anchors_preset(Control.PRESET_TOP_RIGHT)
 	name_label.position = Vector2(-436, 30)
 	name_label.size = Vector2(400, 30)
@@ -530,8 +534,9 @@ func title_card(num: String, place: String) -> void:
 		_toast_next()
 
 
-## A banner across the middle of the screen, for what must not be missed: a camp under attack.
-func alert_banner(title: String, sub := "") -> void:
+## A banner across the middle of the screen, for what must not be missed: a camp under attack. Calm, it is a lesson
+## (a system shown for the first time): gold, not red, and a little above the crosshair.
+func alert_banner(title: String, sub := "", calm := false) -> void:
 	var box := VBoxContainer.new()
 	box.set_anchors_preset(Control.PRESET_CENTER)
 	box.custom_minimum_size = Vector2(900, 0)
@@ -539,20 +544,25 @@ func alert_banner(title: String, sub := "") -> void:
 	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var band := PanelContainer.new()
 	var sb := StyleBoxFlat.new()
-	sb.bg_color = Color(0.12, 0.02, 0.02, 0.72)
-	sb.border_color = Color(0.85, 0.3, 0.22, 0.8)
+	sb.bg_color = Color(0.05, 0.045, 0.04, 0.78) if calm else Color(0.12, 0.02, 0.02, 0.72)
+	sb.border_color = Color(GOLD, 0.6) if calm else Color(0.85, 0.3, 0.22, 0.8)
 	sb.border_width_top = 1
 	sb.border_width_bottom = 1
 	sb.set_content_margin_all(14)
 	band.add_theme_stylebox_override("panel", sb)
 	band.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	if calm:
+		box.position.y = -290
 	var v := VBoxContainer.new()
 	band.add_child(v)
-	var t := _label(title, 40, Color(1.0, 0.82, 0.72), HORIZONTAL_ALIGNMENT_CENTER)
+	var t := _label(title, 40, GOLD if calm else Color(1.0, 0.82, 0.72), HORIZONTAL_ALIGNMENT_CENTER)
 	t.add_theme_font_override("font", title_font)
 	v.add_child(t)
 	if sub != "":
-		v.add_child(_label(sub, 18, Color(0.9, 0.82, 0.76), HORIZONTAL_ALIGNMENT_CENTER))
+		var sl := _label(sub, 18, PALE if calm else Color(0.9, 0.82, 0.76), HORIZONTAL_ALIGNMENT_CENTER)
+		sl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		sl.custom_minimum_size.x = 860
+		v.add_child(sl)
 	box.add_child(band)
 	root.add_child(box)
 	box.modulate.a = 0.0
@@ -596,6 +606,7 @@ func say(text: String, dur := 6.0) -> void:
 	_narr_id += 1
 	var id := _narr_id
 	narration.text = text
+	_narr_even()
 	var tw := create_tween()
 	tw.tween_property(narration, "modulate:a", 1.0, 0.8)
 	await get_tree().create_timer(dur, false).timeout
@@ -604,6 +615,34 @@ func say(text: String, dur := 6.0) -> void:
 	tw = create_tween()
 	tw.tween_property(narration, "modulate:a", 0.0, 1.2)
 	await tw.finished
+
+
+## The narration's words shared evenly between its lines ("...to the / south." left one word alone): the label
+## is narrowed about its middle to the width that does it, never wider than its room.
+func _narr_even() -> void:
+	if not narration.has_meta("room"):
+		narration.set_meta("room", Vector2(narration.offset_left, narration.offset_right))
+	var room: Vector2 = narration.get_meta("room")
+	var want := even_width(narration, room.y - room.x)
+	var mid := (room.x + room.y) * 0.5
+	narration.offset_left = mid - want * 0.5
+	narration.offset_right = mid + want * 0.5
+
+
+## The width, no more than `most`, at which a wrapped label's words fall evenly over its lines.
+func even_width(l: Label, most: float) -> float:
+	if most <= 0.0 or "\n" in l.text:
+		return most
+	var key := "%s|%d" % [l.text, int(most)]
+	if l.get_meta("even_key", "") == key:   # (asked each frame by the waste's layout: measured once per line)
+		return l.get_meta("even_w")
+	var f: Font = l.get_theme_font("font")
+	var w := f.get_string_size(l.text, HORIZONTAL_ALIGNMENT_LEFT, -1, l.get_theme_font_size("font_size")).x
+	var lines := ceili(w / most)
+	var out := most if lines <= 1 else minf(most, w / lines + 60.0)
+	l.set_meta("even_key", key)
+	l.set_meta("even_w", out)
+	return out
 
 
 func clear_say() -> void:
@@ -1441,6 +1480,7 @@ func show_loading(title: String, what := "The land is raised") -> void:
 	_load_tip.modulate.a = 1.0
 	var verse: Array = _verse_for(title)
 	_load_verse.text = "\u201c%s\u201d" % verse[0]
+	_balance_lines(_load_verse, 820.0)
 	_load_source.text = verse[1]
 	_load_t = 0.0
 	_load_goal = 0.0
@@ -1459,6 +1499,17 @@ func show_loading(title: String, what := "The land is raised") -> void:
 	_load_hiding = false
 	await get_tree().process_frame
 	await RenderingServer.frame_post_draw
+
+
+## A wrapped line set to the width that shares its words evenly between its lines, so a verse never ends on
+## one word alone beneath a full line.
+func _balance_lines(l: Label, most: float) -> void:
+	var f: Font = l.get_theme_font("font")
+	var px := l.get_theme_font_size("font_size")
+	var w := f.get_string_size(l.text, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x
+	var lines := ceili(w / most)
+	l.custom_minimum_size.x = most if lines <= 1 else minf(most, w / lines + px * 2.0)
+	l.size.x = 0.0
 
 
 ## The pictures of the waste shown behind the loading screen (taken in the game), one each time it is up.

@@ -3,14 +3,13 @@ extends Control
 ## the next, with embers rising and a dark side for the words to sit on. The look is set by the
 ## constants below, so it can be tuned without touching the menu itself.
 
-## [picture, the place's name shown small at the bottom]
+## [picture, the place's name shown small at the bottom]. (The first-hour pass, 1 January 2027, took out the standing
+## stones and the great one's lair: stills from before the foes were drawn, with placeholder shapes in them.)
 const SCENES := [
 	["riders", "The rust dunes at dusk"],
 	["town-cinderwick", "Cinderwick"],
 	["beacon-night", "A beacon, kindled"],
 	["region-rust-dunes", "The rust dunes"],
-	["ruin-standing-stones", "The standing stones"],
-	["great-one-lair", "A great one's lair"],
 	["lighthouse", "The grey sea"],
 ]
 const HOLD := 9.0        ## seconds each picture stays
