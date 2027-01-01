@@ -1131,7 +1131,7 @@ func _sit_to(v: float, delta: float) -> void:
 ## have no body until someone comes near), so a town come upon is already at the hour's work.
 func _replan() -> void:
 	var kind: String = str(w.weather.kind) if w.get("weather") else "clear"
-	var b: Array = w.day_book.block(book, float(w.clock), kind) if hours.x < 0.0 else WCityCrowd.block_of(w, book, float(w.clock), kind, hours)
+	var b: Array = w.day_book.block(book, float(w.clock), kind) if hours.x < 0.0 else WCityCrowd.block_of(w, book, float(w.clock), kind, hours, who)
 	var nplace: String = b[0]
 	_act = b[1]
 	if at_wall(w, town):

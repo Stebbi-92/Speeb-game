@@ -23955,6 +23955,30 @@ func debug_heskcrowd() -> void:
 	get_tree().quit()
 
 
+## Saint Hesk's crowd does not all go to the hearth at noon and dusk (0.53 playtest: the whole crowd stood in a ring
+## at the inner ward's fire): a few do, the rest keep to the streets.
+func debug_heskhearth() -> void:
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	var cr: WCityCrowd = city.crowd
+	var parts: Array = []
+	var ok := true
+	for h in [8.0, 12.5, 18.5]:
+		var fire := 0
+		var out := 0
+		for p in cr.roll:
+			var b: Array = WCityCrowd.block_of(self, str(p.book), h, "clear", p.out, str(p.who))
+			if b[0] == "fire":
+				fire += 1
+			if not b[0] in ["home", "inn"]:
+				out += 1
+		parts.append("%.1f:%d/%d" % [h, fire, out])
+		if fire * 4 > out:
+			ok = false
+	print("HESKHEARTH %s ok=%s" % [" ".join(parts), ok])
+	get_tree().quit()
+
+
 ## Testing aid: pictures of Saint Hesk's crowd (SHOT_OUT=<path prefix>): a townsperson's full figure beside the
 ## same look baked for the crowd from afar (folk_far.gdshader), and the market and a ring street at mid-morning.
 func debug_heskcrowdshot() -> void:
@@ -35635,7 +35659,7 @@ func debug_drawnprops() -> void:
 ## funeral change a day as the Calendar says.
 func _gate_plan(f) -> Array:
 	var kind := str(weather.kind)
-	var b: Array = day_book.block(f.book, float(clock), kind) if f.hours.x < 0.0 else WCityCrowd.block_of(self, f.book, float(clock), kind, f.hours)
+	var b: Array = day_book.block(f.book, float(clock), kind) if f.hours.x < 0.0 else WCityCrowd.block_of(self, f.book, float(clock), kind, f.hours, f.who)
 	var pl: String = b[0]
 	var act: String = b[1]
 	if WTownsfolk.at_wall(self, f.town):
@@ -35975,7 +35999,7 @@ func _gate_digest() -> String:
 	var rows: Array = []
 	for f in get_tree().get_nodes_in_group("townsfolk"):
 		if is_instance_valid(f) and f.town != "" and f.book != "":
-			var b: Array = day_book.block(f.book, 10.0, str(weather.kind)) if f.hours.x < 0.0 else WCityCrowd.block_of(self, f.book, 10.0, str(weather.kind), f.hours)
+			var b: Array = day_book.block(f.book, 10.0, str(weather.kind)) if f.hours.x < 0.0 else WCityCrowd.block_of(self, f.book, 10.0, str(weather.kind), f.hours, f.who)
 			rows.append("%s|%s|%s|%s|%s" % [f.town, f.who, f.book, b[0], b[1]])
 	rows.sort()
 	return "day=%d kind=%s folk=%d folk_hash=%d" % [day, str(weather.kind), rows.size(), hash("\n".join(rows))]
