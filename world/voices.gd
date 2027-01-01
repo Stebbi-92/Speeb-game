@@ -95,6 +95,42 @@ static func pieces(text: String) -> Array:
 	return out
 
 
+## The pieces of a line as it is spoken: [piece (as pieces()), the words in its quotation marks when there is narration
+## round them (else ""), whether it is narration (a paragraph with no quotation marks, in a line that has some)]. A
+## piece is heard as its own recording, else as the recording of its quoted words; narration with no recording is
+## passed over. The exporter (tools/voices/export_lines.py, said) records them the same way.
+static func said(text: String) -> Array:
+	var out: Array = []
+	var quoted := text.count("\"") >= 2
+	for p in text.split("\n\n"):
+		var raw := p.replace("\n", " ").strip_edges()
+		if raw.begins_with("(") and raw.ends_with(")"):
+			continue
+		var s := raw
+		if s.length() >= 2 and s.begins_with("\"") and s.ends_with("\""):
+			s = s.substr(1, s.length() - 2).strip_edges()
+		if s == "":
+			continue
+		var whole := raw.count("\"") == 2 and s != raw   # in quotation marks from end to end, with nothing round them
+		var words := "" if whole else quoted_words(raw)
+		out.append([s, words, quoted and not whole and words == ""])
+	return out
+
+
+## The words inside a paragraph's quotation marks, one after another (a comma that ends one becomes a stop):
+## '"I only wanted you to rest," they say. "All of you."' -> 'I only wanted you to rest. All of you.'
+static func quoted_words(s: String) -> String:
+	var parts := s.split("\"")
+	var out: Array = []
+	for i in range(1, parts.size() - 1, 2):   # (an odd quotation mark with no partner is left out)
+		var x := parts[i].strip_edges()
+		if x.ends_with(","):
+			x = x.substr(0, x.length() - 1) + "."
+		if x != "":
+			out.append(x)
+	return " ".join(out)
+
+
 ## The lines of the wounded (assets/voice/wounded.json: voice id -> kind -> lines): what hurts, a plea, thanks, and
 ## what one says who sees another fall. The recordings are found by the words, as any line's are (clip()).
 const WOUND_KINDS := ["leg", "bleed", "chest", "arm", "belly", "head", "plea", "treated", "after", "fading", "witness"]
@@ -162,8 +198,12 @@ func say(text: String, murmur_secs := 0.0) -> float:
 	var spoken_on: bool = Game.get("spoken_voices") != false
 	var clips: Array = []
 	if spoken_on:
-		for p in pieces(text):
-			var c := clip(voice, p)
+		for p in said(text):
+			var c := clip(voice, p[0])
+			if c == null and p[1] != "":
+				c = clip(voice, p[1])   # the words in its quotation marks, without the narration round them
+			if c == null and p[2]:
+				continue   # narration between the words ("Ione shuts her eyes."), read, not heard
 			if c == null:
 				clips.clear()   # a line half recorded is murmured whole, never half and half
 				break
