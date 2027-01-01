@@ -575,12 +575,24 @@ func _process(delta: float) -> void:
 		if off > REST_PAST and _far:
 			_rest()
 		return
+	# (0.53) Past a few houses' length, every other frame, for the time of both: the same walk and day, at half the
+	# cost (some 80 stood about Saint Hesk's inner ring, 1.4 ms of its frame)
+	_owed_dt += delta
+	if off > HALF_PAST and (Engine.get_process_frames() + _parity) % 2 == 1:
+		return
+	delta = _owed_dt
+	_owed_dt = 0.0
 	if WPerf.on:
 		var t0 := Time.get_ticks_usec()
 		_live(delta)
 		WPerf.took_over("townsfolk", t0, 99.0)
 		return
 	_live(delta)
+
+
+const HALF_PAST := 30.0   ## (m) past this from the pilgrim they go about their day every other frame
+var _owed_dt := 0.0
+var _parity := randi() % 2
 
 
 ## Far from everyone, they and their figure are not stepped at all, only looked at again within the second. (Every town in
