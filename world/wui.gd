@@ -1119,6 +1119,8 @@ func _refresh_keys() -> void:
 		sig += Game.key_text(r[0]) + "|"
 	if sig == _keys_sig:
 		return
+	if _keys_sig != "":
+		skills_changed()   # the level line names the skills key too: a pad picked up (or put down) changes it
 	_keys_sig = sig
 	for c in _keys.get_children():
 		c.queue_free()

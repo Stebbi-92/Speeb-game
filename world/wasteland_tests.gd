@@ -1037,6 +1037,14 @@ func debug_padprompts() -> void:
 			var k := m.get_string(1)
 			if not (k in pad_words or "D-pad" in k or "stick" in k or "wheel" in k):
 				bad_steps.append("%s:%s" % [st[0], k])
+	skills.points += 1
+	Game.using_pad = false
+	ui.skills_changed()
+	await get_tree().process_frame
+	Game.using_pad = true
+	for i in 3:
+		await get_tree().process_frame
+	var xp_line: bool = "[K]" not in ui._xp_text.text and "[Back wheel]" in ui._xp_text.text
 	var wheel: PadWheel = hud.root.find_children("*", "PadWheel", true, false)[0]
 	var at := -1
 	for i in PadWheel.ENTRIES.size():
@@ -1048,7 +1056,7 @@ func debug_padprompts() -> void:
 		await get_tree().process_frame
 	var opened: bool = ui._panel_name == "skills"
 	ui.close_all()
-	print("PADPROMPTS keys_bad=%s steps_bad=%s skills_key=%s wheel_skills=%s" % [bad, bad_steps, Game.key_text("skills"), opened])
+	print("PADPROMPTS keys_bad=%s steps_bad=%s skills_key=%s wheel_skills=%s xp_line=%s" % [bad, bad_steps, Game.key_text("skills"), opened, xp_line])
 	get_tree().quit()
 
 

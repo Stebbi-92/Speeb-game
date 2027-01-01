@@ -455,7 +455,7 @@ check firetouch  debug_firetouch "FIRETOUCH beside_ok=true hurt=true burning=tru
 check firepool   debug_firepool "FIREPOOL burst=0\.[0-9]+ on_ground=true reach=4\.[0-9] burning=true harmed=true gave_way=true live=0 left=2 foe_cool=true"
 check coast      debug_coast    "COAST gen=5 bays=[1-9] wet=\[\] shore_varies=true"
 check warmup     debug_warmup   "WARMUP quiet=true hush_off=true flash_off=true" "WARMUP drawn=true gone=true"
-check padprompts debug_padprompts "PADPROMPTS keys_bad=\\[\\] steps_bad=\\[\\] skills_key=Back wheel wheel_skills=true"
+check padprompts debug_padprompts "PADPROMPTS keys_bad=\\[\\] steps_bad=\\[\\] skills_key=Back wheel wheel_skills=true xp_line=true"
 check stagewait  debug_stagewait  "STAGEWAIT held=true shown=true gold=true alarm_red=true name_fades=true"
 check isleshot   debug_isleshot "ISLESHOT own=2"
 check raidcamp   debug_raidcamp "CAMP dug=true foes=([6-9]|1[0-9]) broken=true paid=true"
