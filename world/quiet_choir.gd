@@ -212,7 +212,7 @@ func local_tick(_delta: float) -> void:
 		return
 	_draw(pp)
 	var night := hours_since_dusk() >= 0.0
-	if not night and lisbet_at().distance_to(pp) < MEET and _met_day != int(w.day) and w.player.vessel == null and not w.ui.is_open():
+	if not night and lisbet_at().distance_to(pp) < MEET and _met_day != int(w.day) and w.player.vessel == null and w.ui != null and not w.ui.is_open():
 		_met_day = int(w.day)
 		meet()
 	if taken() and night and _ladder_told != int(w.day) and _road_pos(0.5).distance_to(pp) < 22.0:

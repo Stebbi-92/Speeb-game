@@ -161,7 +161,7 @@ func local_tick(_delta: float) -> void:
 			_tell(SAY_CRATE)
 	var bert := _bertil_at()
 	var key := "%d:%s:%s" % [int(w.day), str(w.flags.has("longline_turn")), ended()]
-	if bert != Vector3.INF and bert.distance_to(pp) < MEET and _met_key != key and w.player.vessel == null and not w.ui.is_open():
+	if bert != Vector3.INF and bert.distance_to(pp) < MEET and _met_key != key and w.player.vessel == null and w.ui != null and not w.ui.is_open():
 		_met_key = key
 		meet()
 

@@ -101,7 +101,7 @@ func local_tick(_delta: float) -> void:
 		return
 	_draw()
 	var key := "%d:%s:%s" % [int(w.day), str(star_lit()), ended()]
-	if Vector2(foot.x, foot.z).distance_to(Vector2(pp.x, pp.z)) < MEET and _met_key != key and not w.ui.is_open() and ended() != "rowed":
+	if Vector2(foot.x, foot.z).distance_to(Vector2(pp.x, pp.z)) < MEET and _met_key != key and w.ui != null and not w.ui.is_open() and ended() != "rowed":
 		_met_key = key
 		meet()
 

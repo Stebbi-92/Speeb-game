@@ -131,7 +131,7 @@ func local_tick(_delta: float) -> void:
 	var ea := edda_at()
 	var reach := MEET_SEA if night_now() else MEET
 	var key := "%d:%s:%s:%s" % [int(w.day), str(w.flags.has("darksail_turn")), str(all_lit()), ended()]
-	if ea.distance_to(pp) < reach and _met_key != key and not w.ui.is_open():
+	if ea.distance_to(pp) < reach and _met_key != key and w.ui != null and not w.ui.is_open():
 		_met_key = key
 		meet()
 
