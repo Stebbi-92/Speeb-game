@@ -10,6 +10,8 @@ extends Node
 ## who pick off what runs at the flame (never the Voice itself).
 ## With the Lay of the Ninth told (WHeralds.LIP_FLAG), Brynja the skald stands with them and says the names of the
 ## ninth beacon's keepers, whom the Voice wears: the flame bears one smother more before it goes out.
+## With the Penitents let come (the road ledger, 13: WPenitents.on_lip), Aldo Kross and his three stand behind the
+## line, and Hesper's lamp and Ban's questions keep Gallowmere's rifles quicker: a shot every PENITENT_SHOT.
 
 const RISE_AT := 12.0      ## seconds into the vigil before it comes up
 const RISE_AGAIN := 10.0   ## if it is unmade without falling (all fled far, a dawn), it comes up again after this
@@ -20,6 +22,7 @@ const SHOT_REACH := 45.0
 const SHOT_HARM := 45.0    ## (times the land's danger, as a form's health is)
 const FOLK := 4
 const LAY_SMOTHERS := 1    ## the smothers more the flame bears with Brynja on the lip
+const PENITENT_SHOT := 4.0 ## Gallowmere's rifles, with the Penitents on the lip
 
 var w
 # Host: the fight
@@ -34,6 +37,7 @@ var _shot_t := 4.0
 var _told_wroth := false
 # Every machine: what is shown
 var _folk: Array = []
+var _pen: Array = []         ## the Penitents on the lip, behind the line
 var _beam: MeshInstance3D
 var _smother_told := false
 
@@ -91,12 +95,23 @@ func begin() -> void:
 	_place_folk()
 	if not Net.dedicated and w.player.global_position.distance_to(bowl()) < 150.0:
 		w.hud.say("Corvin, from the lip: \"Gallowmere is here. We stand with you, as we should have stood with them. Keep your eyes on the flame.\"" +
-			("\n\nBrynja, beside him: \"And Hearthholm. I have three names for it, when it comes.\"" if lay() else ""), 7.0)
+			("\n\nBrynja, beside him: \"And Hearthholm. I have three names for it, when it comes.\"" if lay() else "") +
+			("\n\nAldo Kross, at the back: \"All four of us. Count us.\"" if penitents() else ""), 7.0)
 
 
 ## Whether Brynja stands on the lip to say the keepers' names (the Lay of the Ninth told).
 func lay() -> bool:
 	return w.flags.has(WHeralds.LIP_FLAG)
+
+
+## Whether the Penitents stand on the lip (the road ledger, 13: let walk with the pilgrim to the ninth vigil).
+func penitents() -> bool:
+	return w.get("penitents") != null and w.penitents.on_lip()
+
+
+## How often Gallowmere's rifles shoot.
+func shot_every() -> float:
+	return PENITENT_SHOT if penitents() else SHOT_EVERY
 
 
 ## How many landed smothers put the flame out.
@@ -110,6 +125,10 @@ func end() -> void:
 		if is_instance_valid(f):
 			f.queue_free()
 	_folk = []
+	for f in _pen:
+		if is_instance_valid(f):
+			f.queue_free()
+	_pen = []
 	_unbeam()
 	if Net.authority() and is_instance_valid(beast) and beast.is_alive():
 		beast.die(false)   # the flame is out: it goes back down
@@ -150,7 +169,7 @@ func host_tick(delta: float) -> void:
 		return
 	_shot_t -= delta
 	if _shot_t <= 0.0:
-		_shot_t = SHOT_EVERY
+		_shot_t = shot_every()
 		_gallow_shot()
 	if beast == null and _rising < 0.0 and t >= next_rise:
 		_rising = 2.5
@@ -276,6 +295,48 @@ func _place_folk() -> void:
 		lab.modulate = Color(0.9, 0.85, 0.75, 0.8)
 		n.add_child(lab)
 		_folk.append(n)
+	_place_penitents(spots)
+
+
+## The Penitents, in a line of their own behind Gallowmere's, Hesper's lamp among them.
+func _place_penitents(spots: Array) -> void:
+	for f in _pen:
+		if is_instance_valid(f):
+			f.queue_free()
+	_pen = []
+	if not penitents() or spots.is_empty():
+		return
+	var back: Vector3 = bowl() - spot
+	back.y = 0.0
+	back = back.normalized()
+	var side := back.cross(Vector3.UP)
+	var names: Array = WPenitents.NAMES
+	for i in names.size():
+		var p: Vector3 = bowl() + back * 12.5 + side * (i - (names.size() - 1) * 0.5) * 2.4
+		p.y = w.terrain.height_at(p.x, p.z)
+		var n := Node3D.new()
+		w.add_child(n)
+		n.global_position = p
+		var to: Vector3 = spot - p
+		n.rotation.y = atan2(to.x, to.z)
+		n.add_child(Figure.new().setup(WPenitents.look_of(str(names[i]))))
+		if names[i] == "Hesper":
+			var l := OmniLight3D.new()
+			l.light_color = Color(1.0, 0.78, 0.5)
+			l.light_energy = 1.2
+			l.omni_range = 7.0
+			l.position = Vector3(0.35, 1.1, 0.2)
+			n.add_child(l)
+		if i == 0:
+			var lab := Label3D.new()
+			lab.text = "The Penitents"
+			lab.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+			lab.font_size = 28
+			lab.pixel_size = 0.004
+			lab.position = Vector3(0, 2.15, 0)
+			lab.modulate = Color(0.9, 0.85, 0.75, 0.8)
+			n.add_child(lab)
+		_pen.append(n)
 
 
 func rise_fx(at: Vector3) -> void:

@@ -34939,6 +34939,89 @@ func debug_beasthits() -> void:
 	_quit()
 
 
+## The Penitents (the road ledger, 13): not on the road until Corvin's bargain is heard; then by day at home in
+## Gallowmere, by night on its roads; met, they walk with the pilgrim; the turn from Corvin; the ends at Aldo: the
+## truth (Aldo at the Kiln; Hal hears it), home (they walk on without the pilgrim), or the lip (WMouth's rifles quicker).
+func debug_penitents() -> void:
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	combat_frozen = true
+	dev.god = true
+	weather.kind = "clear"
+	var pn: WPenitents = penitents
+	for f in flags.keys():
+		if str(f).begins_with("penitents_") or str(f).begins_with("bandend_penitents") or str(f) in ["bandmet_penitents", "done_main"]:
+			flags.erase(f)
+	var stage0: int = int(quests.quests.main.stage)
+	var lit0: Array = lit.duplicate()
+	lit.erase(8)
+	var bi := WPenitents.bargain_step()
+	var step_ok: bool = bi < WQuests.MAIN.size() and str(WQuests.MAIN[bi].get("ask", "")) == "You put out the beacons."
+	# Before the bargain: nobody on the road, nothing drawn, nothing from Corvin
+	quests.quests.main.stage = bi
+	day = 4
+	clock = weather.dusk() + 2.0
+	var tn: Array = pn.tonight()
+	if not tn.is_empty():
+		player.place(pn.gpos_on(tn, 0.3) + Vector3(2, 0.5, 0), 0.0)
+	await get_tree().create_timer(1.0).timeout
+	var shut: bool = not pn.open() and pn.where() == Vector3.INF and pn._nodes.is_empty() and not flags.has("bandmet_penitents")
+	shut = shut and pn.corvin_options().is_empty()
+	# Heard: home by day, the road by night
+	quests.quests.main.stage = bi + 1
+	clock = 12.0
+	var by_day: bool = pn.open() and pn.where().distance_to(pn.home()) < 4.0
+	clock = weather.dusk() + 2.0
+	var a: Vector3 = pn.where()
+	clock = weather.dusk() + 3.0
+	var b: Vector3 = pn.where()
+	var by_night: bool = not pn.tonight().is_empty() and a.distance_to(b) > 5.0 and a.distance_to(pn.home()) > 15.0
+	player.place(b + Vector3(2, 0.5, 0), 0.0)
+	await get_tree().create_timer(1.0).timeout
+	var drawn: bool = not pn._nodes.is_empty() and (pn._nodes.figs as Array).size() == 4
+	var met: bool = flags.has("bandmet_penitents") and pn.said.has("Aldo Kross: " + WPenitents.SAY_MEET)
+	# They walk with the pilgrim: moved on, they follow
+	player.place(b + Vector3(25, 0.5, 10), 0.0)
+	for i in 120:
+		await get_tree().physics_frame
+	var fp: Vector3 = (pn._nodes.figs[0] as Node3D).global_position if not pn._nodes.is_empty() else Vector3.INF
+	var walks: bool = pn.walking_with() and fp.distance_to(player.global_position) < 12.0
+	# The turn, from Corvin
+	var opts: Array = pn.corvin_options()
+	var told: String = str(opts[0][1].call()) if opts.size() == 1 else ""
+	var turned: bool = told == WPenitents.SAY_CORVIN_TURN and flags.has("penitents_turn") and pn.corvin_options().is_empty()
+	ui.close_all()
+	pn.meet()
+	var ask: bool = ui.is_open() and pn.said.has(WPenitents.SAY_ASK)
+	ui.close_all()
+	# The lip: on the ninth vigil's lip, and Gallowmere's rifles quicker
+	pn.to_the_lip()
+	var lip: bool = pn.ended() == "lip" and finale.penitents() and finale.shot_every() == WMouth.PENITENT_SHOT
+	flags.erase("bandend_penitents_lip")
+	var unlip: bool = not finale.penitents() and finale.shot_every() == WMouth.SHOT_EVERY
+	# The truth: Aldo alone at the Kiln; Hal hears it
+	pn.tell_truth()
+	var kiln: Vector3 = gpos(WPlaces.spos("kiln"))
+	var hal: Array = pn.hal_options()
+	var heard: String = str(hal[0][1].call()) if hal.size() == 1 else ""
+	var truth: bool = pn.ended() == "truth" and pn.who() == ["Aldo Kross"] and Vector2(pn.where().x, pn.where().z).distance_to(Vector2(kiln.x, kiln.z)) < 15.0 \
+		and heard == WPenitents.SAY_HAL and flags.has("penitents_hal") and pn.hal_options().is_empty() and not pn.walking_with()
+	flags.erase("bandend_penitents_truth")
+	flags.erase("penitents_hal")
+	# Home: they walk on, without the pilgrim
+	pn.send_home()
+	clock = weather.dusk() + 2.0
+	pn.meet()
+	var home: bool = pn.ended() == "home" and pn.who().size() == 4 and not pn.walking_with() and pn.said.has(WPenitents.SAY_GONE) and pn.where() != Vector3.INF
+	flags.erase("bandend_penitents_home")
+	quests.quests.main.stage = stage0
+	lit = lit0
+	var ok := step_ok and shut and by_day and by_night and drawn and met and walks and turned and ask and lip and unlip and truth and home
+	print("PENITENTS step=%s shut=%s by_day=%s by_night=%s drawn=%s met=%s walks=%s turned=%s ask=%s lip=%s unlip=%s truth=%s home=%s" % [step_ok, shut, by_day, by_night, drawn, met, walks, turned, ask, lip, unlip, truth, home])
+	print("PENITENTS ok=%s" % ok)
+	_quit()
+
+
 ## The Lampless (the road ledger, 14): by day at their dry well, by night on the Well's cart roads; met, then the turn
 ## from Benedek; the ends at Mattie: to Benedek (oil after), broken (they rise; all down), or the measure (a flask fouled).
 func debug_lampless() -> void:
@@ -35345,7 +35428,7 @@ func debug_journalfull() -> void:
 	# Every end in the book is one its band can come to: its own key in its own code, and every raider end has a way
 	var keys_ok := true
 	var src := {"lamp_walk": "lamp_walk", "quiet_choir": "quiet_choir", "rook_brothers": "rook_brothers", "second_patrol": "wardens",
-		"long_line": "long_line", "lampless": "lampless", "dark_sailers": "dark_sailers", "low_brines": "low_brines", "gull_stack": "gull_stack",
+		"long_line": "long_line", "penitents": "penitents", "lampless": "lampless", "dark_sailers": "dark_sailers", "low_brines": "low_brines", "gull_stack": "gull_stack",
 		"bell_followers": "ninth_bands", "dry_hands": "ninth_bands", "ottilies_riders": "ninth_bands", "roadshow": "roadshow"}
 	for id in WBandBook.OWN:
 		var code := FileAccess.get_file_as_string("res://world/%s.gd" % src[id])
@@ -36621,7 +36704,7 @@ func debug_tickcost() -> void:
 			player.health = player.max_health
 		print("TICKCOST raid foes=%d" % foes.size())
 	var out := []
-	for nm in ["wardens", "unlit_road", "lamp_walk", "quiet_choir", "rook_brothers", "long_line", "lampless", "dark_sailers", "low_brines", "gull_stack", "ninth_bands", "post", "festivals", "towns", "roadshow"]:
+	for nm in ["wardens", "unlit_road", "lamp_walk", "quiet_choir", "rook_brothers", "long_line", "penitents", "lampless", "dark_sailers", "low_brines", "gull_stack", "ninth_bands", "post", "festivals", "towns", "roadshow"]:
 		var q = get(nm)
 		if q == null:
 			continue

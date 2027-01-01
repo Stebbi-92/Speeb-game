@@ -54,6 +54,7 @@ var lamp_walk: WLampWalk     ## Sister Hanne's pilgrims, beacon to beacon (the r
 var quiet_choir: WQuietChoir ## Ivar the Lampman's road, and the Choir who put his lamps out (the road ledger, 5)
 var rook_brothers: WRookBrothers   ## two hunters and their dogs at the forest's edge (the road ledger, 6)
 var long_line: WLongLine     ## Orla's three wagons, round the home towns in eight days (the road ledger, 12)
+var penitents: WPenitents    ## Aldo Kross and Gallowmere's young on its roads by night, after Corvin's bargain (the road ledger, 13)
 var lampless: WLampless      ## Mattie Sorrel's Unlit on the Well's cart roads (the road ledger, 14)
 var dark_sailers: WDarkSailers   ## Edda Mor's sloop, sailing the Lighthouse chain dark (the road ledger, 15)
 var low_brines: WLowBrines   ## Cobb Brine's wreckers and their false lamp off Kalaja (the road ledger, 16)
@@ -199,6 +200,7 @@ func build() -> void:
 	quiet_choir = WQuietChoir.new(self)
 	rook_brothers = WRookBrothers.new(self)
 	long_line = WLongLine.new(self)
+	penitents = WPenitents.new(self)
 	lampless = WLampless.new(self)
 	dark_sailers = WDarkSailers.new(self)
 	low_brines = WLowBrines.new(self)
@@ -869,6 +871,8 @@ func _process_ticks(delta: float) -> void:
 			rook_brothers.local_tick(delta)
 		if long_line:
 			long_line.local_tick(delta)
+		if penitents:
+			penitents.local_tick(delta)
 		if lampless:
 			lampless.local_tick(delta)
 		if dark_sailers:
