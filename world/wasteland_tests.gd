@@ -325,6 +325,181 @@ func debug_updtest() -> void:
 		get_tree().quit()
 
 
+## Test (call=debug_ruinshells): the ruins', tombs', keeps' and camps' shells are drawn in code from the towns' kits
+## (WRuinKit), and nothing bought is left of them: the fallen concrete scan and the old castle kit's towers, walls
+## and crypts are gone from the game's files. Every shell is solid; a sealed vault's tomb lets a pilgrim in at its
+## door and stops them at its back wall and its sides; a tower stops a round at its foot from most sides; a heap is
+## a mound you can stand on; each keep, camp and the Kalaja has its shell; and the shells are light (triangles each).
+func debug_ruinshells() -> void:
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	await get_tree().physics_frame
+	await get_tree().physics_frame
+	var b: Dictionary = WRuinKit.built
+	var gone := true
+	for f in ["res://assets/models/ruins/ruins_falk.glb", "res://assets/models/isles/castle/tower-square-base.glb", "res://assets/models/isles/castle/tower-hexagon-base.glb",
+			"res://assets/models/isles/castle/wall.glb", "res://assets/models/isles/grave/crypt-large.glb", "res://assets/models/isles/grave/crypt.glb"]:
+		if ResourceLoader.exists(f):
+			gone = false
+	var empty := 0
+	for e in WRuinKit.bodies:
+		if not is_instance_valid(e[1]) or (e[1] as Node).get_child_count() == 0:
+			empty += 1
+	var space := get_world_3d().direct_space_state
+	var ray := func(from: Vector3, to: Vector3) -> Dictionary:
+		var q := PhysicsRayQueryParameters3D.create(from, to)
+		q.collision_mask = 1
+		return space.intersect_ray(q)
+	var counts := {}
+	for r in ruins:
+		counts[r.kind] = int(counts.get(r.kind, 0)) + 1
+	# A sealed vault's tomb: in at the door, stopped by the back wall; its side wall solid
+	var door := false
+	var side := false
+	for r in ruins:
+		if r.kind != "vault" or r.has("isle"):
+			continue
+		var c: Vector3 = r.pos
+		var yaw: float = r.get("yaw", 0.0)
+		var lw := func(off: Vector3) -> Vector3: return c + off.rotated(Vector3.UP, yaw)
+		var gy: float = terrain.height_at(lw.call(Vector3(0, 0, -4)).x, lw.call(Vector3(0, 0, -4)).z) + 1.4
+		var from: Vector3 = lw.call(Vector3(0, 0, 6))
+		from.y = gy
+		var to: Vector3 = lw.call(Vector3(0, 0, -14))
+		to.y = gy
+		var hit: Dictionary = ray.call(from, to)
+		door = not hit.is_empty() and (hit.position as Vector3).distance_to(from) > 12.0 and (hit.position as Vector3).distance_to(from) < 15.5
+		var sf: Vector3 = lw.call(Vector3(9, 0, -4))
+		sf.y = gy
+		var st: Vector3 = lw.call(Vector3(-9, 0, -4))
+		st.y = gy
+		var sh: Dictionary = ray.call(sf, st)
+		side = not sh.is_empty() and (sh.position as Vector3).distance_to(sf) < 5.8
+		print("RUINSHELLS vault %s door hit at %.1f m, side at %.1f m" % [r.id, (hit.position as Vector3).distance_to(from) if not hit.is_empty() else -1.0, (sh.position as Vector3).distance_to(sf) if not sh.is_empty() else -1.0])
+		break
+	# A tower stops a round at its foot from most of eight sides
+	var tower_hits := 0
+	var towers_tried := 0
+	for r in ruins:
+		if r.kind != "tower" or r.has("isle") or towers_tried >= 3:
+			continue
+		towers_tried += 1
+		var c: Vector3 = r.pos
+		for k in 8:
+			var d := Vector3(cos(TAU * k / 8.0), 0, sin(TAU * k / 8.0))
+			var from := c + d * 12.0
+			from.y = maxf(terrain.height_at(from.x, from.z), c.y) + 1.6
+			var to := c + Vector3(0, from.y - c.y, 0)
+			var hit: Dictionary = ray.call(from, to)
+			if not hit.is_empty() and Vector2(hit.position.x - c.x, hit.position.z - c.z).length() < 3.6:
+				tower_hits += 1
+	# A heap is a mound to stand on
+	var heap_top := 0.0
+	for e in WRuinKit.meshes:
+		if e[0] == "heap" and is_instance_valid(e[1]):
+			var g: Vector3 = (e[1] as Node3D).global_position
+			var hit: Dictionary = ray.call(g + Vector3(0, 12, 0), g + Vector3(0, -6, 0))
+			if not hit.is_empty():
+				heap_top = maxf(heap_top, float(hit.position.y) - terrain.height_at(g.x, g.z))
+	var tris := 0
+	var shells := 0
+	for e in WRuinKit.meshes:
+		if is_instance_valid(e[1]) and (e[1] as MeshInstance3D).mesh != null:
+			shells += 1
+			var m: Mesh = (e[1] as MeshInstance3D).mesh
+			for i in m.get_surface_count():
+				var arr: Array = m.surface_get_arrays(i)
+				tris += ((arr[Mesh.ARRAY_INDEX] as PackedInt32Array).size() if arr[Mesh.ARRAY_INDEX] != null else (arr[Mesh.ARRAY_VERTEX] as PackedVector3Array).size()) / 3
+	var isle_kala := false
+	for il in terrain.isles:
+		if str(il.key) == "kala":
+			isle_kala = true
+	var land_camps := 0
+	for r in ruins:
+		if r.kind == "camp":
+			land_camps += 1
+	print("RUINSHELLS gone=%s empty=%d towers=%s tombs=%s keeps=%s camps=%s heaps=%s kala=%s" % [gone, empty,
+		int(b.get("tower", 0)) == int(counts.get("tower", 0)), int(b.get("tomb", 0)) >= int(counts.get("vault", 0)), int(b.get("keep", 0)) == int(counts.get("keep", 0)),
+		int(b.get("camp", 0)) == land_camps, int(b.get("heap", 0)) > 0, (int(b.get("kala", 0)) == 1) == isle_kala])
+	print("RUINSHELLS door=%s side=%s tower=%s heap=%s (%d of %d tower rays stopped; the heap %.1f m high)" % [door, side, tower_hits >= towers_tried * 6, heap_top > 1.5, tower_hits, towers_tried * 8, heap_top])
+	print("RUINSHELLS shells=%d tris=%d each=%d light=%s %s" % [shells, tris, tris / maxi(1, shells), tris / maxi(1, shells) < 12000, b])
+	get_tree().quit()
+
+
+## Testing aid (call=debug_shellshot): the code-drawn shells seen close by day and by night, saved to SHOT_DIR as
+## ruin_<kind>_<day|night>.png: a tower of each look, a sealed vault, an Order keep, a camp, a heap and the Kalaja.
+func debug_shellshot() -> void:
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	# (with no graphics card, frames nobody keeps are not drawn: on again for the last few before each picture)
+	RenderingServer.render_loop_enabled = false
+	var dir := OS.get_environment("SHOT_DIR")
+	if dir == "":
+		dir = "user://"
+	dev.god = true
+	hud.visible = false
+	player.weapon.visible = false
+	player.weapon._holder.visible = false
+	player.weapon.set_process(false)
+	player.weapon.set_physics_process(false)
+	combat_frozen = true
+	weather.set_kind("clear", 9999.0, 0.0)
+	weather.k = 0.0
+	for e in enemies.duplicate():
+		if is_instance_valid(e):
+			e.queue_free()
+	WRuinKit.hold_all()
+	var views: Array = []   # [name, target, distance, height, side angle]
+	var seen := {}
+	for r in ruins:
+		if r.has("isle"):
+			continue
+		var key := str(r.kind)
+		if r.kind == "tower":
+			key = "tower%d" % ruin_look(r)
+		elif r.kind in ["vault", "camp"]:
+			key = "%s%d" % [r.kind, ruin_look(r)]
+		if not key in ["tower0", "tower1", "tower2", "vault0", "keep", "camp0", "camp1"] or seen.has(key):
+			continue
+		seen[key] = true
+		var yaw: float = r.get("yaw", 0.0)
+		var dist := 15.0 if key != "keep" else 24.0
+		views.append([key, r.pos, dist, 3.0 if key != "keep" else 8.0, yaw + 0.5])
+		if key == "vault0":
+			views.append(["vault_door", r.pos + Vector3(0, 0, -1.0).rotated(Vector3.UP, yaw), 5.5, 1.2, yaw + 0.05])
+		if key == "tower0":
+			for e in WRuinKit.meshes:
+				if e[0] == "heap" and is_instance_valid(e[1]) and (e[1] as Node3D).global_position.distance_to(r.pos) < 16.0:
+					views.append(["heap", (e[1] as Node3D).global_position, 11.0, 2.5, yaw + 2.0])
+	for e in WRuinKit.meshes:
+		if e[0] == "kala" and is_instance_valid(e[1]):
+			views.append(["kala", (e[1] as Node3D).global_position, 52.0, 14.0, 0.6])
+			break
+	var only := OS.get_environment("VIEWS").split(",", false)   # (VIEWS=keep,kala: only those)
+	if not only.is_empty():
+		views = views.filter(func(v): return str(v[0]) in only)
+	var nights := OS.get_environment("NIGHT").split(",", false)   # (NIGHT=keep: only those by night too)
+	for v in views:
+		for hour in [13.0, 23.0]:
+			if hour > 20.0 and not nights.is_empty() and not str(v[0]) in nights:
+				continue
+			clock = hour
+			var tgt: Vector3 = v[1]
+			var a: float = v[4]
+			var cam := tgt + Vector3(sin(a), 0, cos(a)) * float(v[2])
+			cam.y = maxf(terrain.height_at(cam.x, cam.z) + 0.2, tgt.y + float(v[3]) - 1.6)
+			player.place(cam, a)
+			player.pitch = atan2((tgt.y + 2.0) - (cam.y + 1.6), float(v[2]))
+			await get_tree().create_timer(2.5).timeout
+			RenderingServer.render_loop_enabled = true
+			for f in 6:
+				await RenderingServer.frame_post_draw
+			get_viewport().get_texture().get_image().save_png(dir.path_join("ruin_%s_%s.png" % [v[0], "day" if hour < 20.0 else "night"]))
+			RenderingServer.render_loop_enabled = false
+	print("RUINSHOT views=%d %s" % [views.size(), ",".join(views.map(func(v): return str(v[0])))])
+	get_tree().quit()
+
+
 ## Testing aid: the village elder and the folk about her, seen face on, saved to SHOT_OUT (a picture of how
 ## the villagers are drawn).
 func debug_folkshot() -> void:

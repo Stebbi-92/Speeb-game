@@ -79,7 +79,6 @@ These are used under [Creative Commons Attribution 4.0](http://creativecommons.o
 | ["Criatura"](https://skfb.ly/6XvPB) | Mardukblake | The Long Watcher (`assets/models/foes/criatura`) |
 | ["Black widow (Animated, downloadable)"](https://skfb.ly/pwQCG) | Andrey | The Tar Mother (`assets/models/foes/widow`) |
 | ["Gargoyle (8.5K Tris)"](https://sketchfab.com/3d-models/gargoyle-85k-tris-6ee63765c42642928c61510dac7b3df4) | adamvfc | Stone watchers at broken towers and shrines |
-| ["City Ruins Environment"](https://sketchfab.com/3d-models/city-ruins-environment-0d32be87779243749417ec783fb3ef60) | falk lochmann | Rubble heaps beside the broken towers (`assets/models/ruins`) |
 | ["Abandoned Barn"](https://skfb.ly/oJFBW) | Arsen Ismailov | Barns standing alone in the waste (`assets/models/buildings`) |
 | ["Russian Izba - Low-Poly 3D Game Asset"](https://skfb.ly/pQt9Y) | SergeyLubivui | Farmhouses outside the towns' walls |
 | ["Belarusian village"](https://skfb.ly/oRrpD) | Liminal Bifrost | Farmhouses and barns outside the towns' walls |

@@ -264,6 +264,7 @@ check ending    debug_ending   "ENDING sealed=[1-9][0-9]* offered=true barred=tr
 check deep      debug_deep     "DEEP dark_safe=true rose=true sailed=true crate=true aboard=true crew=[3-9] stood=true gone=true eater_gone=true"
 check fleet     debug_fleet    "FLEET all=true"
 check vault     debug_vault    "VAULT count=[1-9][0-9]* down=true rooms=[4-5] gates=[2-4] cleared=true share=true up=true sleeps=true wound=true" "VAULT quiet=true"
+check ruinshells debug_ruinshells "RUINSHELLS gone=true empty=0 towers=true tombs=true keeps=true camps=true heaps=true kala=true" "RUINSHELLS door=true side=true tower=true heap=true" "RUINSHELLS shells=[1-9][0-9]* tris=[0-9]+ each=[0-9]+ light=true"
 check home      debug_home     "HOME gen=5 ash=25[0-9]/256 gentle_forms=true tiers=\[1, [1-4], [2-4], [2-4]\] lands=6 tiered=true knight_from=4"
 check slug      debug_slug     "SLUG early=false landed=true flight_ms=true"
 check packfit   debug_packfit  "PACKFIT fits=true"

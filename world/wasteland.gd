@@ -339,6 +339,7 @@ var world_gen := GEN
 ## Raises the whole waste from its seed: the land and its six biomes, then the places upon it.
 func _make_world(sd: int, gen := GEN, steps := false) -> void:
 	_steps = steps
+	WRuinKit.reset()   # (a world raised before this one leaves no shells' places behind)
 	WBatch.begin_reading()   # (0.53) each shared mesh is read back from the card once while the world is raised
 	world_seed = sd
 	world_gen = gen
@@ -895,6 +896,7 @@ func _process_ticks(delta: float) -> void:
 			WCalendar.tick(self)   # (the Blink's words, to a pilgrim in a town that keeps it)
 			_part("w.lights")
 			WTownKit.stream(Vector2(player.global_position.x, player.global_position.z))
+			WRuinKit.stream(Vector2(player.global_position.x, player.global_position.z))
 			_part("w.townkit")
 			_gates_tick(1.0)
 			town_roads._militia_tick(1.0)

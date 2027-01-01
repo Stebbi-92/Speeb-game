@@ -79,7 +79,12 @@ func _stair_head(q: Vector2) -> void:
 	n.position = w.gpos(q)
 	n.rotation.y = _dir + PI
 	w.add_child(n)
-	WDress.kp(n, "grave", "crypt", Vector3(0, -0.3, 0), 0.0, 4.2, true, Vector3.ZERO, 400.0)
+	# a little stone house of the land's stone over the stair's head, its door open toward the stair's foot
+	var rr := RandomNumberGenerator.new()
+	rr.seed = 9119
+	var sh := WRuinKit.begin(WRuinKit.kit_of(w.land_at(n.position)), rr, "tomb")
+	WRuinKit.tomb(sh, Transform3D(), 1.55, 2.35, 3.0, 1.1, 2.2, -0.7)
+	WRuinKit.finish(sh, n, Vector3(0, -0.2, 0), 0.0, "LakeStairHouse")
 	WDress.kp(n, "grave", "lantern-candle", Vector3(-3.2, 0.0, 3.4), 0.0, 2.2)
 	WDress.kp(n, "grave", "lantern-candle", Vector3(3.2, 0.0, 3.4), 0.0, 2.2)
 	WDress.kp(n, "pirate", "tool-paddle", Vector3(2.4, 0.4, 3.0), 0.4, 0.9, false, Vector3(0, 0, 1.2))
