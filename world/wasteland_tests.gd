@@ -967,7 +967,101 @@ func debug_warmup() -> void:
 		if c is CPUParticles3D:
 			left += 1
 	print("WARMUP quiet=%s hush_off=%s flash_off=%s" % [_voices.size() == voices, not hush, not player.weapon._flash_mesh.visible])
+	# (the first-hour pass) Nothing of it is left before the eye once drawn: no blast smoke, flame or ring
+	var seen_before := _fx_before_eye()
+	_warm_up(true)
+	var seen_during := _fx_before_eye()
+	await get_tree().process_frame
+	await get_tree().process_frame
+	await get_tree().process_frame
+	print("WARMUP drawn=%s gone=%s" % [seen_during > seen_before, _fx_before_eye() <= seen_before])
 	get_tree().quit()
+
+
+## Testing aid (the first-hour pass): a system's card waits while a screen is open, comes when it closes, and is
+## the gold of a lesson; an alarm keeps its red. Maud's first words are not covered by the Trades card.
+func debug_stagewait() -> void:
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	flags.erase("stage_seasons")
+	ui.open_skills()
+	_w_stage("seasons")
+	await get_tree().create_timer(1.5).timeout
+	var held := _banner_titled("Seasons") == null
+	ui.close_all()
+	await get_tree().create_timer(1.5).timeout
+	var card := _banner_titled("Seasons")
+	var gold := card != null and (card.get_theme_color("font_color") as Color).is_equal_approx(hud.GOLD)
+	hud.alert_banner("Camp under attack", "", false)
+	var alarm := _banner_titled("Camp under attack")
+	var red := alarm != null and not (alarm.get_theme_color("font_color") as Color).is_equal_approx(hud.GOLD)
+	# And a named person's name gives way to their face once close enough to speak with them
+	var c := gpos(WPlaces.spos("cinderwick"))
+	player.place(c + Vector3(0, 0.5, 4), 0.0)
+	for i in 40:
+		if people.has("maud"):
+			break
+		await get_tree().create_timer(0.5).timeout
+	var lbl: Label3D = people["maud"].label if people.has("maud") else null
+	var fades: bool = lbl != null and lbl.visibility_range_begin >= 2.5 and lbl.visibility_range_fade_mode == GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
+	print("STAGEWAIT held=%s shown=%s gold=%s alarm_red=%s name_fades=%s" % [held, card != null, gold, red, fades])
+	get_tree().quit()
+
+
+func _banner_titled(t: String) -> Label:
+	for l in hud.root.find_children("*", "Label", true, false):
+		if l.text == t and l.is_visible_in_tree() and l.get_parent().get_parent() is PanelContainer:
+			return l
+	return null
+
+
+## Testing aid (the first-hour pass): with a controller in hand, no prompt names a key the pad lacks. The keys row
+## under the level bar and every first step name the pad's buttons or its wheel, and the wheel opens the skills.
+func debug_padprompts() -> void:
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	Game.using_pad = true
+	var bad: Array = []
+	for a in ["pack", "map", "journal", "skills", "build", "interact", "dash", "quick_heal", "whistle", "treat", "revive"]:
+		var t := Game.key_text(a)
+		if Game.keys_of(a).any(func(k): return Game.key_name(int(k)) == t):
+			bad.append(a)
+	var re := RegEx.create_from_string("\\[([^\\]]+)\\]")
+	var pad_words := ["A", "B", "X", "Y", "LB", "RB", "LT", "RT", "Start", "Back"]
+	var bad_steps: Array = []
+	for st in WGuide.STEPS:
+		var text: String = guide._keys(st[1])
+		if "mouse" in text.to_lower() or "click" in text.to_lower():
+			bad_steps.append(st[0])
+		for m in re.search_all(text):
+			var k := m.get_string(1)
+			if not (k in pad_words or "D-pad" in k or "stick" in k or "wheel" in k):
+				bad_steps.append("%s:%s" % [st[0], k])
+	var wheel: PadWheel = hud.root.find_children("*", "PadWheel", true, false)[0]
+	var at := -1
+	for i in PadWheel.ENTRIES.size():
+		if PadWheel.ENTRIES[i][0] == "skills":
+			at = i
+	if at >= 0:
+		wheel.use(at)
+	for i in 4:
+		await get_tree().process_frame
+	var opened: bool = ui._panel_name == "skills"
+	ui.close_all()
+	print("PADPROMPTS keys_bad=%s steps_bad=%s skills_key=%s wheel_skills=%s" % [bad, bad_steps, Game.key_text("skills"), opened])
+	get_tree().quit()
+
+
+## Script-less things drawn within 15 m in front of the eye (the warm-up's blasts, flames and rings)
+func _fx_before_eye() -> int:
+	var cam := get_viewport().get_camera_3d()
+	var n := 0
+	for c in get_children():
+		if c is Node3D and c.get_script() == null and c.is_visible_in_tree() and not c.is_queued_for_deletion():
+			var to: Vector3 = c.global_position - cam.global_position
+			if to.length() < 15.0 and to.normalized().dot(-cam.global_basis.z) > 0.5:
+				n += 1
+	return n
 
 
 ## Testing aid: the coast of a new world is not a square, and no place laid out on the land is drowned.

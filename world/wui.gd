@@ -1097,8 +1097,9 @@ func _stack_middle(left_top: float, lw: float) -> void:
 	var bottom := low
 	if low - nh - sh - 6.0 < below + 8.0:
 		bottom = above   # too short a screen: over the crosshair
-	narr.offset_left = -mid * 0.5
-	narr.offset_right = mid * 0.5
+	var nw: float = hud.even_width(narr, mid)   # its words evenly over its lines, never one alone beneath
+	narr.offset_left = -nw * 0.5
+	narr.offset_right = nw * 0.5
 	narr.offset_bottom = bottom - size.y
 	narr.offset_top = narr.offset_bottom - 150.0
 	sub.offset_left = -mid * 0.5

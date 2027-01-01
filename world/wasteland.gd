@@ -1558,6 +1558,12 @@ func _warm_up(force := false) -> void:
 	if cam == null:
 		return
 	hush = true
+	# Everything the warm-up lays down is taken away again once drawn: a blast's smoke lives two seconds and
+	# more, and the loading screen lifts sooner, so a new pilgrim's first sight was a dark cloud over the
+	# crosshair (the first-hour pass, 1 January 2027)
+	var made: Array = []
+	var keep := func(n: Node): if n.get_script() == null: made.append(n)
+	child_entered_tree.connect(keep)
 	var fwd := -cam.global_transform.basis.z
 	var at := cam.global_position + fwd * 5.0
 	burst(at, Color(0.6, 0.05, 0.03))
@@ -1568,10 +1574,14 @@ func _warm_up(force := false) -> void:
 	var wpn = player.weapon
 	if wpn and wpn._flash_mesh:
 		wpn._flash_mesh.visible = true
+	child_entered_tree.disconnect(keep)
 	await get_tree().process_frame
 	await get_tree().process_frame
 	if wpn and wpn._flash_mesh:
 		wpn._flash_mesh.visible = false
+	for n in made:
+		if is_instance_valid(n):
+			n.queue_free()
 	for n in forms:
 		if is_instance_valid(n):
 			n.queue_free()
@@ -6989,8 +6999,19 @@ func _w_stage(k: String) -> void:
 		return
 	flags["stage_" + k] = true
 	if not Net.dedicated and hud:
-		hud.alert_banner(STAGES[k][0], STAGES[k][1])
+		_stage_card(k)
 	autosave_soon(3.0)
+
+
+## A system's card waits while a screen is open (Trades came on the first word with Maud and covered what she
+## said), and is told in the calm gold of a lesson, not the red of an alarm (the first-hour pass).
+func _stage_card(k: String) -> void:
+	var waited := 0.0
+	while is_instance_valid(ui) and ui.get("_panel") != null and waited < 180.0:
+		await get_tree().create_timer(0.5, false).timeout
+		waited += 0.5
+	if is_instance_valid(hud):
+		hud.alert_banner(STAGES[k][0], STAGES[k][1], true)
 
 
 ## An older world has gone past some stages already: mark them, without the cards.
@@ -10184,7 +10205,7 @@ func award(kind: String, mult := 1.0) -> void:
 		sfx("choir", -8)
 		sfx("jingle_up", -6)
 		hud.title_card("Level %d" % skills.level, "You have learned something of the waste")
-		hud.notify("A point to spend. Press K to see what you might learn.")
+		hud.notify("A point to spend. Press [%s] to see what you might learn." % Game.key_text("skills"))
 		autosave_soon(2.0)
 
 

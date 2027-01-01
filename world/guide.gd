@@ -102,6 +102,8 @@ func _keys(t: String) -> String:
 	_pad_shown = Game.using_pad
 	if Game.using_pad and t.begins_with("Walk with {move_forward}"):
 		return "Walk with the left stick. Look around with the right stick."
+	if Game.using_pad:
+		t = t.replace("Right click marks a spot.", "[Y] marks the spot in its middle.")   # (the map on a pad: wui.gd)
 	var re := RegEx.create_from_string("\\{([a-z_]+)\\}")
 	for m in re.search_all(t):
 		t = t.replace(m.get_string(0), "[%s]" % Game.key_text(m.get_string(1)))
