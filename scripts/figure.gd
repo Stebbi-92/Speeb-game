@@ -591,6 +591,18 @@ static var _prims := {}   ## a piece's shape made once (its kind and measures ->
 
 
 static func _prim_arrays(m: PrimitiveMesh) -> Array:
+	var key := _prim_key(m)
+	if key == "":
+		return m.surface_get_arrays(0)
+	var got = _prims.get(key)
+	if got == null:
+		got = m.surface_get_arrays(0)
+		if _prims.size() < 4000:
+			_prims[key] = got
+	return got
+
+
+static func _prim_key(m: PrimitiveMesh) -> String:
 	var key := ""
 	if m is BoxMesh:
 		var bx := m as BoxMesh
@@ -602,13 +614,15 @@ static func _prim_arrays(m: PrimitiveMesh) -> Array:
 		var cm := m as CylinderMesh
 		key = "c%s,%s,%s,%d,%d,%s,%s" % [cm.top_radius, cm.bottom_radius, cm.height, cm.radial_segments, cm.rings, cm.cap_top, cm.cap_bottom]
 	if key == "" or (m.get_class() != "BoxMesh" and m.get_class() != "SphereMesh" and m.get_class() != "CylinderMesh"):
-		return m.surface_get_arrays(0)
-	var got = _prims.get(key)
-	if got == null:
-		got = m.surface_get_arrays(0)
-		if _prims.size() < 4000:
-			_prims[key] = got
-	return got
+		return ""
+	return key
+
+
+static var _placed := {}   ## (0.53) a piece's shape where it sits on a figure (shape, place, part's place, dust ->
+                           ## [vertices, normals, heights], as _join lays them): most figures' pieces sit where
+                           ## another's did, and working them out again was most of making one (a townsperson
+                           ## coming near in Saint Hesk's, ~3 ms)
+const PLACED_MAX := 3000
 
 
 ## The plain-coloured pieces right under `p` become one mesh, each keeping its colour in the mesh.
@@ -641,24 +655,36 @@ func _join(p: Node3D) -> void:
 	var idx := PackedInt32Array()
 	for c in parts:
 		var mi := c as MeshInstance3D
-		var a: Array = _prim_arrays(mi.mesh as PrimitiveMesh)
+		var pm := mi.mesh as PrimitiveMesh
+		var a: Array = _prim_arrays(pm)
 		var t: Transform3D = mi.transform
-		var nb: Basis = t.basis.inverse().transposed()
 		var col: Color = (mi.material_override as StandardMaterial3D).albedo_color
 		var kind := Vector2(float(mi.material_override.get_meta("kind", K_PLAIN)), _seed)
-		var ft := to_fig * t
 		var base := verts.size()
 		var vv: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
-		var nn: PackedVector3Array = a[Mesh.ARRAY_NORMAL]
 		var n := vv.size()
-		# (whole arrays at a time where the engine can: a figure is built when someone walks near, and this was
-		# most of its making)
-		verts.append_array(t * vv)
-		var tn := Transform3D(nb, Vector3.ZERO) * nn
-		if not t.basis.is_conformal():
+		var pk := _prim_key(pm)
+		var key := "%s|%s|%s|%s" % [pk, t, to_fig, _dust] if pk != "" else ""
+		var laid: Array = _placed.get(key, []) if key != "" else []
+		if laid.is_empty():
+			# (whole arrays at a time where the engine can: a figure is built when someone walks near, and this was
+			# most of its making)
+			var nb: Basis = t.basis.inverse().transposed()
+			var tn := Transform3D(nb, Vector3.ZERO) * (a[Mesh.ARRAY_NORMAL] as PackedVector3Array)
+			if not t.basis.is_conformal():
+				for i in n:
+					tn[i] = tn[i].normalized()
+			var fv: PackedVector3Array = (to_fig * t) * vv
+			var hu := PackedVector2Array()
+			hu.resize(n)
 			for i in n:
-				tn[i] = tn[i].normalized()
-		norms.append_array(tn)
+				hu[i] = Vector2(fv[i].y, _dust)
+			laid = [t * vv, tn, hu]
+			if key != "" and _placed.size() < PLACED_MAX:
+				_placed[key] = laid
+		verts.append_array(laid[0])
+		norms.append_array(laid[1])
+		uv2s.append_array(laid[2])
 		var pc := PackedColorArray()
 		pc.resize(n)
 		pc.fill(col)
@@ -667,10 +693,6 @@ func _join(p: Node3D) -> void:
 		pu.resize(n)
 		pu.fill(kind)
 		uvs.append_array(pu)
-		var fv: PackedVector3Array = ft * vv
-		for i in n:
-			pu[i] = Vector2(fv[i].y, _dust)
-		uv2s.append_array(pu)
 		var ii = a[Mesh.ARRAY_INDEX]
 		if ii == null or (ii as PackedInt32Array).is_empty():
 			for i in vv.size():
@@ -1226,6 +1248,7 @@ static func baked(l) -> ArrayMesh:
 	var uvs := PackedVector2Array()
 	var uv2s := PackedVector2Array()
 	var idx := PackedInt32Array()
+	var dust := float(L.get("dust", 0))
 	for c in f.find_children("*", "MeshInstance3D", true, false):
 		var mi := c as MeshInstance3D
 		if not (mi.mesh is PrimitiveMesh) or not (mi.material_override is StandardMaterial3D) or mi == f._mouth:
@@ -1262,22 +1285,39 @@ static func baked(l) -> ArrayMesh:
 		var kind := float(m.get_meta("kind", K_METAL if m.metallic > 0.0 else K_PLAIN))
 		var nb: Basis = to_fig.basis.inverse().transposed()
 		var base := verts.size()
-		var vv: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
-		var nn: PackedVector3Array = a[Mesh.ARRAY_NORMAL]
-		for i in vv.size():
-			var v: Vector3 = to_fig * vv[i]
-			verts.append(v)
-			norms.append((nb * nn[i]).normalized())
-			cols.append(col)
-			uvs.append(Vector2(bone, kind))
-			uv2s.append(Vector2(v.y, float(L.get("dust", 0))))
+		# (0.53: whole arrays at once where the engine can do it, where each vertex was five appends; a baked body
+		# was ~2 ms, two a frame on coming into the city, the towns bench's worst few seconds)
+		var vv: PackedVector3Array = to_fig * (a[Mesh.ARRAY_VERTEX] as PackedVector3Array)
+		var nn: PackedVector3Array = Transform3D(nb, Vector3.ZERO) * (a[Mesh.ARRAY_NORMAL] as PackedVector3Array)
+		var nv := vv.size()
+		var u2 := PackedVector2Array()
+		u2.resize(nv)
+		for i in nv:
+			nn[i] = nn[i].normalized()
+			u2[i] = Vector2(vv[i].y, dust)
+		verts.append_array(vv)
+		norms.append_array(nn)
+		uv2s.append_array(u2)
+		var cc := PackedColorArray()
+		cc.resize(nv)
+		cc.fill(col)
+		cols.append_array(cc)
+		var uu := PackedVector2Array()
+		uu.resize(nv)
+		uu.fill(Vector2(bone, kind))
+		uvs.append_array(uu)
 		var ii = a[Mesh.ARRAY_INDEX]
+		var ix := PackedInt32Array()
 		if ii == null or (ii as PackedInt32Array).is_empty():
-			for i in vv.size():
-				idx.append(base + i)
+			ix.resize(nv)
+			for i in nv:
+				ix[i] = base + i
 		else:
-			for i in (ii as PackedInt32Array):
-				idx.append(base + i)
+			ix = (ii as PackedInt32Array).duplicate()
+			if base > 0:
+				for i in ix.size():
+					ix[i] += base
+		idx.append_array(ix)
 	f.free()
 	var arr := []
 	arr.resize(Mesh.ARRAY_MAX)
