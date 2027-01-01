@@ -65,7 +65,7 @@ var _gpu_all := PackedFloat32Array()   ## and every one while the bench drives
 var _cpu_draw_all := PackedFloat32Array()   ## the CPU's side of drawing each frame, while the bench drives
 var _vp_rid := RID()
 ## Every frame of the run in full, to say what the slowest ones waited on: written beside the rest as perf.csv.frames.csv
-const FRAME_COLS := ["ms", "steps", "physics", "process", "solving", "deferred", "drawing", "view_cpu", "gpu", "foes"]
+const FRAME_COLS := ["ms", "steps", "physics", "process", "solving", "deferred", "drawing", "view_cpu", "gpu", "foes", "awaits"]
 var _frames := PackedFloat32Array()
 var _steps := 0
 var _draw_from := 0
@@ -205,6 +205,10 @@ var _phys_us := 0
 
 var _phys_end := 0   ## when the last step's scripts were done: from there to the next step, or the frame, is the physics server's own
 var _solve_us := 0
+var _await_from := 0   ## (0.53) when the frame's process_frame signal went out...
+var _await_us := 0     ## ...and what ran from there to the scripts' _process: those waiting on it (await process_frame),
+                       ## the calls put off in physics, the moved nodes told. It was counted as solving, and hid a map
+                       ## picture drawn at 8 ms a frame for the first 13 s of every world
 
 
 func _physics_process(_d: float) -> void:
@@ -229,11 +233,16 @@ func _ready() -> void:
 	DirAccess.make_dir_recursive_absolute(path.get_base_dir())
 	_csv = FileAccess.open(path, FileAccess.WRITE)
 	_hitch = FileAccess.open(path + ".hitches.txt", FileAccess.WRITE)
-	_csv.store_line("t,frames,avg_ms,p95_ms,p99_ms,max_ms,hitches,static_mb,rss_mb,video_mb,draw_calls,objects,primitives,nodes,orphans,foes,tiles_near,tiles_far,tile_jobs,tiles_built,phys_active,x,z,land,gpu_ms,folk_near")
+	_csv.store_line("t,frames,avg_ms,p95_ms,p99_ms,max_ms,hitches,static_mb,rss_mb,video_mb,draw_calls,objects,primitives,nodes,orphans,foes,tiles_near,tiles_far,tile_jobs,tiles_built,phys_active,x,z,land,gpu_ms,folk_near,shadow_draws")
 	# The GPU's own time per frame (and the CPU's side of drawing), so a slow frame says which of them it waited on
 	if DisplayServer.get_name() != "headless":
 		_vp_rid = get_viewport().get_viewport_rid()
 		RenderingServer.viewport_set_measure_render_time(_vp_rid, true)
+	# (connected first, so it runs before any script that awaits the frame)
+	get_tree().process_frame.connect(func():
+		var t := Time.get_ticks_usec()
+		_solved(t)
+		_await_from = t)
 	RenderingServer.frame_pre_draw.connect(func(): _draw_from = Time.get_ticks_usec())
 	RenderingServer.frame_post_draw.connect(func(): _draw_us += Time.get_ticks_usec() - _draw_from)
 	_t0_us = Time.get_ticks_usec()
@@ -248,6 +257,9 @@ func _process(_delta: float) -> void:
 	var ft := (now - _last_us) / 1000.0
 	_last_us = now
 	_solved(now)
+	if _await_from > 0:
+		_await_us = now - _await_from
+		_await_from = 0
 	# Of the frame just ended: the scripts' and physics' physics phase, and their process phase (the rest is
 	# drawing, deferred calls, freeing and the engine's own work between)
 	var phys_ms := _phys_us / 1000.0
@@ -264,7 +276,7 @@ func _process(_delta: float) -> void:
 		# What the engine did outside the scripts' two phases: the deferred calls, the skeletons posed, the
 		# frame's drawing on the CPU, the physics server's own step (0.44)
 		var between := maxi(0, now - _proc_end - _phys_us_was) if _proc_end > 0 else 0
-		for k in [["(all physics)", _phys_us_was], ["(all process)", _proc_us_was], ["(engine between)", between], ["(engine deferred)", mini(_defer_us, between)], ["(engine solving)", mini(_solve_us, between)]]:
+		for k in [["(all physics)", _phys_us_was], ["(all process)", _proc_us_was], ["(engine between)", between], ["(engine deferred)", mini(_defer_us, between)], ["(engine solving)", mini(_solve_us, between)], ["(awaiting the frame)", mini(_await_us, between)]]:
 			_cost_us[k[0]] = int(_cost_us.get(k[0], 0)) + int(k[1])
 			_cost_n[k[0]] = int(_cost_n.get(k[0], 0)) + 1
 		var view := 0.0
@@ -274,10 +286,11 @@ func _process(_delta: float) -> void:
 			gpu = RenderingServer.viewport_get_measured_render_time_gpu(_vp_rid)
 		_cost_us["(engine drawing)"] = int(_cost_us.get("(engine drawing)", 0)) + _draw_us
 		_cost_n["(engine drawing)"] = int(_cost_n.get("(engine drawing)", 0)) + 1
-		_frames.append_array([ft, _steps, phys_ms, proc_ms, _solve_us / 1000.0, _defer_us / 1000.0, _draw_us / 1000.0, view, gpu, _foes_now])
+		_frames.append_array([ft, _steps, phys_ms, proc_ms, _solve_us / 1000.0, _defer_us / 1000.0, _draw_us / 1000.0, view, gpu, _foes_now, _await_us / 1000.0])
 	_steps = 0
 	_draw_us = 0
 	_solve_us = 0
+	_await_us = 0
 	if _vp_rid.is_valid():
 		var g := RenderingServer.viewport_get_measured_render_time_gpu(_vp_rid)
 		_gpu_sec.append(g)
@@ -348,7 +361,7 @@ func _row() -> void:
 	var gpu_ms := gsum / _gpu_sec.size() if _gpu_sec.size() else -1.0
 	_gpu_sec.clear()
 	var folk := _folk_near(w, 60.0) if w and w.ready_world and is_instance_valid(w.player) else 0
-	_csv.store_line("%.1f,%d,%.2f,%.2f,%.2f,%.2f,%d,%.0f,%.0f,%.0f,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%.0f,%.0f,%s,%.2f,%d" % [
+	_csv.store_line("%.1f,%d,%.2f,%.2f,%.2f,%.2f,%d,%.0f,%.0f,%.0f,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%.0f,%.0f,%s,%.2f,%d,%d" % [
 		(Time.get_ticks_usec() - _t0_us) / 1e6, s.size(), sum / maxf(s.size(), 1), pct(s, 0.95), pct(s, 0.99), s[s.size() - 1] if s.size() else 0.0,
 		_hitches, Performance.get_monitor(Performance.MEMORY_STATIC) / 1048576.0, rss_mb(),
 		Performance.get_monitor(Performance.RENDER_VIDEO_MEM_USED) / 1048576.0,
@@ -356,7 +369,9 @@ func _row() -> void:
 		int(Performance.get_monitor(Performance.RENDER_TOTAL_OBJECTS_IN_FRAME)),
 		int(Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME)),
 		int(Performance.get_monitor(Performance.OBJECT_NODE_COUNT)), int(Performance.get_monitor(Performance.OBJECT_ORPHAN_NODE_COUNT)),
-		foes, tn, tf, jobs, WTerrain.tiles_built, int(Performance.get_monitor(Performance.PHYSICS_3D_ACTIVE_OBJECTS)), x, z, land, gpu_ms, folk])
+		foes, tn, tf, jobs, WTerrain.tiles_built, int(Performance.get_monitor(Performance.PHYSICS_3D_ACTIVE_OBJECTS)), x, z, land, gpu_ms, folk,
+		# (0.53) of the draw calls, those drawing the shadows (the sun's cascades and any lamp's): the rest are the picture
+		RenderingServer.viewport_get_render_info(_vp_rid, RenderingServer.VIEWPORT_RENDER_INFO_TYPE_SHADOW, RenderingServer.VIEWPORT_RENDER_INFO_DRAW_CALLS_IN_FRAME) if _vp_rid.is_valid() else 0])
 	_foes_now = foes
 	if _driving:
 		_scene["foes_peak"] = maxi(int(_scene.get("foes_peak", 0)), foes)

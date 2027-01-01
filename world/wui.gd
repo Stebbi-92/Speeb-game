@@ -28,30 +28,55 @@ var _cont_id := ""
 var _tab := "pack"
 var _desc: Label
 var _map_tex: ImageTexture
-var _map_task := -1           ## rows of the map's picture drawn so far (-1: not begun)
-const MAP_ROWS_US := 3000     ## time a frame may spend drawing it (at least one row)
-var _map_img: Image
+var _map_task := -1           ## pixels of the map's picture drawn so far, row by row (-1: not begun)
+const MAP_PX := 1024
+const MAP_US := 1500          ## time a frame may spend drawing it
+const MAP_US_OPEN := 12000    ## and while the map is open on it, still drawing (the last of it shows as it comes)
+const MAP_SPAN := 32          ## pixels drawn between two looks at the clock
+var _map_img: Image           ## the picture, whole or still being drawn (_map_task says how far)
 
 
 ## Draws the map's picture in the background, so the first look at the map does not stall the game.
 func prepare_map() -> void:
 	if _map_task >= 0 or _map_tex != null or w.terrain == null:
 		return
-	# Drawn a few rows a frame on the main thread: no freeze when the map first opens, and no
-	# worker left reading a world that has gone (a thread here crashed hosted games). Rows go by time,
-	# not count: 16 a frame took 100-170 ms a frame for the first seconds after load on a slow CPU.
+	# Drawn a few pixels a frame on the main thread: no freeze when the map first opens, and no
+	# worker left reading a world that has gone (a thread here crashed hosted games). By time, not count:
+	# 16 rows a frame took 100-170 ms a frame for the first seconds after load on a slow CPU. (0.53) Not
+	# whole rows either: one row is 1024 pixels, 7 to 11 ms, and at least a row a frame went on for the
+	# first 13 to 18 s of every world (the towns bench's slowest stretch); a part of a row is 1.5 ms.
 	_map_task = 0
-	var img := Image.create(1024, 1024, false, Image.FORMAT_RGB8)
-	while _map_task < 1024:
-		if not is_instance_valid(w) or not is_inside_tree() or w.terrain == null:
+	_map_img = Image.create(MAP_PX, MAP_PX, false, Image.FORMAT_RGB8)
+	var img := _map_img
+	var shown_at := 0
+	while _map_task < MAP_PX * MAP_PX:
+		if not is_instance_valid(w) or not is_inside_tree() or w.terrain == null or _map_img != img:
 			return
 		var t0 := Time.get_ticks_usec()
-		while _map_task < 1024 and Time.get_ticks_usec() - t0 < MAP_ROWS_US:
-			w.terrain.map_rows(img, _map_task, _map_task + 1)
-			_map_task += 1
+		var open := _map_tex != null and _panel_name == "map" and is_open()
+		var budget := MAP_US_OPEN if open else MAP_US
+		while _map_task < MAP_PX * MAP_PX and Time.get_ticks_usec() - t0 < budget:
+			_map_task = _map_more(img, MAP_SPAN)
+		if _map_tex != null and (open or _map_task >= MAP_PX * MAP_PX) and (Time.get_ticks_msec() - shown_at > 250 or _map_task >= MAP_PX * MAP_PX):
+			shown_at = Time.get_ticks_msec()
+			_map_tex.update(img)   # (opened before it was done: the picture as far as it has got)
 		await get_tree().process_frame
-	if _map_tex == null:
-		_map_img = img
+
+
+## Whether the map's picture is wholly drawn.
+func map_ready() -> bool:
+	return _map_task >= MAP_PX * MAP_PX
+
+
+## Draws up to n more pixels of the map's picture, along the row it is on; returns how far it has got.
+func _map_more(img: Image, n: int) -> int:
+	var j := _map_task / MAP_PX
+	var i := _map_task % MAP_PX
+	var i1 := mini(i + n, MAP_PX)
+	w.terrain.map_rows(img, j, j + 1, i, i1)
+	return j * MAP_PX + i1
+
+
 var _fog_img: Image
 var _fog_tex: ImageTexture
 var _map_draw: MapDraw
@@ -5997,9 +6022,15 @@ const CITY_ZOOM2 := 32.0       ## and from here its lesser places too
 func _draw_map() -> void:
 	_clear()
 	if _map_tex == null:
-		_map_task = 1024   # whatever is left is drawn at once below; the rows above stop
-		_map_tex = ImageTexture.create_from_image(_map_img if _map_img else w.terrain.map_image(1024))
-		_map_img = null
+		if _map_img == null:
+			# (never begun: drawn here and now)
+			_map_img = Image.create(MAP_PX, MAP_PX, false, Image.FORMAT_RGB8)
+			_map_task = 0
+			while _map_task < MAP_PX * MAP_PX:
+				_map_task = _map_more(_map_img, MAP_PX)
+		# Opened before the background drawing is done: what it has so far, and the rest comes in while the map is
+		# open (prepare_map, faster then), where it used to be drawn all at once here, seconds with the game held
+		_map_tex = ImageTexture.create_from_image(_map_img)
 		_fog_img = Image.create(Wasteland.REVEAL_N, Wasteland.REVEAL_N, false, Image.FORMAT_L8)
 		_fog_tex = ImageTexture.create_from_image(_fog_img)
 		map_dirty = true

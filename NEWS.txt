@@ -1,3 +1,14 @@
+Brelm alpha 0.53.0: folk of the road
+
+- Twelve written bands keep the roads and shores, from the Lamp-Walk to the Dark-Sailers, each with its own ends, and the towns talk of how they ended.
+- Great houses: lay rows, build in balance, copy whole buildings, and grow a village into a hold or a palace.
+- Build sloops and longboats on the shore, stage by stage, and caravans carry named loads that can be lost.
+- Great ones are a fight again: no prayer ends them, and their shells have gaps. Shots land on the body you see.
+- Wolves hunt as a pack, grazers bolt at gunfire, and foes run from grenades and fire.
+- The Far Shores have their own skies, weather and sounds, and the last bought models are drawn in code.
+- New-look screens, a smoother first hour, and the game fits a 4 GB graphics card.
+- Your saves carry over.
+
 Brelm alpha 0.52.0: a land of their own
 
 - The Salt Flats, the Tar Marsh and the Basalt Heights each have their own sights, sounds and ways.

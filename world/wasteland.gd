@@ -448,6 +448,10 @@ func _make_world(sd: int, gen := GEN, steps := false) -> void:
 	WTrees.woods(self)
 	WShells.outskirts(self)
 	WShells.lone_barns(self)
+	if city and city.crowd and not Net.dedicated:
+		# (the city's crowd baked now, on the loading screen, not in the first seconds in its streets)
+		while not city.crowd.bake_ahead(40000):
+			await _step("The halls are opened", 0.99)
 	await _step("The halls are opened", 0.995)
 	hall = WHall.new(self)
 	hall.build()

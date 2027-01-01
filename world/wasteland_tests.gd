@@ -9470,12 +9470,17 @@ func debug_fixes() -> void:
 	clock = 12.0
 	player.max_health = 100000.0
 	player.health = 100000.0
-	var t0 := Time.get_ticks_msec()
-	while ui._map_img == null and Time.get_ticks_msec() - t0 < 60000:
-		await get_tree().create_timer(0.2).timeout
+	# (0.53) The picture is drawn in small slices now, over a minute or two: opened before it is done, the map opens at
+	# once with what is drawn so far, and the rest comes in quickly while it is open
+	await get_tree().create_timer(1.0).timeout
+	var early: bool = not ui.map_ready()
 	var t1 := Time.get_ticks_msec()
 	ui.open_map()
 	var open_ms := Time.get_ticks_msec() - t1
+	var t0 := Time.get_ticks_msec()
+	while not ui.map_ready() and Time.get_ticks_msec() - t0 < 40000:
+		await get_tree().create_timer(0.2).timeout
+	print("FIXES early=%s filled_in_s=%.1f" % [early, (Time.get_ticks_msec() - t0) / 1000.0])
 	ui.close_all()
 	var l: Dictionary = lairs[0]
 	flags.erase("lair_" + str(l.id))
@@ -9490,7 +9495,7 @@ func debug_fixes() -> void:
 	_lair_called[l.id] = 0
 	_lair_tick()
 	var woke: bool = waits and _lair_boss.get(l.id) != null
-	print("FIXES map_ready=%s map_open_fast=%s slept=%s woke=%s" % [ui._map_tex != null, open_ms < 400, slept, woke])
+	print("FIXES map_ready=%s map_open_fast=%s slept=%s woke=%s" % [ui._map_tex != null and ui.map_ready(), open_ms < 400, slept, woke])
 	_quit()
 
 
@@ -32067,8 +32072,25 @@ func debug_gunfight() -> void:
 		wpn.reserve = 999
 		var c: Vector3 = player.global_position
 		var foes: Array = []
+		# (0.53) The world is a new one each run: the fight is set the way the kneeling bot can see every foe's
+		# chest over the ground (a rise between them, as on some worlds, is cover, and this is the plain case)
+		var turn := 0.0
+		var space := get_world_3d().direct_space_state
+		var eye := c + Vector3(0, 1.0, 0)
+		for k in 16:
+			var clear := true
+			for j in fights[fi][1].size():
+				var a: float = -0.35 + 0.35 * j + k * TAU / 16.0
+				var p := c + Vector3(sin(a), 0, -cos(a)) * float(fights[fi][2])
+				p.y = terrain.height_at(p.x, p.z) + 1.1
+				var q := PhysicsRayQueryParameters3D.create(eye, p, 1)
+				q.exclude = [player.get_rid()]
+				clear = clear and space.intersect_ray(q).is_empty()
+			if clear:
+				turn = k * TAU / 16.0
+				break
 		for j in fights[fi][1].size():
-			var a: float = -0.35 + 0.35 * j
+			var a: float = -0.35 + 0.35 * j + turn
 			var at := c + Vector3(sin(a), 0, -cos(a)) * float(fights[fi][2])
 			var f = _spawn_one(fights[fi][1][j], at, 0.1, 0.3, true)
 			if f == null:
@@ -32100,6 +32122,11 @@ func debug_gunfight() -> void:
 			if live.is_empty():
 				won = true
 				break
+			# (0.53) The world is a new one each run: a beast of the place that comes up and bites the kneeling bot
+			# is no part of the fight (the fight by the start could lose to a wild biter it never turns to)
+			for n in get_children():
+				if n is LesserSpeeb and n.is_alive() and not n in foes and n.global_position.distance_to(c) < 45.0:
+					n.die(false)
 			live.sort_custom(func(x, y): return x.global_position.distance_to(c) < y.global_position.distance_to(c))
 			if tries > 1 or OS.get_environment("TRIES") != "":
 				for f in live:
@@ -32107,6 +32134,11 @@ func debug_gunfight() -> void:
 					seen[key] = int(seen.get(key, 0)) + 1
 			var e: Node3D = live[0]
 			var aim_at: Vector3 = e.global_position + Vector3(0, 1.15 * float(e.spec.get("size", 1.0)), 0)
+			# (0.53) A shot meets the drawn body now, not the post it stands on (0.52): the sights go to its chest
+			# as it is drawn, kneeling, crouched or knocked down, as a person's eye would
+			var efr := Anatomy.frame_of(e)
+			if efr.has("hips") and efr.has("neck"):
+				aim_at = (efr.hips as Vector3).lerp(efr.neck as Vector3, 0.6)
 			var dir: Vector3 = aim_at - player.cam.global_position
 			player.yaw = atan2(-dir.x, -dir.z)
 			player.pitch = atan2(dir.y, Vector2(dir.x, dir.z).length())
@@ -32516,7 +32548,24 @@ func debug_buckreach() -> void:
 	await get_tree().create_timer(0.5).timeout
 	var wpn = player.weapon
 	wpn.shells = 99
+	# (0.53) The world is a new one each run, and the way the pilgrim faces at the start often runs up a rise:
+	# fired level from the eye, the pellets met the ground 12 to 60 m out and none was seen flying on. The shot is
+	# sent where the line ahead is clear of the ground for well past 60 m, as a pilgrim would try the reach of it
+	var eye: Vector3 = player.cam.global_position
+	var space := get_world_3d().direct_space_state
+	var best_yaw: float = player.yaw
+	for k in 32:
+		var yw: float = player.yaw + k * TAU / 32.0
+		var d := Vector3(-sin(yw), 0.0, -cos(yw)).rotated(Vector3(cos(yw), 0.0, -sin(yw)), 0.02)
+		var q := PhysicsRayQueryParameters3D.create(eye, eye + d * 110.0, 1)
+		q.exclude = [player.get_rid()]
+		if space.intersect_ray(q).is_empty():
+			best_yaw = yw
+			break
+	player.yaw = best_yaw
 	player.pitch = 0.02
+	for k in 3:
+		await get_tree().physics_frame   # (the eye turned to it before the shot)
 	var origin: Vector3 = player.cam.global_position
 	wpn._cool = 0.0
 	wpn._try_fire()
@@ -33644,7 +33693,8 @@ func debug_wardens() -> void:
 	wardens.said.clear()
 	rep["hesk"] = WTownRoads.HONOUR_FRIEND + 1
 	await get_tree().create_timer(1.0).timeout
-	var vouch_ok: bool = wardens.said.has(WWardens.SAY_VOUCHED % WPlaces.place_name("hesk")) and wardens.said.size() == 3
+	# (Varro's Second Patrol may ride the same road that day and add its own line: only the plain patrol's lines count)
+	var vouch_ok: bool = wardens.said.has(WWardens.SAY_VOUCHED % WPlaces.place_name("hesk")) and wardens.said.filter(func(l: String) -> bool: return l != WWardens.SAY_SECOND).size() == 3
 	# At night, vouched: their fire, and supper
 	wardens.said.clear()
 	clock = weather.dusk() + 1.0
@@ -36323,4 +36373,207 @@ func debug_kitshots() -> void:
 	var then_shut: bool = not ui.talk_back()
 	ui.close_all()
 	print("KITSHOTS opened=%d missed=%s tradeback=%s" % [opened, missed, in_trade and stepped and then_shut])
+	_quit()
+
+
+## (0.53, speed) What each road band's and quest's tick costs a frame at the great raid's camp off Cinderwick, at 22:00
+## (the bench's raid stood there, and the ticks took up to 0.8 ms of its frame): µs a call, over 200 calls.
+func debug_tickcost() -> void:
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	var camp := gpos(WPlaces.spos("cinderwick") + Vector2(300, 0))
+	player.place(camp + Vector3(0, 1.0, 4.0), 0.0)
+	clock = 22.0
+	for i in 60:
+		await get_tree().process_frame
+	clock = 22.0
+	if OS.get_environment("RAID") != "":
+		builder._rq_build(1, "campfire", camp, 0.0)
+		nights = 6
+		var t := 0.0
+		while great.is_empty() and t < 60.0:
+			await get_tree().physics_frame
+			t += get_physics_process_delta_time()
+			clock = 22.0
+		for i in 1200:
+			await get_tree().physics_frame
+			clock = 22.0
+			player.health = player.max_health
+		print("TICKCOST raid foes=%d" % foes.size())
+	var out := []
+	for nm in ["wardens", "unlit_road", "lamp_walk", "quiet_choir", "rook_brothers", "long_line", "lampless", "dark_sailers", "low_brines", "gull_stack", "ninth_bands", "post", "festivals", "towns", "roadshow"]:
+		var q = get(nm)
+		if q == null:
+			continue
+		q.local_tick(0.016)
+		var t0 := Time.get_ticks_usec()
+		for i in 200:
+			q.local_tick(0.016)
+		out.append("%s=%.1f" % [nm, (Time.get_ticks_usec() - t0) / 200.0])
+	print("TICKCOST flags=%d %s" % [flags.size(), " ".join(out)])
+	if quiet_choir:
+		var qc = quiet_choir
+		var pp: Vector3 = player.global_position
+		print("TICKCOST choir ready=%s road=%s mid_d=%.0f len=%.0f pts=%d" % [qc.ready(), not qc.road.is_empty(),
+			Vector2(pp.x, pp.z).distance_to(qc.road.mid) if qc.road.has("mid") else -1.0, float(qc.road.get("len", 0)), (qc.road.get("pts", []) as Array).size() if qc.road.get("pts") is Array else PackedVector2Array(qc.road.get("pts", PackedVector2Array())).size()])
+		var t0 := Time.get_ticks_usec()
+		for i in 100:
+			qc._draw(pp)
+		print("TICKCOST choir draw_us=%.1f" % ((Time.get_ticks_usec() - t0) / 100.0))
+	_quit()
+
+
+## (0.53, speed) Draw calls and objects in the picture and in its shadows, on Saint Hesk's inner ring street and in
+## Cinderwick at noon, looking four ways (run with a renderer: lavapipe will do; the counts do not need a real card).
+func debug_drawsplit() -> void:
+	while not ready_world:
+		await get_tree().create_timer(0.5).timeout
+	RenderingServer.render_loop_enabled = true
+	clock = 12.0
+	var vp := get_viewport().get_viewport_rid()
+	RenderingServer.viewport_set_measure_render_time(vp, true)
+	for k in ["hesk", "cinderwick"]:
+		var c := WPlaces.spos(k)
+		var at := c + (Vector2(58, 0).rotated(0.15) if k == "hesk" else Vector2(12, 8))
+		player.place(gpos(at) + Vector3(0, 1.0, 0), 0.0)
+		for i in 240:
+			await get_tree().process_frame
+			clock = 12.0
+		for yaw in [0.0, PI * 0.5, PI, PI * 1.5]:
+			player.yaw = yaw
+			player.rotation.y = yaw
+			for i in 20:
+				await get_tree().process_frame
+			var vis_d := RenderingServer.viewport_get_render_info(vp, RenderingServer.VIEWPORT_RENDER_INFO_TYPE_VISIBLE, RenderingServer.VIEWPORT_RENDER_INFO_DRAW_CALLS_IN_FRAME)
+			var vis_o := RenderingServer.viewport_get_render_info(vp, RenderingServer.VIEWPORT_RENDER_INFO_TYPE_VISIBLE, RenderingServer.VIEWPORT_RENDER_INFO_OBJECTS_IN_FRAME)
+			var sh_d := RenderingServer.viewport_get_render_info(vp, RenderingServer.VIEWPORT_RENDER_INFO_TYPE_SHADOW, RenderingServer.VIEWPORT_RENDER_INFO_DRAW_CALLS_IN_FRAME)
+			var sh_o := RenderingServer.viewport_get_render_info(vp, RenderingServer.VIEWPORT_RENDER_INFO_TYPE_SHADOW, RenderingServer.VIEWPORT_RENDER_INFO_OBJECTS_IN_FRAME)
+			var cpu := RenderingServer.viewport_get_measured_render_time_cpu(vp) + RenderingServer.get_frame_setup_time_cpu()
+			print("DRAWSPLIT %s yaw=%.1f visible=%d/%d shadow=%d/%d total=%d cpu_ms=%.2f" % [k, yaw, vis_d, vis_o, sh_d, sh_o,
+				Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME), cpu])
+	_quit()
+
+
+## (0.53, speed) What runs every frame on Saint Hesk's inner ring street at noon: the nodes that process, by script,
+## and about what each kind costs a frame (each called once more, by hand, ten times over).
+func debug_proccost() -> void:
+	while not ready_world:
+		await get_tree().create_timer(0.5).timeout
+	clock = 12.0
+	var at := WPlaces.spos(OS.get_environment("AT") if OS.get_environment("AT") != "" else "hesk")
+	at += Vector2(58, 0).rotated(0.15) if OS.get_environment("AT") in ["", "hesk"] else Vector2(12, 8)
+	player.place(gpos(at) + Vector3(0, 1.0, 0), 0.0)
+	for i in 400:
+		await get_tree().process_frame
+		clock = 12.0
+	var by := {}
+	var phys := {}
+	for n in find_children("*", "", true, false):
+		var sc = n.get_script()
+		var key: String = (sc.resource_path.get_file() if sc.resource_path != "" else "inner:" + n.get_class()) if sc else "(engine) " + n.get_class()
+		if n.is_processing() and sc and n.has_method("_process"):
+			if not by.has(key):
+				by[key] = []
+			by[key].append(n)
+		if n.is_physics_processing() and sc and n.has_method("_physics_process"):
+			phys[key] = int(phys.get(key, 0)) + 1
+	var rows := []
+	for key in by:
+		var t0 := Time.get_ticks_usec()
+		for r in 10:
+			for n in by[key]:
+				if is_instance_valid(n):
+					n._process(0.016)
+		rows.append([key, by[key].size(), (Time.get_ticks_usec() - t0) / 10.0])
+	rows.sort_custom(func(a, b): return a[2] > b[2])
+	for r in rows.slice(0, 25):
+		print("PROCCOST %s n=%d us_a_frame=%.0f" % r)
+	var pk := phys.keys()
+	pk.sort_custom(func(a, b): return phys[a] > phys[b])
+	for k in pk.slice(0, 15):
+		print("PROCCOST physics %s n=%d" % [k, phys[k]])
+	_quit()
+
+
+func debug_bakecost() -> void:
+	await get_tree().process_frame
+	var ks := WPlaces.SETTLEMENTS.keys()
+	var t0 := Time.get_ticks_usec()
+	var n := 0
+	var mx := 0
+	var sums := []
+	for i in 40:
+		var t1 := Time.get_ticks_usec()
+		var m := Figure.baked(Figure.townsman(("bk%d" % i).hash(), str(ks[i % ks.size()])))
+		mx = maxi(mx, Time.get_ticks_usec() - t1)
+		n += 1
+		if i < 3:
+			var a := m.surface_get_arrays(0)
+			sums.append([str(a[Mesh.ARRAY_VERTEX]).hash(), str(a[Mesh.ARRAY_NORMAL]).hash(), str(a[Mesh.ARRAY_COLOR]).hash(),
+				str(a[Mesh.ARRAY_TEX_UV]).hash(), str(a[Mesh.ARRAY_TEX_UV2]).hash(), str(a[Mesh.ARRAY_INDEX]).hash()])
+	print("BAKECOST avg_us=%.0f max_us=%d" % [(Time.get_ticks_usec() - t0) / float(n), mx])
+	print("BAKECOST sums %s" % [sums])
+	_quit()
+
+
+## Testing aid: what one townsperson of the city's crowd costs to bring near (WCityCrowd._promote), in its parts.
+func debug_promotecost() -> void:
+	while not ready_world:
+		await get_tree().create_timer(0.5).timeout
+	clock = 12.0
+	var at := WPlaces.spos("hesk") + Vector2(58, 0).rotated(0.15)
+	player.place(gpos(at) + Vector3(0, 1.0, 0), 0.0)
+	for i in 300:
+		await get_tree().process_frame
+		clock = 12.0
+	var cr: WCityCrowd = city.crowd
+	var far := cr.roll.filter(func(p): return p.node == null and p.state != "hidden")
+	var n := mini(12, far.size())
+	var parts := {"look": 0, "reused": 0, "add_fig": 0, "voice_body": 0, "whole": 0}
+	for i in n:
+		var p: Dictionary = far[i]
+		var t0 := Time.get_ticks_usec()
+		var drawn: Dictionary = Figure.townsman(str(p.who).hash(), "hesk")
+		parts.look += Time.get_ticks_usec() - t0
+		t0 = Time.get_ticks_usec()
+		var fg := Figure.reused(drawn)
+		parts.reused += Time.get_ticks_usec() - t0
+		t0 = Time.get_ticks_usec()
+		add_child(fg)
+		parts.add_fig += Time.get_ticks_usec() - t0
+		parts["nodes"] = fg.find_children("*", "", true, false).size()
+		parts["meshes"] = fg.find_children("*", "MeshInstance3D", true, false).size()
+		fg.queue_free()
+		t0 = Time.get_ticks_usec()
+		cr._promote(p)
+		parts.whole += Time.get_ticks_usec() - t0
+		await get_tree().process_frame
+	for k in ["look", "reused", "add_fig", "whole"]:
+		parts[k] = parts[k] / float(n)
+	print("PROMOTECOST n=%d %s" % [n, parts])
+	_quit()
+
+
+## Testing aid: figures made and joined (Figure._join), timed, with a sum of what their meshes hold.
+func debug_figsum() -> void:
+	await get_tree().process_frame
+	var ks := WPlaces.SETTLEMENTS.keys()
+	var sums := []
+	var us := 0
+	for r in 2:
+		for i in 30:
+			var t0 := Time.get_ticks_usec()
+			var f := Figure.new().setup(Figure.townsman(("fs%d" % i).hash(), str(ks[i % ks.size()])))
+			add_child(f)
+			us += Time.get_ticks_usec() - t0
+			if r == 1:
+				var h := []
+				for mi in f.find_children("*", "MeshInstance3D", true, false):
+					var m: Mesh = (mi as MeshInstance3D).mesh
+					if m is ArrayMesh:
+						var a := (m as ArrayMesh).surface_get_arrays(0)
+						h.append(str(a[Mesh.ARRAY_VERTEX], a[Mesh.ARRAY_NORMAL], a[Mesh.ARRAY_COLOR], a[Mesh.ARRAY_TEX_UV], a[Mesh.ARRAY_TEX_UV2], a[Mesh.ARRAY_INDEX]).hash())
+				sums.append(str(h).hash())
+			f.free()
+	print("FIGSUM us_each=%.0f sum=%d" % [us / 60.0, str(sums).hash()])
 	_quit()

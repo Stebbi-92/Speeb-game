@@ -126,7 +126,7 @@ func local_tick(_delta: float) -> void:
 		return
 	_draw(c[0], bool(c[1]), pp)
 	var d := (c[0] as Vector3).distance_to(pp)
-	if not night_now() and d < MEET and _met_day != int(w.day) and w.player.vessel == null and not w.ui.is_open():
+	if not night_now() and d < MEET and _met_day != int(w.day) and w.player.vessel == null and w.ui != null and not w.ui.is_open():
 		_met_day = int(w.day)
 		meet()
 	var lo := lamp_out()

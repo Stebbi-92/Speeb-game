@@ -90,18 +90,43 @@ func ready() -> bool:
 
 
 func ended() -> String:
+	_fresh()
+	if _memo.has("end"):
+		return _memo["end"]
+	var out := ""
 	for e in ["force", "talk", "went"]:
 		if w.flags.has("bandend_%s_%s" % [ID, e]):
-			return e
-	return ""
+			out = e
+			break
+	_memo["end"] = out
+	return out
 
 
 func _day_flag(prefix: String) -> int:
+	_fresh()
+	if _memo.has(prefix):
+		return _memo[prefix]
+	var out := -1
 	for f in w.flags:
 		var fs := str(f)
 		if fs.begins_with(prefix):
-			return int(fs.substr(prefix.length()))
-	return -1
+			out = int(fs.substr(prefix.length()))
+			break
+	_memo[prefix] = out
+	return out
+
+
+## (0.53) What the flags say, looked up once a frame (the road is drawn every frame, and asked who is taken, who
+## lights it and whether it has ended a dozen times over, each a walk through every flag of the world); looked up
+## again whenever a flag comes or goes.
+var _memo := {}
+var _memo_at := Vector2i(-1, -1)
+
+func _fresh() -> void:
+	var at := Vector2i(Engine.get_process_frames(), w.flags.size())
+	if at != _memo_at:
+		_memo_at = at
+		_memo.clear()
 
 
 func met_day() -> int:
@@ -212,7 +237,7 @@ func local_tick(_delta: float) -> void:
 		return
 	_draw(pp)
 	var night := hours_since_dusk() >= 0.0
-	if not night and lisbet_at().distance_to(pp) < MEET and _met_day != int(w.day) and w.player.vessel == null and not w.ui.is_open():
+	if not night and lisbet_at().distance_to(pp) < MEET and _met_day != int(w.day) and w.player.vessel == null and w.ui != null and not w.ui.is_open():
 		_met_day = int(w.day)
 		meet()
 	if taken() and night and _ladder_told != int(w.day) and _road_pos(0.5).distance_to(pp) < 22.0:
@@ -268,7 +293,8 @@ func _walk_to(f: Figure, at: Vector3) -> void:
 	var mv := Vector2(at.x - was.x, at.z - was.z)
 	if mv.length() > 0.001 and mv.length() < 3.0:
 		f.rotation.y = atan2(mv.x, mv.y)
-	f.global_position = at
+	if at != was:
+		f.global_position = at
 	f.sit = 0.0
 	f.stride = 1.0 if mv.length() > 0.0005 and mv.length() < 3.0 else 0.0
 	f.walk += clampf(mv.length(), 0.0, 1.0) * 1.4
@@ -276,8 +302,12 @@ func _walk_to(f: Figure, at: Vector3) -> void:
 
 func _sit_at(f: Figure, at: Vector3, face: Vector3) -> void:
 	at.y = w.terrain.height_at(at.x, at.z) - Figure.SIT_DROP
-	f.global_position = at
-	f.rotation.y = atan2(face.x - at.x, face.z - at.z)
+	# (0.53) set only when it changes: a figure moved is its every limb told, and the ring sits still all night
+	if not f.global_position.is_equal_approx(at):
+		f.global_position = at
+	var yaw := atan2(face.x - at.x, face.z - at.z)
+	if not is_equal_approx(f.rotation.y, yaw):
+		f.rotation.y = yaw
 	f.sit = 1.0
 	f.stride = 0.0
 
