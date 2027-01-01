@@ -27,7 +27,9 @@ static func dress(n: Node3D, r: float, rim_h: float, is_ghost := false, ghost_m:
 	_cyl(n, col_r * 1.35, 0.08, Vector3(0, pool_y + col_h * 0.55, 0), stone, 12)
 	var top := pool_y + col_h
 	var bowl_r := r * 0.36
-	var bowl := _cyl(n, bowl_r, 0.2, Vector3(0, top + 0.06, 0), stone, 20)
+	# (its top stops 2 cm under the water's face at top + 0.16: flush, the two fought and the stone showed
+	# through the water in flickering wedges as the camera moved)
+	var bowl := _cyl(n, bowl_r, 0.18, Vector3(0, top + 0.05, 0), stone, 20)
 	(bowl.mesh as CylinderMesh).bottom_radius = col_r * 1.1
 	_torus(n, bowl_r * 0.93, bowl_r * 1.02, Vector3(0, top + 0.16, 0), stone)
 	# its finial: a little rounded knob the jet leaps from
