@@ -31989,8 +31989,25 @@ func debug_gunfight() -> void:
 		wpn.reserve = 999
 		var c: Vector3 = player.global_position
 		var foes: Array = []
+		# (0.53) The world is a new one each run: the fight is set the way the kneeling bot can see every foe's
+		# chest over the ground (a rise between them, as on some worlds, is cover, and this is the plain case)
+		var turn := 0.0
+		var space := get_world_3d().direct_space_state
+		var eye := c + Vector3(0, 1.0, 0)
+		for k in 16:
+			var clear := true
+			for j in fights[fi][1].size():
+				var a: float = -0.35 + 0.35 * j + k * TAU / 16.0
+				var p := c + Vector3(sin(a), 0, -cos(a)) * float(fights[fi][2])
+				p.y = terrain.height_at(p.x, p.z) + 1.1
+				var q := PhysicsRayQueryParameters3D.create(eye, p, 1)
+				q.exclude = [player.get_rid()]
+				clear = clear and space.intersect_ray(q).is_empty()
+			if clear:
+				turn = k * TAU / 16.0
+				break
 		for j in fights[fi][1].size():
-			var a: float = -0.35 + 0.35 * j
+			var a: float = -0.35 + 0.35 * j + turn
 			var at := c + Vector3(sin(a), 0, -cos(a)) * float(fights[fi][2])
 			var f = _spawn_one(fights[fi][1][j], at, 0.1, 0.3, true)
 			if f == null:
@@ -32022,6 +32039,11 @@ func debug_gunfight() -> void:
 			if live.is_empty():
 				won = true
 				break
+			# (0.53) The world is a new one each run: a beast of the place that comes up and bites the kneeling bot
+			# is no part of the fight (the fight by the start could lose to a wild biter it never turns to)
+			for n in get_children():
+				if n is LesserSpeeb and n.is_alive() and not n in foes and n.global_position.distance_to(c) < 45.0:
+					n.die(false)
 			live.sort_custom(func(x, y): return x.global_position.distance_to(c) < y.global_position.distance_to(c))
 			if tries > 1 or OS.get_environment("TRIES") != "":
 				for f in live:
@@ -32029,6 +32051,11 @@ func debug_gunfight() -> void:
 					seen[key] = int(seen.get(key, 0)) + 1
 			var e: Node3D = live[0]
 			var aim_at: Vector3 = e.global_position + Vector3(0, 1.15 * float(e.spec.get("size", 1.0)), 0)
+			# (0.53) A shot meets the drawn body now, not the post it stands on (0.52): the sights go to its chest
+			# as it is drawn, kneeling, crouched or knocked down, as a person's eye would
+			var efr := Anatomy.frame_of(e)
+			if efr.has("hips") and efr.has("neck"):
+				aim_at = (efr.hips as Vector3).lerp(efr.neck as Vector3, 0.6)
 			var dir: Vector3 = aim_at - player.cam.global_position
 			player.yaw = atan2(-dir.x, -dir.z)
 			player.pitch = atan2(dir.y, Vector2(dir.x, dir.z).length())
@@ -32437,7 +32464,24 @@ func debug_buckreach() -> void:
 	await get_tree().create_timer(0.5).timeout
 	var wpn = player.weapon
 	wpn.shells = 99
+	# (0.53) The world is a new one each run, and the way the pilgrim faces at the start often runs up a rise:
+	# fired level from the eye, the pellets met the ground 12 to 60 m out and none was seen flying on. The shot is
+	# sent where the line ahead is clear of the ground for well past 60 m, as a pilgrim would try the reach of it
+	var eye: Vector3 = player.cam.global_position
+	var space := get_world_3d().direct_space_state
+	var best_yaw: float = player.yaw
+	for k in 32:
+		var yw: float = player.yaw + k * TAU / 32.0
+		var d := Vector3(-sin(yw), 0.0, -cos(yw)).rotated(Vector3(cos(yw), 0.0, -sin(yw)), 0.02)
+		var q := PhysicsRayQueryParameters3D.create(eye, eye + d * 110.0, 1)
+		q.exclude = [player.get_rid()]
+		if space.intersect_ray(q).is_empty():
+			best_yaw = yw
+			break
+	player.yaw = best_yaw
 	player.pitch = 0.02
+	for k in 3:
+		await get_tree().physics_frame   # (the eye turned to it before the shot)
 	var origin: Vector3 = player.cam.global_position
 	wpn._cool = 0.0
 	wpn._try_fire()
