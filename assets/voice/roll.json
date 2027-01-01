@@ -2075,56 +2075,6 @@
    "trade": "the watch"
   },
   {
-   "age": 17,
-   "child": false,
-   "id": "hanging.idris",
-   "lines": [
-    [
-     "Never spilled a drop. Not one. Ever.",
-     ""
-    ],
-    [
-     "Water to the caravans! Down, up, down!",
-     "morning"
-    ],
-    [
-     "Sleeping. Running later.",
-     "day"
-    ],
-    [
-     "Aunt Asha’s Long Road. One day I ride it with her.",
-     ""
-    ],
-    [
-     "Running back up. Still full. See?",
-     "dusk"
-    ],
-    [
-     "Jalil walks the bridges without holding. I just run them.",
-     ""
-    ],
-    [
-     "Run in the shade, sleep in the sun. No. The other way.",
-     "heat"
-    ],
-    [
-     "Drink? Go on. I’ll fetch more.",
-     "stranger"
-    ],
-    [
-     "Tell Aunt Asha I’m ready. She listens to you.",
-     "trusted"
-    ],
-    [
-     "Rain! I don’t have to run today!",
-     "rain"
-    ]
-   ],
-   "name": "Idris",
-   "sex": "m",
-   "trade": "water-runner"
-  },
-  {
    "age": 42,
    "child": false,
    "id": "hanging.karim",
@@ -2457,56 +2407,6 @@
    "name": "Steinar",
    "sex": "m",
    "trade": "herder"
-  },
-  {
-   "age": 38,
-   "child": false,
-   "id": "hearthholm.thora",
-   "lines": [
-    [
-     "Cold river, glacier water. The fish taste of ice.",
-     ""
-    ],
-    [
-     "River. Siv has the nets.",
-     "morning"
-    ],
-    [
-     "Smoking the catch. Stand downwind.",
-     "day"
-    ],
-    [
-     "I smoke for the Thing. Nobody goes hungry while the law is said.",
-     ""
-    ],
-    [
-     "My mother fished this river. Same bend. Same stone.",
-     ""
-    ],
-    [
-     "Brynja’s song got the fish wrong. I still like it.",
-     ""
-    ],
-    [
-     "River’s half ice. Fish are slow. So am I.",
-     "snow"
-    ],
-    [
-     "Hall fire. I smell of smoke. Everyone does.",
-     "dusk"
-    ],
-    [
-     "Smoked fish? It keeps a season. You look like you need it.",
-     "stranger"
-    ],
-    [
-     "Come out on the river at dawn. You’ll learn quiet.",
-     "trusted"
-    ]
-   ],
-   "name": "Thora",
-   "sex": "f",
-   "trade": "fisher"
   }
  ],
  "hesk": [
@@ -3059,52 +2959,6 @@
    "trade": "road warden"
   },
   {
-   "age": 58,
-   "child": false,
-   "id": "hesk.corrigan",
-   "lines": [
-    [
-     "Name and coin. Both go in the book.",
-     ""
-    ],
-    [
-     "Bridge is open. Line up.",
-     "morning"
-    ],
-    [
-     "Every soul that walks the old roads crosses here. I write them all.",
-     ""
-    ],
-    [
-     "Raider’s axe took my knee. Varro gave me the bridge.",
-     ""
-    ],
-    [
-     "Bridge gate’s locked. Come back at first light.",
-     "dusk"
-    ],
-    [
-     "The ink runs. The names stay.",
-     "rain"
-    ],
-    [
-     "New name. Spell it. Slowly.",
-     "stranger"
-    ],
-    [
-     "I’ll write you down. That’s all I can do.",
-     "cast-out"
-    ],
-    [
-     "You again. Page’s getting full of you.",
-     "known"
-    ]
-   ],
-   "name": "Corrigan",
-   "sex": "m",
-   "trade": "toll-keeper"
-  },
-  {
    "age": 20,
    "child": false,
    "id": "hesk.cosima",
@@ -3129,52 +2983,6 @@
    "name": "Cosima",
    "sex": "f",
    "trade": "margery's niece"
-  },
-  {
-   "age": 40,
-   "child": false,
-   "id": "hesk.crispin",
-   "lines": [
-    [
-     "Odds on anything. The pit, the weather, your boots.",
-     ""
-    ],
-    [
-     "Pit’s open. Bets in, coin down, mouths shut.",
-     "day"
-    ],
-    [
-     "I know what every factor’s son owes. Every one.",
-     ""
-    ],
-    [
-     "Last bout. Last bet. Then the counting.",
-     "night"
-    ],
-    [
-     "Fabian Saltash. Lovely lad. Pays late, always pays.",
-     ""
-    ],
-    [
-     "Big Tolly at two to one tonight. Do what you like with that.",
-     ""
-    ],
-    [
-     "First bet’s on me. You’ll pay for the second.",
-     "stranger"
-    ],
-    [
-     "Bet on Red Anneka. Don’t tell anyone I said.",
-     "trusted"
-    ],
-    [
-     "Rain doesn’t stop the pit. Doesn’t stop the betting.",
-     "rain"
-    ]
-   ],
-   "name": "Crispin",
-   "sex": "m",
-   "trade": "sule's bookmaker"
   },
   {
    "age": 58,
@@ -4667,52 +4475,6 @@
    "trade": "candle-maker"
   },
   {
-   "age": 71,
-   "child": false,
-   "id": "hesk.old_mag",
-   "lines": [
-    [
-     "Fifty years at the river steps. The water’s the same.",
-     ""
-    ],
-    [
-     "Steps are mine till noon. Bring your shirts or go.",
-     "morning"
-    ],
-    [
-     "I hear everything said over a wall. I say none of it.",
-     ""
-    ],
-    [
-     "Rain does half my work. The other half’s mine.",
-     "rain"
-    ],
-    [
-     "Bess will take the steps. She dreads it. She’ll be fine.",
-     ""
-    ],
-    [
-     "Back step with Neddie. Leave us be.",
-     "day"
-    ],
-    [
-     "The Guild’s linen tells you more than the Guild does.",
-     ""
-    ],
-    [
-     "That shirt wants a wash. So do you.",
-     "stranger"
-    ],
-    [
-     "Bring me your coat. I’ll not charge you.",
-     "trusted"
-    ]
-   ],
-   "name": "Old Mag",
-   "sex": "f",
-   "trade": "washerwoman"
-  },
-  {
    "age": 30,
    "child": false,
    "id": "hesk.osgar",
@@ -4807,48 +4569,6 @@
    "name": "Penny",
    "sex": "f",
    "trade": "beggar"
-  },
-  {
-   "age": 58,
-   "child": false,
-   "id": "hesk.percival",
-   "lines": [
-    [
-     "What’s it worth to you? Less to me.",
-     ""
-    ],
-    [
-     "Grille’s open. Push it through the slot.",
-     "morning"
-    ],
-    [
-     "Rings, guns, a beacon plaque. Everyone needs coin once.",
-     ""
-    ],
-    [
-     "I hold things. I never ask why they came.",
-     ""
-    ],
-    [
-     "Some never come back for what they left. I keep it anyway.",
-     ""
-    ],
-    [
-     "Quiet. Pledges come at dusk, when folk are ashamed.",
-     "day"
-    ],
-    [
-     "First pledge? Don’t cry. Everyone does.",
-     "stranger"
-    ],
-    [
-     "I’ll give you fair. Fairer than fair. Don’t spread it.",
-     "trusted"
-    ]
-   ],
-   "name": "Percival",
-   "sex": "m",
-   "trade": "pawnbroker"
   },
   {
    "age": 42,
@@ -8860,52 +8580,6 @@
   }
  ],
  "stillwater": [
-  {
-   "age": 30,
-   "child": false,
-   "id": "stillwater.bair",
-   "lines": [
-    [
-     "Fur on everything. Don’t mind it.",
-     ""
-    ],
-    [
-     "Feeding. Then grooming. Then feeding.",
-     "morning"
-    ],
-    [
-     "I sleep with them. They’re warm. They don’t talk.",
-     "night"
-    ],
-    [
-     "That one’s Sorrel. That one’s Mouse. She bites.",
-     ""
-    ],
-    [
-     "Mitya helps me. He’s too big for that kit. Don’t tell him.",
-     ""
-    ],
-    [
-     "I learned the cats from Kestrel’s father. Long ago.",
-     ""
-    ],
-    [
-     "Let her smell you. Slowly. Good.",
-     "stranger"
-    ],
-    [
-     "Here. Groom her. She chose you.",
-     "trusted"
-    ],
-    [
-     "Wet cats. Angry cats. Stay back.",
-     "rain"
-    ]
-   ],
-   "name": "Bair",
-   "sex": "m",
-   "trade": "cat-keeper"
-  },
   {
    "age": 77,
    "child": false,

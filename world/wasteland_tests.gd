@@ -30168,13 +30168,14 @@ func debug_bandsclient() -> void:
 	var dressed := false
 	for t in 60:
 		await get_tree().create_timer(0.5).timeout
-		var near: Array = enemies.filter(func(e): return is_instance_valid(e) and (e.global_position as Vector3).distance_to(at) < 20.0)
+		# (the band's own people, the Hearthless: a form of the land wandering by the camp is no one's to dress)
+		var near: Array = enemies.filter(func(e): return is_instance_valid(e) and str(e.get("kind")).begins_with("hl_") and (e.global_position as Vector3).distance_to(at) < 20.0)
 		if near.is_empty():
 			continue
 		player.global_position = (near[0].global_position as Vector3) + Vector3(14, 0, 0)
 		player.global_position.y = terrain.height_at(player.global_position.x, player.global_position.z) + 1.0
 		await get_tree().create_timer(2.5).timeout
-		near = enemies.filter(func(e): return is_instance_valid(e) and (e.global_position as Vector3).distance_to(at) < 20.0)
+		near = enemies.filter(func(e): return is_instance_valid(e) and str(e.get("kind")).begins_with("hl_") and (e.global_position as Vector3).distance_to(at) < 20.0)
 		if near.is_empty():
 			continue
 		dressed = near.all(func(e): return e.has_meta("band_dressed"))
@@ -35762,7 +35763,12 @@ func _gate_fit(f) -> String:
 	if str(pl[0]) == "home":
 		return "out_at_home"   # (seen standing in the street when their day has them indoors)
 	if str(pl[0]) == "about":
-		return "" if f.fig.stride > 0.3 or f._wait > 0.0 or f.talking_to != null or f.fig.act != "" else "idle"
+		# (walking, setting off somewhere, standing a moment between walks, talking, or at something)
+		var to: Vector3 = f._to - f.global_position
+		to.y = 0.0
+		if f.fig.stride > 0.3 or to.length() >= 0.5 or f._wait > 0.0 or f.talking_to != null or f.fig.act != "":
+			return ""
+		return "idle:stride=%.2f to=%.1f" % [f.fig.stride, to.length()]
 	if f._goal.is_empty():
 		return "no_spot"
 	var off: Vector3 = f.global_position - (f._goal.stand as Vector3)
