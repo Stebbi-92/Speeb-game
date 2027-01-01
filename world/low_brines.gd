@@ -120,7 +120,7 @@ func local_tick(_delta: float) -> void:
 	if lamp_lit() and rocks.distance_to(pp) < SNUFF and w.flags.has("lowbrine_turn") and ended() == "":
 		put_out()
 	var key := "%d:%s:%s" % [int(w.day), str(w.flags.has("lowbrine_turn")), ended()]
-	if cobb_at().distance_to(pp) < MEET and _met_key != key and not w.ui.is_open():
+	if cobb_at().distance_to(pp) < MEET and _met_key != key and w.ui != null and not w.ui.is_open():
 		_met_key = key
 		meet()
 

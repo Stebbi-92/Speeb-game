@@ -33609,7 +33609,8 @@ func debug_wardens() -> void:
 	wardens.said.clear()
 	rep["hesk"] = WTownRoads.HONOUR_FRIEND + 1
 	await get_tree().create_timer(1.0).timeout
-	var vouch_ok: bool = wardens.said.has(WWardens.SAY_VOUCHED % WPlaces.place_name("hesk")) and wardens.said.size() == 3
+	# (Varro's Second Patrol may ride the same road that day and add its own line: only the plain patrol's lines count)
+	var vouch_ok: bool = wardens.said.has(WWardens.SAY_VOUCHED % WPlaces.place_name("hesk")) and wardens.said.filter(func(l: String) -> bool: return l != WWardens.SAY_SECOND).size() == 3
 	# At night, vouched: their fire, and supper
 	wardens.said.clear()
 	clock = weather.dusk() + 1.0

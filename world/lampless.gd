@@ -140,7 +140,7 @@ func local_tick(_delta: float) -> void:
 		return
 	_draw(at)
 	var key := "%d:%s:%s" % [int(w.day), str(w.flags.has("lampless_turn")), ended()]
-	if at.distance_to(pp) < MEET and _met_key != key and w.player.vessel == null and not w.ui.is_open() and ended() == "":
+	if at.distance_to(pp) < MEET and _met_key != key and w.player.vessel == null and w.ui != null and not w.ui.is_open() and ended() == "":
 		_met_key = key
 		meet()
 

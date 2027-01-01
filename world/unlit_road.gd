@@ -73,7 +73,7 @@ func local_tick(_delta: float) -> void:
 		_free()
 	else:
 		_draw(at, pp)
-		if at.distance_to(pp) < MEET and met_day != int(w.day) and w.player.vessel == null and not w.ui.is_open():
+		if at.distance_to(pp) < MEET and met_day != int(w.day) and w.player.vessel == null and w.ui != null and not w.ui.is_open():
 			meet()
 	_snuff_tick(pp)
 

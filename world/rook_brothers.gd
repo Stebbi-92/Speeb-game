@@ -134,7 +134,7 @@ func local_tick(delta: float) -> void:
 		_free()
 		return
 	_draw(at, delta)
-	if not going and at.distance_to(pp) < MEET and _met_day != int(w.day) and w.player.vessel == null and not w.ui.is_open():
+	if not going and at.distance_to(pp) < MEET and _met_day != int(w.day) and w.player.vessel == null and w.ui != null and not w.ui.is_open():
 		_met_day = int(w.day)
 		meet()
 	if ended() == "alone" and _call_day != int(w.day) and at.distance_to(pp) < CALL_R and at.distance_to(pp) > MEET * 2.0:
