@@ -244,14 +244,18 @@ func _gun_want(foe: Node3D, p: Node3D, fd: float, fdir: Vector3, speed: float, k
 	if _cover != Vector3.INF and (wants_cover or _peek_t > 0.0 or _hide_t > 0.0):
 		return _cover_want(foe, p, speed, wants_cover, delta)
 	_cover = Vector3.INF if not wants_cover else _cover
-	if outmatched:
-		# No cover to be had and the fight is going against it: back off from the gunfire, weaving
+	if outmatched and fd < keep:
+		# No cover to be had and the fight is going against it: back off from the gunfire, weaving, to its range
+		# (0.53 playtest: it used to back off for as long as it was hurt, out across the open waste with its back
+		# all but turned; past its range there is nowhere better to be, so it stands and fights there, below)
 		if state != "fall":
 			_tally("fall")
 		state = "fall"
 		_fall_t = 3.0
 		return -fdir * speed * 1.05 + side * speed * 0.5
 	state = ""
+	if outmatched:
+		return side * speed * 0.8   # hurt, at its range and in the open: it holds there, moving across, and shoots
 	var aimed := rule >= 1 and aimed_at(foe, p)
 	if fd > keep + 6.0:
 		return fdir * speed + (side * speed * 0.6 if aimed else Vector3.ZERO)
