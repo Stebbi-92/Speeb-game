@@ -24,6 +24,9 @@
 #          240 s (all three waves; -Secs for another length, -NoRaid to leave it out). Writes one report and a zip
 #          of it and the pictures, to send back.
 #   -Report <folder>,<folder>...  write a report again from runs already made (no game is started)
+#   card   (0.53) the 4 GB graphics card check ("tools\Brelm Benchmark - 4 GB card.bat", about 20 minutes): the towns walk
+#          and the great raid, with video memory split into pictures and shapes, against a card budget of 3.5 GB
+#          (what a 4 GB card has left after Windows and the desktop), as well as the frame budget
 #   raid-alone  a great raid at a camp off Cinderwick, with no guest (330 s). A guest's copy of the game on the same
 #          PC took the processor's time from it, so the co-op raid is no longer run here (27 December 2026)
 #
@@ -205,6 +208,7 @@ if ($reportOnly) {
     $coldShaders = $false
 } else {
     $modes = if ($Mode -eq "suite") { @("hesk", "towns", "storm", "raid-alone") }
+        elseif ($Mode -eq "card") { @("towns", "raid-alone") }
         elseif ($Mode -eq "townab") { @("towns-new", "towns-old") }
         elseif ($Mode -eq "check") { if ($NoRaid) { @() } else { @("raid-alone") } }
         elseif ($Mode -eq "full") { @("towns-new", "towns-old", "hesk", "storm", "raid-alone", "raid-oldforms", "foes", "arms", "soak") }
@@ -306,7 +310,7 @@ if ($first) {
     $lines += "GPU: $($first.s.gpu) | CPU: $($first.s.cpu) | picture: $($first.s.scene.picture) | seed $Seed"
     if ($coldShaders) { $lines += "", "First run on this PC: shaders were compiled during it. Run again for the warm numbers." }
 }
-$lines += "", "| Scene | Avg fps | 1% low fps | Frame p95 ms | Frame p99 ms | Max ms | GPU avg ms | GPU p95 ms | Hitches >50 ms | Peak memory MB | Video MB | Foes at most | Folk near at most | Budget |"
+$lines += "", "| Scene | Avg fps | 1% low fps | Frame p95 ms | Frame p99 ms | Max ms | GPU avg ms | GPU p95 ms | Hitches >50 ms | Peak memory MB | Video MB (pictures / shapes) | Foes at most | Folk near at most | Budget |"
 $lines += "|---|---|---|---|---|---|---|---|---|---|---|---|---|---|"
 foreach ($r in $results) {
     if (-not $r.ok) { $lines += "| $($r.mode) | did not finish, see $($r.out)\game.log |||||||||||||"; continue }
@@ -316,9 +320,12 @@ foreach ($r in $results) {
     $verdict = @()
     if ($fpsOk) { $verdict += "fps ok" } else { $verdict += "fps under" }
     if ($memOk) { $verdict += "memory ok" } else { $verdict += "memory over" }
-    $lines += "| $($r.mode) | $($s.fps_avg) | $($s.fps_1pct_low) | $($s.p95_ms) | $($s.p99_ms) | $($s.max_ms) | $($s.gpu_avg_ms) | $($s.gpu_p95_ms) | $($s.hitches_over_50ms) | $($s.win_peak_working_set_mb) | $($s.video_mb_end) | $($s.scene.foes_peak) | $($s.scene.folk_near_peak) | $($verdict -join ', ') |"
+    # (0.53) A 4 GB card has about 3.5 GB for the game once Windows and the desktop have theirs
+    if ($s.video_mb_end -lt 3584) { $verdict += "4 GB card ok" } else { $verdict += "4 GB card over" }
+    $split = if ($null -ne $s.texture_mb_end) { " ($($s.texture_mb_end) / $($s.buffer_mb_end))" } else { "" }
+    $lines += "| $($r.mode) | $($s.fps_avg) | $($s.fps_1pct_low) | $($s.p95_ms) | $($s.p99_ms) | $($s.max_ms) | $($s.gpu_avg_ms) | $($s.gpu_p95_ms) | $($s.hitches_over_50ms) | $($s.win_peak_working_set_mb) | $($s.video_mb_end)$split | $($s.scene.foes_peak) | $($s.scene.folk_near_peak) | $($verdict -join ', ') |"
 }
-$lines += "", "Budget: an average of 60 fps with the slowest 1% of frames at 45 fps or better, and under 4 GB of memory in use.",
+$lines += "", "Budget: an average of 60 fps with the slowest 1% of frames at 45 fps or better, under 4 GB of memory in use, and under 3.5 GB of video memory (a 4 GB card).",
     "If the GPU's time is near the whole frame's, the card is the limit; if it is well under, the CPU (scripts, physics) is.", ""
 foreach ($r in $results) { $lines += "- $($r.mode): $($r.out)" }
 $lines += Get-RoadmapLines $results
