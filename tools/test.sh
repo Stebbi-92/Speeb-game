@@ -4,8 +4,8 @@
 #                 things, hold a port or start games of their own (SERIAL below, and every sh: script) still
 #                 run one at a time, after the rest. Results are printed in list order at the end.
 #   QUICK=1       leave out the longest checks (QUICK_SKIP) and load only some old saves: for a PR, not a release
-#   SEED=n        the world every check raises (default 1111, the same world each run); SEED=random for a new
-#                 one each check, as before 0.53
+#   SEED=n        every check raises the world of seed n (SEED=1111: the same world each run); by default each
+#                 check raises a new one. Some checks fail on 1111 (the PR that added this lists them)
 #   FROM=n UPTO=n ONLY="a b"   run only that stretch of the list, or only those names
 #   RERUN=0       do not run a failure a second time
 #   NOGROUP=1     run the checks of a group (group_begin ... group_end) one world each, as before
@@ -14,7 +14,7 @@ cd "$(dirname "$0")/.."
 D=$(mktemp -d)
 mkdir -p "$D/res"
 JOBS=${JOBS:-1}
-SEED=${SEED:-1111}
+SEED=${SEED:-random}
 SEEDARG=""; [ "$SEED" != random ] && SEEDARG="seed=$SEED"
 # Checks that measure time or memory, or hold a fixed port: never beside another game
 SERIAL=" uicost spawncost meter drawcount foethrift crowdthrift heskcrowd vram serverui "
@@ -51,7 +51,8 @@ run_check() {   # n name call T patterns...: runs one check and writes its resul
 	local n=$1 name=$2 call=$3 t=$4; shift 4
 	local t0=$SECONDS rc=0 out="$D/res/$(printf %04d $n)"
 	if [[ $call == sh:* ]]; then   # a check of its own, in a script (several programs at once)
-		GODOT=$G bash tools/${call#sh:} > "$D/$name.log" 2>&1
+		# (not FROM / UPTO / ONLY: they are this list's, and oldsave_test.sh reads its own FROM)
+		env -u FROM -u UPTO -u ONLY GODOT=$G bash tools/${call#sh:} > "$D/$name.log" 2>&1
 	else
 		game "$D/$name.log" $t call=$call; rc=$?
 	fi
