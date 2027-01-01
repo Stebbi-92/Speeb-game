@@ -674,7 +674,9 @@ func _live(delta: float) -> void:
 	if _wait > 0.0:
 		_wait -= delta
 		fig.stride = move_toward(fig.stride, 0.0, delta * 4.0)
-		return
+		if _wait > 0.0:
+			return
+		# (the moment ends: on at once, not a frame stood doing nothing, two while every other frame is skipped)
 	var to := _to - global_position
 	to.y = 0
 	if to.length() < 0.5:

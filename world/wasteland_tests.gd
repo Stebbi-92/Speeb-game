@@ -35677,7 +35677,12 @@ func _gate_fit(f) -> String:
 	if str(pl[0]) == "home":
 		return "out_at_home"   # (seen standing in the street when their day has them indoors)
 	if str(pl[0]) == "about":
-		return "" if f.fig.stride > 0.3 or f._wait > 0.0 or f.talking_to != null or f.fig.act != "" else "idle"
+		# (walking, setting off somewhere, standing a moment between walks, talking, or at something)
+		var to: Vector3 = f._to - f.global_position
+		to.y = 0.0
+		if f.fig.stride > 0.3 or to.length() >= 0.5 or f._wait > 0.0 or f.talking_to != null or f.fig.act != "":
+			return ""
+		return "idle:stride=%.2f to=%.1f" % [f.fig.stride, to.length()]
 	if f._goal.is_empty():
 		return "no_spot"
 	var off: Vector3 = f.global_position - (f._goal.stand as Vector3)
