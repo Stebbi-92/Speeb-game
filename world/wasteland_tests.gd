@@ -12550,6 +12550,7 @@ func debug_isles2() -> void:
 	await get_tree().create_timer(0.2).timeout
 	var told: bool = not_yet and flags.has("cove_letter") and not flags.has("cove_burned") and oil1 == oil0 + 1 and inv.count("beacon_oil") == oil1 \
 		and inv.count("coin") == coin0 and quests.quests[ch.id].state == "done" and said.contains("Solveig")
+	flags.erase("tale_gave_" + str(quests.quests[ch.id].get("story", "")))   # (a tale taken again pays once; this is the other way)
 	quests.quests.erase(ch.id)
 	quests._sent.clear()
 	ch = take.call("cove2", 1)
