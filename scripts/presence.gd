@@ -86,9 +86,12 @@ func _activity() -> Dictionary:
 	return a
 
 
+## The pipe is named \\?\pipe\..., not the usual \\.\pipe\...: since Godot 4.4, FileAccess tidies a path
+## before it opens it, and that drops the "." and leaves \\pipe\discord-ipc-0, a network share that
+## is never there. The \\?\ form reaches the same pipe and comes through the tidying whole.
 func _connect() -> bool:
 	for i in 10:
-		var f := FileAccess.open("\\\\.\\pipe\\discord-ipc-%d" % i, FileAccess.READ_WRITE)
+		var f := FileAccess.open("\\\\?\\pipe\\discord-ipc-%d" % i, FileAccess.READ_WRITE)
 		if f != null:
 			_pipe = f
 			_subscribed = false
