@@ -23,11 +23,12 @@ func _quit() -> void:
 ## A list run (main.gd: call=debug_a;debug_b foe=x;...): the checks one after another in this one world, so
 ## the world is raised once for them all (tools/test.sh's groups). Each is marked "LISTRUN begin <i>" and
 ## "LISTRUN end <i>" so test.sh reads each one's lines apart; between them the world is put back as it began:
-## no foes, the pilgrim whole and at the start, no screen open, the clock and the menu size as they were.
+## no foes, the pilgrim whole and at the start, no screen open, the pack, the clock and the menu size as they were.
 func run_list(items: PackedStringArray) -> void:
 	test_list = true
 	var clock0: float = clock
 	var scale0 := Game.ui_scale
+	var pack0: Array = inv.to_data()
 	for i in items.size():
 		var words := items[i].strip_edges().split(" ", false)
 		test_args = {}
@@ -45,7 +46,7 @@ func run_list(items: PackedStringArray) -> void:
 			t += get_process_delta_time()
 		test_done.disconnect(on_done)
 		print("LISTRUN end %d %s" % [i, "done" if done[0] else "timeout"])
-		await _list_reset(clock0, scale0)
+		await _list_reset(clock0, scale0, pack0)
 	test_list = false
 	get_tree().quit()
 
@@ -55,7 +56,7 @@ func _list_one(method: String, done: Array) -> void:
 	done[0] = true   # (a check that returns without _quit is done too)
 
 
-func _list_reset(clock0: float, scale0: int) -> void:
+func _list_reset(clock0: float, scale0: int, pack0: Array) -> void:
 	get_tree().paused = false
 	Engine.time_scale = 1.0
 	if ui:
@@ -67,6 +68,7 @@ func _list_reset(clock0: float, scale0: int) -> void:
 	await get_tree().process_frame
 	await _debug_home()
 	player.health = player.max_health
+	inv.from_data(pack0)
 	clock = clock0
 	await get_tree().create_timer(0.5).timeout
 

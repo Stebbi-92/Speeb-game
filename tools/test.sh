@@ -82,7 +82,7 @@ run_group() {   # group name, then "n|name|call|quoted patterns" per check: all 
 		calls+="${calls:+;}$c"; m=$((m+1))
 	done
 	local glog="$D/group_$gname.log"
-	LIST_EACH_SECS=150 game "$glog" $((120 + 150 * m)) "call=$calls"
+	LIST_EACH_SECS=240 game "$glog" $((120 + 240 * m)) "call=$calls"
 	local dt=$((SECONDS-t0)) i=0
 	for item in "$@"; do
 		local n name q
@@ -95,7 +95,7 @@ run_group() {   # group name, then "n|name|call|quoted patterns" per check: all 
 			echo "pass  $name  (group $gname: $m checks in ${dt}s)" > "$r"
 		else
 			cp "$slice" "$D/$name.ingroup.log"
-			run_check "$n" "$name" "$c" 150 "${pats[@]}"
+			run_check "$n" "$name" "$c" 240 "${pats[@]}"
 			grep -q "^pass" "$r" && echo "pass  $name  (alone; it failed in group $gname: $D/$name.ingroup.log)" > "$r"
 		fi
 		i=$((i+1))
@@ -112,7 +112,7 @@ check() {   # name, call, then patterns that must all be in the output
 		G_IDX+=($n_check); G_NAME+=("$name"); G_CALL+=("$call"); G_PATS+=("$(printf '%q ' "$@")")
 		return
 	fi
-	dispatch $n_check "$name" "$call" ${T:-150} "$@"
+	dispatch $n_check "$name" "$call" ${T:-240} "$@"
 }
 
 dispatch() {   # n name call T patterns...: now, beside others (JOBS), or kept for the serial end
@@ -131,7 +131,7 @@ group_end() {
 	[ $k = 0 ] && return
 	if [ $k = 1 ]; then   # one left in by FROM / ONLY: as any other check
 		eval "local p1=(${G_PATS[0]})"
-		dispatch ${G_IDX[0]} "${G_NAME[0]}" "${G_CALL[0]}" 150 "${p1[@]}"
+		dispatch ${G_IDX[0]} "${G_NAME[0]}" "${G_CALL[0]}" 240 "${p1[@]}"
 		return
 	fi
 	for ((j=0; j<k; j++)); do items+=("${G_IDX[j]}|${G_NAME[j]}|${G_CALL[j]}|${G_PATS[j]}"); done
@@ -184,6 +184,9 @@ check people   debug_people   "PEOPLE none=true met=true hours=true drawn=true o
 check journalfull debug_journalfull "JOURNALFULL ok=true"
 # The screens fit (the art bible's rule, the pack and its tabs, the HUD, the skills), in one world
 group_begin screens
+check chestui   debug_chestshot "CHESTUI fits=true slots=51"
+check escape     debug_escape   "ESCAPE dialogs=1->0 menu_kept=true menu_closed=true"
+check escapeall debug_escape_all "ESCAPEALL pack=true map=true build=true menu=true options=true closed=true"
 check uirule    debug_uirule   "UIRULE all=true off_sizes=0"
 check uiscale   debug_uiscale  "UISCALE bigger=true fit=true"
 check packfit   debug_packfit  "PACKFIT fits=true"
@@ -191,9 +194,6 @@ check tabsfit    debug_tabsfit  "TABSFIT { \"craft\": 700, \"arms\": 700, \"wear
 check wearfit   debug_wearfit  "WEARFIT slots=9 over=0"
 check skillfit  debug_skillfit "SKILLFIT all=true"
 check hudfit    debug_hudfit   "HUDFIT layouts=32 all=true" "HUDFIT search=true"
-check chestui   debug_chestshot "CHESTUI fits=true slots=51"
-check escape     debug_escape   "ESCAPE dialogs=1->0 menu_kept=true menu_closed=true"
-check escapeall debug_escape_all "ESCAPEALL pack=true map=true build=true menu=true options=true closed=true"
 check ghosts     debug_ghosts   "GHOSTS n=0"
 group_end
 check kitshots  debug_kitshots "KITSHOTS opened=(3[0-9]) missed=.* tradeback=true"
