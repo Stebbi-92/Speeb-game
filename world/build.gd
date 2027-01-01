@@ -1802,6 +1802,11 @@ func _make_piece(k: String, is_ghost: bool, tier := 0, footing := true, sty := "
 					_part(n, null, Vector3(0.24, 0.37, 1.04), Vector3(-0.68, 0.59, 0), st, is_ghost)
 			_part(n, null, Vector3(1.66, 0.06, 1.08), Vector3(0, 0.8, 0), st, is_ghost)
 			_part(n, null, Vector3(1.3, 0.06, 0.7), Vector3(0, 0.83, 0), m.ember, is_ghost)
+			# a curb of stone round the coals, that the grate rests on
+			for z in [-0.47, 0.47]:
+				_part(n, null, Vector3(1.66, 0.14, 0.14), Vector3(0, 0.9, z), st, is_ghost)
+			for x in [-0.76, 0.76]:
+				_part(n, null, Vector3(0.14, 0.14, 0.8), Vector3(x, 0.9, 0), st, is_ghost)
 			for gi in 7:
 				_part(n, null, Vector3(0.04, 0.04, 0.8), Vector3(-0.6 + gi * 0.2, 0.98, 0), m.iron, is_ghost)
 			_part(n, null, Vector3(1.4, 0.05, 0.05), Vector3(0, 0.98, 0.4), m.iron, is_ghost)
@@ -1837,8 +1842,18 @@ func _make_piece(k: String, is_ghost: bool, tier := 0, footing := true, sty := "
 			dome.position.y = 0.7
 			n.add_child(dome)
 			_part(n, body, Vector3(1.2, 0.7, 1.2), Vector3(0, 1.05, 0), null, is_ghost)
-			_part(n, null, Vector3(0.6, 0.5, 0.3), Vector3(0, 0.95, 0.72), m.darkwood, is_ghost)
-			_part(n, null, Vector3(0.46, 0.38, 0.08), Vector3(0, 0.92, 0.84), m.ember, is_ghost)
+			# the mouth: a stone porch out from the dome, a dark hollow going in, the fire low at its far end
+			_part(n, null, Vector3(0.9, 0.7, 0.24), Vector3(0, 0.35, 0.98), m.stone, is_ghost)
+			for x in [-0.33, 0.33]:
+				_part(n, null, Vector3(0.2, 0.52, 0.5), Vector3(x, 0.96, 0.85), m.stone, is_ghost)
+			_part(n, null, Vector3(0.86, 0.16, 0.5), Vector3(0, 1.3, 0.85), m.stone, is_ghost)
+			_part(n, null, Vector3(0.88, 0.04, 0.54), Vector3(0, 1.4, 0.85), m.darkstone, is_ghost)
+			_part(n, null, Vector3(0.46, 0.5, 0.02), Vector3(0, 0.96, 0.61), m.cold, is_ghost)
+			for x in [-0.225, 0.225]:
+				_part(n, null, Vector3(0.02, 0.5, 0.46), Vector3(x, 0.96, 0.84), m.cold, is_ghost)
+			_part(n, null, Vector3(0.46, 0.02, 0.46), Vector3(0, 1.2, 0.84), m.cold, is_ghost)
+			_part(n, null, Vector3(0.46, 0.03, 0.46), Vector3(0, 0.715, 0.84), m.cold, is_ghost)
+			_part(n, null, Vector3(0.36, 0.04, 0.16), Vector3(0, 0.74, 0.7), m.ember, is_ghost)
 			_cyl(n, 0.14, 0.5, Vector3(0, 1.6, -0.2), m.stone, is_ghost)
 			if not is_ghost:
 				var ol := OmniLight3D.new()
@@ -1848,7 +1863,7 @@ func _make_piece(k: String, is_ghost: bool, tier := 0, footing := true, sty := "
 				ol.position = Vector3(0, 0.9, 1.2)
 				n.add_child(ol)
 				var oe := WFire.make(0.3, true, false).with_light(ol)
-				oe.position = Vector3(0, 0.75, 0.55)
+				oe.position = Vector3(0, 0.74, 0.72)
 				n.add_child(oe)
 				n.set_meta("fire", [oe, ol])
 		"cookpot":
@@ -1860,12 +1875,12 @@ func _make_piece(k: String, is_ghost: bool, tier := 0, footing := true, sty := "
 			for li in 3:
 				var a := li * TAU / 3.0 + 0.4
 				_pole(n, Vector3(cos(a) * 0.45, 0.07, sin(a) * 0.45), Vector3(-cos(a) * 0.12, 0.14, -sin(a) * 0.12), 0.06, paint("plank_dk"), is_ghost)
-			var apex := Vector3(0, 1.95, 0)
+			var apex := Vector3(0, 2.25, 0)
 			for li in 3:
 				var a := li * TAU / 3.0
-				_pole(n, Vector3(cos(a) * 0.8, 0.0, sin(a) * 0.8), apex + Vector3(-cos(a), 0.4, -sin(a)) * 0.12, 0.04, paint("plank_dk"), is_ghost)
+				_pole(n, Vector3(cos(a) * 1.05, 0.0, sin(a) * 1.05), apex + Vector3(-cos(a), 0.4, -sin(a)) * 0.12, 0.04, paint("plank_dk"), is_ghost)
 			_cyl(n, 0.07, 0.12, apex, paint("cloth"), is_ghost)
-			_part(n, null, Vector3(0.025, 0.7, 0.025), Vector3(0, 1.55, 0), m.iron, is_ghost)
+			_part(n, null, Vector3(0.025, 1.0, 0.025), Vector3(0, 1.72, 0), m.iron, is_ghost)
 			var pot := _cyl(n, 0.34, 0.42, Vector3(0, 0.93, 0), m.iron, is_ghost)
 			(pot.mesh as CylinderMesh).bottom_radius = 0.27
 			(pot.mesh as CylinderMesh).radial_segments = 14
@@ -2261,10 +2276,50 @@ func _make_piece(k: String, is_ghost: bool, tier := 0, footing := true, sty := "
 			_part(n, null, Vector3(GRID, 0.015, 0.015), Vector3(0, 0.25, 0), m.iron, is_ghost)
 			_part(n, null, Vector3(0.09, 0.32, 0.09), Vector3(-GRID * 0.5, 0.72, 0), m.rust, is_ghost)
 		"portal":
+			# A waystone gate: a round stepped dais of dark stone ringed with gold glyphs; two standing stones
+			# leaning in a little, cut with runes that glow faintly gold; an arch of wedge stones over them, a
+			# keystone with a crystal; three shards of stone hanging still in the air about the arch
 			for x in [-1.1, 1.1]:
-				_part(n, body, Vector3(0.6, 3.6, 0.6), Vector3(x, 1.8, 0), m.stone, is_ghost)
-			_part(n, body, Vector3(3.0, 0.6, 0.7), Vector3(0, 3.9, 0), m.stone, is_ghost)
-			_part(n, null, Vector3(3.2, 0.3, 1.6), Vector3(0, 0.15, 0), m.stone, is_ghost)
+				_part(n, body, Vector3(0.6, 3.6, 0.6), Vector3(x, 1.8, 0), null, false)
+			_part(n, body, Vector3(3.0, 0.6, 0.7), Vector3(0, 3.9, 0), null, false)
+			var st := paint("stone")
+			var dais := _cyl(n, 1.75, 0.16, Vector3(0, 0.08, 0), m.darkstone, is_ghost)
+			(dais.mesh as CylinderMesh).radial_segments = 20
+			var step := _cyl(n, 1.35, 0.14, Vector3(0, 0.23, 0), st, is_ghost)
+			(step.mesh as CylinderMesh).radial_segments = 20
+			for i in 16:
+				var a := i * TAU / 16.0
+				var g := _part(n, null, Vector3(0.16, 0.02, 0.08), Vector3(cos(a) * 1.55, 0.165, sin(a) * 1.55), paint("gold"), is_ghost)
+				if g:
+					g.rotation.y = -a
+			for sx in [-1.0, 1.0]:
+				var pil := _part(n, null, Vector3(0.58, 3.3, 0.6), Vector3(sx * 1.12, 1.95, 0), st, is_ghost)
+				if pil:
+					pil.rotation.z = sx * 0.035
+				_part(n, null, Vector3(0.76, 0.24, 0.78), Vector3(sx * 1.12, 0.42, 0), m.darkstone, is_ghost)
+				_part(n, null, Vector3(0.72, 0.16, 0.74), Vector3(sx * 1.14, 3.58, 0), m.darkstone, is_ghost)
+				for r in 4:
+					_part(n, null, Vector3(0.14 if r % 2 else 0.22, 0.18, 0.02), Vector3(sx * (1.12 - 0.02 * r), 1.0 + r * 0.55, 0.305), paint("rune"), is_ghost)
+			# the arch, of wedge stones round the opening, the keystone proud of them
+			for i in 7:
+				var a := PI * (i + 0.5) / 7.0
+				var v := _part(n, null, Vector3(0.52, 0.42 if i != 3 else 0.6, 0.66 if i != 3 else 0.74), Vector3(cos(a) * 1.12, 3.65 + sin(a) * 1.12, 0), st, is_ghost)
+				if v:
+					v.rotation.z = a - PI * 0.5
+			var gem := MeshInstance3D.new()
+			var gm := SphereMesh.new()
+			gm.radius = 0.16
+			gm.height = 0.42
+			gm.radial_segments = 4
+			gm.rings = 2
+			gem.mesh = gm
+			gem.material_override = _ok_m if is_ghost else paint("rune")
+			gem.position = Vector3(0, 4.77, 0.42)
+			n.add_child(gem)
+			for q in [[-1.9, 4.2, 0.2, 0.7], [1.85, 4.5, -0.15, -0.5], [0.0, 5.45, 0.1, 1.1]]:
+				var sh := _part(n, null, Vector3(0.2, 0.34, 0.18), Vector3(q[0], q[1], q[2]), st, is_ghost)
+				if sh:
+					sh.rotation = Vector3(0.4, q[3], 0.6)
 			if not is_ghost:
 				var veil := MeshInstance3D.new()
 				var qm := QuadMesh.new()
@@ -2283,7 +2338,7 @@ func _make_piece(k: String, is_ghost: bool, tier := 0, footing := true, sty := "
 				lab.font = load("res://assets/fonts/Marcellus-Regular.ttf")
 				lab.font_size = 40
 				lab.pixel_size = 0.006
-				lab.position = Vector3(0, 4.45, 0)
+				lab.position = Vector3(0, 5.0, 0)
 				lab.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 				lab.modulate = Color(0.85, 0.9, 1.0)
 				lab.outline_size = 6
@@ -3040,6 +3095,19 @@ static func paint(which: String) -> Material:
 			"stone":
 				c.albedo_color = Color(0.3, 0.29, 0.28)
 				mode = 2
+			"gold":   # Speeb's glyphs are white or gold, and never worn off (art bible 3)
+				c.albedo_color = Color(0.85, 0.66, 0.24)
+				c.metallic = 0.8
+				c.roughness = 0.35
+				_paints[which] = c
+				return c
+			"rune":   # a glyph that holds the waystone's light: a faint warm glow
+				c.albedo_color = Color(1.0, 0.82, 0.45)
+				c.emission_enabled = true
+				c.emission = Color(1.0, 0.78, 0.4)
+				c.emission_energy_multiplier = 1.6
+				_paints[which] = c
+				return c
 		_paints[which] = kit_paint(c, 1.0, mode)
 	return _paints[which]
 
