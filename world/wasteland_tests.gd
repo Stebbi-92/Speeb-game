@@ -36362,3 +36362,87 @@ func debug_proccost() -> void:
 	for k in pk.slice(0, 15):
 		print("PROCCOST physics %s n=%d" % [k, phys[k]])
 	get_tree().quit()
+
+
+func debug_bakecost() -> void:
+	await get_tree().process_frame
+	var ks := WPlaces.SETTLEMENTS.keys()
+	var t0 := Time.get_ticks_usec()
+	var n := 0
+	var mx := 0
+	var sums := []
+	for i in 40:
+		var t1 := Time.get_ticks_usec()
+		var m := Figure.baked(Figure.townsman(("bk%d" % i).hash(), str(ks[i % ks.size()])))
+		mx = maxi(mx, Time.get_ticks_usec() - t1)
+		n += 1
+		if i < 3:
+			var a := m.surface_get_arrays(0)
+			sums.append([str(a[Mesh.ARRAY_VERTEX]).hash(), str(a[Mesh.ARRAY_NORMAL]).hash(), str(a[Mesh.ARRAY_COLOR]).hash(),
+				str(a[Mesh.ARRAY_TEX_UV]).hash(), str(a[Mesh.ARRAY_TEX_UV2]).hash(), str(a[Mesh.ARRAY_INDEX]).hash()])
+	print("BAKECOST avg_us=%.0f max_us=%d" % [(Time.get_ticks_usec() - t0) / float(n), mx])
+	print("BAKECOST sums %s" % [sums])
+	get_tree().quit()
+
+
+## Testing aid: what one townsperson of the city's crowd costs to bring near (WCityCrowd._promote), in its parts.
+func debug_promotecost() -> void:
+	while not ready_world:
+		await get_tree().create_timer(0.5).timeout
+	clock = 12.0
+	var at := WPlaces.spos("hesk") + Vector2(58, 0).rotated(0.15)
+	player.place(gpos(at) + Vector3(0, 1.0, 0), 0.0)
+	for i in 300:
+		await get_tree().process_frame
+		clock = 12.0
+	var cr: WCityCrowd = city.crowd
+	var far := cr.roll.filter(func(p): return p.node == null and p.state != "hidden")
+	var n := mini(12, far.size())
+	var parts := {"look": 0, "reused": 0, "add_fig": 0, "voice_body": 0, "whole": 0}
+	for i in n:
+		var p: Dictionary = far[i]
+		var t0 := Time.get_ticks_usec()
+		var drawn: Dictionary = Figure.townsman(str(p.who).hash(), "hesk")
+		parts.look += Time.get_ticks_usec() - t0
+		t0 = Time.get_ticks_usec()
+		var fg := Figure.reused(drawn)
+		parts.reused += Time.get_ticks_usec() - t0
+		t0 = Time.get_ticks_usec()
+		add_child(fg)
+		parts.add_fig += Time.get_ticks_usec() - t0
+		parts["nodes"] = fg.find_children("*", "", true, false).size()
+		parts["meshes"] = fg.find_children("*", "MeshInstance3D", true, false).size()
+		fg.queue_free()
+		t0 = Time.get_ticks_usec()
+		cr._promote(p)
+		parts.whole += Time.get_ticks_usec() - t0
+		await get_tree().process_frame
+	for k in ["look", "reused", "add_fig", "whole"]:
+		parts[k] = parts[k] / float(n)
+	print("PROMOTECOST n=%d %s" % [n, parts])
+	get_tree().quit()
+
+
+## Testing aid: figures made and joined (Figure._join), timed, with a sum of what their meshes hold.
+func debug_figsum() -> void:
+	await get_tree().process_frame
+	var ks := WPlaces.SETTLEMENTS.keys()
+	var sums := []
+	var us := 0
+	for r in 2:
+		for i in 30:
+			var t0 := Time.get_ticks_usec()
+			var f := Figure.new().setup(Figure.townsman(("fs%d" % i).hash(), str(ks[i % ks.size()])))
+			add_child(f)
+			us += Time.get_ticks_usec() - t0
+			if r == 1:
+				var h := []
+				for mi in f.find_children("*", "MeshInstance3D", true, false):
+					var m: Mesh = (mi as MeshInstance3D).mesh
+					if m is ArrayMesh:
+						var a := (m as ArrayMesh).surface_get_arrays(0)
+						h.append(str(a[Mesh.ARRAY_VERTEX], a[Mesh.ARRAY_NORMAL], a[Mesh.ARRAY_COLOR], a[Mesh.ARRAY_TEX_UV], a[Mesh.ARRAY_TEX_UV2], a[Mesh.ARRAY_INDEX]).hash())
+				sums.append(str(h).hash())
+			f.free()
+	print("FIGSUM us_each=%.0f sum=%d" % [us / 60.0, str(sums).hash()])
+	get_tree().quit()

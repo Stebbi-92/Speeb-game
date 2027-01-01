@@ -82,6 +82,28 @@ func setup(world, the_city) -> WCityCrowd:
 	return self
 
 
+## The crowd's bodies baked while the world is raised (the loader calls this between its steps until it says it
+## is done): each was ~2 ms to bake, two a frame on first coming into the city, which was the towns bench's worst
+## few seconds on arriving in Saint Hesk's (0.53). Baked ones are kept (Figure.baked), so _show only finds them.
+var _baked_ahead := 0
+
+func bake_ahead(budget_us: int) -> bool:
+	var t0 := Time.get_ticks_usec()
+	while _baked_ahead < roll.size():
+		var p: Dictionary = roll[_baked_ahead]
+		_baked_ahead += 1
+		Figure.baked(_look_of(p))
+		if Time.get_ticks_usec() - t0 > budget_us:
+			break
+	return _baked_ahead >= roll.size()
+
+
+func _look_of(p: Dictionary) -> Dictionary:
+	var look := Figure.townsman(str(p.who).hash(), k)
+	look.merge(p.look_fix, true)
+	return look
+
+
 static func far_material() -> ShaderMaterial:
 	if _far_mat == null:
 		_far_mat = ShaderMaterial.new()
@@ -653,9 +675,7 @@ func _show(p: Dictionary, seen: bool) -> void:
 			return
 		_baked_now += 1
 		mi = MeshInstance3D.new()
-		var look := Figure.townsman(str(p.who).hash(), k)
-		look.merge(p.look_fix, true)
-		mi.mesh = Figure.baked(look)
+		mi.mesh = Figure.baked(_look_of(p))
 		mi.material_override = far_material()
 		mi.visibility_range_end = MID + 10.0
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
