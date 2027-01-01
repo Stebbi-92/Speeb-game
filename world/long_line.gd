@@ -121,7 +121,7 @@ func at(k := 0.0, side := 0.0) -> Vector3:
 	if dir == Vector2.ZERO:
 		dir = Vector2(0, 1)
 	p += Vector2(-dir.y, dir.x) * side
-	return w.gpos(p)
+	return w.gpos(WRoadKeep.round(w, p))
 
 
 func lead_at() -> Vector3:
@@ -287,7 +287,7 @@ func _walk(f: Figure, p: Vector3, face: Vector3, moving_now: bool) -> void:
 	if Vector2(face.x - p.x, face.z - p.z).length() > 0.01:
 		f.rotation.y = atan2(face.x - p.x, face.z - p.z)
 	f.stride = 1.0 if moving_now and mv.length() > 0.0005 and mv.length() < 3.0 else 0.0
-	f.walk += clampf(mv.length(), 0.0, 1.0) * 1.4
+	f.walk += clampf(mv.length(), 0.0, 1.0) * Figure.WALK_PER_M
 
 
 func _build(who: Array) -> void:
@@ -338,7 +338,7 @@ func _build(who: Array) -> void:
 		elif str(names[i]) == "Gammer Holt":
 			look.hair = 3
 		var f := Figure.new().setup(look)
-		f.arms_forward = str(names[i]) == "guard"
+		f.arms_forward = false   # (the guards' arms were held out before them with nothing in their hands)
 		root.add_child(f)
 		figs.append(f)
 		if str(names[i]) == "Bertil Crane":

@@ -222,7 +222,7 @@ func spots(pi: int) -> Array:
 			var al0: Vector2 = _ambush_at[d]
 			for i in n:
 				var a := clampf(al0.x - al0.y * SPACE * 0.6 * i, 0.0, float(p.len))
-				var here := at_along(p.pts, a) + Vector2(1.2 * (i % 2 * 2 - 1), 0)
+				var here := WRoadKeep.round(w, at_along(p.pts, a) + Vector2(1.2 * (i % 2 * 2 - 1), 0))
 				out.append([w.gpos(here), float(i) * 1.3, false])
 			return out
 	if night_now():
@@ -235,8 +235,8 @@ func spots(pi: int) -> Array:
 	var al := along(p)
 	for i in n:
 		var a := clampf(al.x - al.y * SPACE * i, 0.0, float(p.len))
-		var here := at_along(p.pts, a)
-		var ahead := at_along(p.pts, clampf(a + al.y * 2.0, 0.0, float(p.len)))
+		var here := WRoadKeep.round(w, at_along(p.pts, a))
+		var ahead := WRoadKeep.round(w, at_along(p.pts, clampf(a + al.y * 2.0, 0.0, float(p.len))))
 		var to := ahead - here
 		out.append([w.gpos(here), atan2(to.x, to.y) if to.length() > 0.01 else 0.0, true])
 	return out
@@ -280,7 +280,7 @@ func _draw(pi: int, sp: Array, delta: float) -> void:
 		f.sit = 1.0 if dark else 0.0
 		var moved := Vector2(at.x - was.x, at.z - was.z).length()
 		f.stride = move_toward(f.stride, 1.0 if bool(sp[i][2]) and moved > 0.001 and moved < 3.0 else 0.0, delta * 3.0)
-		f.walk += clampf(moved, 0.0, 1.0) * 1.4
+		f.walk += clampf(moved, 0.0, 1.0) * Figure.WALK_PER_M
 		f.hold = standing   # rifles up, holding the road (or watching from the fire)
 	var fire: Node3D = nd.fire
 	fire.visible = dark
@@ -539,7 +539,7 @@ func _escort_tick(delta: float, pp: Vector3) -> void:
 		if Vector2(to.x, to.z).length() > 0.05:
 			f.rotation.y = lerp_angle(f.rotation.y, atan2(to.x, to.z), clampf(delta * 6.0, 0.0, 1.0))
 		f.stride = move_toward(f.stride, 1.0 if step > 0.002 else 0.0, delta * 3.0)
-		f.walk += step * 1.4
+		f.walk += step * Figure.WALK_PER_M
 	if inside:
 		_say(c, SAY_GATE % WPlaces.place_name(k))
 		_end_escort()
