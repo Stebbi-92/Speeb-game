@@ -14150,6 +14150,60 @@ func debug_coals() -> void:
 ## slain it leaves its mark; the mark brought in pays coin and standing (and the third of a land a fitting), the name
 ## goes into the town's record and the next notice goes up after a day; the record lives through a save, an old
 ## save without one loads and posts afresh, and a town stops at its cap.
+## (0.53 playtest) A mark carried in is paid for even where the world does not have its named one slain: one said to
+## walk again after LOST_DAYS, and one whose kill the world never kept (made in an older save). Prints WANTEDOLD.
+func debug_wantedold() -> void:
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	clock = 12.0
+	var k := "cinderwick"
+	wanted.from_data({})
+	for i in WWanted.HOME_FROM:
+		lit.append(i)
+		_light_beacon(i, true)
+	wanted.post_due()
+	var c: Dictionary = wanted.cur(k)
+	if c.is_empty():
+		print("WANTEDOLD posted=false ok=false")
+		_quit()
+		return
+	# slain, its mark carried, and left so long that word says it walks again
+	wanted.slain(k, int(c.n), gpos(WPlaces.spos(k)), 0)
+	var tok := WWanted.token_of(k, int(c.n))
+	inv.add(tok, 1)
+	day += WWanted.LOST_DAYS
+	wanted.host_tick(0.1)
+	var walks: bool = not c.slain
+	var offered: bool = wanted.talk_options(k).any(func(o): return str(o[0]).begins_with("I bring the mark"))
+	var coin0 := inv.count("coin")
+	var price := int(c.coin)
+	for o in wanted.talk_options(k):
+		if str(o[0]).begins_with("I bring the mark"):
+			o[1].call()
+	await get_tree().create_timer(0.3).timeout
+	var paid: bool = inv.count("coin") == coin0 + price and inv.count(tok) == 0 and wanted.cur(k).is_empty()
+	# a kill the world never kept: taken up, not slain, the mark in the pack
+	wanted.rec(k).wait = 0
+	wanted.rec(k).tried = -1
+	wanted.post_due()
+	var c2: Dictionary = wanted.cur(k)
+	var kept := false
+	if not c2.is_empty():
+		c2.taken = true
+		var tok2 := WWanted.token_of(k, int(c2.n))
+		inv.add(tok2, 1)
+		var coin1 := inv.count("coin")
+		var shown: bool = wanted.marks().any(func(m): return str(m[1]).begins_with("Price:"))
+		for o in wanted.talk_options(k):
+			if str(o[0]).begins_with("I bring the mark"):
+				o[1].call()
+		await get_tree().create_timer(0.3).timeout
+		kept = shown and inv.count("coin") == coin1 + int(c2.coin) and inv.count(tok2) == 0
+	var ok := walks and offered and paid and kept
+	print("WANTEDOLD walks=%s offered=%s paid=%s unkept=%s ok=%s" % [walks, offered, paid, kept, ok])
+	_quit()
+
+
 func debug_wanted() -> void:
 	while not ready_world:
 		await get_tree().create_timer(1.0).timeout

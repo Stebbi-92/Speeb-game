@@ -149,6 +149,17 @@ kbd{border:1px solid var(--line);border-bottom-width:2px;border-radius:4px;paddi
   </div>
 </section>
 
+<section class="tab" id="t-trailer">
+  <div class="card">
+    <h2>Trailer voices</h2>
+    <p class="dim" style="margin:.4em 0">The trailer's narrator and his lines (trailer.json), apart from the game's: they never go in a pack and don't count in any stage. The button designs his voice, waits for your pick, records only these lines and stops. Each take is kept; the one in use is <code>&lt;line&gt;.wav</code> in the folder below (48 kHz mono, dry), which the trailer's film script reads.</p>
+    <div class="row"><button class="b go" id="trgo">Record the trailer voice</button><span class="dim" id="trstate"></span></div>
+    <div class="dim" id="trfolder" style="margin-top:.4em"></div>
+  </div>
+  <div class="card" id="trvoice"></div>
+  <div class="card"><h2>Lines</h2><div id="trlines" class="dim">Loading…</div></div>
+</section>
+
 <section class="tab" id="t-upload">
   <div class="card">
     <h2>1. Pack the stage</h2>
@@ -220,7 +231,7 @@ async function act(what, d = {}) {
 }
 
 // ---- tabs
-const TABS = [["progress", "Progress"], ["approve", "Approve"], ["voices", "Voices"], ["settings", "Settings"], ["compare", "Compare"], ["samples", "Samples"], ["upload", "Upload"], ["help", "Help"]];
+const TABS = [["progress", "Progress"], ["approve", "Approve"], ["voices", "Voices"], ["settings", "Settings"], ["compare", "Compare"], ["samples", "Samples"], ["upload", "Upload"], ["trailer", "Trailer"], ["help", "Help"]];
 let tab = location.hash.slice(1) || "progress";
 for (const [k, n] of TABS) $("#nav").append(el("button", {text: n, "data-t": k, onclick: () => show(k)}, k === "approve" ? el("span", {class: "badge", id: "abadge", style: "display:none"}) : null));
 function show(k) {
@@ -593,9 +604,68 @@ setTimeout(pollQueue, 10000);
 $("#aquick").checked = localStorage.getItem("aquick") === "1";
 $("#aquick").addEventListener("change", e => { localStorage.setItem("aquick", e.target.checked ? "1" : ""); if (e.target.checked && AV[acur]?.chosen) playSeq(ACOLS[AV[acur].chosen - 1] || []); });
 
+// ---- trailer: the narrator's pick, then each line with its takes
+const waudio = (f, v) => el("audio", {controls: "", preload: "none", src: "/work/" + f.split("/").map(encodeURIComponent).join("/") + (v ? "?v=" + v : "")});
+let TR = null;
+async function loadTrailer(quiet) {
+  const t = await get("/api/trailer");
+  // A look every few seconds redraws only when something changed, so a take being listened to isn't cut off
+  const sig = JSON.stringify([t.voices, t.lines, t.running, S?.job?.running]);
+  if (quiet && sig === loadTrailer.sig) return;
+  loadTrailer.sig = sig; TR = t;
+  if (TR.none) { $("#trvoice").textContent = "There is no trailer.json next to the renderer: update it (update_renderer.bat)."; $("#trlines").textContent = ""; return; }
+  $("#trfolder").textContent = "Takes in use: " + TR.folder;
+  $("#trstate").textContent = TR.running ? "Recording the trailer voice…" : "";
+  $("#trgo").disabled = !!(S?.job?.running || S?.job?.outside);
+  const box = $("#trvoice"); box.textContent = "";
+  for (const v of TR.voices) {
+    box.append(el("div", {class: "row"}, el("h2", {style: "margin:0", text: v.name + (v.title ? `, ${v.title}` : "")}), el("span", {class: "tag " + v.state, text: v.state})),
+      el("p", {style: "margin:.4em 0", text: v.description}));
+    if (v.state === "new") { box.append(el("p", {class: "dim", text: TR.running ? "Designing his three candidates now (a few minutes)." : "Press Record the trailer voice: his three candidates are designed first."})); continue; }
+    if (v.state === "waiting") { box.append(el("p", {class: "warn", text: "No description yet."})); continue; }
+    const n = v.candidates.length, t = el("table", {class: "pick"});
+    const head = el("tr", {}, el("th", {text: "Line"}));
+    for (let k = 0; k < n; k++) head.append(el("th", {class: "cand" + (v.chosen === k + 1 ? " auto" : "")}, `Candidate ${k + 1}`, v.state === "approved" && v.chosen === k + 1 ? el("small", {text: " (in use)"}) : null));
+    t.append(head);
+    for (const row of [{text: v.line, files: v.candidates}, ...v.trials]) {
+      const tr = el("tr", {}, el("td", {class: "line"}, el("div", {text: `“${row.text}”`})));
+      for (let k = 0; k < n; k++) tr.append(el("td", {}, row.files[k] ? audio(row.files[k]) : el("small", {text: "not made"})));
+      t.append(tr);
+    }
+    const picks = el("tr", {}, el("td", {}));
+    for (let k = 0; k < n; k++) picks.append(el("td", {}, el("button", {class: "b pickbtn", text: v.state === "approved" && v.chosen === k + 1 ? "In use" : `Pick ${k + 1}`,
+      onclick: async () => { const j = await act("approve", {id: v.id, n: k + 1}); if (!j.error) { toast(`The narrator: candidate ${k + 1}. ` + (TR.running ? "His lines are recorded next." : "Press Record the trailer voice to record his lines.")); loadTrailer(); } }})));
+    t.append(picks);
+    const desc = el("textarea", {rows: 3, style: "width:100%"}); desc.value = v.description;
+    box.append(t, el("details", {style: "margin-top:.6em"}, el("summary", {text: "None of these: new candidates from a changed description"}), desc,
+      el("button", {class: "b stop", text: "Send back for new candidates", onclick: async () => { const j = await act("send-back", {id: v.id, why: [], description: desc.value, note: ""}); if (!j.error) loadTrailer(); }})));
+    if (v.state === "approved" && v.changed) box.append(el("div", {class: "warn", text: "His description changed since he was picked."}));
+  }
+  const L = $("#trlines"); L.textContent = "";
+  for (const l of TR.lines) {
+    const inuse = l.takes.find(t => t.in_use);
+    const row = el("div", {class: "card", style: "margin:.5em 0"},
+      el("div", {class: "row"}, el("b", {text: l.key}), l.at ? el("span", {class: "tag", text: l.at}) : null, l.style ? el("span", {class: "tag", text: l.style}) : null,
+        el("span", {class: "dim", style: "margin-left:auto", text: l.status === "check" ? "words not heard perfectly: listen" : l.file ? "" : "not recorded yet"})),
+      el("div", {style: "margin:.3em 0", text: `“${l.text}”`}));
+    if (l.file) row.append(el("div", {class: "row"}, waudio(l.file, inuse ? inuse.name : Date.now()),
+      el("button", {class: "b", text: "Another take", onclick: async () => { const j = await act("trailer-retake", {key: l.key}); if (!j.error) loadTrailer(); }})));
+    if (l.takes.length > 1) {
+      const d = el("details", {}, el("summary", {text: `Earlier takes (${l.takes.length})`}));
+      for (const tk of l.takes) d.append(el("div", {class: "row"}, el("small", {class: "dim", text: tk.name}), audio(tk.file),
+        tk.in_use ? el("span", {class: "ok", text: "in use"}) : el("button", {class: "b", text: "Use this one", onclick: async () => { const j = await act("trailer-keep", {key: l.key, take: tk.name}); if (!j.error) loadTrailer(); }})));
+      row.append(d);
+    }
+    L.append(row);
+  }
+}
+$("#trgo").addEventListener("click", () => act("start", {job: "trailer"}).then(loadTrailer));
+async function pollTrailer() { try { if (tab === "trailer" && !document.hidden) await loadTrailer(true); } catch (e) {} setTimeout(pollTrailer, 5000); }
+setTimeout(pollTrailer, 5000);
+
 function loadTab() {
   if (tab === "approve") loadQueue(true); else if (tab === "voices") loadVoices(); else if (tab === "settings") { setLoaded = false; loadSettings(); }
-  else if (tab === "compare") loadAB(); else if (tab === "samples") loadSamples(); else if (tab === "upload") loadUpload();
+  else if (tab === "compare") loadAB(); else if (tab === "samples") loadSamples(); else if (tab === "upload") loadUpload(); else if (tab === "trailer") loadTrailer();
 }
 window.addEventListener("hashchange", () => { const k = location.hash.slice(1); if (k && k !== tab) show(k); });
 refresh().then(() => show(tab)).finally(() => setTimeout(poll, 2500));
