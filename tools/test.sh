@@ -299,6 +299,7 @@ check limp       debug_limp     "LIMP n=[23][0-9] .* in_time=true .* rests=true 
 check foethrift  debug_foethrift "FOETHRIFT steps=true poses_once=true keeps_pace=true"
 check crowdthrift debug_crowdthrift "CROWDTHRIFT budget=true aimed=true sounds=true kept=true rests=true wakes=true"
 check foeheap debug_foeheap "FOEHEAP seen=true down=true climbs=true"
+check struckpose debug_struckpose "STRUCKPOSE unlit_gun knocked=true went=true back=true dropped=true handed=true reels=true sways=true steady=true iced=true fine=true" "STRUCKPOSE rusher knocked=true went=true back=true dropped=true handed=true reels=true sways=true steady=true iced=true fine=true" "STRUCKPOSE spider .*fine=true" "STRUCKBEAST struck=true bone=(head|neck|jaw)"
 check limpmore   debug_limpmore "LIMPCAP at_once=6 plain_lie=4 left=0" "LIMPRUN secs=true went=true dropped=true" "FAINT unlit_blade down=true hits=true up=true same=true stays=true" "FAINT howler down=true hits=true up=true same=true stays=true" "LIMPDEATHS stands=\[\]" "LIMPSPINE down=true up=true crawls=true worst_step=0\.[01]" "WOUNDPOSE unlit_gun lower=true back=true" "WOUNDPOSE rusher lower=true back=true" "LIMPBEASTS goat=limp wild_horse=limp steppe_wolf=limp tusker=limp hare=limp grey_crab=plain( |$)"
 check packtabs  "debug_benchtabs tab=pack click=Wear busy" "BENCHBLOCKERS n=0" "BENCHTABS .*tab=wear open=pack"
 check rugwalk   debug_rugwalk  "RUGWALK crossed=true"

@@ -112,6 +112,15 @@ static func pose(f: SculptForm) -> void:
 	else:
 		_turn(names, loc, "neck", Vector3(0.5 * weak + 0.2 * back, 0, 0))
 		_turn(names, loc, "head", Vector3(0.35 * weak, 0, sway * 2.0))
+	if weak > 0.0:
+		# short of breath (blood lost, a lung holed: Anatomy's weak): each breath drawn hard, quicker and deeper as
+		# it fails, the chest lifting and the head coming up with it, the flanks heaving on one that goes on four
+		var bt := Time.get_ticks_msec() * 0.001 * TAU * (1.0 + 1.2 * weak) + f._off * 9.0
+		var heave := maxf(0.0, sin(bt)) * (0.03 + 0.05 * weak)
+		_turn(names, loc, "chest" if d.at.has("chest") else "spine", Vector3(-heave * (1.0 if two else 0.6), 0, 0))
+		_turn(names, loc, "head", Vector3(-heave * 0.6, 0, 0))
+		if not two:
+			loc[bi] = Transform3D((loc[bi] as Transform3D).basis, (loc[bi] as Transform3D).origin + Vector3(0, hip * 0.025 * heave / 0.08, 0))
 	for i in loc.size():
 		var p: int = d.parent[i]
 		glob[i] = (glob[p] * loc[i]) if p >= 0 else loc[i]
@@ -333,3 +342,219 @@ static func carry(at: Node3D, rest: Transform3D, w: Vector4, side: float, tall: 
 	var sw := sin(Time.get_ticks_msec() * 0.0016) * 0.04 * weak
 	var r := Basis.from_euler(Vector3(0.1 * weak - 0.18 * w.y, 0, -side * maxf(w.x, w.z * 0.5) * (0.06 + 0.05 * beat_) + sw))
 	at.transform = Transform3D(r * rest.basis, rest.origin - Vector3(0, tall * (0.02 * w.x * (1.0 + maxf(beat_, 0.0)) + 0.14 * w.y + 0.03 * weak), 0))
+
+
+# ---------------------------------------------------------------- struck, and reeling
+
+## A round or a blow going home on a drawn body (bible, Gameplay 16, "a round strikes a place"; the juice table, "the
+## form staggers"): the part it met is knocked along the round's way and springs back, over about half a second. A
+## head snaps over, a chest is driven back and the shoulders fold round it, an arm is flung from what it held, a leg
+## buckles under the body. Owners tip the whole body as well (LesserSpeeb.flinch); this is what its joints do.
+## at, way: where the round went in and the way it went, in the world; k: how hard, 0..1.
+const JOLT_S := 0.55   ## how long a jolt lasts, all told
+
+static func struck(f: SculptForm, at: Vector3, way: Vector3, k: float) -> void:
+	var d := f._d
+	if f.dead or f.limp or f.far or f._glob.size() != d.names.size() or k <= 0.0:
+		return
+	var inv := f.global_transform.affine_inverse()
+	var p := inv * at
+	var w := inv.basis * way
+	if w.length() < 1e-4:
+		return
+	w = w.normalized()
+	# the bone whose length passes nearest where it went in (what it carries is not struck through its hand)
+	var parent: Array = d.parent
+	var gun: int = d.at.get("gun", -1)
+	var best := -1
+	var bd := INF
+	for i in parent.size():
+		if i == gun:
+			continue
+		var a: Vector3 = (f._glob[i] as Transform3D).origin
+		var kid := parent.find(i)
+		if kid == gun and gun >= 0:
+			kid = -1
+		var b: Vector3 = (f._glob[kid] as Transform3D).origin if kid >= 0 else a + (f._glob[i] as Transform3D).basis * (d.axis[i] as Vector3) * 0.1
+		var dd := Geometry3D.get_closest_point_to_segment(p, a, b).distance_squared_to(p)
+		if dd < bd:
+			bd = dd
+			best = i
+	if best < 0:
+		return
+	if best == 0:
+		best = int(d.at.get("spine", d.at.get("chest", 0)))   # (the root is the trunk's middle: the trunk takes it)
+	var strong := clampf(k, 0.0, 1.0)
+	if f.jolt_ms > 0 and Time.get_ticks_msec() - f.jolt_ms < 90:
+		strong = maxf(strong, f.jolt_k)   # (a burst or a load of shot: one knock, the hardest of them)
+	f.jolt_bone = best
+	f.jolt_at = p
+	f.jolt_way = w
+	f.jolt_k = strong
+	f.jolt_ms = Time.get_ticks_msec()
+
+
+## How far into its jolt it is: out fast, back slower, a little past where it was, then still. 0 when it is done.
+static func _jolt_now(f: SculptForm) -> float:
+	var t := (Time.get_ticks_msec() - f.jolt_ms) * 0.001
+	if t >= JOLT_S:
+		f.jolt_ms = 0
+		return 0.0
+	var out := sin(minf(t / 0.05, 1.0) * PI * 0.5) * exp(-maxf(t - 0.05, 0.0) / 0.11)
+	var back := 0.18 * sin(clampf((t - 0.14) / (JOLT_S - 0.14), 0.0, 1.0) * PI)
+	return out - back
+
+
+## Laid over its pose (after WoundPose.pose) while it is struck or reeling.
+static func react(f: SculptForm) -> void:
+	var d := f._d
+	if f._glob.size() != d.names.size():
+		return
+	var spread := 0.0
+	var again := false
+	if f.reel > 0.0:
+		spread = _reel(f, smoothstep(0.0, 1.0, f.reel))
+		again = true
+	if f.jolt_ms > 0:
+		var e := _jolt_now(f)
+		if e != 0.0:
+			_jolt(f, e * f.jolt_k)
+			again = true
+	if again and not d.legs.is_empty():
+		# (whatever moved above the hips, the feet stay where they stood and the legs reach them)
+		_regather(f)
+		_legs_again(f, spread)
+
+
+## The struck bone knocked along the round's way, and the two above it a little with it; a leg gives instead.
+static func _jolt(f: SculptForm, e: float) -> void:
+	var d := f._d
+	var i := f.jolt_bone
+	if i < 0 or i >= d.names.size():
+		return
+	var nm: String = d.names[i]
+	for li in d.legs.size():
+		if i in d.legs[li].idx:
+			# a leg struck gives under the body: it drops toward that side and is knocked the round's way, the
+			# knee bending (its foot stays where it stood), and the trunk bows to it
+			var s := signf(float(d.legs[li].home.x))
+			var hip: float = d.rest_g[d.legs[0].idx[0]].y
+			var r: Transform3D = f._loc[0]
+			f._loc[0] = Transform3D(Basis.from_euler(Vector3(0.16 * e * f.jolt_way.z, 0, -s * 0.14 * e)) * r.basis, r.origin - Vector3(0, hip * 0.11 * absf(e), 0))
+			_turn(d.names, f._loc, "chest", Vector3(0.2 * e, 0, 0))
+			_turn(d.names, f._loc, "neck", Vector3(0.15 * e, 0, 0))
+			return
+	# how far it swings: a head snaps, a trunk gives less, a limb is flung furthest
+	var how := 0.5
+	if nm in ["head", "neck", "jaw", "crown"]:
+		how = 0.75
+	elif nm in ["spine", "chest", "pelvis", "abdomen", "body"]:
+		how = 0.35
+	else:
+		for ar in d.get("arms", []):
+			if i in ar.idx:
+				how = 1.0
+	var pivot: Vector3 = (f._glob[i] as Transform3D).origin
+	var arm := f.jolt_at - pivot
+	if arm.length() < 0.04:
+		arm = (f._glob[i] as Transform3D).basis * (d.axis[i] as Vector3) * 0.1   # (struck at its joint: the bone's length takes it)
+	var ax := arm.cross(f.jolt_way)
+	if ax.length() < 1e-4:
+		ax = Vector3.UP.cross(f.jolt_way)
+	if ax.length() < 1e-4:
+		return
+	ax = ax.normalized()
+	var share := 1.0
+	var b := i
+	for step in 3:
+		if b <= 0:
+			break
+		if step > 0:
+			var in_leg := false
+			for l in d.legs:
+				in_leg = in_leg or b in l.idx
+			if in_leg:
+				break
+		_swing(f, b, ax, how * share * e)
+		share *= 0.45
+		b = int(d.parent[b])
+	# a trunk struck hard: the shoulders fold round it, the head goes with the blow
+	if how == 0.35:
+		_turn(d.names, f._loc, "neck", Vector3(0.25 * e, 0, 0))
+		_regather(f)
+
+
+## A bone turned about its own joint by ang about ax (in the form's own space), all below it following.
+static func _swing(f: SculptForm, i: int, ax: Vector3, ang: float) -> void:
+	var g: Transform3D = f._glob[i]
+	var ng := Transform3D(Basis(ax, ang) * g.basis, g.origin)
+	var p: int = f._d.parent[i]
+	f._loc[i] = ((f._glob[p] as Transform3D).affine_inverse() * ng) if p >= 0 else ng
+	_regather(f)
+
+
+## Reeling from a heavy blow, a cord struck or the skull rung (its owner's stagger): it sways on its feet round and
+## round, knees soft, head lolling; one on two legs throws its arms out to keep its balance, one on four spreads its
+## feet and hangs its head, shaking it. Hands back how far its feet are spread (of a leg's length).
+static func _reel(f: SculptForm, r: float) -> float:
+	var d := f._d
+	var names: Array = d.names
+	var t := Time.get_ticks_msec() * 0.001 + f._off * 5.0
+	var legs: Array = d.legs
+	if legs.is_empty():
+		var rt: Transform3D = f._loc[0]
+		f._loc[0] = Transform3D(Basis.from_euler(Vector3(0.18 * r * sin(t * 2.1), 0, 0.25 * r * sin(t * 2.7))) * rt.basis, rt.origin)
+		_turn(names, f._loc, "head", Vector3(0.3 * r, 0, 0))
+		_regather(f)
+		return 0.0
+	var hip: float = d.rest_g[legs[0].idx[0]].y
+	var two: bool = legs.size() <= 3 or not d.get("arms", []).is_empty() and legs.size() == 2
+	var root: Transform3D = f._loc[0]
+	var roll := (0.11 if two else 0.07) * r * sin(t * 2.6)
+	var pitch := r * ((0.07 if two else 0.04) * sin(t * 1.7 + 0.6) + (0.05 if two else 0.0))
+	f._loc[0] = Transform3D(Basis.from_euler(Vector3(pitch, 0.05 * r * sin(t * 1.3), roll)) * root.basis, root.origin - Vector3(0, hip * (0.08 if two else 0.05) * r, 0))
+	if two:
+		_turn(names, f._loc, "spine", Vector3(0.06 * r, 0, -roll * 0.6))
+		_turn(names, f._loc, "neck", Vector3(0.18 * r, 0, 0))
+		_turn(names, f._loc, "head", Vector3(0.22 * r + 0.1 * r * sin(t * 2.2), 0.15 * r * sin(t * 1.1), 0.32 * r * sin(t * 2.6 - 0.9)))
+	else:
+		_turn(names, f._loc, "neck", Vector3(0.35 * r, 0, 0))
+		_turn(names, f._loc, "head", Vector3(0.2 * r, 0.3 * r * sin(t * 7.0) * (0.55 + 0.45 * sin(t * 0.9)), 0.12 * r * sin(t * 2.6)))
+	_regather(f)
+	if two:
+		var armed: bool = d.at.has("gun") and not f.stowed and not f.disarmed
+		var arms: Array = d.get("arms", [])
+		for ai in arms.size():
+			var ar: Dictionary = arms[ai]
+			var s := signf((d.rest_g[ar.idx[0]] as Vector3).x)
+			if armed and ai == 1:
+				continue   # (its gun hand keeps its grip; the other lets go and goes out)
+			var flail := 0.18 * sin(t * 2.6 + (0.0 if s < 0.0 else PI))
+			_ease(d, ar.idx[0], Vector3(s * 0.8, -0.55 + flail, 0.2), r * 0.85, f._loc, f._glob)
+			_ease(d, ar.idx[1], Vector3(s * 0.55, -0.2 + flail, 0.5), r * 0.85, f._loc, f._glob)
+	return 0.0 if two else 0.14 * r
+
+
+## Every bone's place in its own space again, from the local poses.
+static func _regather(f: SculptForm) -> void:
+	var par: Array = f._d.parent
+	for i in f._loc.size():
+		var p: int = par[i]
+		f._glob[i] = (f._glob[p] * f._loc[i]) if p >= 0 else f._loc[i]
+
+
+## Its legs reaching their feet again under the body as it now stands; spread: feet set out to the sides, by so
+## much of each leg's length.
+static func _legs_again(f: SculptForm, spread: float) -> void:
+	var d := f._d
+	for li in d.legs.size():
+		if f.toes.size() <= li:
+			break
+		var l: Dictionary = d.legs[li]
+		var toe: Vector3 = f.toes[li][0]
+		if spread > 0.0:
+			toe += Vector3(signf(float(l.home.x)) * spread * (float(l["len"][0]) + float(l["len"][1])), 0, 0)
+		if l.get("nofoot", false):
+			SculptForm._reach(d, l.idx, toe, l.pole, Vector3.INF, f._loc, f._glob)
+		else:
+			SculptForm._reach(d, l.idx, toe + (l.up as Vector3), l.pole, toe, f._loc, f._glob)

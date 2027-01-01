@@ -1213,6 +1213,7 @@ func _physics_tick(delta: float) -> void:
 		head.rotation.z = sin(_t * 18.0) * 0.25 * minf(1.0, _stagger * 2.0)
 	elif head.rotation.z != 0.0:
 		head.rotation.z = 0.0
+	_reel_tick(delta)
 	if _spent > 0.0:
 		_spent -= delta
 		head.rotation.x = 0.5 * minf(1.0, _spent * 2.0)
@@ -3380,6 +3381,39 @@ func flinch(amount: float, from_dir: Vector3) -> void:
 	flinches += 1
 
 
+## On a body drawn in code, the part the round met is knocked the way it went (WoundPose.struck): each round of a
+## load or a burst at the same moment is one knock, the hardest. A blow with no way through the body (a blade, a
+## bite, a blast) knocks the trunk from the side it came from.
+func _jolt(amount: float, from_dir: Vector3) -> void:
+	var f: SculptForm = _sculpt if _sculpt else (_fb.form if _fb else null)
+	if f == null or f.far or _limp or amount <= 0.0 or kind in ["saucer"]:
+		return
+	var k := clampf(amount / (25.0 + max_hp * 0.12), 0.06, 0.32) / 0.32
+	if boss != "" or kind in ["idol", "brute", "elite"]:
+		k *= 0.35
+	var ways: Array = harm_ways.get(self, [])
+	for w in ways.slice(0, 3):
+		WoundPose.struck(f, w[0], w[1], k)
+	if ways.is_empty() and from_dir.length() > 0.01:
+		var mid := global_position.lerp(f.head_at(), 0.6)
+		WoundPose.struck(f, mid - from_dir.normalized() * 0.2 * f.scale.x, from_dir.normalized(), k)
+	jolts += 1
+
+
+static var jolts := 0   ## (for the check)
+var _iced_ms := 0       ## frozen by ice till then (a stagger that is a freeze, not a reel)
+
+
+## Reeling shows on a drawn body (WoundPose.react): eased in while it staggers, out as it finds its feet. Not while it
+## clutches a wound (that is its pose), nor while it is held in ice.
+func _reel_tick(delta: float) -> void:
+	var f: SculptForm = _sculpt if _sculpt else (_fb.form if _fb else null)
+	if f == null:
+		return
+	var want := _stagger > 0.0 and _care_pose == 0 and not _fainted and Time.get_ticks_msec() > _iced_ms
+	f.reel = move_toward(f.reel, 1.0 if want else 0.0, delta * (5.0 if want else 2.5))
+
+
 func hurt(amount: float, from_dir: Vector3) -> bool:
 	if not _alive or hidden:
 		return false
@@ -3387,12 +3421,15 @@ func hurt(amount: float, from_dir: Vector3) -> bool:
 		var by := harm_by if harm_by >= 0 else Net.me()
 		threat[by] = float(threat.get(by, 0.0)) + amount   # it remembers who hurts it (see _choose_prey)
 	flinch(amount, from_dir)
+	_jolt(amount, from_dir)
 	if amount > 0.5:
 		_hurt_since = 0.0
 	if boss == "" and amount > 4.0 and level.has_method("power_k") and randf() < level.power_k("rime"):
 		_stagger = maxf(_stagger, 0.7)   # the Glacier Mother's power: struck, a lesser form freezes a moment
+		_iced_ms = Time.get_ticks_msec() + 700
 	if boss == "" and harm_arm == "war_pick":
 		_stagger = maxf(_stagger, 0.6)   # ice iron: a lesser form freezes where it stands, a moment
+		_iced_ms = Time.get_ticks_msec() + 600
 	var raw := amount   # what a puppet sends on: the host weighs weakness, plate and guard itself
 	if not harm_kind in ["bullet", "shot"]:
 		amount *= HP_K   # the quarter more health is met only by gunfire: blades, blasts and fire bite as before
@@ -5479,6 +5516,7 @@ func _puppet_tick(delta: float) -> void:
 	if _stagger > 0.0:
 		_stagger -= delta
 	head.rotation.z = sin(_t * 18.0) * 0.2 if _stagger > 0.0 else 0.0
+	_reel_tick(delta)
 	_bar_tick(delta)
 	if kind == "saucer" and _disc:
 		_disc.rotation.y += delta * 2.5
