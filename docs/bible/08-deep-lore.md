@@ -208,7 +208,7 @@ Short facts that can surface anywhere: on a scrap of paper in a crate, from a to
 - Gallowmere children still play a game called Hide From Mother. Adults stop them.
 - Hesk never learned to read. His mark in the ledger is a cat with one ear.
 - Old Hal's line has never let the kiln go cold. Not once.
-- The Silent Clerics spoke nine sentences a year. Most saved them for the Blink.
+- The Silent Clerics spoke nine sentences a year. The last of the nine, Stillness's, was said on the Blink.
 - Cantors always sang in threes. A cantor alone was thought to be singing to the Mouth.
 - Wardens swore their vow on salt, not on the journal.
 - Quietglass had no curtains. Covering a window was a crime.
@@ -226,7 +226,7 @@ The Order kept three keeps on the edges of the hard lands: on the Salt Flats, th
 
 ### The Drowned Fleet
 
-The Order's last ships, the Lamp Fleet, sailed for Quietglass looking for the Still Star and never came home. Six of them still sail the Grey Sea on quiet nights, away from any lit lane: The Patient Wick, The Mercy of Hesk, The Long Vigil, The Ember Oath, The Star-Seeker and The Last Lamp. Their crews stand up when boarded. Each hold keeps one thing a sailor would not leave behind. The Fleet Log they kept to the end lies in Quietglass. Its last page names the bowls as they were fouled.
+The Order's last ships, the Lamp Fleet, sailed for Quietglass looking for the Still Star and most never came home. Six of them still sail the Grey Sea on quiet nights, away from any lit lane: The Patient Wick, The Mercy of Hesk, The Long Vigil, The Ember Oath, The Star-Seeker and The Last Lamp. Their crews stand up when boarded. Each hold keeps one thing a sailor would not leave behind. The Fleet Log they kept to the end lies in Quietglass. Its last page names the bowls as they were fouled.
 
 ### The shrine-bowls of the Far Shores
 

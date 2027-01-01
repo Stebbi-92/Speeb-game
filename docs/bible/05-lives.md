@@ -16,11 +16,11 @@ The rule for all of them: **people talk about their own lives, not the plot.** E
 
 **Wants** to bury no one else, and to keep the camp a place people come back to. **Fears** that she will hear the voice too. (She has, twice. She stuffs her ears with salt-cloth.) **Hides** the empty grave, and forty years of the Order's oil in a sealed jar under her floor: the oil the survivor uses to light the first beacon, kept because she never trusted the Order to come back.
 
-**Ties.** Took Wren in when Wren's brother died. Trusts Tobin, wrongly. Pim's grandmother.
+**Ties.** Took Wren in as a child, when Agathe brought her out of the Tar Marsh. Trusts Tobin, wrongly. Pim's grandmother.
 
 **Voice.** Low, slow, few words. Calls people "you" until she trusts them, then by name. Never swears.
 
-**In game.** Main quest; "Forty Years of Voices". Sits by the fire at dusk.
+**In game.** Main quest; "Forty Years of Voices", "Room at the Fire"; after the end, "The Lamp on the Point". Sits by the fire at dusk.
 
 ### Tobin, Salt-digger
 
@@ -34,7 +34,7 @@ The rule for all of them: **people talk about their own lives, not the plot.** E
 
 **Voice.** Chatty, cheerful, too quick to agree. Prays with salt in his mouth.
 
-**In game.** Shop (salt, meat, bandages); "Salt for the Bowls". May be the Unlit in the camp, chosen per world.
+**In game.** Shop (salt, meat, bandages); "Salt for the Bowls", "The Gully Wagon", "Poor Ground", "Hens at the Fire". May be the Unlit in the camp, chosen per world.
 
 ### Wren, Watch of the Wall
 
@@ -48,7 +48,7 @@ The rule for all of them: **people talk about their own lives, not the plot.** E
 
 **Voice.** Clipped, quick, dry. Insults as affection.
 
-**In game.** Scout, on the wall at night; "Grandmother"; joins vigils.
+**In game.** Scout, on the wall at night; "Grandmother", "The Salt-Pan Caravans", "The Camp on the Way", "Notches on the Step", "Walls Against the Night"; joins vigils.
 
 ### Pim
 
@@ -74,7 +74,7 @@ The rule for all of them: **people talk about their own lives, not the plot.** E
 
 **Voice.** Mutters. Measures everything. "Ten paces."
 
-**In game.** Shop (oil); "What Turns at the Bottom", "The Fourth Measure".
+**In game.** Shop (oil); "What Turns at the Bottom", "The Fourth Measure", "Two Stones of One Name".
 
 ### Sister Agna, Healer
 
@@ -122,15 +122,17 @@ The rule for all of them: **people talk about their own lives, not the plot.** E
 
 **Wants** to see Kalaja again, and to open the old roads. **Fears** losing a wagon. She has lost eleven and remembers every driver.
 
-**Ties.** Marro. Her mother's family on Kalaja, whom she has not heard from in forty years. Her father's ledgers, which show who the keep went on feeding after the ships stopped.
+**Ties.** Marro. Her mother's family on Kalaja, whom she has not heard from in sixty years. Her father's ledgers, which show who the keep went on feeding after the ships stopped.
 
 **Voice.** Brisk, warm, a trader's laugh.
 
-**In game.** "The Salt-Pan Caravans"; the olive and keep quests; caravan guard work.
+**In game.** "Salt for Olives", "The Garrison of the Old Keep", "The Guild Post", "A Cat for the Road"; caravan guard work.
 
 ### Dagny the Bonecutter
 
 Born at the Crossing to a butcher. Hunts the bounties, the named forms that roam the lands, and keeps a trophy wall. Thinks of herself as the waste's gamekeeper. Cheerful, gruesome, practical.
+
+**In game (0.52).** Gives no quests. Her shop is on the craft row, over the meat, with the best trophy wall in the city. Her bounty board wants one great one dead each week and one pelt order. Rufus cuts what comes in.
 
 ## The Quiet Kiln
 
@@ -146,7 +148,7 @@ Born at the Crossing to a butcher. Hunts the bounties, the named forms that roam
 
 **Voice.** Gruff, short, kind underneath.
 
-**In game.** Shop (tools, upgrades); "The Bell of the Kiln", "Sea Iron".
+**In game.** Shop (tools, upgrades); "The Bell of the Kiln", "The Smith's Measure", "Salt in the Iron", "Iron from the Sea".
 
 ### Ysolde, Potter
 
@@ -176,7 +178,7 @@ Born at the Crossing to a butcher. Hunts the bounties, the named forms that roam
 
 **Voice.** Calm and odd. Speaks of the dead in the present tense.
 
-**In game.** "The Dead Are Lying", "The Six Who Stayed", the Saga quest.
+**In game.** "The Dead Are Lying", "The Six Who Stayed", "The Inward Seal", "Names on the Stones".
 
 ## Gallowmere
 
@@ -184,7 +186,7 @@ Born at the Crossing to a butcher. Hunts the bounties, the named forms that roam
 
 **Born** in Gallowmere, son of the warden who put out the Beacon of the Oath and swore to the Mouth on its ashes.
 
-**Life.** Was nineteen when his father made the bargain, and has kept it for forty years. Hears the Mouth in his mother's voice every night. Has buried more people than anyone in the waste.
+**Life.** Was nineteen when his father put out the last fire and swore the bargain on its ashes, and has kept it for forty years. Hears the Mouth in his mother's voice every night. Has buried more people than anyone in the waste.
 
 **Wants** forgiveness, or at least for Gallowmere to be left standing. **Fears** that the bargain was not worth it. (It was not.)
 
@@ -204,7 +206,7 @@ Born at the Crossing to a butcher. Hunts the bounties, the named forms that roam
 
 **Voice.** Gentle, wry, talks about water a great deal.
 
-**In game.** "The Ferryman's Wreck" (the log on Hrafnsey), "The Chapel Bell" (the Sunk Fen), "The Engine Key" (Cogwright); in the endgame, "The Ferryman's Way".
+**In game.** "The Last Crossing" (the log on Hrafnsey), "The Bell on the Fen" (the Sunk Fen), "What the Ferryman Saw" (Cogwright); in the endgame, "The Ferryman's Way"; after the end, "Lena's Ferry".
 
 ## The far reaches
 
@@ -218,13 +220,13 @@ Born at the Crossing to a butcher. Hunts the bounties, the named forms that roam
 
 **Born** at the Lantern Well and trained by Sister Agna. Followed Brannoch's diggers to Saltreach because they kept falling into the pans and nobody would set their bones. Most of them climb back out.
 
-**Wants** fen moss, which closes wounds that will not close. **Voice.** Brisk, kind, gallows-funny. **In game.** "Fen Moss".
+**Wants** fen moss, which closes wounds that will not close. **Voice.** Brisk, kind, gallows-funny. **In game.** "The Fen Cure".
 
 ### Gorm, Coal-master of Ember Hollow
 
 **Born** in the crater at Ember Hollow, which burns underneath. Digs the coal the crater has not eaten yet, forges the best iron in the waste, and tells Old Hal so every chance he gets.
 
-**Wants** a seam that does not burn: Cogwright's coal, on the Coal Chart. **Ties.** Hal; Pell works for him. **Voice.** Booming, boastful, generous. **In game.** "The Coal Chart".
+**Wants** a seam that does not burn: Cogwright's coal, on the Coal Chart. **Ties.** Hal; Pell works for him. **Voice.** Booming, boastful, generous. **In game.** "The Coal Ship".
 
 ### Pell, Lamp-trimmer
 
@@ -238,7 +240,7 @@ Born at the Crossing to a butcher. Hunts the bounties, the named forms that roam
 
 **Born** at Last Light, the tower at the edge of the waste. Her mother kept the lamp, and hers before her. Nobody told them to stop, so they never did. The Last Light lamp is not a beacon: it is a small lamp in a tall tower, and it is the only Order light that never went out.
 
-**Wants** a new lens: the Lamp Lens from Kalaja's keep. **Fears** being the last. **Voice.** Plain, patient, a little proud. **In game.** "The Lamp Lens".
+**Wants** a new lens: the Lamp Lens from Kalaja's keep. **Fears** being the last. **Voice.** Plain, patient, a little proud. **In game.** "A Lamp Across the Water".
 
 ### Fen, Provisioner
 

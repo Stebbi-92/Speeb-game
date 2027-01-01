@@ -61,7 +61,7 @@ The approved counts stand. The game’s inn is the mourners’ long house, its s
 | Dunstan | 63 | Bell-ringer | Bell frame | 5:30 | Rings the hours | Eats at the bell | Rings the hours | Rings dusk, then sleeps | 20:00 | Rings a funeral before he is told |
 | Widow Carrow | 66 | Keeper of the long house | Long house | 5:00 | Keeps the long house | Feeds the mourners | Sits with the new graves | The long house | 22:00 | Has buried four husbands |
 | Little Moth | 8 | Child | Long house | 6:00 | Follows Ione | Eats with Carrow | Plays among the markers | Indoors at dark | 20:00 | Talks to a grave no one else visits |
-| Brother Quill (bible only) | 74 | Scribe of the Five | Vault room | Dusk | Sleeps by day | (none) | Wakes at dusk | **Reads by one candle all night** | 7:00 to dusk | Will not sit with his back to the door |
+| Brother Quill (bible only) | 92 | Scribe of the Five | Vault room | Dusk | Sleeps by day | (none) | Wakes at dusk | **Reads by one candle all night** | 7:00 to dusk | Will not sit with his back to the door |
 
 **Roll folk**
 
@@ -137,7 +137,7 @@ What a voice is designed from, for everyone here who has lines. Trade and home a
 | Dunstan | 63 | Man | Broad shoulders and rope-hard hands from the bell; going deaf | Bell-ringer; sleeps in the bell frame | Ashamed, devoted, uncanny | A deep, ringing voice, too loud from bell-deafness, with Gallowmere’s formal cut |
 | Widow Carrow | 66 | Woman | Stout, strong, a widow’s black shawl | Keeper of the long house; feeds the mourners | Matter-of-fact, wry about death | Dry and practical, a wry old woman |
 | Little Moth | 8 | Girl | Small, pale, always among the markers | Raised by Carrow in the long house | Earnest, dreamy | A small solemn voice that talks to a grave as Mother |
-| Brother Quill | 74 | Man | Frail, candle-pale, a tremor; sleeps by day | Scribe of the Five; the vault room | Fearful, scholarly, grieving | A thin, papery whisper, an old cleric’s diction |
+| Brother Quill | 92 | Man | Frail, candle-pale, a tremor; sleeps by day | Scribe of the Five; the vault room | Fearful, scholarly, grieving | A thin, papery whisper, an old cleric’s diction |
 | Amos | 44 | Man | Thick-set, spade-callused | Gravedigger; the diggers’ house with his brother | Practical, steady | Plain, steady and quiet |
 | Ezra | 40 | Man | Lean, always leaning on his spade | Gravedigger; the diggers’ house | Wistful, earnest | Soft and hesitant |
 | Bartle | 58 | Man | Hard, scarred hands, a raider’s old knife scar | Gravedigger; his own house with his son | Penitent, close | Low and gravelly, a hard edge under the quiet |

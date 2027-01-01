@@ -271,7 +271,7 @@ The existing main quest (nine beacons, Maud to Corvin to the Mouth) is the spine
 
 Each beacon carries the character of its vision. When lit, it gives a lasting effect in its safe circle and a smaller one across its land. Each also remembers how it died.
 
-| # | Beacon | Vision | First keeper | When lit | How it was put out |
+| # | Beacon | Vision | Keeper of note | When lit | How it was put out |
 | --- | --- | --- | --- | --- | --- |
 | 1 | Restraint | Speebbang | Keeper Aldous, who fasted on the ridge for a year | Forms near it attack more slowly; food lasts longer | Sand, by night. The keeper was asleep. |
 | 2 | Humility | Emospeeb | Sister Perpetua, a queen who gave up her name | Each kill heals a little inside its circle | Wet sacking. The keeper helped. She thought it was an order. |
@@ -281,7 +281,9 @@ Each beacon carries the character of its vision. When lit, it gives a lasting ef
 | 6 | Discernment | Speebsnek | Mother Corisande, who could not be lied to | The unseen are visible in its circle; hidden things on the map show | The keeper was bribed. She took the coin and put it out herself. |
 | 7 | Wakefulness | Floofspeeb | Sister Maelis (now the Long Watcher) | No sleep is needed nearby; stamina returns faster | Smothered with its own keeper's blankets. |
 | 8 | The Oath | Runespeeb | High Warden Ottokar (now the Basalt Idol) | A ward absorbs one blow each night for the fellowship | Corvin's father did it, and swore an oath to the Mouth on its ashes. |
-| 9 | Stillness | Chillspeeb | No keeper. It was tended by all in turn. | The Mouth is held. Hunger Nights end. | Swallowed whole. |
+| 9 | Stillness | Chillspeeb | Ebbe, Mother Saltire and Ottilie, its three keepers, tended it in turn. | The Mouth is held. Hunger Nights end. | Swallowed whole. |
+
+**Keeper of note.** The column names the keeper each fire is remembered by. For most that is its last keeper, who held it when it went out or went out from it as a warden. The first hands that lit the fires, between 360 and 312 bK, are not named. The ninth's last keepers were Ebbe the Bell-Keeper, Mother Saltire the Oil-Keeper and Ottilie the Lamp-Keeper, swallowed with it in 61 bK.
 
 **Beacons can be lost again.** After Act II, the Unlit and the worst nights can put a lit beacon out. A dark beacon must be re-kindled with a shorter vigil. This keeps the map alive through the late game.
 
@@ -306,7 +308,7 @@ Each beacon carries the character of its vision. When lit, it gives a lasting ef
 - *The Rite of the Open Eye:* the unseen cannot freeze unseen behind you; you feel them.
 - *The Rite of Ash:* mark your brow; you return from death with what you carried, once.
 
-**The schism.** When the Tenth Page was found blank, the High Clerics split. Four said the blank page was Brelm's last teaching and must be left alone. Five said it was a door. The five went down. Of the four who stayed, two became wardens and were unmade, one walled herself into the Vault of the Inward Seal, and one was Sister Agna's teacher, who told her before dying: "We were told to keep, and we wanted to know. That is the whole of our sin."
+**The schism.** When the Tenth Page was found blank, the High Clerics split. Four said the blank page was Brelm's last teaching and must be left alone. Five said it was a door. The five went down. Of the four who stayed, two became wardens and were unmade, one walled herself into the Vault of the Inward Seal, and one taught Sister Agna the rites in the vaults and told her before dying: "We were told to keep, and we wanted to know. That is the whole of our sin."
 
 **What is left.** Sister Agna. Brother Quill. The road-hermits, who reject the Order and follow Brelm directly. Ledgers, plaques, seals, and a great many graves.
 
