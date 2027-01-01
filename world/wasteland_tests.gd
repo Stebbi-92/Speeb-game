@@ -36038,3 +36038,101 @@ func _vram_count() -> Dictionary:
 		"mesh_mb": mesh_b / 1048576.0, "meshes": meshes.size(), "tris": tris, "instances": instances,
 		"casters": casters, "unranged": unranged, "near": near, "top": cost.slice(0, 12), "raw_top": cost.filter(func(c): return str(c[0]).ends_with(" raw")).slice(0, 30),
 		"mesh_top": owners.slice(0, 12).map(func(o): return [o, by_owner[o]])}
+
+
+## Testing aid (call=debug_kitshots, SHOT_DIR=/some/dir, optional SCREENS="pack trade"): every screen of the UI kit
+## pass in turn, each saved as <name>.png in SHOT_DIR (needs a window: run under xvfb, not headless). Prints
+## KITSHOTS opened=<n> missed=<names> tradeback=<ok> at the end, so it doubles as a check that every screen still
+## opens, and that Esc in trade steps back to the talk before it closes.
+func debug_kitshots() -> void:
+	var dir := OS.get_environment("SHOT_DIR")
+	if dir != "":
+		get_viewport().disable_3d = true   # the screens alone, over black: raising and drawing the world under lavapipe takes an age
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	var only := OS.get_environment("SCREENS").split(" ", false)
+	for it in [["wood", 34], ["stone", 20], ["roast", 3], ["bandage", 4], ["salts", 1], ["shells", 40], ["herb", 9], ["cloth", 7],
+			["coin", 25], ["hatchet", 1], ["tuber_seed", 6], ["scrap", 12], ["salt", 60], ["bone", 4], ["fittings_fine", 1]]:
+		inv.add(it[0], it[1])
+	skills.points = 2
+	ui.debug_bench = true
+	_debug_room(8)
+	await get_tree().create_timer(0.5).timeout
+	var built := {}
+	var spots := 0
+	for k in ["planter", "coop", "portal", "shrine", "trophy_hall", "post_box", "bedroll", "campfire", "chest"]:
+		spots += 1
+		builder._rq_build(1, k, player.global_position + Vector3(-12 + 3 * spots, 0, 5), 0.0)
+		await get_tree().create_timer(0.2).timeout
+		for pid in pieces:
+			if pieces[pid].kind == k:
+				built[k] = pid
+	var trader: String = WPlaces.PEOPLE.keys()[0]
+	for k in WPlaces.PEOPLE:
+		if Items.STOCK.has(WPlaces.PEOPLE[k].role):
+			trader = k
+			break
+	var screens := {
+		"talk": func(): ui.open_dialogue("maud"),
+		"pack": func(): ui.open_inventory("pack"),
+		"wear": func(): ui.open_inventory("wear"),
+		"body": func():
+			wounds.open = {"heavy:arm": 0.0, "knock:head": 60.0}
+			ui.open_inventory("body"),
+		"craft": func(): ui.open_inventory("craft"),
+		"arms": func(): ui.open_inventory("arms"),
+		"build": func(): ui.open_inventory("build"),
+		"chest": func(): _rq_open(1, "p%d" % built.get("chest", -1)),
+		"journal": func(): ui.open_journal(),
+		"character": func(): ui.open_journal(); ui._jtab = "character"; ui._redraw(),
+		"ahead": func(): ui.open_journal(); ui._jtab = "ahead"; ui._redraw(),
+		"people": func(): ui.open_dialogue("maud"); ui.close_all(); ui.open_journal(); ui._jtab = "people"; ui._redraw(),
+		"bands": func(): ui.open_journal(); ui._jtab = "bands"; ui._redraw(),
+		"bestiary": func(): ui.open_journal(); ui._jtab = "bestiary"; ui._redraw(),
+		"map": func(): ui.open_map(),
+		"trade": func(): ui.open_dialogue(trader); ui._tsel = "bandage"; ui._tside = "buy"; ui._trade(),
+		"skills": func(): ui.open_skills(),
+		"brew": func(): ui.open_brew(),
+		"travel": func(): ui.open_travel(),
+		"shelf": func(): ui.open_shelf(),
+		"ledger": func(): ui.open_ledger(),
+		"rest": func(): ui.ask_rest("fire", built.get("campfire", -1)),
+		"bed": func(): ui.ask_rest("bed", built.get("bedroll", -1)),
+		"furnace": func(): ui.open_furnace(),
+		"kitchen": func(): ui.open_kitchen(),
+		"planter": func(): ui.open_planter(built.get("planter", -1)),
+		"coop": func(): ui.open_coop(built.get("coop", -1)),
+		"portal": func(): ui.open_portal(built.get("portal", -1)),
+		"shrine": func(): ui.open_shrine(built.get("shrine", -1)),
+		"hall": func(): ui.open_hall(built.get("trophy_hall", -1)),
+		"postbox": func(): ui.open_postbox(built.get("post_box", -1)),
+		"brand": func(): ui.open_brand(),
+		"page": func(): ui.open_page(),
+	}
+	var opened := 0
+	var missed: Array = []
+	for nm in screens:
+		if not only.is_empty() and not nm in only:
+			continue
+		ui.close_all()
+		await get_tree().process_frame
+		screens[nm].call()
+		await get_tree().create_timer(2.5 if dir != "" else 0.4).timeout
+		if not ui.is_open():
+			missed.append(nm)
+			continue
+		opened += 1
+		if dir != "":
+			for i in 3:
+				await RenderingServer.frame_post_draw
+			get_viewport().get_texture().get_image().save_png(dir.path_join(nm + ".png"))
+	# Esc in trade steps back to the talk it was opened from, and only then closes (art bible 8)
+	ui.close_all()
+	ui.open_dialogue(trader)
+	ui._trade()
+	var in_trade: bool = ui._trading
+	var stepped: bool = ui.talk_back() and ui.is_open() and not ui._trading
+	var then_shut: bool = not ui.talk_back()
+	ui.close_all()
+	print("KITSHOTS opened=%d missed=%s tradeback=%s" % [opened, missed, in_trade and stepped and then_shut])
+	get_tree().quit()

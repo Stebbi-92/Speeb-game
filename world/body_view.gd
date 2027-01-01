@@ -69,7 +69,7 @@ static func draw_page(ui: WUI) -> void:
 	fig.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	left.add_child(fig)
 	var side := ui._side_panel(split)
-	side.add_child(ui._label("Wounds", 22, WUI.GOLD))
+	side.add_child(UiKit.heading("Wounds"))
 	if wo.open.is_empty():
 		side.add_child(ui._label("You have no open wound.", 17, WUI.DIM))
 	var wanting := wo.wanting()

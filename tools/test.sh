@@ -86,6 +86,7 @@ check news     debug_news     "NEWS quiet=true lit=true/true/true lost=true held
 check people   debug_people   "PEOPLE none=true met=true hours=true drawn=true old=true joiner=true"
 check journalfull debug_journalfull "JOURNALFULL ok=true"
 check uirule    debug_uirule   "UIRULE all=true off_sizes=0"
+check kitshots  debug_kitshots "KITSHOTS opened=(3[0-9]) missed=.* tradeback=true"
 check ahead     debug_ahead    "AHEAD every=true fresh_next=true none_lit=true greyed=[1-9][0-9]* hidden=true third_next=true first_open=true sides=true"
 check skillfit  debug_skillfit "SKILLFIT all=true"
 check armsbench debug_armsbench "ARMSBENCH slots=[6-9] fit_named=true tried_only=true zoom_shown=true fitted=true off_named=true off=true most=[2-9] pictures=([0-9]+)/\\1" "ARMSBENCH clipped=0 \\[\\] armoury none=false near=true buildable=true open=\\[true, true, true, true, false, false, false\\]"
