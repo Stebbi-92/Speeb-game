@@ -144,6 +144,8 @@ func ledger_word(pid: String) -> Array:
 	var out: Array = []
 	if pid == "sister_agna" and w.get("lamp_walk") != null:
 		out.append_array(w.lamp_walk.agna_options())   # the one the Lamp-Walk sent her
+	if pid in ["corvin", "hal"] and w.get("penitents") != null:
+		out.append_array(w.penitents.corvin_options() if pid == "corvin" else w.penitents.hal_options())   # Gallowmere's young; Ebba's bowl
 	if pid == "benedek" and w.get("lampless") != null:
 		out.append_array(w.lampless.benedek_options())   # the marked barrel; Mattie, back at the Well
 	if pid == "corra" and w.get("dark_sailers") != null:
