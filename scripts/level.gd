@@ -2972,8 +2972,21 @@ func sim_crack(g: String, from: Vector3, dir: Vector3, to: Vector3) -> void:
 	var take := "gs_crack_a" if t_us < 150.0 else ("gs_crack_b" if t_us < 225.0 else "gs_crack_c")
 	var l := 20.0 * log(dp / 2e-5) / log(10.0)
 	var arrive := float(f[1]) + y * m / sqrt(m2) / Calibres.SOUND
-	_sim_play(take, GunSim.vol(take, l), from + dir * x_e, arrive)
+	_sim_play(take, crack_vol(take, l), from + dir * x_e, arrive)
 	Game.duck_world(clampf((l - 130.0) * 0.4, 0.0, 10.0), 0.3)
+
+
+## (0.53 playtest: the cracks could not be heard) How loud a crack of peak level l is played. It was played by its
+## peak alone, as a shot is, but a crack is over in a fifth of a millisecond: at the same peak its take carries some
+## 16 to 22 dB less than a shot's, and the shots are lifted by far_lift where the crack was not, so a round passing
+## two paces off came out well under the far report of the gun that fired it, where a real ear hears it first and
+## loudest. It gets the same squeeze as a shot (far_lift, from a rifle's level at the ear) and CRACK_LIFT over it,
+## kept under full scale so the Guns bus limiter does not flatten it.
+const CRACK_LIFT := 2.0
+const CRACK_TOP := -1.0   ## the loudest it is played (dB on the take, whose own peak is about -2 dBFS)
+
+static func crack_vol(take: String, l: float) -> float:
+	return minf(GunSim.vol(take, l) + far_lift(l, 160.0) + CRACK_LIFT, CRACK_TOP)
 
 
 ## A round striking something, heard as the model gives it (HitSim, tools/impactsynth.py): steel rings by its
