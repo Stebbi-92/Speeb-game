@@ -6,6 +6,7 @@ Brelm alpha 0.53.0: folk of the road
 - Great ones are a fight again: no prayer ends them, and their shells have gaps. Shots land on the body you see.
 - Wolves hunt as a pack, grazers bolt at gunfire, and foes run from grenades and fire.
 - The Far Shores have their own skies, weather and sounds, and the last bought models are drawn in code.
+- New-look screens, a smoother first hour, and the game fits a 4 GB graphics card.
 - Your saves carry over.
 
 Brelm alpha 0.52.0: a land of their own
