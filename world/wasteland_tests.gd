@@ -21771,6 +21771,48 @@ func debug_chatter() -> void:
 ## Testing aid: every way the found can speak has its recording named in the voices' manifest: for many "find"
 ## quests (every sort, many givers and places), each piece of each line, filled in as WLost fills it, is a line of
 ## that sort's voice. And at home they keep the voice they spoke in out in the waste.
+## The talk window's other answers (tools/voices TALK) are in the manifest as the game speaks them: each answer
+## below, in its speaker's voice with every clip of theirs laid in, is heard (not murmured), with the narration round
+## the words passed over; one the game fills in at play keeps the murmur.
+func debug_talkvoice() -> void:
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	var tone := AudioStreamWAV.new()
+	tone.mix_rate = 22050
+	var pcm := PackedByteArray()
+	pcm.resize(2205 * 2)
+	tone.format = AudioStreamWAV.FORMAT_16_BITS
+	tone.data = pcm
+	var m = JSON.parse_string(FileAccess.get_file_as_string("res://tools/voices/manifest.json"))
+	var cases := [["thora", WNinthBands.SAY_THORA, 1], ["bair", WNinthBands.SAY_BAIR, 1], ["ione", WQuests.RIDDLE, 2],
+		["ione", WQuests.RIDDLE_RIGHT, 1], ["benedek", WLampless.SAY_BENEDEK_TURN, 1], ["odile", WTowns.REFUSALS[1], 1],
+		["maud", WBands.SPOKEN[0], 1], ["hesk_marro", WQuests.LOST_SAY, 1], ["orla", WPost.SAY_ORDER + "\n\n" + WPost.SAY_LATE + "\n\n(The goods go to your camp.)", 2], ["brynja", "Let me hold it. Hm.\n\n" + str(WAfter.LINES.find_barrow_0) + "\n\nTake it back. A thing in a verse does not need to be in a skald's pocket too.", 3]]
+	var heard := 0
+	var bad: Array = []
+	for c in cases:
+		var vid := WVoices.of_person(str(c[0]))
+		WVoices.test_clips.clear()
+		for l in m.lines:
+			if str(l.voice) == vid and str(l.src) == "talk":
+				WVoices.test_clips[str(l.id)] = tone
+		var v := WVoices.on(self, vid, str(c[0]))
+		v.say(str(c[1]))
+		if v.spoken and 1 + v._queue.size() == int(c[2]):
+			heard += 1
+		else:
+			bad.append(str(c[0]))
+		v.queue_free()
+	# Filled in at play: murmured
+	WVoices.test_clips.clear()
+	var vm := WVoices.on(self, WVoices.of_person("sister_agna"), "sister_agna")
+	vm.say(WLampWalk.SAY_WRONG % "Hanne")
+	var filled := not vm.spoken
+	vm.queue_free()
+	var words := WVoices.quoted_words("\"I only wanted you to rest,\" they say. \"All of you.\"")
+	print("TALKVOICE heard=%d/%d bad=%s filled=%s words=%s" % [heard, cases.size(), ",".join(bad), filled, words])
+	get_tree().quit()
+
+
 func debug_lostvoice() -> void:
 	while not ready_world:
 		await get_tree().create_timer(1.0).timeout

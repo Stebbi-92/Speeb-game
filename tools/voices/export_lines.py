@@ -11,6 +11,7 @@ Sources (all in this repo, read fresh every run):
   docs/bible/13c-wound-lines.md   the wounded: each person's own lines, two for each kind of wound
   world/quests.gd                 the quest dialogue: the beacon road and the stories
   world/spared.gd                 what a Hearthless who was spared says when he is met again
+  world/*.gd (TALK)               the talk window's other answers: services, road-ledger ends, the Post, festivals
 
 Run it again whenever any of those change; the renderer only renders what is new or changed.
 Standard library only, so it runs anywhere:  python tools/voices/export_lines.py
@@ -431,6 +432,7 @@ def read_people():
         if rm:
             rumors = re.findall(r'"((?:[^"\\]|\\.)*)"', rm.group(1))
         people[pid] = {"name": g("name"), "title": g("title"), "at": g("at"), "role": g("role"),
+                       "city": bool(re.search(r'"city": true', blk)),
                        "lines": [x for x in [g("greet"), g("about")] if x] + rumors}
     return people
 
@@ -580,6 +582,255 @@ def read_walk_ons() -> list[tuple[str, str]]:
     """Walk-on lines of the isle folk (world/isle_folk.gd WALK_ON): (person id, line)."""
     src = (ROOT / "world/isle_folk.gd").read_text(encoding="utf-8")
     return [(pid, v[0]) for pid, v in _gd_literal(src, "WALK_ON").items()]
+
+
+# ---------------------------------------------------------------------------------------------- the talk window
+# What the talk-window people answer besides their greeting, their about, their rumours and the tales: the town's
+# services (the healer, the smith, the coffer, the stable), the road ledger's ends (world/bands.gd ENDS and the bands
+# of their own files), the Guild Post, the festivals, the wanted notices and the rebuilding. Each entry: the file, a
+# const (its strings) or a function (the strings and consts it returns), who says it, and how it is voiced:
+#   "quoted": the words in quotation marks only. A paragraph with none is narration and is left out, and a paragraph
+#             with narration round its quotes is recorded as those words (WVoices.said, as the game speaks them).
+#   "whole":  every paragraph as it stands (the speaker's own words, in or out of quotation marks).
+#   "parts":  as "whole", for an answer the function puts together (+): each paragraph of its own words, the rest
+#             coming from a const with an entry of its own.
+# Who: "pid:a,b" (those people), "role:a,b" (everyone with one of those roles), "city" (the Crossing's quarters),
+# "croft" (the Keeper's Croft), "festival" (each town's festival keeper), "coffer", "care" (as WTowns.talk_options
+# offers them), "tales" (everyone who speaks in a tale or gives one), "any" (everyone with a talk window in a settlement).
+# A line the game fills in at play ({…}, %s) where it is spoken keeps the murmur, as the quests' do.
+TALK = [
+    ("towns.gd", "REFUSALS", "city", "quoted"),
+    ("low_brines.gd", "SAY_SHUT", "croft", "quoted"),
+    ("towns.gd", "archive", "role:archivist", "quoted"),
+    ("towns.gd", "captain", "role:captain", "quoted"),
+    ("towns.gd", "pit_ask", "role:pitmaster", "quoted"),
+    ("towns.gd", "care", "care", "quoted"),
+    ("towns.gd", "tend", "role:healer", "quoted"),
+    ("falls.gd", "treat", "role:healer", "quoted"),
+    ("towns.gd", "coffer", "coffer", "quoted"),
+    ("towns.gd", "stable", "role:elder", "quoted"),
+    ("bands.gd", "SPOKEN", "role:elder,captain,warden", "quoted"),
+    ("bands.gd", "ENDS", "who", "whole"),          # each end's "reply", by its "who"
+    ("ninth_bands.gd", "SAY_THORA", "pid:thora", "quoted"),
+    ("ninth_bands.gd", "SAY_ENNIS", "pid:ennis", "quoted"),
+    ("ninth_bands.gd", "SAY_IDRIS", "pid:idris", "quoted"),
+    ("ninth_bands.gd", "SAY_BAIR", "pid:bair", "quoted"),
+    ("ninth_bands.gd", "SAY_ILEANA", "pid:ileana", "quoted"),
+    ("low_brines.gd", "SAY_NELL", "pid:nell", "quoted"),
+    ("low_brines.gd", "SAY_SOLVEIG", "pid:solveig", "quoted"),
+    ("lampless.gd", "SAY_BENEDEK_TURN", "pid:benedek", "quoted"),
+    ("lampless.gd", "SAY_APPRENTICE", "pid:benedek", "quoted"),
+    ("dark_sailers.gd", "SAY_CORRA", "pid:corra", "quoted"),
+    ("post.gd", "order", "pid:orla", "quoted"),
+    ("post.gd", "SAY_ORDER", "pid:orla", "quoted"),   # (order() puts these together with the ride's narration)
+    ("post.gd", "SAY_LATE", "pid:orla", "quoted"),
+    ("post.gd", "SAY_EARLY", "pid:orla", "quoted"),
+    ("afterward.gd", "_tell", "pid:brynja", "parts"),
+    ("afterward.gd", "LINES", "pid:brynja", "whole"),  # the verse of each find she is shown, with what she says of it
+    ("post.gd", "where", "pid:orla", "quoted"),
+    ("city_life.gd", "board_text", "pid:hesk_marro", "quoted"),
+    ("city_life.gd", "sell", "pid:hesk_marro", "quoted"),
+    ("city_life.gd", "buy_far", "pid:hesk_marro", "quoted"),
+    ("city_life.gd", "house_talk", "pid:hesk_marro", "quoted"),
+    ("city_life.gd", "stand_talk", "pid:hesk_marro", "quoted"),
+    ("city_life.gd", "card_text", "pid:crispin", "quoted"),
+    ("city_life.gd", "bet_card", "pid:crispin", "quoted"),
+    ("city_life.gd", "collect_card", "pid:crispin", "quoted"),
+    ("city_life.gd", "back_me", "pid:crispin", "quoted"),
+    ("city_life.gd", "board_dagny", "pid:dagny", "quoted"),
+    ("city_life.gd", "claim_great", "pid:dagny", "quoted"),
+    ("city_life.gd", "fill_pelts", "pid:dagny", "quoted"),
+    ("city_life.gd", "sell_trophy", "pid:dagny", "quoted"),
+    ("city_life.gd", "grille_text", "pid:percival", "quoted"),
+    ("city_life.gd", "buy_percival", "pid:percival", "quoted"),
+    ("city_life.gd", "toll_talk", "pid:corrigan", "quoted"),
+    ("festivals.gd", "say_naming", "festival", "whole"),
+    ("festivals.gd", "naming_words", "festival", "whole"),
+    ("festivals.gd", "say_run", "festival", "whole"),
+    ("festivals.gd", "say_lantern", "festival", "whole"),
+    ("festivals.gd", "say_feast", "festival", "whole"),
+    ("wanted.gd", "say_claim", "any", "whole"),
+    ("wanted.gd", "say_take", "any", "whole"),
+    ("afterward.gd", "_help", "any", "whole"),
+    ("afterward.gd", "STAGES", "any", "whole"),    # each stage's "say", when it is brought
+    ("afterward.gd", "SHORE_STAGE", "any", "whole"),
+    ("quests.gd", "LOST_SAY", "tales", "whole"),
+    ("quests.gd", "RIDDLE", "pid:ione", "quoted"),
+    ("quests.gd", "RIDDLE_WRONG", "pid:ione", "quoted"),
+    ("quests.gd", "RIDDLE_RIGHT", "pid:ione", "quoted"),
+]
+# Fields of a const's dicts that are spoken (the others are the pilgrim's asks, names and notes)
+TALK_FIELDS = {"ENDS": "reply", "STAGES": "say", "SHORE_STAGE": "say"}
+GD_STR = r'"((?:[^"\\]|\\.)*)"'
+
+
+def _gd_unescape(s: str) -> str:
+    return s.replace("\\n", "\n").replace('\\"', '"').replace("\\t", "\t").replace("\\\\", "\\")
+
+
+def _gd_statement(src: str, start: int) -> str:
+    """The text of the statement from start to the end of its line, with any brackets it opens closed."""
+    depth, k = 0, start
+    while k < len(src):
+        ch = src[k]
+        if ch == '"':
+            k += 1
+            while src[k] != '"':
+                k += 2 if src[k] == "\\" else 1
+        elif ch in "([{":
+            depth += 1
+        elif ch in ")]}":
+            depth -= 1
+        elif ch == "\n" and depth <= 0 and not src[k - 1] == "\\":
+            break
+        k += 1
+    return src[start:k]
+
+
+def _gd_const(src: str, name: str) -> str | None:
+    m = re.search(rf"^const {name}(?:\s*:\s*\w+)? := ", src, re.M)
+    return _gd_statement(src, m.end()) if m else None
+
+
+def _gd_strings(const: str) -> list[str]:
+    """The strings of a const: a dict's values (not its keys), or every string of anything else."""
+    if const.lstrip().startswith("{"):
+        return [v for _k, v in re.findall(GD_STR + r"\s*:\s*" + GD_STR, const)]
+    return re.findall(GD_STR, const)
+
+
+def _gd_func(src: str, name: str) -> str | None:
+    m = re.search(rf"^(?:static )?func {name}\(", src, re.M)
+    if not m:
+        return None
+    a = src.index("\n", m.end()) + 1
+    n = re.search(r"^\S", src[a:], re.M)
+    return src[a: a + n.start()] if n else src[a:]
+
+
+def quoted_words(s: str) -> str:
+    """As WVoices.quoted_words: the words inside a paragraph's quotation marks, one after another."""
+    parts = s.split('"')
+    spans = [parts[i].strip() for i in range(1, len(parts) - 1, 2)]   # (an odd quotation mark is left out)
+    spans = [x[:-1] + "." if x.endswith(",") else x for x in spans if x]
+    return " ".join(spans)
+
+
+def said(text: str) -> list[tuple[str, str, bool]]:
+    """As WVoices.said: each piece of a line, the words in its quotation marks (when it has narration round them),
+    and whether it is narration (a paragraph with no quotation marks, in a line that has some)."""
+    quoted = text.count('"') >= 2
+    out = []
+    for p in text.split("\n\n"):
+        s = p.replace("\n", " ").strip()
+        if s.startswith("(") and s.endswith(")"):
+            continue
+        raw = s
+        if len(s) >= 2 and s[0] == '"' and s[-1] == '"':
+            s = s[1:-1].strip()
+        if not s:
+            continue
+        whole = raw.count('"') == 2 and s != raw   # in quotation marks from end to end, with nothing round them
+        words = "" if whole else quoted_words(raw)
+        out.append((s, words, quoted and not whole and words == ""))
+    return out
+
+
+def talk_clips(text: str, mode: str) -> list[str] | None:
+    """The clips a talk-window answer is spoken from, or None when a spoken piece is filled in at play."""
+    out = []
+    for s, words, narration in said(text):
+        if mode in ("whole", "parts"):
+            t = s
+        elif narration:
+            continue
+        else:
+            t = words or s
+        if re.search(r"\{[^}]*\}|%[sd.0-9]", t):
+            return None
+        out.append(t)
+    return out or None
+
+
+def talk_who(people: dict, who: str) -> list[str]:
+    here = lambda k: [q for q, p in people.items() if p["at"] == k]
+    has = lambda k, roles: any(people[q]["role"] in roles for q in here(k))
+    if who.startswith("pid:"):
+        return [q for q in who[4:].split(",") if q in people]
+    if who.startswith("role:"):
+        return [q for q, p in people.items() if p["role"] in who[5:].split(",")]
+    if who == "city":
+        return [q for q, p in people.items() if p["city"]]
+    if who == "croft":
+        return here("croft")
+    if who == "care":
+        return [q for q, p in people.items() if p["role"] == "smith" or (p["role"] == "trader" and not has(p["at"], ["smith"]))]
+    if who == "coffer":
+        return [q for q, p in people.items() if p["role"] in ["elder", "trader", "warden", "quartermaster"] or
+                (p["role"] != "healer" and not has(p["at"], ["elder", "trader"]))]
+    if who == "festival":
+        towns = dict.fromkeys(p["at"] for p in people.values())
+        return [([q for q in here(k) if people[q]["role"] == "elder"] or here(k))[0] for k in towns]
+    if who == "tales":
+        qs = (ROOT / "world/quests.gd").read_text(encoding="utf-8")
+        return [q for q in dict.fromkeys(re.findall(r'"(?:who|giver)": "(\w+)"', qs)) if q in people]
+    if who == "any":
+        pl = (ROOT / "world/places.gd").read_text(encoding="utf-8")
+        i = pl.index("const SETTLEMENTS := {")
+        towns = set(re.findall(r'^\t"(\w+)": \{\n\t\t"name": ', pl[i:pl.index("\n}\n", i)], re.M))
+        return [q for q, p in people.items() if p["at"] in towns]
+    raise SystemExit(f"talk: no such speakers {who!r}")
+
+
+def read_talk(people) -> list[tuple[str, str]]:
+    """(person id, clip text): the talk window's other answers (TALK), and the word a tale is taken with."""
+    out = []
+    for fn, sym, who, mode in TALK:
+        src = (ROOT / "world" / fn).read_text(encoding="utf-8")
+        texts: list[tuple[str, str]] = []   # (speaker rule, raw text)
+        const = _gd_const(src, sym)
+        if const is not None:
+            field = TALK_FIELDS.get(sym)
+            if field:
+                for blk in re.findall(r"\{[^{}]*\}", const, re.S):
+                    t = re.search(rf'"{field}": {GD_STR}', blk)
+                    w = re.search(rf'"who": {GD_STR}', blk)
+                    if t:
+                        texts.append((f"pid:{w.group(1)}" if who == "who" and w else who, t.group(1)))
+            else:
+                texts += [(who, t) for t in _gd_strings(const)]
+        else:
+            body = _gd_func(src, sym)
+            if body is None:
+                raise SystemExit(f"talk: {fn} has no const or func {sym}")
+            for m in re.finditer(r"\breturn\b", body):
+                if "func(" in body[body.rfind("\n", 0, m.start()) + 1: m.start()]:
+                    continue   # a lambda's return (a filter, a sort), not the answer
+                st = _gd_statement(body, m.end())
+                code = re.sub(GD_STR, '""', st)
+                if re.search(r"\s%\s", code) or ("+" in code and mode != "parts"):
+                    continue   # filled in (%) or put together (+) at play: it keeps the murmur
+                texts += [(who, t) for t in re.findall(GD_STR, st)]
+                for c in re.findall(r"\b([A-Z][A-Z_]+)\b", st):
+                    cv = _gd_const(src, c)
+                    if cv is not None and not TALK_FIELDS.get(c):
+                        texts += [(who, t) for t in _gd_strings(cv)]
+        if mode == "parts":
+            texts = [(r, p) for r, t in texts for p in _gd_unescape(t).split("\n\n") if p.strip()]
+        for rule, raw in texts:
+            for variant in expand_dirs(_gd_unescape(raw).replace("\\", "")):
+                clips = talk_clips(variant, mode)
+                if clips:
+                    out += [(pid, c) for pid in talk_who(people, rule) for c in clips]
+    # Taking on a tale (world/wui.gd, the work cards' "I will do it.")
+    ui = (ROOT / "world/wui.gd").read_text(encoding="utf-8")
+    m = re.search(r'quests\.accept\(o\); _talk\(' + GD_STR + r'\)', ui)
+    if not m:
+        raise SystemExit("talk: the word a tale is taken with is not in world/wui.gd")
+    givers = re.findall(r'"giver": "(\w+)"', (ROOT / "world/quests.gd").read_text(encoding="utf-8"))
+    for c in talk_clips(_gd_unescape(m.group(1)), "quoted") or []:
+        out += [(pid, c) for pid in dict.fromkeys(givers) if pid in people]
+    return out
 
 
 COMPASS = ["north", "north-east", "east", "south-east", "south", "south-west", "west", "north-west"]
@@ -790,6 +1041,11 @@ def main() -> int:
     for pid, text in read_elder_word(people):
         if pid in pid_voice:
             lines.append({"voice": pid_voice[pid], "text": text, "tags": ["safety"], "src": "elder_word.gd"})
+    nt = 0
+    for pid, text in read_talk(people):
+        if pid in pid_voice:
+            lines.append({"voice": pid_voice[pid], "text": text, "tags": ["talk"], "src": "talk"})
+            nt += 1
     for pid, text in read_walk_ons():
         if pid in pid_voice:
             lines.append({"voice": pid_voice[pid], "text": text, "tags": ["walk-on"], "src": "isle_folk.gd"})
@@ -903,6 +1159,7 @@ def main() -> int:
     write_roll(voices, out_lines)
     write_wounded(voices, out_lines)
     print(f"quest dialogue: {nq} lines (with every compass word for a direction)")
+    print(f"the talk window's other answers: {nt} lines, before the ones said twice are put together")
     print(f"wrote {OUT.relative_to(ROOT)}")
     return 0
 

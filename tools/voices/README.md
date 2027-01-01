@@ -26,6 +26,13 @@ their own designed from their voice facts in the bible. Two programs do it:
   (`say`, `last`) by the person in `who`, and each story's `pitch` by its giver. Long answers are recorded one
   paragraph per clip, the way the talk window shows them. The pilgrim's own `ask` lines are not voiced, and a
   paragraph the game fills in at play (`{…}`, `%s`) keeps the murmur.
+- The talk window's other answers (`TALK` in `export_lines.py`): the services (the healer, the smith, the coffer, the
+  stable, the captain, the archive, the pit), the road ledger's ends and the bands' own people (Thora, Ennis, Idris,
+  Bair, Ileana, Nell, Solveig, Benedek, Corra), the Guild Post, the Crossing's people, the festivals, the wanted
+  notices, the rebuilding, Brynja's verses and Ione's riddle. Each entry names a const or a function, who says it and
+  how: where a line has narration round the words (`Thora reads it twice. "Say it with me."`), only the quoted words
+  are recorded, and the game (`WVoices.said`) plays those and passes over the narration. A line filled in at play
+  keeps the murmur.
 - `world/places.gd`: the talk window's greet, about and rumour lines. A `<dir:…>` in a rumour is recorded once
   for each compass word, so whichever direction the game fills in has a recording.
 
