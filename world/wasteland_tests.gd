@@ -6,6 +6,81 @@ extends Wasteland
 ## New test hooks go here, not in wasteland.gd.
 
 
+## Set while main.gd runs a list of checks in one world (call=debug_a;debug_b, tools/test.sh's groups).
+var test_list := false
+signal test_done   ## a check in a list run is done (_quit), so the next may start
+var test_args := {}   ## a list run's own key=value words for the check running now (foe=brute), read by _arg
+
+
+## Every check ends here. Alone, the game quits; in a list run the next check starts in the same world.
+func _quit() -> void:
+	if test_list:
+		test_done.emit()
+		return
+	get_tree().quit()
+
+
+## A list run (main.gd: call=debug_a;debug_b foe=x;...): the checks one after another in this one world, so
+## the world is raised once for them all (tools/test.sh's groups). Each is marked "LISTRUN begin <i>" and
+## "LISTRUN end <i>" so test.sh reads each one's lines apart; between them the world is put back as it began:
+## no foes, the pilgrim whole and at the start, no screen open, the clock and the menu size as they were.
+func run_list(items: PackedStringArray) -> void:
+	test_list = true
+	var clock0: float = clock
+	var scale0 := Game.ui_scale
+	for i in items.size():
+		var words := items[i].strip_edges().split(" ", false)
+		test_args = {}
+		for wd in words.slice(1):
+			if "=" in wd:
+				test_args[wd.get_slice("=", 0)] = wd.substr(wd.find("=") + 1)
+		print("LISTRUN begin %d %s" % [i, items[i]])
+		var done := [false]
+		var on_done := func(): done[0] = true
+		test_done.connect(on_done)
+		_list_one(words[0], done)
+		var t := 0.0
+		while not done[0] and t < float(OS.get_environment("LIST_EACH_SECS") if OS.get_environment("LIST_EACH_SECS") != "" else "300"):
+			await get_tree().process_frame
+			t += get_process_delta_time()
+		test_done.disconnect(on_done)
+		print("LISTRUN end %d %s" % [i, "done" if done[0] else "timeout"])
+		await _list_reset(clock0, scale0)
+	test_list = false
+	get_tree().quit()
+
+
+func _list_one(method: String, done: Array) -> void:
+	await call(method)
+	done[0] = true   # (a check that returns without _quit is done too)
+
+
+func _list_reset(clock0: float, scale0: int) -> void:
+	get_tree().paused = false
+	Engine.time_scale = 1.0
+	if ui:
+		ui.close_all()
+	Game.ui_scale = scale0
+	for e in enemies.duplicate():
+		if is_instance_valid(e):
+			e.queue_free()
+	await get_tree().process_frame
+	await _debug_home()
+	player.health = player.max_health
+	clock = clock0
+	await get_tree().create_timer(0.5).timeout
+
+
+## A check's key=value word: a list run's own for this check, else the command line's.
+func _arg(key: String, fallback := "") -> String:
+	if test_list:
+		return str(test_args.get(key, fallback))
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with(key + "="):
+			return a.substr(key.length() + 1)
+	return fallback
+
+
 ## Testing aid: embers drift toward the tracked goal when it is far, and stop near it.
 func debug_embers() -> void:
 	while not ready_world:
@@ -23,7 +98,7 @@ func debug_embers() -> void:
 	player.global_position.y = terrain.height_at(player.global_position.x, player.global_position.z) + 1.0
 	await get_tree().create_timer(1.2).timeout
 	print("EMBERS far=%s toward=%s near_off=%s" % [far_on, toward, not _embers.emitting])
-	get_tree().quit()
+	_quit()
 
 
 ## Test: the HUD's top right names the land you stand in, and follows you into another.
@@ -49,7 +124,7 @@ func debug_hud_land() -> void:
 		if to != "":
 			break
 	print("HUDLAND here=%s to=%s first=%s moved=%s" % [here, to, first_ok, moved])
-	get_tree().quit()
+	_quit()
 
 
 ## Test: the map is black till walked, the sea and its isles too; a lit beacon shows the land about it;
@@ -77,7 +152,7 @@ func debug_fog() -> void:
 	_reveal_from(old, 256, WPlaces.HALF)
 	var carried := is_revealed(Vector3(1500, 0, -1500)) and not is_revealed(Vector3(3000, 0, 3000))
 	print("FOG isle_dark=%s little=%s beacon=%s carried=%s" % [isle_dark, little, (not before) and after, carried])
-	get_tree().quit()
+	_quit()
 
 
 func debug_dream() -> void:
@@ -92,7 +167,7 @@ func debug_dream() -> void:
 		after += int(v != 0)
 	var again := _dream_reveal(player.global_position)
 	print("DREAM seen=%s grew=%s next_differs=%s" % [seen, after > before, again != seen])
-	get_tree().quit()
+	_quit()
 
 
 ## Testing aid: says what the waste holds, then leaves.
@@ -100,7 +175,7 @@ func debug_report() -> void:
 	print("WASTE nodes=%d ruins=%d crates=%d people=%d quests=%d offers=%d pos=%s y=%.1f clock=%.2f" % [nodes.size(), ruins.size(), crates.size(), people.size(), quests.quests.size(), quests.offers.size(), str(player.global_position), terrain.height_at(player.global_position.x, player.global_position.z), clock])
 	print("WASTE objective: ", hud.objective.text.replace("\n", " | "))
 	save_all()
-	get_tree().quit()
+	_quit()
 
 
 ## Testing aid: walks the survivor through a day's work and prints what came of each step.
@@ -149,7 +224,7 @@ func debug_play() -> void:
 	print("PLAY lit ", lit, " main stage ", quests.main_stage())
 	save_all()
 	print("PLAY saved; world file ", FileAccess.file_exists(world_path(slot)))
-	get_tree().quit()
+	_quit()
 
 
 ## Testing aid: keeps a vigil at the first beacon, then reports what was kept from the last visit.
@@ -162,7 +237,7 @@ func debug_vigil() -> void:
 	vigils[0] = 2.0
 	await get_tree().create_timer(4.0).timeout
 	print("VIGIL lit ", lit, " main stage ", quests.main_stage(), " forms ", alive_count(), " safe ", safe_at(player.global_position))
-	get_tree().quit()
+	_quit()
 
 
 ## Testing aid (first hour): a new pilgrim keeps the first vigil standing still, healed as they go: how
@@ -205,7 +280,7 @@ func debug_firstvigil() -> void:
 		kinds[k] = int(kinds.get(k, 0)) + 1
 	print("FIRSTVIGIL lasted=%.0fs lit=%s came=%d most_at_once=%d first_reach=%.0fs harm=%.0f kinds=%s" % [(Time.get_ticks_msec() - t0) / 1000.0 * 2.0, 0 in lit, seen.size(), most, first_reach, harm, kinds])
 	Engine.time_scale = 1.0
-	get_tree().quit()
+	_quit()
 
 
 ## Testing aid: stands at the south gate of Cinderwick, then opens the map, then the talk of its elder.
@@ -281,7 +356,7 @@ func debug_listings() -> void:
 	# the game's own release key (Updater.RELEASE_KEY) reads as a key, so updates can be checked against it
 	var key: bool = Updater.RELEASE_KEY != "" and Updater.signer() != null
 	print("LISTINGS kept=%d shapes_ok=%s gate=%s local=%s release_key=%s name=%s" % [kept, shapes_ok, gate, local, key, Net.clean_name("Bad\nName[b]\u202e")])
-	get_tree().quit()
+	_quit()
 
 
 func debug_updtest() -> void:
@@ -301,7 +376,7 @@ func debug_updtest() -> void:
 			if WVoices.clip("fake.v%d" % (k * 3), "line %d" % (k * 2)) != null:
 				heard += 1
 		print("UPDTEST voices %d/20" % heard)
-		get_tree().quit()
+		_quit()
 		return
 	Updater.check()
 	await Updater.checked
@@ -310,7 +385,7 @@ func debug_updtest() -> void:
 		print("UPDTEST whole game %d bytes" % int(Updater.latest.get("zip_size", 0)))
 		Updater.download_install()
 	elif not Updater.can_patch:
-		get_tree().quit()
+		_quit()
 		return
 	else:
 		Updater.download()
@@ -322,7 +397,7 @@ func debug_updtest() -> void:
 	if r[0]:
 		Updater.restart()
 	else:
-		get_tree().quit()
+		_quit()
 
 
 ## Test (call=debug_ruinshells): the ruins', tombs', keeps' and camps' shells are drawn in code from the towns' kits
@@ -423,7 +498,7 @@ func debug_ruinshells() -> void:
 		int(b.get("camp", 0)) == land_camps, int(b.get("heap", 0)) > 0, (int(b.get("kala", 0)) == 1) == isle_kala])
 	print("RUINSHELLS door=%s side=%s tower=%s heap=%s (%d of %d tower rays stopped; the heap %.1f m high)" % [door, side, tower_hits >= towers_tried * 6, heap_top > 1.5, tower_hits, towers_tried * 8, heap_top])
 	print("RUINSHELLS shells=%d tris=%d each=%d light=%s %s" % [shells, tris, tris / maxi(1, shells), tris / maxi(1, shells) < 12000, b])
-	get_tree().quit()
+	_quit()
 
 
 ## Testing aid (call=debug_shellshot): the code-drawn shells seen close by day and by night, saved to SHOT_DIR as
@@ -497,7 +572,7 @@ func debug_shellshot() -> void:
 			get_viewport().get_texture().get_image().save_png(dir.path_join("ruin_%s_%s.png" % [v[0], "day" if hour < 20.0 else "night"]))
 			RenderingServer.render_loop_enabled = false
 	print("RUINSHOT views=%d %s" % [views.size(), ",".join(views.map(func(v): return str(v[0])))])
-	get_tree().quit()
+	_quit()
 
 
 ## Testing aid: the village elder and the folk about her, seen face on, saved to SHOT_OUT (a picture of how
@@ -512,7 +587,7 @@ func debug_folkshot() -> void:
 	await get_tree().create_timer(4.0).timeout
 	await RenderingServer.frame_post_draw
 	get_viewport().get_texture().get_image().save_png(OS.get_environment("SHOT_OUT"))
-	get_tree().quit()
+	_quit()
 
 
 ## Testing aid: cuttable dead trees wear nothing stuck on (no red band, no notch box), the fire hound
@@ -565,7 +640,7 @@ func debug_glitchfix() -> void:
 	await get_tree().create_timer(0.8).timeout
 	var back: bool = player.weapon._tuck < 0.05
 	print("GLITCHFIX trees=%s stray=%d hound_own_head=%s dots=%s hip=%s aimed=%s tucked=%s back=%s" % [trees > 0, stray, own, not dots.is_empty(), hip, aimed, tucked, back])
-	get_tree().quit()
+	_quit()
 
 
 ## Testing aid: one's own arms reach each gun's grip and fore-end (or its magazine, mid-reload), the SMG's
@@ -647,7 +722,7 @@ func debug_hands() -> void:
 	await get_tree().create_timer(1.0).timeout
 	var burning: bool = smoking != null and smoking.lit and smoking.left < WSmoke.BURN and inv.count("cigarettes") == 2
 	print("HANDS guns=%d far=%s smg_rig=%s locked=%s home=%s anim=%s crane=%s cig=%s once=%s burning=%s seen=%s" % [n, far, rig, locked, home, anim, crane, lit, not twice, burning, _smoking_now()])
-	get_tree().quit()
+	_quit()
 
 
 ## Testing aid: the bodies Steve fetched stand, move and are their right size: the Hollow, Saltbone,
@@ -694,7 +769,7 @@ func debug_newbodies() -> void:
 	var form_k: String = b._form.kind if b._form else "-"
 	var drawn: bool = b._form != null and b._form.mesh.mesh != null
 	print("NEWBODIES %s tusker form=%s drawn=%s" % [" ".join(out), form_k, drawn])
-	get_tree().quit()
+	_quit()
 
 
 func debug_nightshot() -> void:
@@ -783,7 +858,7 @@ func debug_isleshot() -> void:
 		if DisplayServer.get_name() != "headless":
 			get_viewport().get_texture().get_image().save_png("user://isle_%s.png" % il.key)
 	print("ISLESHOT own=%d" % own)
-	get_tree().quit()
+	_quit()
 
 
 ## Making aid (with a screen): each of the six lands at noon, late afternoon, dusk and night, in clear weather,
@@ -862,7 +937,7 @@ func debug_colours() -> void:
 				get_viewport().get_texture().get_image().save_png("user://colour_%s_%02d.png" % [bn, int(hr * 10.0)])
 			print("COLOURS %s %.1f at %s" % [bn, hr, at])
 	print("COLOURS done")
-	get_tree().quit()
+	_quit()
 
 
 ## Making aid (with a screen): views of the waste with no hud and no gun, for the loading screen's pictures.
@@ -932,7 +1007,7 @@ func debug_vistas() -> void:
 			get_viewport().get_texture().get_image().save_png("user://vista_%d.png" % i)
 		print("VISTA %d %s %s at %.1f" % [i, sp[0], sp[1], sp[2]])
 	print("VISTAS done")
-	get_tree().quit()
+	_quit()
 
 
 ## Testing aid (with a screen): a picture of the flamethrower going.
@@ -952,7 +1027,7 @@ func debug_flameshot() -> void:
 		wpn._try_fire()
 		await get_tree().process_frame
 	get_viewport().get_texture().get_image().save_png("user://flame.png")
-	get_tree().quit()
+	_quit()
 
 
 ## Testing aid: the warm-up makes no sound, leaves nothing lit, and puts the muzzle flash away again.
@@ -975,7 +1050,7 @@ func debug_warmup() -> void:
 	await get_tree().process_frame
 	await get_tree().process_frame
 	print("WARMUP drawn=%s gone=%s" % [seen_during > seen_before, _fx_before_eye() <= seen_before])
-	get_tree().quit()
+	_quit()
 
 
 ## Testing aid (the first-hour pass): a system's card waits while a screen is open, comes when it closes, and is
@@ -1005,7 +1080,7 @@ func debug_stagewait() -> void:
 	var lbl: Label3D = people["maud"].label if people.has("maud") else null
 	var fades: bool = lbl != null and lbl.visibility_range_begin >= 2.5 and lbl.visibility_range_fade_mode == GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
 	print("STAGEWAIT held=%s shown=%s gold=%s alarm_red=%s name_fades=%s" % [held, card != null, gold, red, fades])
-	get_tree().quit()
+	_quit()
 
 
 func _banner_titled(t: String) -> Label:
@@ -1057,7 +1132,7 @@ func debug_padprompts() -> void:
 	var opened: bool = ui._panel_name == "skills"
 	ui.close_all()
 	print("PADPROMPTS keys_bad=%s steps_bad=%s skills_key=%s wheel_skills=%s xp_line=%s" % [bad, bad_steps, Game.key_text("skills"), opened, xp_line])
-	get_tree().quit()
+	_quit()
 
 
 ## Script-less things drawn within 15 m in front of the eye (the warm-up's blasts, flames and rings)
@@ -1110,7 +1185,7 @@ func debug_coast() -> void:
 			img.set_pixel(i, j, Color(0.1, 0.2, 0.4) if y < WIsles.SEA_Y else Color(0.6, 0.55, 0.4).lerp(Color.WHITE, clampf(y / 200.0, 0.0, 1.0)))
 	img.save_png("user://coast.png")
 	print("COAST gen=%d bays=%d wet=%s shore_varies=%s (%d..%d) png=%s" % [world_gen, terrain.bays.size(), wet, hi - lo > 60.0 * K, int(lo), int(hi), ProjectSettings.globalize_path("user://coast.png")])
-	get_tree().quit()
+	_quit()
 
 
 ## Testing aid: the flamethrower roars while held and falls quiet when let go; its smoke rolls up.
@@ -1147,7 +1222,7 @@ func debug_flamer() -> void:
 	var dark_swapped := wpn._flash.light_energy == 0.0 and not wpn._flame_snd.playing
 	print("FLAMER roaring=%s quiet_after=%s particles=%s" % [roaring, quiet_after, parts >= 8])   # twelve jets and their smoke, less any other fire that burns out meanwhile
 	print("FLAMER lit=%s dark_after=%s dark_swapped=%s swapped=%s" % [lit, dark_after, dark_swapped, wpn.gun() != "flamer"])
-	get_tree().quit()
+	_quit()
 
 
 ## Testing aid: one who stands in a campfire is scorched and set burning; one who stands beside it to
@@ -1191,7 +1266,7 @@ func debug_firetouch() -> void:
 	var pool := FirePool.scorched > s1 and player.health < player.max_health
 	fire.queue_free()
 	print("FIRETOUCH beside_ok=%s hurt=%s burning=%s still=%s out=%s pool=%s" % [beside_ok, h_in < player.max_health and FirePool.scorched > s0, burning, still, out, pool])
-	get_tree().quit()
+	_quit()
 
 
 ## Testing aid (0.43): grenades in the waste are carried in the pack. A new pilgrim has two; a throw spends one; none
@@ -1233,7 +1308,7 @@ func debug_grenades() -> void:
 			in_grave += bag.count("frag")
 	var woke_none := inv.count("frag") == 0 and wp.grenades == 0 and not _pfail
 	print("GRENADES start=%d spent=%s no_back=%s other=%s none=%s old_save=%s once=%s rearmed=%s grave=%s in_grave=%d woke_none=%s" % [start, spent, no_back, other, none, old_save, once, rearmed, satchels.size() > graves0, in_grave, woke_none])
-	get_tree().quit()
+	_quit()
 
 
 ## Testing aid: a fire bottle breaks where it lands, and its fire lies on the ground out to the edge of
@@ -1289,7 +1364,7 @@ func debug_firepool() -> void:
 		if c is FirePool:
 			left += c.get_child_count()
 	print("FIREPOOL burst=%.2f on_ground=%s reach=%.1f burning=%s harmed=%s gave_way=%s live=%d left=%d foe_cool=%s" % [t, on_ground, reach, burning, harmed, gave_way, FirePool.live, left, not foe.has_meta("ablaze")])
-	get_tree().quit()
+	_quit()
 
 
 ## Testing aid: with the mouse, a click on a chest slot moves it to the pack, and a drag from the
@@ -1360,7 +1435,7 @@ func debug_slotdrag() -> void:
 		if it != null and it[0] == "salt":
 			back += int(it[1])
 	print("SLOTDRAG clicked=%s dragged=%s" % [clicked, back == 40 and inv.count("salt") == 0])
-	get_tree().quit()
+	_quit()
 
 
 ## Testing aid: ways of building (WBuildStyles). A new world builds only in the camp's timber; Safe roads about
@@ -1478,7 +1553,7 @@ func debug_buildstyles() -> void:
 				meshes += 1
 	print("BUILDSTYLES fresh=%s learned=%s kept=%s styled=%d/6 snug=%s tip=%s restyled=%s barred=%s up=%s made=%d/%d %s saved=%s meshes=%d/%d" % [
 		fresh, learned, kept, styled, snug, tip, restyled, barred, up, made.size(), news.size(), made, saved, meshes, want])
-	get_tree().quit()
+	_quit()
 
 
 ## Testing aid for screenshots (call=debug_view_styles): a small house in each of six ways of building, in a row
@@ -1544,7 +1619,7 @@ func debug_view_styles(first := 0) -> void:
 	player.place(eye2, atan2(-(c2 - eye2).x, -(c2 - eye2).z))
 	player.pitch = -0.05
 	await builder._snap(1)
-	get_tree().quit()
+	_quit()
 
 
 ## Testing aid: while building, the pack key opens the pieces at the group of the piece in hand.
@@ -1563,7 +1638,7 @@ func debug_buildmenu() -> void:
 	ui._input(ev)
 	await get_tree().process_frame
 	print("BUILDMENU open=%s tab=%s group=%s" % [ui._panel_name == "pack", ui._tab, ui._bcat == str(Items.PIECES[builder.kind()].group)])
-	get_tree().quit()
+	_quit()
 
 
 ## Testing aid: a right click moves half a stack between chest and pack; "1" moves one; "All" the rest.
@@ -1593,7 +1668,7 @@ func debug_split() -> void:
 	ui._take(bag, 0, false)
 	await get_tree().process_frame
 	print("SPLIT half=%s one=%s all=%s" % [half, one, containers[cid][0] == null])
-	get_tree().quit()
+	_quit()
 
 
 ## Testing aid: one dish cooked by a careful hand (or a careless one) to the end, at 30 steps a second:
@@ -1749,7 +1824,7 @@ func debug_kitchen() -> void:
 	var rough := inv.count("rough:skewers") == 2
 	ui.close_all()
 	print("KITCHEN grill lit=%s at=%s opened=%s cooked=%d got=%s n=%d paid=%s rough=%s" % [lit, at_k, opened, ui.cooked, got, n_got, paid, rough])
-	get_tree().quit()
+	_quit()
 
 
 ## Testing aid: a picture of the cooking screen (SHOT_OUT=path, under a display): at a grill, a roast
@@ -1789,7 +1864,7 @@ func debug_cookshot() -> void:
 		await get_tree().process_frame
 	get_viewport().get_texture().get_image().save_png(OS.get_environment("SHOT_OUT"))
 	print("COOKSHOT ", run.phase, " ", WKitchen.GRADE_NAMES[run.grade])
-	get_tree().quit()
+	_quit()
 
 
 ## Testing aid: at a cooking station only what is cooked is listed; at a workbench, everything.
@@ -1807,7 +1882,7 @@ func debug_cooklist() -> void:
 		if WUI.station_shows(r, true, true):
 			at_bench += 1
 	print("COOKLIST pot=%d bench=%d odd=%d all=%d" % [at_pot, at_bench, odd, Items.RECIPES.size()])
-	get_tree().quit()
+	_quit()
 
 
 ## Testing aid: an ember is taken from a lit beacon (only with company), its carrier cannot shoot,
@@ -1837,7 +1912,7 @@ func debug_ember() -> void:
 	avatars.erase(999)
 	fake.queue_free()
 	print("EMBER alone_refused=%s carrying=%s kindling=%s out=%s" % [alone_refused, carrying, kindling, out])
-	get_tree().quit()
+	_quit()
 
 
 ## Testing aid: a beacon lit while far away gives half and no boon; a vigil at it later keeps its credit.
@@ -1871,7 +1946,7 @@ func debug_credit() -> void:
 	var named: bool = 4 in kindled and not skills.boon_offer.is_empty() and inv.count(BEACON_GIFT[0][0]) - s0 >= near_gift
 	var back := char_data()
 	print("CREDIT far_half=%s far_boon=%s far_credit=%s vigil=%s near=%s saved=%s named=%s" % [far_gift * 2 <= near_gift + 1 and far_gift > 0, far_boon, far_credit, vigil, near_ok, back.kindled.has(2) and back.kindled.has(3), named])
-	get_tree().quit()
+	_quit()
 
 
 ## Testing aid: from a kindled beacon, the next land's lair is seen and marked.
@@ -1885,12 +1960,12 @@ func debug_sightline() -> void:
 	var l := lair_seen_from(WPlaces.bpos(nxt))
 	if l.is_empty():
 		print("SIGHTLINE found=false")
-		get_tree().quit()
+		_quit()
 		return
 	var before: bool = is_revealed(l.pos)
 	_beacon_payoff(0)
 	print("SIGHTLINE found=%s before=%s marked=%s" % [not l.is_empty(), before, is_revealed(l.pos)])
-	get_tree().quit()
+	_quit()
 
 
 ## Testing aid: the night director eases after a fall, builds back after nights held, and lit beacons press harder.
@@ -1910,7 +1985,7 @@ func debug_director() -> void:
 	lit.append(1)
 	var p3 := night_press()
 	print("DIRECTOR base=%.2f after_fall=%.2f held=%.2f beacons=%.2f" % [p0, p1, p2, p3])
-	get_tree().quit()
+	_quit()
 
 
 ## Testing aid: a carried ash-radio brings a call for help near, and word of the night at dusk.
@@ -1928,7 +2003,7 @@ func debug_radio() -> void:
 	clock = weather.dusk() - 0.5
 	_radio_tick(0.1)
 	print("RADIO called=%d warned=%s" % [called, _radio_warned == day])
-	get_tree().quit()
+	_quit()
 
 
 ## Testing aid (host): a big world for a newcomer, sent in parts. Run with debug_snapclient joining.
@@ -1940,7 +2015,7 @@ func debug_snaphost() -> void:
 		flags["pad_%d" % i] = str(randi()) + "-" + str(randi()) + "-" + str(randi())
 	print("SNAPHOST ready")
 	await get_tree().create_timer(150.0).timeout
-	get_tree().quit()
+	_quit()
 
 
 ## Testing aid (host): sends the first joiner away once their world has arrived, then waits for them
@@ -1966,7 +2041,7 @@ func debug_kickhost() -> void:
 			break
 	await get_tree().create_timer(60.0).timeout
 	print("KICKHOST after players=%d" % Net.players.size())
-	get_tree().quit()
+	_quit()
 
 
 ## Testing aid (host): keeps a vigil burning at the first beacon, so a newcomer walks into it.
@@ -1979,7 +2054,7 @@ func debug_fighthost() -> void:
 	shared("_w_town", ["hurt", [towns.hurt.pick("cinderwick", hg, "leg")]])
 	print("FIGHTHOST ready vigils=%s" % vigils.keys())
 	await get_tree().create_timer(150.0).timeout
-	get_tree().quit()
+	_quit()
 
 
 ## Testing aid (joiner): once its world has come, says whether it sees the vigil the host is keeping.
@@ -1997,7 +2072,7 @@ func debug_fightclient() -> void:
 		h.treated(Net.me())
 	await get_tree().create_timer(3.0).timeout
 	print("FIGHTHELP state=%s standing=%d" % [towns.hurt.hurt.values().map(func(h): return h.state), int(rep.get("cinderwick", 0)) - rep0])
-	get_tree().quit()
+	_quit()
 
 
 ## Testing aid (joiner): waits to be sent away and says why.
@@ -2020,7 +2095,7 @@ func debug_snapclient() -> void:
 		if str(k).begins_with("pad_"):
 			pads += 1
 	print("SNAPCLIENT ready=%s day=%d pads=%d waiting=%s brisk=%s link=%s" % [ready_world, day, pads, snap_wait, Net.brisk_links.has(1), Net.via_link])
-	get_tree().quit()
+	_quit()
 
 
 ## Testing aid (host): once a newcomer's world has come, a gunman fires a few rounds close beside them.
@@ -2048,7 +2123,7 @@ func debug_festhost() -> void:
 			print("FESTHOST ran=%s unpaid_before_dusk=%s paid=%s" % [(festivals.cur.runs as Dictionary).keys(), unpaid, bool(festivals.cur.paid)])
 			await get_tree().create_timer(15.0).timeout
 			break
-	get_tree().quit()
+	_quit()
 
 
 ## Testing aid (guest): at the host's games, the keeper is at the fire; the guest asks, runs the four posts and
@@ -2059,7 +2134,7 @@ func debug_festguest() -> void:
 		await get_tree().create_timer(0.5).timeout
 	if not festivals.active():
 		print("FESTGUEST ready=%s active=false" % ready_world)
-		get_tree().quit()
+		_quit()
 		return
 	dev.god = true
 	player.place(gpos(WPlaces.spos("cinderwick")) + Vector3(0, 0.5, 14), 0.0)
@@ -2087,7 +2162,7 @@ func debug_festguest() -> void:
 		kept = festivals.did(bed_name()) and int(rep.get("cinderwick", 0)) == rep0 + 1
 		prize = inv.count("fittings_rare") + inv.count("fittings_fine") == r0 + 1
 	print("FESTGUEST ready=true keeper=%s at_fire=%s asked=%s kept=%s prize=%s" % [gp, at_fire, asked, kept, prize])
-	get_tree().quit()
+	_quit()
 
 
 func debug_foegunhost() -> void:
@@ -2113,9 +2188,9 @@ func debug_foegunhost() -> void:
 			gm.die(false)
 			print("FOEGUNHOST fired")
 			await get_tree().create_timer(30.0).timeout
-			get_tree().quit()
+			_quit()
 			return
-	get_tree().quit()
+	_quit()
 
 
 ## Testing aid (joiner): the most its ears took. It fires nothing itself, so any dose is the gunman's.
@@ -2127,7 +2202,7 @@ func debug_foegunclient() -> void:
 		if ready_world:
 			most = maxf(most, WEars.of(self).dose)
 	print("FOEGUNCLIENT ready=%s heard=%s dose=%.2f" % [ready_world, most >= 0.05, most])
-	get_tree().quit()
+	_quit()
 
 
 ## Testing aid (host): a long co-op soak. The host stays put, sends foes at every bot now and then and
@@ -2176,7 +2251,7 @@ func debug_soakhost() -> void:
 		print("SOAKGATE host %s ledger rows=%d/%d %s" % [_gate_digest(), bands.rows.size(), bands0, _gate_ledger()])
 	print("SOAKHOST end players=%d most=%d day=%d lit=%d pieces=%d nodes_grew=%d mem_grew_mb=%.0f" % [Net.players.size(), most, day, lit.size(), pieces.size(),
 		int(last.nodes) - int(first.get("nodes", last.nodes)), (float(last.mem_mb) - float(first.get("mem_mb", last.mem_mb)))])
-	get_tree().quit()
+	_quit()
 
 
 ## Testing aid (joiner): a bot that plays as a restless player would for SOAK_MIN minutes: walks, sprints,
@@ -2189,7 +2264,7 @@ func debug_soakbot() -> void:
 		t += 1
 	if not ready_world:
 		print("SOAKBOT never_arrived")
-		get_tree().quit()
+		_quit()
 		return
 	dev.god = true
 	var mins := float(OS.get_environment("SOAK_MIN")) if OS.get_environment("SOAK_MIN") != "" else 20.0
@@ -2316,7 +2391,7 @@ func debug_serverclient() -> void:
 		t += 1
 	print("SERVERCLIENT ready=%s day=%d waiting=%s" % [ready_world, day, snap_wait])
 	await get_tree().create_timer(8.0).timeout
-	get_tree().quit()
+	_quit()
 
 
 ## Testing aid: a doorway wall is solid where it is drawn, but its door can be walked through.
@@ -2342,7 +2417,7 @@ func debug_gatewalk() -> void:
 			else:
 				solid = true
 	print("GATEWALK through=%s solid=%s" % [through, solid])
-	get_tree().quit()
+	_quit()
 
 
 ## Testing aid: on every isle the ground can be stood on where it is drawn: no holes, no cells
@@ -2365,7 +2440,7 @@ func debug_traces() -> void:
 	var paid := inv.count("coin") - coins
 	var kept: int = char_data().get("traces", {}).size()
 	print("TRACES count=%d dry=%d paid=%d kept=%d" % [life.traces.size(), dry, paid, kept])
-	get_tree().quit()
+	_quit()
 
 
 ## Testing aid: rain stops falling under a roof (it came through the boards), and starts again outside.
@@ -2390,7 +2465,7 @@ func debug_roofrain() -> void:
 	await get_tree().create_timer(3.0).timeout
 	var wet_out: bool = weather._rain.emitting and not weather.sheltered
 	print("ROOFRAIN under=%s out=%s" % [dry_under, wet_out])
-	get_tree().quit()
+	_quit()
 
 
 ## Testing aid: the combat rework. Poise breaks under heavy blows but not under a trickle; a gunman's rounds
@@ -2461,7 +2536,7 @@ func debug_rework() -> void:
 	var swept := player.health < ph
 	k.die(false)
 	print("REWORK poise_held=%s broke=%s open=%s champion=%s warded=%s pack=%d rounds=%s swept=%s" % [held, broke, open, gilded, warded, pk.size(), rounds > 0, swept])
-	get_tree().quit()
+	_quit()
 
 
 ## Testing aid: the empty-field test sets the ground, the arms and three forms, and sends three more when they fall.
@@ -2478,7 +2553,7 @@ func debug_field() -> void:
 		e.die(false)
 	await get_tree().create_timer(0.5).timeout
 	print("FIELD first=%d armed=%s open=%s kills=%d again=%d" % [first, armed, open, dev.field_kills, dev._field_foes.size()])
-	get_tree().quit()
+	_quit()
 
 
 ## Testing aid: a blow at a node throws chips (more on the last), and they clear away after.
@@ -2508,7 +2583,7 @@ func debug_chips() -> void:
 		if c is MeshInstance3D and (c as MeshInstance3D).mesh is BoxMesh and _chip_mats.values().has((c as MeshInstance3D).material_override):
 			left += 1
 	print("CHIPS first=%d last=%d left=%d heard=%s floats=%d fell=%d gone=%s" % [first, last, left, heard, gather_floats, gather_falls, not nd.node.visible])
-	get_tree().quit()
+	_quit()
 
 
 ## Testing aid: the first kill of a form opens its bestiary page (once), and the page is kept.
@@ -2530,7 +2605,7 @@ func debug_bestiary() -> void:
 	var kept: bool = char_data().get("slain", {}).has("draugr")
 	# The card names it but gives nothing away; the page itself still says what it fears
 	print("BESTIARY page=%s fire=%s hint=%s once=%s kept=%s" % [page.contains("Draugr"), bestiary_text(e.spec).contains("Weak to fire"), told.contains("Weak to"), once, kept])
-	get_tree().quit()
+	_quit()
 
 
 ## Testing aid: people feel all of a wound (LesserSpeeb.hurt_k): blood, breath and a ruined arm or leg send them off as a
@@ -2572,7 +2647,7 @@ func debug_nerve() -> void:
 	var run: Array = runs.keys().filter(func(c): return runs[c][2])
 	print("NERVE %s" % [runs])
 	print("NERVE falls_back=%s breaks=%s bled=%s voice=%s spoke=%s" % ["+".join(bad), "+".join(run), said[0], said[1], said[2]])
-	get_tree().quit()
+	_quit()
 
 
 ## Testing aid: what people do for their wounded (FoeCare). One whose limb bleeds him out gets to cover and ties it off
@@ -2705,7 +2780,7 @@ func debug_undercare() -> void:
 	await get_tree().create_timer(2.0).timeout
 	print("UNDERCARE raid fights_on=%s" % [r._care == null or r._care.state == ""])
 	Engine.time_scale = 1.0
-	get_tree().quit()
+	_quit()
 
 
 ## Open level ground some way off, out of any town's or camp's bounds.
@@ -2773,7 +2848,7 @@ func debug_spare() -> void:
 	u.body.blood = 0.58
 	await get_tree().create_timer(0.6).timeout
 	print("SPARE past_help='%s' unlit='%s' down=%s" % [c.wound_kind(), u.wound_kind(), c.is_down() and u.is_down()])
-	get_tree().quit()
+	_quit()
 
 
 ## Testing aid: a pilgrim learns a form's insides by striking them (FoeLore): each part once, told only the first time,
@@ -2829,7 +2904,7 @@ func debug_lore() -> void:
 				words += (l as Label).text + "|"
 		said += " %s=%s" % [sel, {"brute": words.contains("Nothing known yet"), "wisp": words.contains("No body to speak of"), "unlit_gun": words.contains("it drops at once")}[sel]]
 	print("LORE page%s" % said)
-	get_tree().quit()
+	_quit()
 
 
 ## Testing aid: leaving right after hosting does not wait on the router's answer.
@@ -2842,7 +2917,7 @@ func debug_hostleave() -> void:
 	var took := Time.get_ticks_msec() - t0
 	# Leaving takes the game back to the title, so this check ends here
 	print("HOSTLEAVE took=%d quick=%s offline=%s" % [took, took < 500, not Net.online])
-	get_tree().quit()
+	_quit()
 
 
 ## Testing aid: the old-tale forms roam their own isles, and fight as their kin do (the Shtriga drinks).
@@ -2890,7 +2965,7 @@ func debug_feel() -> void:
 	var told := tells_seen.keys()
 	told.sort()
 	print("FEEL rocked=%s back=%s heard=%s told=%s" % [rocked, back, heard, ",".join(PackedStringArray(told))])
-	get_tree().quit()
+	_quit()
 
 
 ## Test: the scanned forms stand on the ground at their height, walk by their own animation and can be struck high.
@@ -2932,7 +3007,7 @@ func debug_scanfoes() -> void:
 		out.append("%s=%.1f" % [k, tall])
 		e.queue_free()
 	print("SCANFOES ok=%d/%d %s" % [ok, kin.size(), " ".join(out)])
-	get_tree().quit()
+	_quit()
 
 
 func debug_folk() -> void:
@@ -2966,7 +3041,7 @@ func debug_folk() -> void:
 		sh.queue_free()
 	print("FOLK hrafn=%s kala=%s named=%d drinks=%s" % [seen.get("draugr", "") == "hrafn" and seen.get("nykur", "") == "hrafn",
 		seen.get("shtriga", "") == "kala" and seen.get("kulshedra", "") == "kala", named, drinks])
-	get_tree().quit()
+	_quit()
 
 
 func debug_isleground() -> void:
@@ -3000,7 +3075,7 @@ func debug_isleground() -> void:
 					off += 1
 					worst = "%s off by %.1f" % [il.name, hit.position.y - y]
 	print("ISLEGROUND tried=%d holes=%d off=%d %s" % [tried, holes, off, worst])
-	get_tree().quit()
+	_quit()
 
 
 ## Testing aid: the marsh at night in an ash storm, the thickest haze there is, stays under the cap.
@@ -3016,7 +3091,7 @@ func debug_fogcap() -> void:
 		_apply_time(true)
 		worst = maxf(worst, env.fog_density)
 	print("FOGCAP worst=%.4f capped=%s" % [worst, worst <= FOG_CAP + 0.0001])
-	get_tree().quit()
+	_quit()
 
 
 ## Testing aid: nothing on screen that cannot be seen catches the mouse.
@@ -3048,7 +3123,7 @@ func debug_ghosts() -> void:
 	print("GHOSTS n=%d" % found.size())
 	for f in found:
 		print("  " + f)
-	get_tree().quit()
+	_quit()
 
 
 ## Testing aid: a world and pilgrim kept by an older Brelm (put in place by tools/oldsave_test.sh)
@@ -3061,7 +3136,7 @@ func debug_oldsave() -> void:
 	var want = str_to_var(FileAccess.get_file_as_string(OS.get_environment("OLDSAVE_EXPECT")))
 	if not want is Dictionary:
 		print("OLDSAVE no fixture")
-		get_tree().quit()
+		_quit()
 		return
 	var diffs: Array = []
 	var have := fixture_summary()
@@ -3090,7 +3165,7 @@ func debug_oldsave() -> void:
 	print("OLDSAVE from=%s same=%s kept=%s diffs=%d" % [OS.get_environment("OLDSAVE_FROM"), diffs.is_empty(), kept, diffs.size()])
 	for d in diffs:
 		print("  " + d)
-	get_tree().quit()
+	_quit()
 
 
 ## Testing aid: how much a pilgrim come in by a WebRTC link sends and gets over a minute in the waste
@@ -3112,7 +3187,7 @@ func debug_linkrate() -> void:
 	var up := (Net.tunnel.bytes_up - up0) / secs / 1024.0
 	var down := (Net.tunnel.bytes_down - down0) / secs / 1024.0
 	print("LINKRATE link=%s up_kbs=%.1f down_kbs=%.1f players=%d" % [Net.via_link, up, down, Net.players.size()])
-	get_tree().quit()
+	_quit()
 
 
 ## Testing aid: an autosave is written in the background, and the save it leaves reads back whole.
@@ -3133,7 +3208,7 @@ func debug_bgsave() -> void:
 	save_all()   # a save at once waits for the one in the background
 	d = Game.read_var_safe(world_path(slot))
 	print("BGSAVE back=%s after=%s call_ms=%.1f write_ms=%.1f" % [back, d is Dictionary and int(d.get("day", -1)) == 78, bg_ms, wr_ms])
-	get_tree().quit()
+	_quit()
 
 
 ## Testing aid: a swarm of spat bolts shares one look, and only a few carry a light.
@@ -3159,7 +3234,7 @@ func debug_bolts() -> void:
 	await get_tree().process_frame
 	await get_tree().process_frame
 	print("BOLTS lights=%d shared=%s freed=%s" % [lights, one_mat, LesserSpeeb.Bolt.lit == 0])
-	get_tree().quit()
+	_quit()
 
 
 ## Testing aid: no more than MAX_VOICES sounds play in the world, and a loud one near takes a faint one's place.
@@ -3182,7 +3257,7 @@ func debug_voices() -> void:
 	sfx("horror_deep", 0, at + Vector3(2, 0, 0))
 	var near_in: bool = _voices.any(func(v): return is_instance_valid(v) and v.volume_db == 0.0)
 	print("VOICES capped=%s n=%d near_in=%s frame_cap=%s" % [faint <= MAX_VOICES, faint, near_in, frame_cap])
-	get_tree().quit()
+	_quit()
 
 
 ## Testing aid: the playtest log notes goals, the first of each kind, and the gap between them.
@@ -3198,7 +3273,7 @@ func debug_playlog() -> void:
 	var text := FileAccess.get_file_as_string(path)
 	print("PLAYLOG begun=%s first_beacon=%s two_ruins=%s gap=%s ended=%s" % [text.contains("Sitting begun"), text.contains("beacon lit (first beacon)"),
 		text.count("ruin found") == 2, text.contains("0:00:01 since the last goal"), text.contains("first beacon at")])
-	get_tree().quit()
+	_quit()
 
 
 ## Testing aid: night pace sets how many nights are named and how big the waves are.
@@ -3220,7 +3295,7 @@ func debug_pace() -> void:
 		out.append("%d/%.2f" % [named, float(WRules.pace()[0])])
 	var ns: Array = out.map(func(x): return int(str(x).get_slice("/", 0)))
 	print("PACE " + " ".join(out) + " rising=%s" % [ns[0] < ns[1] and ns[1] < ns[2] and ns[0] >= 8 and ns[2] <= 50])
-	get_tree().quit()
+	_quit()
 
 
 ## Testing aid: each beacon's vigil draws from its own land, the fouled send the drowned, and the ninth's
@@ -3267,7 +3342,7 @@ func debug_vigilwave() -> void:
 	var closing: bool = n1 > 0 and d1 / n1 < d0 / maxi(foes.size(), 1) - 10.0
 	var tune: String = music.want() if music else "none"
 	print("VIGILWAVE n=%d far=%s one_side=%s closing=%s music=%s near=%.0f" % [foes.size(), near > 45.0, one_side, closing, tune, near])
-	get_tree().quit()
+	_quit()
 
 
 ## Testing aid: the night's prowlers (0.43) come up ahead of a pilgrim out on the roads, a few at a time, and
@@ -3321,7 +3396,7 @@ func debug_prowl() -> void:
 	var vigil_open: bool = prowl.open_here(beacon_nodes[0].pos + Vector3(30, 0, 0))
 	vigils.erase(0)
 	print("PROWL band=%d made=%d held=%d capped=%s near=%.0f far=%.0f watch_open=%s vigil_open=%s" % [reach_band(spot), made, held, capped, dmin, dmax, watch_open, vigil_open])
-	get_tree().quit()
+	_quit()
 
 
 ## Testing aid: satchels are taken by walking over them, but what one has just put down stays until one walks off.
@@ -3352,7 +3427,7 @@ func debug_autoloot() -> void:
 	var off_ok: bool = inv.count("bone") == bone0 + 8
 	Game.auto_loot = true
 	print("AUTOLOOT took=%s stayed=%s back=%s off=%s" % [took, stayed, back, off_ok])
-	get_tree().quit()
+	_quit()
 
 
 ## Testing aid: a new survivor's shots wander wider, and hitting with a kind of gun steadies every gun of that kind
@@ -3401,7 +3476,7 @@ func debug_gunskill() -> void:
 		and skills.kind_gifts("blade").dmg == 1.0
 	print("GUNSKILL kinds=%d all_kinded=%s carried=%s apart=%s gifts=%s names=%s gun=%s kind=%s" % [WSkills.KINDS.size(), all_kinded, carried, apart, gifts,
 		WSkills.SHOT_RANKS.size() == WSkills.SHOT_MAX + 1, g, kind])
-	get_tree().quit()
+	_quit()
 
 
 ## Testing aid (0.43): levels, skills and mastery are paced to the road, not maxed in the first evenings.
@@ -3482,7 +3557,7 @@ func debug_pacing() -> void:
 	all = all and gw_ok
 	print("PACING " + "  ".join(bits))
 	print("PACING all=%s" % all)
-	get_tree().quit()
+	_quit()
 
 
 ## Testing aid: vows are kept once sworn, and each one bites and pays.
@@ -3512,7 +3587,7 @@ func debug_vows() -> void:
 		if night_theme_for(n) != "":
 			named1 += 1
 	print("VOWS locked=%s learn=%d->%d sell=%.2f->%.2f named=%d->%d text=%s" % [locked, p0, p1, sell0, skills.sell_mult(), named0, named1, WRules.vows_text()])
-	get_tree().quit()
+	_quit()
 
 
 func debug_fullmap() -> void:
@@ -3539,7 +3614,7 @@ func debug_skills() -> void:
 			print("SKILLS learn %s: %s (%s)" % [id, skills.learn(id), skills.blocked(id)])
 		print("SKILLS hp %.0f speed %.2f pack %d dmg %.2f cost floor %s" % [player.max_health, player.walk_speed, inv.slots.size(), player.weapon.damage_mult, skills.cost(Items.PIECES["floor"].cost)])
 	await get_tree().create_timer(0.5).timeout
-	get_tree().quit()
+	_quit()
 
 
 ## Test: the Arms page of the pack, with a bench at hand and enough to make things.
@@ -3592,7 +3667,7 @@ func debug_raid() -> void:
 	var raiders := enemies.filter(func(e): return is_instance_valid(e) and e.is_alive() and e.has_meta("raid")).size()
 	print("RAID raiding ", raiding.keys(), " raiders alive ", raiders)
 	if DisplayServer.get_name() == "headless":
-		get_tree().quit()
+		_quit()
 
 
 ## Test: the new pieces of a camp, a planter grown and lifted, two waystones paired.
@@ -3658,7 +3733,7 @@ func debug_camp() -> void:
 	elif "portal" in OS.get_cmdline_user_args():
 		ui.open_portal(portals[0])
 	if DisplayServer.get_name() == "headless":
-		get_tree().quit()
+		_quit()
 
 
 ## Test: one of every kind of form, frozen in a row before the eye.
@@ -3684,7 +3759,7 @@ func debug_formshot() -> void:
 		for e in enemies:
 			if is_instance_valid(e):
 				print("FORM ", e.kind, " ", e.spec.name, " at y %.2f over ground %.2f" % [e.global_position.y, terrain.height_at(e.global_position.x, e.global_position.z)])
-		get_tree().quit()
+		_quit()
 
 
 func debug_chest() -> void:
@@ -3700,7 +3775,7 @@ func debug_chest() -> void:
 	for pid in pieces:
 		print("CHEST after open ", containers.get("p%d" % pid))
 	if DisplayServer.get_name() == "headless":
-		get_tree().quit()
+		_quit()
 
 
 ## Testing aid: holding interact on a chest stores what it already holds, and nothing else.
@@ -3730,7 +3805,7 @@ func debug_chest_store() -> void:
 			salt_in += int(it[1])
 	var ok: bool = held and salt_in == 12 and inv.count("salt") == 0 and inv.count("bandage") == 2
 	print("CHESTSTORE held=%s salt_in=%d pack_salt=%d bandage=%d ok=%s" % [held, salt_in, inv.count("salt"), inv.count("bandage"), ok])
-	get_tree().quit()
+	_quit()
 
 
 ## Testing aid: typing a chest's name with letters that are also hotkeys.
@@ -3767,7 +3842,7 @@ func debug_chestname() -> void:
 	Input.parse_input_event(ent)
 	await get_tree().create_timer(1.5).timeout
 	print("CHESTNAME text=%s panel=%s saved=%s" % [field.text if is_instance_valid(field) else "?", ui._panel_name, pieces[pid].get("name", "")])
-	get_tree().quit()
+	_quit()
 
 
 ## Testing aid: a chest opened with a deep pack (46 places and the pouch), saved to SHOT_OUT, and how the screen
@@ -3827,7 +3902,7 @@ func debug_chestshot() -> void:
 		for i in 5:
 			await RenderingServer.frame_post_draw
 		get_viewport().get_texture().get_image().save_png(shot)
-	get_tree().quit()
+	_quit()
 
 
 func debug_skillshot() -> void:
@@ -3843,7 +3918,7 @@ func debug_skillshot() -> void:
 	if OS.get_environment("SHOT_OUT") != "":   # a picture of the page, with all five trees (0.43)
 		await get_tree().create_timer(2.0).timeout
 		get_viewport().get_texture().get_image().save_png(OS.get_environment("SHOT_OUT"))
-		get_tree().quit()
+		_quit()
 
 
 ## Testing aid: many nights' waves far from shelter, counting what comes that can hardly be seen.
@@ -3863,7 +3938,7 @@ func debug_unseen_nights() -> void:
 				e.die(false)
 	await get_tree().create_timer(1.0).timeout
 	print("UNSEEN NIGHTS count=%d alive=%d" % [_unseen_count(), alive_count()])
-	get_tree().quit()
+	_quit()
 
 
 ## Testing aid (polish pass, 2.1): a task of the daily work can be let go and frees its place; the beacon road
@@ -3893,7 +3968,7 @@ func debug_qdrop() -> void:
 	shared("_rq_qdrop", [Net.me(), "main"])
 	await get_tree().create_timer(0.3).timeout
 	print("QDROP errand=%s can=%s,%s,%s gone=%s kept=%s,%s freed=%s untracked=%s" % [eq != "", can_e, can_s, can_m, not quests.quests.has(eq), quests.quests.has("story_wagon"), quests.quests.has("main"), quests.active().size() == n0 - 1, quests.tracked != eq])
-	get_tree().quit()
+	_quit()
 
 
 ## Testing aid (polish pass, 2.3): a satchel holding what a tale waits for (here the wagon's keepsake, as a
@@ -3918,7 +3993,7 @@ func debug_questsatchel() -> void:
 	await get_tree().process_frame
 	var wanted: bool = quests.wanted_items().has("keepsake")
 	print("QUESTSATCHEL taken=%s wanted=%s kept=%s plain_gone=%s" % [not q.is_empty(), wanted, made.size() == 2 and satchels.has(made[0]), made.size() == 2 and not satchels.has(made[1])])
-	get_tree().quit()
+	_quit()
 
 
 ## Testing aid: shares of loot that belong to another pilgrim are kept but not seen, and stay theirs through a save.
@@ -3946,7 +4021,7 @@ func debug_satchelage() -> void:
 	var left: Array = made.filter(func(k): return satchels.has(k))
 	print("SATCHELAGE made=%d saved_day=%s old_gone=%s grave=%s near=%s fresh=%s" % [made.size(), saved_day,
 		not satchels.has(made[0]), satchels.has(made[1]), satchels.has(made[2]), satchels.has(made[3]) and satchels.has(made[4])])
-	get_tree().quit()
+	_quit()
 
 
 ## A fight's leavings (0.50.1): a kill leaves at most one bag, and the bags of one fight are one bag; one a way off
@@ -3985,7 +4060,7 @@ func debug_killbags() -> void:
 	await get_tree().process_frame
 	var camp_gone: bool = camp_bag.size() == 1 and not satchels.has(camp_bag[0])
 	print("KILLBAGS bags=%d held=%d apart=%s camp_gone=%s" % [made.size(), held, apart, camp_gone])
-	get_tree().quit()
+	_quit()
 
 
 ## Testing aid: a damaged save is kept aside, not written over; a finished .tmp is read before the .bak.
@@ -4009,7 +4084,7 @@ func debug_damaged() -> void:
 	for e in ["", ".tmp", ".bak", ".damaged", ".bak.damaged", ".tmp.damaged"]:
 		DirAccess.remove_absolute(p + e)
 	print("DAMAGED tmp_first=%s unread=%s moved=%s kept=%s" % [tmp_first, unread, moved, kept])
-	get_tree().quit()
+	_quit()
 
 
 ## Testing aid: at the best prices a pilgrim can ever get (full standing, three ranks of Haggler, a feast
@@ -4049,7 +4124,7 @@ func debug_arbitrage() -> void:
 		if out > cost:
 			bad.append("make %s %.1f>%.1f" % [r.id, out, cost])
 	print("ARBITRAGE none=%s %s" % [bad.is_empty(), bad])
-	get_tree().quit()
+	_quit()
 
 
 ## Testing aid (review 4): no well of salt at the very best prices, in any trade, with every making skill. A
@@ -4112,7 +4187,7 @@ func debug_saltwell() -> void:
 				if got >= float(cost_of[id]):
 					bad.append("%s: break %s %.1f>=%.1f" % [tr, id, got, cost_of[id]])
 	print("SALTWELL none=%s town=%s checked=%d %s" % [bad.is_empty(), at, checked, bad])
-	get_tree().quit()
+	_quit()
 
 
 ## Testing aid (review 4): what the furnace, the takedown and the brewing pot give back. A furnace raked out gives
@@ -4190,7 +4265,7 @@ func debug_econfix() -> void:
 					on_ground = true
 	var brew_ok: bool = inv.count("brew_breath") == 0 and on_ground
 	print("ECONFIX thrift=%s per=%s furnace=%s door=%s brew=%s block=%d" % [thrift_ok, per_ok, furnace_ok, door_ok, brew_ok, ui.sell_price("wendel_block")])
-	get_tree().quit()
+	_quit()
 
 
 ## Testing aid: a month in the waste in a hurry. Each day foes fall and leave their satchels, the pilgrim
@@ -4226,7 +4301,7 @@ func debug_longrun() -> void:
 			print("LONG day=%d %s" % [day, now])
 	var last := {"nodes": int(Performance.get_monitor(Performance.OBJECT_NODE_COUNT)), "satchels": satchels.size(), "containers": containers.size()}
 	print("LONGRUN nodes_grew=%d satchels=%d containers=%d" % [last.nodes - int(first.nodes), last.satchels, last.containers])
-	get_tree().quit()
+	_quit()
 
 
 func debug_ownloot() -> void:
@@ -4248,7 +4323,7 @@ func debug_ownloot() -> void:
 	var seen: bool = mine != "" and satchels[mine].node.visible
 	var kept: bool = theirs != "" and str(world_data().satchels[theirs][2]) == "Someone Else"
 	print("OWNLOOT alone=%d made=%d hidden=%s seen=%s kept=%s" % [n, satchels.size() - before, hidden, seen, kept])
-	get_tree().quit()
+	_quit()
 
 
 ## Testing aid: a new pilgrim in a world with beacons lit starts with better kit; in a fresh world, the plain start.
@@ -4266,7 +4341,7 @@ func debug_dropin() -> void:
 	print("DROPIN plain=%d four=%d tier=%d revolver=%s mg=%s machete=%s shells=%d" % [none, four, int(arms.tier.get("shotgun", 0)),
 		"revolver" in arms.owned, arms.primary2 == "machine_gun", "machete" in arms.blades, inv.count("shells") - shells0])
 	lit = was
-	get_tree().quit()
+	_quit()
 
 
 ## Testing aid: a friend's trade, once told, shows in What now as someone to ask; not once they leave.
@@ -4289,7 +4364,7 @@ func debug_tradeask() -> void:
 	Net.players.erase(77)
 	var gone := trade_ask().is_empty()
 	print("TRADEASK plain=%s asked=%s had=%s gone=%s title=%s" % [plain, asked, had, gone, g.title])
-	get_tree().quit()
+	_quit()
 
 
 ## Testing aid: a second front falls on the camp nearest a vigil, not on one beside it, and only for five or more.
@@ -4322,7 +4397,7 @@ func debug_front() -> void:
 	await get_tree().process_frame
 	var held := _front_held(0)
 	print("FRONT few=%s right=%s raiders=%s fought=%s open=%s held=%s" % [few == null, right, raiders > 0, fought, open_while, held])
-	get_tree().quit()
+	_quit()
 
 
 ## Testing aid: a boat's seats are stations; a sail-hand trims, oars add, the gunner shoots harder,
@@ -4351,7 +4426,7 @@ func debug_boatcrew() -> void:
 	player.vessel = null
 	var bearing := WBoat.bearing(Vector3(0, 0, 1), Vector3(-1, 0, 0.3)) == "off the starboard bow" and WBoat.bearing(Vector3(0, 0, 1), Vector3(0, 0, -5)) == "astern"
 	print("BOATCREW stations=%s trim=%s oars=%s gun=%s moved=%s bearing=%s" % [",".join(names), trim, oars, gun, moved, bearing])
-	get_tree().quit()
+	_quit()
 
 
 ## Testing aid: two who keep together fall into a squad; a third and fourth join; a fifth cannot;
@@ -4383,7 +4458,7 @@ func debug_squads() -> void:
 	squads_step(pos, 2.0)
 	var none := not squads.has(1)
 	print("SQUADS early=%s pair=%s four=%s fifth=%s left=%s none=%s" % [early, pair, four, fifth, left, none])
-	get_tree().quit()
+	_quit()
 
 
 ## Testing aid: ammunition bought costs more than making it, sold fetches less than making it, and
@@ -4404,7 +4479,7 @@ func debug_ammoprice() -> void:
 	# Shells cost most of the three by the ten
 	var dearest: bool = ui.buy_price("shells", "") > ui.buy_price("rounds", "")
 	print("AMMOPRICE buy_over_make=%s sell_under_make=%s shells_dearest=%s" % [ok_buy, ok_sell, dearest])
-	get_tree().quit()
+	_quit()
 
 
 ## Testing aid: deeds near a town make its roads safer and raise standing there; days of neglect and a
@@ -4439,7 +4514,7 @@ func debug_safety() -> void:
 	town_roads._safety_dawn()
 	var camp_hurts := town_roads.safety_of(t) <= s3 - WTownRoads.SAFETY_DECAY - WTownRoads.SAFETY_CAMP_DECAY
 	print("SAFETY up=%s nearest=%s slipped=%s dug=%s camp_hurts=%s word=%s" % [up, nearest, slipped, dug, camp_hurts, town_roads.safety_word(town_roads.safety_of(t))])
-	get_tree().quit()
+	_quit()
 
 
 ## Testing aid: what safe and dangerous roads bring: stock, prices, barred gates and the knock, the
@@ -4509,7 +4584,7 @@ func debug_roads() -> void:
 	_w_robbed(Net.me(), gpos(mid))
 	var robbed: bool = town_roads.safety_of(a) == s0 - 10 and int(rep[a]) == 2
 	print("ROADS stock=%s plain=%s dear=%s shut=%s stranger=%s known=%s plea=%s friend=%s gift=%s once=%s grumble=%s watch=%s route=%s robbed=%s" % [stock_safe, stock_plain, dear, shut, stranger_kept, known_in, not plea.is_empty(), friend, gift, once, grumble, watch, route, robbed])
-	get_tree().quit()
+	_quit()
 
 
 func debug_boss() -> void:
@@ -4533,7 +4608,7 @@ func debug_boss() -> void:
 				break
 	await get_tree().create_timer(1.0).timeout
 	print("BOSS after: flags=%s ready=%s points=%d satchels=%d" % [flags.get("lair_" + str(l.id)), lair_ready(l), skills.points, satchels.size()])
-	get_tree().quit()
+	_quit()
 
 
 func debug_bossshot() -> void:
@@ -4592,7 +4667,7 @@ func debug_greatones() -> void:
 		await get_tree().physics_frame
 		print("GREAT %s ring=%d lane=%d fire=%d spent=%s wroth %s->%s spent_harm=%.0f" % [b, marks_seen.get(0, 0), marks_seen.get(1, 0), marks_seen.get(2, 0), spent, w0, e._wroth, h0 - e.hp])
 		e.die(false)
-	get_tree().quit()
+	_quit()
 
 
 ## Test (0.52): a great one has its listed health (times its hp_k), and a prayer only takes HANDS_GREAT of it and
@@ -4621,7 +4696,7 @@ func debug_prayergreat() -> void:
 	var lost: float = (h0 - b.hp) / b.max_hp if is_instance_valid(b) else 1.0
 	print("PRAYERGREAT health=%s great_alive=%s lost=%.2f reeled=%s lesser_undone=%s" % [health_ok, is_instance_valid(b) and b.is_alive(),
 		lost, is_instance_valid(b) and b._stagger > 0.0, not is_instance_valid(e) or not e.is_alive()])
-	get_tree().quit()
+	_quit()
 
 
 ## Test (0.52): every great one with a scanned body is struck on its body: rays from all round at its middle height
@@ -4668,7 +4743,7 @@ func debug_greathits() -> void:
 		e.die(false)
 		await get_tree().create_timer(0.5).timeout
 	print("GREATHITS ok=%s %s" % [all_ok, " ".join(out)])
-	get_tree().quit()
+	_quit()
 
 
 ## Test (0.52): each great one asks for its own way in. A round on the Sand Choir's rings or the Basalt Idol's bulk is
@@ -4749,7 +4824,7 @@ func debug_greatshell() -> void:
 	out.append("breaker_plate=%d" % int(lb.plate))
 	lb.die(false)
 	print("GREATSHELL " + " ".join(out))
-	get_tree().quit()
+	_quit()
 
 
 ## Test: the great ones fight in learnable loops; their worst tricks (the Idol's rings, the Disc's line,
@@ -4781,7 +4856,7 @@ func debug_patterns() -> void:
 		out.append("%s_wroth=%s" % [spec[0], e._wroth])
 		e.die(false)
 	print("PATTERNS " + " ".join(out))
-	get_tree().quit()
+	_quit()
 
 
 func debug_allbosses() -> void:
@@ -4798,7 +4873,7 @@ func debug_allbosses() -> void:
 		if is_instance_valid(e) and e.is_alive() and e.boss != "":
 			alive += 1
 	print("ALLBOSS alive=%d foes=%d" % [alive, alive_count()])
-	get_tree().quit()
+	_quit()
 
 
 ## Test: the relics and kit of the waste. The claw bites rock, the censer's smoke and a flare show forms.
@@ -4831,7 +4906,7 @@ func debug_gadgets() -> void:
 	r._use(self)
 	print("GADGETS milk after drink ", Game.milk_count(), " hp ", player.health)
 	if DisplayServer.get_name() == "headless":
-		get_tree().quit()
+		_quit()
 
 
 ## Test (co-op): the joiner takes up a quest; the host should hear of it and follow it.
@@ -4910,7 +4985,7 @@ func debug_far() -> void:
 	await get_tree().create_timer(1.0).timeout
 	print("FAR satchels ", satchels.size(), " alive ", alive_count())
 	if DisplayServer.get_name() == "headless":
-		get_tree().quit()
+		_quit()
 
 
 ## Test: beasts graze and run, one is brought down and leaves meat; a cooking station burns wood and cooks.
@@ -4943,7 +5018,7 @@ func debug_hunt() -> void:
 	await get_tree().create_timer(0.3).timeout
 	print("HUNT six days on: pot burning ", burning(pot), " fire burning ", burning(fire), " base ", base_at(c + Vector3(6, 0, 0)) >= 0)
 	if DisplayServer.get_name() == "headless":
-		get_tree().quit()
+		_quit()
 
 
 ## Testing aid: beasts by their nature, Phase 3. A herd of goats bolts at a shot heard from far off (and not a
@@ -5038,7 +5113,7 @@ func debug_beastpack() -> void:
 	print("BEASTPACK calm=%s quiet=%s bolted=%s away=%s fled=%s held=%s turns=%s (%d of %d) gap=%.0f (%d) bitten=%.0f" % [calm, quiet_ok, bolted, away, fled, held, turns, both_in, samples, gap, gaps, bitten])
 	print("BEASTPACK right=%s" % [calm and quiet_ok and bolted and away and fled and held and turns and gaps > 10 and gap < 190.0 and bitten > 0.0])
 	if DisplayServer.get_name() == "headless":
-		get_tree().quit()
+		_quit()
 
 
 ## Testing aid: the people run clear of a grenade and step out of fire (Phase 3, "dodge"). A grenade comes to rest
@@ -5098,7 +5173,7 @@ func debug_dodge() -> void:
 	print("DODGE ran=%s (%.1f m) stepped=%s (%.1f m) form_came=%s cleared=%d" % [ran, dg, stepped, df, came, tallied])
 	print("DODGE right=%s" % [ran and stepped and came and tallied >= 2])
 	if DisplayServer.get_name() == "headless":
-		get_tree().quit()
+		_quit()
 
 
 func debug_beastshot() -> void:
@@ -5132,7 +5207,7 @@ func debug_beastshot() -> void:
 		for k in 40:
 			await get_tree().process_frame
 		get_viewport().get_texture().get_image().save_png(OS.get_environment("SHOT_OUT"))
-		get_tree().quit()
+		_quit()
 
 
 ## Testing aid: the beasts drawn in code (WBeast.FORMS): each is built with a form, one hunts in to bite with
@@ -5184,7 +5259,7 @@ func debug_sculptbeast() -> void:
 	b1.take(99999.0, 0)
 	await get_tree().create_timer(1.0).timeout
 	print("BEASTDEAD dead=%s shown=%s" % [is_instance_valid(b1) and b1._form.dead, is_instance_valid(b1) and b1._form.visible])
-	get_tree().quit()
+	_quit()
 
 
 ## Picture aid: forms (FOES=a,b,c) standing still side-on, then head-on, their hit shapes drawn over them.
@@ -5231,7 +5306,7 @@ func debug_hitshot() -> void:
 		for k in 20:
 			await get_tree().process_frame
 		get_viewport().get_texture().get_image().save_png(OS.get_environment("SHOT_OUT") + "_" + view + ".png")
-	get_tree().quit()
+	_quit()
 
 
 ## Picture aid: forms walking past, side on, pictured three times a little apart: do their bodies move?
@@ -5271,7 +5346,7 @@ func debug_animshot() -> void:
 			await get_tree().process_frame
 		get_viewport().get_texture().get_image().save_png(OS.get_environment("SHOT_OUT") + "_%d.png" % k)
 		await get_tree().create_timer(0.5).timeout
-	get_tree().quit()
+	_quit()
 
 
 ## Picture aid: the build strip, at the largest words setting, to see that all its lines show.
@@ -5284,7 +5359,7 @@ func debug_buildshot() -> void:
 		await get_tree().process_frame
 	print("BUILDSHOT title=%s hint=%s lines=%d" % [ui._build_title.get_global_rect(), ui._build_hint.get_global_rect(), ui._build_hint.get_line_count()])
 	get_viewport().get_texture().get_image().save_png(OS.get_environment("SHOT_OUT") + "_build.png")
-	get_tree().quit()
+	_quit()
 
 
 ## Testing aid: scanned bodies set down on their feet. Env FOES (comma list). Prints SEAT kind seat= low= after
@@ -5341,7 +5416,7 @@ func debug_seat() -> void:
 		if not dh.is_empty():
 			print("SEATRAY hit=", snappedf(dh.position.y - ground, 0.01), " by=", dh.collider, " ", (dh.collider as Node).get_path() if dh.collider is Node else "", " mode=", e.motion_mode, " r=", e.spec.radius)
 		print("SEAT %s seat=%.2f low=%.2f t=%.2f floor=%s buried=%.2f bones=%d sk=%s up=%.2f air=%.2f vy=%.2f" % [e.kind if e.boss == "" else e.boss, e._seat, low, e._seat_t, e.is_on_floor(), e._buried, e._seat_pts.size(), e._sk, e.global_position.y - ground, e._air_t, e.velocity.y])
-	get_tree().quit()
+	_quit()
 
 
 ## Testing aid: the man in the coat at night. He speaks as you come near, warns you nearer, and draws and
@@ -5387,7 +5462,7 @@ func debug_stranger() -> void:
 		if fired:
 			break
 	print("STRANGER spoke=%s warned=%s drew=%s gun=%s fired=%s" % [spoke, warned, drew, gun, fired])
-	get_tree().quit()
+	_quit()
 
 
 ## Testing aid: a Kulshedra far off takes wing, glides in low on her flying clip, and comes down near.
@@ -5435,7 +5510,7 @@ func debug_wings() -> void:
 		if landed and d < 12.0:
 			break
 	print("WINGS took=%s flew=%s landed=%s high<6=%s" % [took, flew, landed, high < 6.0])
-	get_tree().quit()
+	_quit()
 
 
 ## Picture aid: a form struck from the side three times, pictured as the blood flies and again once it has landed.
@@ -5484,7 +5559,7 @@ func debug_bloodshot() -> void:
 			r = Rect2((ci as Node2D).global_position, Vector2(1, 1))
 		if r.has_point(Vector2(1000, 560)) and r.size.x < 1200:
 			print("CANVAS %s %s rect=%s mod=%s path=%s" % [ci.name, ci.get_class(), r, ci.modulate, str(ci.get_path()).right(120)])
-	get_tree().quit()
+	_quit()
 
 
 ## Picture aid: a broken tower and a shrine (RUINS=tower,shrine) set before the eye, their solid shapes drawn red.
@@ -5514,7 +5589,7 @@ func debug_ruinshot() -> void:
 	for k in 30:
 		await get_tree().process_frame
 	get_viewport().get_texture().get_image().save_png(OS.get_environment("SHOT_OUT"))
-	get_tree().quit()
+	_quit()
 
 
 ## Picture aid: a body's hit shapes drawn over it, see-through red, to check them against the model.
@@ -5584,7 +5659,7 @@ func debug_propshot() -> void:
 		await get_tree().process_frame
 	get_viewport().get_texture().get_image().save_png("/tmp/claude-0/props.png")
 	print("PROPS placed ", n.get_child_count())
-	get_tree().quit()
+	_quit()
 
 
 ## Picture aid: the farmsteads outside the towns named in TOWNS (default Cinderwick and Saint Hesk's), at noon,
@@ -5620,7 +5695,7 @@ func debug_farmshot() -> void:
 		await RenderingServer.frame_post_draw
 		get_viewport().get_texture().get_image().save_png("%s_%s.png" % [OS.get_environment("SHOT_OUT"), k])
 		print("FARMSHOT ", k)
-	get_tree().quit()
+	_quit()
 
 
 ## Testing aid: every town's plan and wall, for drawing; and that each keeps its houses and is unlike the others.
@@ -5649,7 +5724,7 @@ func debug_townplans() -> void:
 	var farms: int = WShells.farmsteads.values().reduce(func(a, b): return a + b, 0)
 	print("TOWNPLANS towns=%d styles=%d shells=%d barns=%d lone_kit=%d farms=%d hesk_farms=%s" % [WPlaces.SETTLEMENTS.size(), shapes.size(), outs, barns, kinds, farms,
 		str(int(WShells.farmsteads.get(town_build.city_key(), 0)) > 0 or int(WShells.farmsteads.get("hesk", 0)) > 0)])
-	get_tree().quit()
+	_quit()
 
 
 ## Picture aid: each town from high above, to see how it is laid out.
@@ -5719,7 +5794,7 @@ func debug_townparts() -> void:
 		if tn:
 			info = "pos=%s metas=%s kids=%d script=%s" % [tn.get("global_position"), tn.get_meta_list(), tn.get_child_count(), tn.get_child(0).get_class() if tn.get_child_count() > 0 else "-"]
 		print("TOP %d %s %s" % [_tops[tk], tk, info])
-	get_tree().quit()
+	_quit()
 
 
 ## Testing aid: draw calls and objects drawn, standing in each town looking across it at eye height.
@@ -5744,7 +5819,7 @@ func debug_towndraw() -> void:
 		print("TOWNDRAW %s draws=%d objects=%d" % [k, dc / 10, ob / 10])
 		tot += dc / 10
 	print("TOWNDRAW mean=%d" % (tot / maxi(1, ks.size())))
-	get_tree().quit()
+	_quit()
 
 
 func debug_townsky() -> void:
@@ -5780,7 +5855,7 @@ func debug_townsky() -> void:
 			await get_tree().process_frame
 		get_viewport().get_texture().get_image().save_png("/tmp/claude-0/sky_%s.png" % k)
 		print("TOWNSKY ", k, " ", town_build.town_style(k))
-	get_tree().quit()
+	_quit()
 
 
 func debug_townshot() -> void:
@@ -5890,7 +5965,7 @@ func debug_basestock() -> void:
 	print("STOCK scrap pack %d total %d" % [inv.count("scrap"), stock_count("scrap")])
 	var ok := stock_pay({"scrap": 7})
 	print("STOCK paid %s: pack %d chest %d" % [ok, inv.count("scrap"), _cont_count(cid, "scrap")])
-	get_tree().quit()
+	_quit()
 
 
 func debug_floors() -> void:
@@ -5908,7 +5983,7 @@ func debug_floors() -> void:
 			hs[snappedf(b, 0.01)] = true
 	print("FLOORS distinct heights %d: %s slope %.2f" % [hs.size(), hs.keys(), builder._slope(ci0, cj0)])
 	if DisplayServer.get_name() == "headless":
-		get_tree().quit()
+		_quit()
 		return
 	var c := Vector3((ci0 + 2) * WBuilder.GRID, 0, (cj0 + 2) * WBuilder.GRID)
 	player.place(c + Vector3(-9, terrain.height_at(c.x - 9, c.z - 9) + 2.0 - c.y, -9), 0.0)
@@ -5965,7 +6040,7 @@ func debug_takeall() -> void:
 	inv.slots[5] = {"id": "wood", "n": 7}
 	ui._tidy(inv)
 	print("TIDY wood=%d first=%s" % [inv.count("wood"), inv.slots[0]])
-	get_tree().quit()
+	_quit()
 
 
 ## Testing aid (co-op): reports the join notice, the closed and opened fellowship list.
@@ -5990,12 +6065,12 @@ func debug_feed_host() -> void:
 		var h = hud._fellowship.get_child(i)
 		rows.append([h.get_child(1).text, h.get_child(0).text])
 	print("FEED host open rows=", rows)
-	get_tree().quit()
+	_quit()
 
 
 func debug_feed_join() -> void:
 	await get_tree().create_timer(15.0).timeout
-	get_tree().quit()
+	_quit()
 
 
 ## Testing aid: marks two spots, opens the map zoomed in on the player.
@@ -6133,7 +6208,7 @@ func debug_firsthour() -> void:
 		print("FIRST said ", l)
 	print("FIRST summary lines=%d cut_short=%d" % [lines.size(), short])
 	Engine.time_scale = 1.0
-	get_tree().quit()
+	_quit()
 
 
 ## Testing aid: lines under the compass that come together each get their turn; things picked up
@@ -6156,7 +6231,7 @@ func debug_toasts() -> void:
 		t += 0.1
 	var merged: bool = seen.has("+7 Deadwood,  +2 Stone")
 	print("TOASTS merged=%s all_seen=%s" % [merged, seen.has("First line") and seen.has("Second line") and seen.has("Third line")])
-	get_tree().quit()
+	_quit()
 
 
 func debug_guide() -> void:
@@ -6179,7 +6254,7 @@ func debug_guide() -> void:
 	print("GUIDE after five step=%d text=%s" % [guide.step, guide._text.text])
 	var d := char_data()
 	print("GUIDE saved step=", d.guide)
-	get_tree().quit()
+	_quit()
 
 
 ## Testing aid: first steps done before the guide asks for them still count: dodge, gather, pack, make
@@ -6202,7 +6277,7 @@ func debug_guideearly() -> void:
 	player.global_position += Vector3(15, 0, 0)
 	await get_tree().create_timer(4.0).timeout
 	print("GUIDEEARLY held=%d after_walk=%d town=%s" % [held, guide.step, guide.step >= 0 and WGuide.STEPS[guide.step][0] == "town"])
-	get_tree().quit()
+	_quit()
 
 
 ## Testing aid: with no foe about, the dodge step waits for one: it passes, and is said when a foe comes near.
@@ -6223,7 +6298,7 @@ func debug_guidedodge() -> void:
 	await get_tree().create_timer(1.0).timeout
 	var said: String = hud.narration.text
 	print("GUIDEDODGE passed=%s later_said=%s" % [passed, said != said0 and said.contains("dodge")])
-	get_tree().quit()
+	_quit()
 
 
 func debug_guideshot() -> void:
@@ -6266,7 +6341,7 @@ func debug_combat() -> void:
 	var wp: Array = e.weak_point()
 	var o: Vector3 = wp[0] + Vector3(0, 0, 5)
 	print("COMBAT head ray hits=%s body ray hits=%s" % [Arms._ray_near(o, Vector3(0, 0, -1), wp[0], wp[1]), Arms._ray_near(o + Vector3(0, -1.0, 0), Vector3(0, 0, -1), wp[0], wp[1])])
-	get_tree().quit()
+	_quit()
 
 
 ## Testing aid (polish pass, 3.1): springs and spits are gathered before they come. A hauler stops, roars and
@@ -6305,7 +6380,7 @@ func debug_crowdnear() -> void:
 	var busy_keeps := not live.is_empty() and not follows_taken()
 	quests.tracked = was
 	print("CROWDNEAR all=%d two=%s event=%d/%d turns=%s compass=%s,%s" % [all6, two, ev_here, ev_all, ",".join(order), empty_follows, busy_keeps])
-	get_tree().quit()
+	_quit()
 
 
 ## A pilgrim away is paid on coming back what the told tales' steps and ends gave meanwhile, once; the
@@ -6338,7 +6413,7 @@ func debug_owed() -> void:
 	quests.quests.erase("story_owed")
 	quests.quests.erase("errand_owed")
 	print("OWED fresh=%s paid=%d band=%d once=%s kept=%s" % [fresh, paid, band, once, kept])
-	get_tree().quit()
+	_quit()
 
 
 ## A walled-off foe comes back behind the pilgrim it hunted, out of their sight; a hunting foe follows to
@@ -6386,7 +6461,7 @@ func debug_rescue() -> void:
 	var kept: bool = is_instance_valid(hunt) and hunt.is_alive()
 	var gone: bool = not is_instance_valid(calm) or not calm.is_alive()
 	print("RESCUE behind=%d near=%d ahead=%d lost=%d,%d kept=%s gone=%s" % [behind, near, ahead, int(lost[0]), int(lost[1]), kept, gone])
-	get_tree().quit()
+	_quit()
 
 
 ## A squatter given a meal tells of salvage at the nearest other ruin: it is flagged for the fellowship, shown in
@@ -6422,7 +6497,7 @@ func debug_salvage() -> void:
 	var once: bool = WHeaps.salvage_found == n0 + 1 and flags.has("salvage_" + rid)
 	var gone: bool = not str(heaps.goal(player.global_position).get("title", "")).begins_with("Salvage")
 	print("SALVAGE told=%s shown=%s crate=%s scrap=%s once=%s gone=%s" % [told, shown, opened, scrap >= WHeaps.SALVAGE[0], once, gone])
-	get_tree().quit()
+	_quit()
 
 
 ## The quest bot (WQuestBot): every tale played step by step; fails on a stuck tale and on the feel budgets
@@ -6450,7 +6525,7 @@ func debug_questbot() -> void:
 		if float(tot[k]) > float(b[0]):
 			over.append("%s=%s>%s" % [k, str(tot[k]), str(b[0])])
 	print("QBOT budgets=%s %s" % ["ok" if over.is_empty() else "over", " ".join(over)])
-	get_tree().quit()
+	_quit()
 
 
 ## (quest bot, co-op) What the friend sees of a tale: the host asks, the friend answers, the host compares.
@@ -6468,7 +6543,7 @@ func debug_qbotclient() -> void:
 	while Net.online:
 		await get_tree().create_timer(1.0).timeout
 	print("QBOTCLIENT host gone")
-	get_tree().quit()
+	_quit()
 
 
 ## The quest bot's budgets: the most each total may reach (with why). Set from the first run on this branch.
@@ -6499,7 +6574,7 @@ func debug_unstickrules() -> void:
 	var flame := ask_unstick() != ""
 	vigils.erase(0)
 	print("UNSTICKRULES first=%s again=%s fight=%s flame=%s" % [first, again, fight, flame])
-	get_tree().quit()
+	_quit()
 
 
 ## Struck foes show it: a body-built foe (its head hidden) flashes over its body and lets go of the flash,
@@ -6549,7 +6624,7 @@ func debug_struck() -> void:
 	Game.blood = true
 	LesserSpeeb.harm_kind = ""
 	print("STRUCK hidden=%s lit=%s faded=%s sparks=%s tint=%s dust=%s" % [hid, lit, faded, sparks, tint, dust])
-	get_tree().quit()
+	_quit()
 
 
 ## Kill voice and last cries: Brelm doesn't speak over every kill (never within 20 s, and inside a minute
@@ -6579,7 +6654,7 @@ func debug_killvoice() -> void:
 		e.die(true)
 	var heard: Dictionary = LesserSpeeb.last_cries
 	print("KILLVOICE gate=%s fresh=%s cries=%s" % [gate, fresh, ",".join(heard.keys())])
-	get_tree().quit()
+	_quit()
 
 
 func debug_tells() -> void:
@@ -6691,7 +6766,7 @@ func debug_tells() -> void:
 			sgap = st0
 			break
 	print("TELLS charge=%.2f lane=%s spared=%s struck=%s leap=%.2f spit=%.2f gathered=%d" % [gap, lane, spared, struck, rgap, sgap, LesserSpeeb.spits_gathered - g0])
-	get_tree().quit()
+	_quit()
 
 
 ## Testing aid: practice with a gun grows by using it, gives its bonus, and is kept in the save.
@@ -6714,7 +6789,7 @@ func debug_practice() -> void:
 	back.from_data(skills.to_data())
 	# The gun in hand is a starter (0.40), known a little from the first: it starts at rank 1, not 0
 	print("PRACTICE level %d -> %d dmg %.1f -> %.1f kept=%s rose=%s" % [lv0, lv1, d0, d1, back.use_level(g) == lv1, lv1 > lv0 and d1 > d0])
-	get_tree().quit()
+	_quit()
 
 
 ## Testing aid: the kick pattern repeats, the view settles back, and the sights hold tighter than the hip.
@@ -6749,7 +6824,7 @@ func debug_recoil() -> void:
 	var ads: float = wpn.shot_spread()
 	Arms.no_flinch = false
 	print("RECOIL same=%s lifted=%.3f settled=%.3f hip=%.4f ads=%.4f" % [runs[0][0] == runs[1][0], runs[0][1], runs[0][2], hip, ads])
-	get_tree().quit()
+	_quit()
 
 
 ## Testing aid (polish pass, 4.2-4.3): the heavy guns hold the world still a frame or two when a round lands in
@@ -6866,7 +6941,7 @@ func debug_simshots() -> void:
 	await get_tree().create_timer(0.1).timeout
 	var played := get_children().filter(func(c): return c is AudioStreamPlayer3D and c.stream != null and c.playing).size() > 0 and get_children().size() > before
 	print("SIMHITS missing=%s order=%s far=%s played=%s" % [hit_missing, rifle_l > pistol_l + 3.0 and iron_l > earth_l + 6.0, str(far_h[0]).ends_with("_far") and float(far_h[1]) < iron_l - 30.0, played])
-	get_tree().quit()
+	_quit()
 
 
 func debug_gunfeel() -> void:
@@ -6924,7 +6999,7 @@ func debug_gunfeel() -> void:
 		climbs[g] = [wpn._climb, last]
 	print("GUNFEEL sniper=%d/%.3f revolver=%d/%.3f mg=%d smg=%d kill=%.3f capped=%s mg_round=%.4f mini_round=%.4f heavier=%s" % [out.sniper[0], out.sniper[1], out.revolver[0], out.revolver[1], out.machine_gun[0], out.smg[0], kill_stop,
 		climbs.machine_gun[0] <= Arms.CLIMB_MAX + 0.001 and climbs.minigun[0] <= Arms.CLIMB_MAX + 0.001, climbs.machine_gun[1], climbs.minigun[1], climbs.minigun[1] > climbs.machine_gun[1]])
-	get_tree().quit()
+	_quit()
 
 
 ## Test: the sniper stays on the glass after its shot while the aim is held, and the bolt is worked on the next pull of
@@ -6968,7 +7043,7 @@ func debug_boltscope() -> void:
 	await get_tree().create_timer(0.6).timeout
 	var hip: bool = wpn.shells == 2 and not wpn._bolt_due
 	print("BOLTSCOPE on_glass=%s fired=%s stayed=%s worked=%s again=%s let_go=%s hip=%s" % [on_glass, fired, stayed, worked, again, let_go, hip])
-	get_tree().quit()
+	_quit()
 
 
 ## Testing aid: the scans that came as one piece have their moving parts cut out (pump, slide, magazine).
@@ -6986,7 +7061,7 @@ func debug_gunparts() -> void:
 		out.append("%s=%d" % [g, parts])
 		n.free()
 	print("GUNPARTS ", " ".join(out))
-	get_tree().quit()
+	_quit()
 
 
 ## Testing aid: shots indoors ring, shots through a wall are dulled, suppressed ones carry less (docs/gunshot_acoustics.md).
@@ -7026,7 +7101,7 @@ func debug_gun_acoustics() -> void:
 	var rifle_r: Vector2 = _reach("supp_rifle")
 	var ok: bool = in_me and not in_out and ring_on and walled_cut == 700.0 and supp_r.y < rifle_r.y and rifle_r.y < _reach("rifle").y
 	print("GUNACOUSTICS in=%s out=%s ring=%s walled_cut=%.0f supp=%s supp_rifle=%s ok=%s" % [in_me, in_out, ring_on, walled_cut, supp_r, rifle_r, ok])
-	get_tree().quit()
+	_quit()
 
 
 ## Testing aid: the pistol's weapon light comes on down the sight in the dark, and not by day or from the hip.
@@ -7037,7 +7112,7 @@ func debug_pistol_light() -> void:
 	var si: int = wpn.guns.find("pistol")
 	if si < 0:
 		print("PISTOLLIGHT has_pistol=false")
-		get_tree().quit()
+		_quit()
 		return
 	wpn.swap(si)
 	await get_tree().create_timer(0.6).timeout
@@ -7050,7 +7125,7 @@ func debug_pistol_light() -> void:
 		res[c[0]] = wpn._torch.visible and wpn._torch.light_energy > 1.0
 	var ok: bool = lens and not res.day_aim and not res.night_hip and res.night_aim
 	print("PISTOLLIGHT lens=%s %s ok=%s" % [lens, res, ok])
-	get_tree().quit()
+	_quit()
 
 
 ## Testing aid: sway down the sights shrinks with practice, and moves the aim itself.
@@ -7074,7 +7149,7 @@ func debug_sway() -> void:
 		ys.append(player.yaw)
 	var moved: bool = float(ys.max()) - float(ys.min()) > 0.00005
 	print("SWAY gun=%s raw=%.5f pro=%.5f scoped=%.5f less=%s moved=%s" % [g, raw, pro, sc, pro < raw * 0.6, moved])
-	get_tree().quit()
+	_quit()
 
 
 ## Testing aid: the blade in hand, heavy blows, the guard and stamina.
@@ -7127,7 +7202,7 @@ func debug_blade() -> void:
 	print("BLADE winded=%s refused=%s" % [w1, not can])
 	wpn.draw_gun(0)
 	print("BLADE sheathed=%s" % (not wpn.blade_out))
-	get_tree().quit()
+	_quit()
 
 
 ## Testing aid: shot at steadily, a gilded form keeps coming, slower; a rusher is pushed back a little.
@@ -7180,7 +7255,7 @@ func debug_foes() -> void:
 		e.hurt(9999.0, f)
 	await get_tree().create_timer(3.0).timeout
 	print("FOES dead_gone=%s" % (enemies.filter(func(e): return is_instance_valid(e) and e.is_alive()).size() <= n0))
-	get_tree().quit()
+	_quit()
 
 
 ## Testing aid: each new foe comes to life with a body you can hit; fire burns, tar slows, the deacon drinks.
@@ -7225,7 +7300,7 @@ func debug_newfoes() -> void:
 	var h1 := player.health
 	await get_tree().create_timer(1.0).timeout
 	print("NEWFOES made=%d hit=%d burning=%s slowed=%s hurts=%s slow_speed=%s" % [made, hit, burning, slowed, player.health < h1, slow_speed])
-	get_tree().quit()
+	_quit()
 
 
 ## Testing aid: a clearing quest at a ruin keeps sending forms until the count is made, by day.
@@ -7250,7 +7325,7 @@ func debug_questfoes() -> void:
 		if q.stage > 0:
 			break
 	print("QUESTFOES cleared=%s killed=%d" % [int(q.stage) > 0, killed])
-	get_tree().quit()
+	_quit()
 
 
 ## Testing aid: a quest's find shows over its crate, two quests can share one, and a reload takes the marks away.
@@ -7277,7 +7352,7 @@ func debug_questmarks() -> void:
 	quests.from_data(quests.to_data().duplicate(true).merged({"quests": {}}, true))
 	var reload: bool = not crates[cid].has("mark") and quests.marks.is_empty()
 	print("QUESTMARKS shown=%s kept=%s gone=%s reload=%s" % [shown, kept, gone, reload])
-	get_tree().quit()
+	_quit()
 
 
 ## Testing aid: the end of the road. The main road done opens Lena's crossing; the stair, the boat, the
@@ -7343,7 +7418,7 @@ func debug_ending() -> void:
 	await get_tree().create_timer(0.5).timeout
 	var tally := [end_tally({2: "writer", 3: "writer", 1: "keeper"}, 1), end_tally({2: "writer", 1: "keeper"}, 1), end_tally({2: "unlit", 3: "pilgrim"}, 3)]
 	print("ENDING up=%s vote=%s" % [not hall.inside(player.global_position), ",".join(tally)])
-	get_tree().quit()
+	_quit()
 
 
 ## Testing aid: a far shot takes time to land, and still lands, and a moving foe would have walked on.
@@ -7390,7 +7465,7 @@ func debug_slug() -> void:
 		await get_tree().physics_frame
 		steps += 1
 	print("SLUG early=%s landed=%s flight_ms=%s" % [early, e.hp < h0 or e.body.wounded(), steps >= 8])
-	get_tree().quit()
+	_quit()
 
 
 ## Test: rounds fly as the real ones do (Calibres): their speed from the barrel, their drop and slowing in the
@@ -7489,7 +7564,7 @@ func debug_ballistics() -> void:
 		await get_tree().physics_frame
 	out.append("brute_hit=%s pellet_kept=%s trunk=%.2f" % [brute.hp < hb or brute.body.wounded(), pellet, thick])
 	print("BALLISTICS " + " ".join(out))
-	get_tree().quit()
+	_quit()
 
 
 ## A round of this gun fired from `o` along `d`, as a shot past the near reach is (no head start counted).
@@ -7532,7 +7607,7 @@ func debug_packfit() -> void:
 			worst = maxf(worst, r.size.y)
 			top = minf(top, r.position.y)
 	print("PACKFIT fits=%s" % (worst <= 701.0))
-	get_tree().quit()
+	_quit()
 
 
 ## Testing aid: every slot of the Wear tab, weave not yet open and wards on, stays inside the screen's width.
@@ -7552,7 +7627,7 @@ func debug_wearfit() -> void:
 		if r.position.x < -1.0 or r.end.x > vp.x + 1.0:
 			out.append("%s:%d" % [sl[0], roundi(r.size.x)])
 	print("WEARFIT slots=%d over=%d %s" % [WArms.WEAR_SLOTS.size(), out.size(), out])
-	get_tree().quit()
+	_quit()
 
 
 ## Testing aid: a picked-clean node far off comes back a share at a time; one beside you does not.
@@ -7578,7 +7653,7 @@ func debug_regrow() -> void:
 		_regrow_tick(0.0)
 		await get_tree().process_frame
 	print("REGROW far=%s near_kept=%s seen=%s" % [int(nodes[far_id].charges) > 0, int(nodes[near_id].charges) == 0, nodes[far_id].node.visible])
-	get_tree().quit()
+	_quit()
 
 
 ## Testing aid: the forms do not grow with the arms they face, only with the land.
@@ -7594,7 +7669,7 @@ func debug_power() -> void:
 	e1.die(false)
 	Game.warms["tier"] = {}
 	print("POWER flat=%s tiers=[%s]" % [is_equal_approx(h0, h1), ", ".join(TIER_HP.map(func(x): return str(x).trim_suffix(".0")))])
-	get_tree().quit()
+	_quit()
 
 
 func debug_wear() -> void:
@@ -7615,7 +7690,7 @@ func debug_wear() -> void:
 	ui.close_all()
 	var told := WUI.made_from("A veil.", {"cloth": 2}) == "A veil. Made from 2 %s." % Items.iname("cloth")
 	print("WEAR before=%s on=%s off=%s moved=%s told=%s" % [before, on, off, moved, told])
-	get_tree().quit()
+	_quit()
 
 
 ## Testing aid: holding Hasten out in the waste runs faster than walking, and spends breath.
@@ -7639,7 +7714,7 @@ func debug_sprint() -> void:
 	Input.action_release("run")
 	Input.action_release("move_forward")
 	print("SPRINT faster=%s spends=%s" % [run > walk * 1.5, st < 100.0])
-	get_tree().quit()
+	_quit()
 
 
 ## Testing aid: crouching lowers the eye and shortens the body, a low roof keeps you down, foes see you from
@@ -7725,7 +7800,7 @@ func debug_crouch() -> void:
 		kept, stood, far_up, far_down, wall_up, wall_down, sw_down < sw_up * 0.8, low, feet])
 	print("CROUCH walked=%.2f planted=%d slip=%.3f" % [c._fig.trod - trod0, planted, slips])
 	c.queue_free()
-	get_tree().quit()
+	_quit()
 
 
 ## Testing aid: two long guns, a side arm and a blade are carried; what is carried changes only at camp,
@@ -7777,7 +7852,7 @@ func debug_carry() -> void:
 	rearm()
 	print("CARRY road=%s town=%s three=%s keys=%s traded=%s kept=%s down=%d" % [road, town, three, ",".join(keys), traded, kept, wp.guns.size()])
 	print("CARRY wheel=%s back=%d" % [",".join(wheel.map(func(x): return str(x))), back])
-	get_tree().quit()
+	_quit()
 
 
 ## Testing aid: every tab of the pack fits its frame, whatever is chosen.
@@ -7803,7 +7878,7 @@ func debug_tabsfit() -> void:
 	for tab in worst:   # whole pixels, written the same by every engine (4.4 and after write 700.0 for 700)
 		worst[tab] = roundi(float(worst[tab]))
 	print("TABSFIT %s" % [worst])
-	get_tree().quit()
+	_quit()
 
 
 ## Testing aid: from every tab of the pack, a click on each other tab goes there.
@@ -7850,7 +7925,7 @@ func debug_tabclick() -> void:
 			if ui._tab != to:
 				bad.append("%s>%s" % [from, to])
 	print("TABCLICK bad=%s" % [bad])
-	get_tree().quit()
+	_quit()
 
 
 ## Testing aid: plate on both sides. A body shot on a Breaker is mostly soaked, a head shot and a
@@ -7896,7 +7971,7 @@ func debug_armour() -> void:
 	arms.plate = {"scrap_plate": 7.0}
 	var kept: Dictionary = WArms.clean(JSON.parse_string(JSON.stringify(arms)))
 	print("ARMOUR worn left=%d took=%d mend=%s whole=%d kept=%d" % [int(left), int(hp0 - player.health), cost, int(WArms.plate_left(back, "body")), int(WArms.plate_left(kept, "body"))])
-	get_tree().quit()
+	_quit()
 
 
 ## Testing aid: foes of the waste keep calm until they see or hear you. A suppressed shot is not heard
@@ -7958,7 +8033,7 @@ func debug_minds() -> void:
 		if back == "hunt":
 			break
 	print("MINDS calm=%s quiet=%s loud=%s band=%s saw=%s hurt=%s back=%s" % [calm, after_quiet, after_loud, band, saw, ran, back])
-	get_tree().quit()
+	_quit()
 
 
 ## Testing aid: a sniper from an old save keeps its glass as a fitted scope; a new one has iron sights.
@@ -7970,7 +8045,7 @@ func debug_glass() -> void:
 	fresh.owned.append("sniper")
 	var again := WArms.clean(JSON.parse_string(JSON.stringify(fresh)))
 	print("GLASS old=%s new=%s" % ["scope" in old.mounts.get("sniper", []), "scope" in again.mounts.get("sniper", [])])
-	get_tree().quit()
+	_quit()
 
 
 ## Testing aid: a stray is won over with three meals, carries you faster, sprints on its breath,
@@ -8007,7 +8082,7 @@ func debug_quickheal() -> void:
 				shared_keys += 1
 	var wheel: bool = InputMap.has_action("pad_wheel") and PadWheel.pick(Vector2(0, -1)) == 0 and PadWheel.pick(Vector2.UP.rotated(TAU * 3 / PadWheel.ENTRIES.size())) == 3 and hud.root.find_children("*", "PadWheel", true, false).size() == 1
 	print("WHEEL shared_keys=%d wheel=%s" % [shared_keys, wheel])
-	get_tree().quit()
+	_quit()
 
 
 func debug_cat() -> void:
@@ -8072,7 +8147,7 @@ func debug_cat() -> void:
 	await get_tree().create_timer(0.5).timeout
 	print("CAT drains=%s blocked=%s tamed=%s riding=%s faster=%s sprint=%s spent=%s shared=%s followed=%s off=%s back=%s" % [drains, blocked, tamed, riding, walk > player.walk_speed, sprint > walk * 1.5, spent, shared, followed, off, cat != null and cat.cat_name == "Biscuit"])
 	print("CAT neck=%s head=%.2f" % [neck, hy])
-	get_tree().quit()
+	_quit()
 
 
 ## Testing aid: a struck form bleeds, and does not when blood is turned off.
@@ -8091,7 +8166,7 @@ func debug_blood() -> void:
 	var off := LesserSpeeb.blood_shown - b0 - on
 	Game.blood = true
 	print("BLOOD on=%d off=%d" % [on, off])
-	get_tree().quit()
+	_quit()
 
 
 func debug_knock() -> void:
@@ -8118,7 +8193,7 @@ func debug_knock() -> void:
 		var d1: float = e.global_position.distance_to(player.global_position)
 		print("KNOCK %s start=%.1f furthest=%.1f end=%.1f player=%s foe=%s" % [k, d0, far, d1, player.global_position, e.global_position])
 		e.die(false)
-	get_tree().quit()
+	_quit()
 
 
 ## Testing aid: parts change a gun, grades add traits, and saved arms come back the same.
@@ -8135,7 +8210,7 @@ func debug_parts() -> void:
 	print("PARTS grade traits=%d name=%s text=%s" % [arms.grade["shotgun/long_barrel"].t.size(), WArms.part_name(arms, "shotgun", "long_barrel"), WArms.mods_text(WArms.mods(arms, "shotgun"))])
 	var back := WArms.clean(JSON.parse_string(JSON.stringify(arms)))
 	print("PARTS saved same=%s" % [back.mounts.get("shotgun", []) == arms.mounts["shotgun"] and back.grade.get("shotgun/long_barrel", {}).get("t", []) == arms.grade["shotgun/long_barrel"].t])
-	get_tree().quit()
+	_quit()
 
 
 ## Testing aid: the blade held, for a picture.
@@ -8160,7 +8235,7 @@ func debug_rules() -> void:
 	_perish("Test.")
 	await get_tree().create_timer(0.5).timeout
 	print("RULES kept wood=%d of %d" % [inv.count("wood"), before])
-	get_tree().quit()
+	_quit()
 
 
 func debug_rulesshot() -> void:
@@ -8742,7 +8817,7 @@ func debug_hitbox() -> void:
 		print("HIT %s %.2f..%.2f %s" % [k, lo - base.y, hi - base.y, line])
 		e.queue_free()
 	print("HITBOX all=%s heads=%s" % [all, heads])
-	get_tree().quit()
+	_quit()
 
 
 ## Meals and rest: three meals add health and breath, a fourth waits, they wear off; a snug sleep rests you.
@@ -8789,7 +8864,7 @@ func debug_meals() -> void:
 	rested = 0.0
 	apply_char(d)
 	print("MEALS hp=%s stam=%s three=%s held=%s swapped=%s worn=%s comfort=%d rested=%s xp=%s saved=%s" % [hp_up, st_up, three, held, swapped, worn, c_open, rest_on, more, rested > 0.0])
-	get_tree().quit()
+	_quit()
 
 
 ## Lands that ask for gear: foes are stronger in harder lands, a land's hardship bites until its ward is
@@ -8840,7 +8915,7 @@ func debug_lands() -> void:
 	autosave_soon(0.1)
 	await get_tree().create_timer(1.0).timeout
 	print("LANDS tiers=%d harder=%s bites=%s warded=%s stuff=%s" % [spot.size(), harder, bites, warded_ok, stuff > 0])
-	get_tree().quit()
+	_quit()
 
 
 ## Building up and furniture: a wall goes timber to stone to iron and keeps it through a save; a bed is a
@@ -8872,7 +8947,7 @@ func debug_build() -> void:
 			shelf = true
 	var snug := comfort(player.global_position)
 	print("BUILD up=%s kept=%s bed=%s stove=%s shelf=%s snug=%s" % [up, kept, bed, stove, shelf, snug >= 4])
-	get_tree().quit()
+	_quit()
 
 
 ## Mending (0.50): a hurt wall costs a share of its makings to mend, half with a Mallet, and comes back whole; its
@@ -8936,7 +9011,7 @@ func debug_mend() -> void:
 	var up_whole := not builder.hurt(wp) and builder.max_hp(wp) > most
 	print("MEND whole0=%s hurt=%s dear=%d cheap=%d halved=%s paid=%s mended=%s spent=%s kept=%s reckoned=%s keeper=%s up_whole=%s" % [
 		whole0, hurt, n_dear, n_cheap, n_cheap < n_dear, paid, mended, spent > 0, kept, reckoned, keeper, up_whole])
-	get_tree().quit()
+	_quit()
 
 
 ## Stow all (0.50): the pack's materials go into the chest, onto its stacks, then into the base's other chests;
@@ -8987,7 +9062,7 @@ func debug_stow() -> void:
 	inv.add("meat", 1)
 	var none := stow_materials(c1) == 0
 	print("STOW both=%s stacks=%d in1=%s left=%s spill=%s none=%s" % [both, n, in1, left, spill, none])
-	get_tree().quit()
+	_quit()
 
 
 ## The base pieces of 0.50: each opens on its rung and stands as a model; the well gives breath back and makes a place
@@ -9101,7 +9176,7 @@ func debug_basepack() -> void:
 	other.queue_free()
 	print("BASEPACK rungs=%s modelled=%d/5 drank=%s snug_well=%s hung=%s smoked=%s longer=%s refused=%s shown=%s tallied=%s board=%s reach=%s saved=%s mends=%s one=%s" % [
 		rungs, modelled, drank, snug_well, hung, smoked, longer, refused, shown, tallied, board, reach, saved, mends, one_basket])
-	get_tree().quit()
+	_quit()
 
 
 ## The Cat Wheel: it opens at the second fire and stands as a model; a hungry cat only sits in it; fed, it runs,
@@ -9216,7 +9291,7 @@ func debug_catwheel() -> void:
 	var gone_out: bool = cat.wheel_pid == -1
 	print("CATWHEEL rung=%d modelled=%s sits=%s runs=%s turns=%s gained=%s top0=%.2f rests=%s again=%s capped=%s kept_a_while=%s fading=%s faded=%s hud=%.2f kept=%s old=%s out=%s gone_out=%s told=%s seen=%s seen_out=%s one=%s" % [
 		rung, modelled, sits, runs, turns, gained, top0, rests, again, capped, kept_a_while, fading, faded, hud_k, kept, old_ok, out, gone_out, told, seen, seen_out, one_wheel])
-	get_tree().quit()
+	_quit()
 
 
 ## Cats as friends see them: a stray about you (its meals so far, where it wanders), your cat waiting where you left
@@ -9250,7 +9325,7 @@ func debug_catsync() -> void:
 	var at_cat: bool = fc._cat != null and fc._cat.global_position.distance_to(cat.global_position) < 0.1
 	fc.queue_free()
 	print("CATSYNC stray_seen=%s stray_moves=%s tamed_seen=%s at_cat=%s" % [stray_seen, stray_moves, tamed_seen, at_cat])
-	get_tree().quit()
+	_quit()
 
 
 ## Testing aid: your cat running in a Cat Wheel, seen from the side, saved to SHOT_OUT (ANGLE turns the view).
@@ -9282,7 +9357,7 @@ func debug_catwheelshot() -> void:
 	for i in 5:
 		await RenderingServer.frame_post_draw
 	get_viewport().get_texture().get_image().save_png(OS.get_environment("SHOT_OUT"))
-	get_tree().quit()
+	_quit()
 
 
 ## Testing aid: the camp pieces stand as real models, and the new ones do their work (tent rests, barrel
@@ -9318,7 +9393,7 @@ func debug_campkit() -> void:
 	var tent_rests := builder.near_kind(at.tent, "bedroll", 1.0)
 	var anvil_works := builder.near_kind(at.anvil, "bench", 1.0)
 	print("CAMPKIT modelled=%d/%d tent=%s barrel=%s anvil=%s" % [modelled, kinds.size(), tent_rests, barrel_keeps, anvil_works])
-	get_tree().quit()
+	_quit()
 
 
 ## Towns: every town has an inn and houses; the inn sells a meal, tells of a ruin, and rents its snug beds;
@@ -9382,7 +9457,7 @@ func debug_inn() -> void:
 		var wh := space.intersect_ray(wall_r)
 		walls = dh.is_empty() and not wh.is_empty()
 	print("INN towns=%s meal=%s talk=%s snug=%s walls=%s" % [all_inns, meal, talk, snug, walls])
-	get_tree().quit()
+	_quit()
 
 
 ## Playtest fixes: the map's picture is ready before the map is first opened; a great one does not rise
@@ -9414,7 +9489,7 @@ func debug_fixes() -> void:
 	_lair_tick()
 	var woke: bool = waits and _lair_boss.get(l.id) != null
 	print("FIXES map_ready=%s map_open_fast=%s slept=%s woke=%s" % [ui._map_tex != null, open_ms < 400, slept, woke])
-	get_tree().quit()
+	_quit()
 
 
 ## Test: the far sea (0.16). Five far places stand clear of each other and of the near isles, each
@@ -9474,7 +9549,7 @@ func debug_farsea() -> void:
 			if ok:
 				towns += 1
 	print("FARSEA towns=%d" % towns)
-	get_tree().quit()
+	_quit()
 
 
 ## Test: the turn (the fifth beacon) and the Far Shores' hardships. The turn marks the world once,
@@ -9521,7 +9596,7 @@ func debug_fouled() -> void:
 	inv.add("heart_frost", 1)
 	var heart_ok: bool = _key_fits(6, [["heart_frost", 1]]) == false and _has_key([["heart", 1]])
 	print("FOULED want6=%s barred=%s took=%s back=%s lit6=%s want7=%s clean=%s ninth=%s heart=%s bowls=%d" % [want6, barred, took, back, lit6, want7, stays_clean, ninth, heart_ok, shrine_bowls.size()])
-	get_tree().quit()
+	_quit()
 
 
 ## Testing aid: a far land's places add up: every one of a kind found is surveyed (coin, a title, the journal);
@@ -9582,7 +9657,7 @@ func debug_surveys() -> void:
 		and not ash_towns.is_empty() and int(rep.get(ash_towns[0], 0)) == arep0 + 3 * LAND_STEP_REP
 	var kept: bool = (char_data().surveys as Dictionary).has("frost")
 	print("SURVEYS not_yet=%s kind=%s journal=%s whole=%s found=%s once=%s second=%s finds_journal=%s kept=%s steps=%s home=%s" % [not_yet, kind_done, journal, whole, found, once, second, fj, kept, steps, home])
-	get_tree().quit()
+	_quit()
 
 
 ## Testing aid: the third and fifth fires are warded: a great one's trophy goes in first (one of the waste's
@@ -9641,7 +9716,7 @@ func debug_warded() -> void:
 	var sixth: bool = not bowl_warded(5) and key_for(5) == [["deep_oil", 1]]
 	print("WARDED third=%s hint=%s barred=%s not_kraken=%s took=%s back=%s lit3=%s fourth=%s fifth=%s same_refused=%s other=%s sixth=%s" % [
 		third, hint, barred, not_kraken, took, back, lit3, fourth, fifth, same_refused, other_ok, sixth])
-	get_tree().quit()
+	_quit()
 
 
 ## Testing aid: danger 5 lies on the Far Shores only after the turn, nowhere in the waste; foes there take
@@ -9671,7 +9746,7 @@ func debug_danger5() -> void:
 	var b := spawn_at("boss_frost", shore + Vector3(5, 2, 0))
 	var boss_ok: bool = b != null and b.max_hp < float(LesserSpeeb.BOSSES.boss_frost.get("hp", b.max_hp)) * LesserSpeeb.HP_K * float(LesserSpeeb.BOSSES.boss_frost.get("hp_k", 1.0)) * TIER_HP[4] * 0.99
 	print("DANGER5 before=%d after=%d waste_max=%d foe=%s boss=%s lists=%s" % [before, after, waste_max, foe_ok, boss_ok, TIER_HP.size() == 5 and TIER_HARM.size() == 5 and WDread.TIER_RATE.size() == 5 and WSpirits.TIER_BITE.size() == 5])
-	get_tree().quit()
+	_quit()
 
 
 ## Testing aid: the Second Vow's rules, the world after an ending (roaming great ones, feast days), completion.
@@ -9737,7 +9812,7 @@ func debug_keeping() -> void:
 		flags.erase("second_vow")
 	lit = lit0
 	print("KEEPING low=%.2f high=%.2f mults=%s host=%s far_in_waste=%s roamed=%s feast=%s total=%d done=%s writer=%s" % [low, high, mults, host, far_in_waste, roamed, cheaper, bestiary_total(), done, ENDINGS.writer[1].contains("goes on")])
-	get_tree().quit()
+	_quit()
 
 
 ## Testing aid: the trophy hall (a third of a power at the base, never summed with the shrine's) and renown.
@@ -9790,7 +9865,7 @@ func debug_hall() -> void:
 	var kept: bool = back.renown == 2 and back.rewards.size() == 2
 	print("HALL hung=%d eye_hall=%.2f eye_full=%.2f far=%s saved=%s kept_one=%d down=%s" % [hung.size(), eye_hall, eye_full, far_off, saved, back_in_pack, down])
 	print("RENOWN step=%s placed=%s respec=%s kept=%s" % [step, placed, respec, kept])
-	get_tree().quit()
+	_quit()
 
 
 ## Testing aid: the fires' verbs (by the world's most lit) and the boons that are verbs.
@@ -9880,7 +9955,7 @@ func debug_verbs() -> void:
 		skills.boons.erase(b)   # leave the character as it was for the checks after
 	spirits.spent.clear()
 	print("WAYSTONES linked=%s unanchored=%s cross=%s ore=%s free=%s" % [linked, unanchored, cross, ore, free])
-	get_tree().quit()
+	_quit()
 
 
 ## Testing aid: a great one leaves something lasting: its named fittings every time, a book the first time only,
@@ -9925,7 +10000,7 @@ func debug_greatdrops() -> void:
 	power = ""
 	var toll: bool = is_equal_approx(float(drops[7]), float(drops[0]) * 2.0) and is_equal_approx(float(drops[6]), float(drops[0]))
 	print("GREATDROPS fit=%d book=%d trophy=%d books_after_two=%d waste_book=%s named=%s gated=%s toll=%s power=%s" % [int(one.get("fit_frost", 0)), int(one.get("book_frost", 0)), int(one.get("t_frost", 0)), int(two.get("book_frost", 0)), waste_book.begins_with("book_"), named, gated, toll, Items.POWERS.has("t_kraken")])
-	get_tree().quit()
+	_quit()
 
 
 ## Testing aid: the far lands' stuff, Far-forged work, far plate and the three far arms.
@@ -9965,7 +10040,7 @@ func debug_farforged() -> void:
 	for it in WArms.FAR_STUFF:
 		glyphs += 1 if Items.DB.has(it) and int(Items.DB[it].stack) == 40 else 0
 	print("FARFORGED finds=%s forged=%s costs=%s kept=%d capped=%d plate=%s arms=%s models=%d glyphs=%d" % [finds, forged, costs, kept, capped, plate_ok, arms_ok, models, glyphs])
-	get_tree().quit()
+	_quit()
 
 
 func debug_turn() -> void:
@@ -10006,7 +10081,7 @@ func debug_turn() -> void:
 		arms.wear.erase(WARMS_SLOT.get(land, "cloak"))
 	player.place(home, 0.0)
 	print("TURN lands frost=%s steppe=%s" % [out.get("frost", []), out.get("steppe", [])])
-	get_tree().quit()
+	_quit()
 
 
 ## Test: the Lighthouse chain. Two lights on each lane to a far place, on open water; a pilgrim can
@@ -10044,7 +10119,7 @@ func debug_lights() -> void:
 	for i in lights.houses.size():
 		flags.erase("house_%d" % i)
 	print("LIGHTS stands=%s poured=%s one=%s half_safe=%s safe=%s kelp_in=%s" % [stands, poured, one, half_safe, safe, kelp_in])
-	get_tree().quit()
+	_quit()
 
 
 ## Test: the five great ones of the far lands. Each has a lair on its own isle, on level dry ground;
@@ -10075,7 +10150,7 @@ func debug_farlairs() -> void:
 		if Items.POWERS.has("t_" + str(l.land)) and Items.DB.has("t_" + str(l.land)):
 			trophies += 1
 	print("FARLAIRS lairs=%d level=%d named=%d trophies=%d" % [far.size(), level_ok, named, trophies])
-	get_tree().quit()
+	_quit()
 
 
 ## Testing aid: the Grey Sea and its isles are there, the sea holds a swimmer up and tires them,
@@ -10106,7 +10181,7 @@ func debug_sea() -> void:
 	print("SEA tires=%s" % [player.stamina < st0])
 	var e := _spawn_one("rusher", player.global_position, 4.0, 20.0)
 	print("SEA spawn_in_water=%s" % [e != null])
-	get_tree().quit()
+	_quit()
 
 
 ## Testing aid (boat building, 0.53): the Shipwright's Folio teaches the sloop's keel, not a whole sloop, and
@@ -10181,7 +10256,7 @@ func debug_boatyard() -> void:
 	print("BOATYARD laid=%s stocks=%s built=%d left_pack=%d dry=%s" % [laid, b != null and b.stocks, b.built if b else -1, inv.count("sloop_keel"),
 		b != null and not terrain.is_water(b.global_position.x, b.global_position.z, -0.1)])
 	if b == null:
-		get_tree().quit()
+		_quit()
 		return
 	player.place(gpos(Vector2(b.global_position.x, b.global_position.z) - dir2 * 3.0) + Vector3(0, 0.5, 0), sea_yaw)
 	await get_tree().physics_frame
@@ -10212,7 +10287,7 @@ func debug_boatyard() -> void:
 	b = boats.get(bid)
 	print("BOATYARD kept=%s built=%d" % [b != null and b.stocks, b.built if b else -1])
 	if b == null:
-		get_tree().quit()
+		_quit()
 		return
 	for i in 2:
 		boat_used(b)
@@ -10253,7 +10328,7 @@ func debug_boatyard() -> void:
 		if is_instance_valid(bb) and bb.kind == "longboat":
 			lb = bb
 	print("BOATYARD longboat=%s stocks=%s wants=%s" % [lb_laid, lb != null and lb.stocks, lb.next_stage().get("id", "") if lb else ""])
-	get_tree().quit()
+	_quit()
 
 
 ## Testing aid: a raft is launched from the shore, boarded, paddled out and stepped off; a sloop
@@ -10294,7 +10369,7 @@ func debug_boat() -> void:
 	var b: WBoat = boats.values()[0] if not boats.is_empty() else null
 	print("BOAT launched=%s boats=%d left_pack=%d" % [launched, boats.size(), inv.count("raft")])
 	if b == null:
-		get_tree().quit()
+		_quit()
 		return
 	boat_used(b)
 	await get_tree().create_timer(0.5).timeout
@@ -10331,7 +10406,7 @@ func debug_boat() -> void:
 	hurt_boat(s, 9999.0)
 	await get_tree().create_timer(0.5).timeout
 	print("BOAT wrecked=%s thrown=%s" % [not boats.has(99), player.vessel == null])
-	get_tree().quit()
+	_quit()
 
 
 ## Testing aid: the seasons set the length of the night; salt frost bites the thinly dressed by
@@ -10359,7 +10434,7 @@ func debug_stages() -> void:
 	for k in STAGES:
 		flags.erase("stage_" + k)
 	print("STAGES none=%s hid=%s once=%s caught=%s" % [none, hid, once, caught])
-	get_tree().quit()
+	_quit()
 
 
 ## Testing aid: one music director in the waste, on its own Music line. Night asks for the night
@@ -10398,7 +10473,7 @@ func debug_music() -> void:
 	music.beacon_swell()
 	await get_tree().create_timer(1.5).timeout
 	print("MUSIC all=%s bus=%s night=%s town=%s great=%s swell=%s old_loop=%s raid=%s wall=%s after=%s" % [all, bus, at_night, in_town, great, music.now == "swell", _music == null, raid_m, wall_m, wall_after])
-	get_tree().quit()
+	_quit()
 
 
 ## Testing aid: a friend's guard, raised just now and facing the foe, turns its blow on the host's side;
@@ -10419,7 +10494,7 @@ func debug_friendparry() -> void:
 	var stale := not friend_guarded(c, foe)
 	c.queue_free()
 	print("FRIENDPARRY turned=%s behind=%s stale=%s" % [turned_ok, behind, stale])
-	get_tree().quit()
+	_quit()
 
 
 ## Testing aid: two spend the same chest at once; the host finds it short and the late one pays from the pack.
@@ -10436,7 +10511,7 @@ func debug_spendshort() -> void:
 	containers.erase("test_short")
 	inv.add("scrap", had)
 	print("SPENDSHORT emptied=%s paid=%s" % [emptied, paid])
-	get_tree().quit()
+	_quit()
 
 
 func debug_weather() -> void:
@@ -10480,7 +10555,7 @@ func debug_weather() -> void:
 	weather.k = 1.0
 	await get_tree().create_timer(0.2).timeout
 	print("WEATHER gale_swell=%s" % [sea.swell > swell])
-	get_tree().quit()
+	_quit()
 
 
 ## Testing aid: an isle's heart keeps its book; the waste's ruins turn up the Shipwright's Folio
@@ -10515,7 +10590,7 @@ func debug_books() -> void:
 	inv.add("book_ship", 1)
 	var again := read_book("book_ship")
 	print("BOOKS isle=%s first=%s hidden=%s read=%s shown=%s again=%s" % [isle_book, first, hidden, read, shown, again])
-	get_tree().quit()
+	_quit()
 
 
 ## Testing aid: far out on open water a Grey Wyrm comes up after a boat, and its bites hurt the boat.
@@ -10538,7 +10613,7 @@ func debug_deep() -> void:
 			break
 	if spot == Vector3.INF:
 		print("DEEP no open water")
-		get_tree().quit()
+		_quit()
 		return
 	_w_boat(78, "sloop", spot, 0.0, 420.0)
 	var b: WBoat = boats[78]
@@ -10583,7 +10658,7 @@ func debug_deep() -> void:
 	var gone := not is_instance_valid(deep.fleet) and not crates.has("fleet_%d" % day)
 	var eater_gone := not enemies.any(func(x): return is_instance_valid(x) and x.is_alive() and x.kind == "lampeater")
 	print("DEEP dark_safe=%s rose=%s sailed=%s crate=%s aboard=%s crew=%d stood=%s gone=%s eater_gone=%s" % [dark_safe, rose, sailed, crate, aboard, crew, stood, gone, eater_gone])
-	get_tree().quit()
+	_quit()
 
 
 ## Testing aid: the Drowned Fleet's ships. Grey sails come by name, the first not yet found first; the hold
@@ -10606,7 +10681,7 @@ func debug_fleet() -> void:
 			break
 	if spot == Vector3.INF:
 		print("FLEET no open water")
-		get_tree().quit()
+		_quit()
 		return
 	_w_boat(79, "sloop", spot, 0.0, 420.0)
 	player.place(spot + Vector3(0, 1, 0), 0.0)
@@ -10654,7 +10729,7 @@ func debug_fleet() -> void:
 	var items_ok := WDeep.SHIPS.all(func(sh): return Items.DB.has(sh[1]) and Items.DB[sh[1]].kind == "trinket")
 	var all := first and named and kept and once and journal and gone and second and any and whole and items_ok
 	print("FLEET all=%s first=%s named=%s kept=%s once=%s journal=%s gone=%s second=%s any=%s whole=%s items=%s" % [all, first, named, kept, once, journal, gone, second, any, whole, items_ok])
-	get_tree().quit()
+	_quit()
 
 
 ## Testing aid: a deep vault. Down the stair, each room wakes and its gate opens when quiet; the keeper's
@@ -10738,7 +10813,7 @@ func debug_vault() -> void:
 	var sleeps: bool = player.global_position.y > vaults.DEPTH + 60.0
 	print("VAULT quiet=%s stayed=%s card=%s beam=%s white=%s shut=%d way=%s still=%s let_go=%s" % [quiet, stayed, card, lit, white, shut, way, still, let_go])
 	print("VAULT count=%d down=%s rooms=%d gates=%d cleared=%s share=%s up=%s sleeps=%s wound=%s" % [count, down, rooms, gates, cleared, share, up, sleeps and let_go, wound])
-	get_tree().quit()
+	_quit()
 
 
 ## Testing aid: where the cast-out wake is always the Ash Plains and the gentlest, and it grows harder going out.
@@ -10781,7 +10856,7 @@ func debug_home() -> void:
 				tiered = false
 			worst[f] = mini(int(worst.get(f, 9)), t)
 	print("HOME gen=%d ash=%d/%d gentle_forms=%s tiers=%s lands=%d tiered=%s knight_from=%d" % [world_gen, ash, n, forms_ok, tiers, kinds.size(), tiered, int(worst.get("knight", 0))])
-	get_tree().quit()
+	_quit()
 
 
 ## Testing aid: the new blades strike as they should, and the flamethrower burns a crowd.
@@ -10856,7 +10931,7 @@ func debug_newarms() -> void:
 			jets += 1
 	var fuel_ok: bool = Items.AMMO.get("flamer", "") == "fuel" and Items.DB.has("fuel")
 	print("NEWARMS knife=%s sword=%s axe=%s glaive=%s flamer_burnt=%d/4 jets=%s fuel=%s" % [out.knife, out.sword, out.battle_axe, out.glaive, burnt, jets > 0, fuel_ok])
-	get_tree().quit()
+	_quit()
 
 
 ## Testing aid: the playtest menu opens, jumps to each land, and its tools work.
@@ -10893,7 +10968,7 @@ func debug_dev() -> void:
 	dev.toggle_fast()
 	dev.set_hour(0.5)
 	print("DEV opened=%s buttons=%d lands=%d/6 unharmed=%s spawned=%d killed=%d all_arms=%s fast=%s where=%s" % [opened, buttons, reached, unharmed, spawned, killed, all_arms, fast, dev.where()])
-	get_tree().quit()
+	_quit()
 
 
 ## Testing aid: tasting, brewing and drinking, and the draughts' effects.
@@ -10936,7 +11011,7 @@ func debug_brew() -> void:
 	var panel_ok: bool = ui._panel_name == "brew"
 	ui.close_all()
 	print("BREW first=%s again=%s third=%s sour=%s got=%s have=%d learned=%s keener=%s ward=%s fireproof=%s kept=%s panel=%s" % [first, again, third, sour == "", got, have, learned, dm1 > dm0 * 1.1, warded < bare * 0.85, fireproof, alchemy.knows("tar", "keen") and alchemy.on("keen"), panel_ok])
-	get_tree().quit()
+	_quit()
 
 
 ## Testing aid: ale brewed at a fire, drunk from the pack; the blood takes it in slowly and burns it off; the stages
@@ -10997,7 +11072,7 @@ func debug_ale() -> void:
 	var panel_ok: bool = ui._panel_name == "brew"
 	ui.close_all()
 	print("ALE brewed=%d bottles=%d cant=%s slow=%s tipsy=%s drunk=%s swayed=%s numb=%s dread=%.2f rough=%s out=%s woke=%s kept=%s hung=%s sober=%s panel=%s" % [brewed, bottles, cant, slow, tipsy, drunk_st, swayed, numb, dm, rough, out, woke, kept_ok, hung, sober, panel_ok])
-	get_tree().quit()
+	_quit()
 
 
 ## Testing aid: dread rises in the open dark, slower by lantern, falls by a fire, and draws things.
@@ -11036,7 +11111,7 @@ func debug_dread() -> void:
 	night = false
 	dread.local_tick(30.0)
 	print("DREAD dark=%.0f lamp=%.0f drawn=%s by_fire=%.0f day=%.0f" % [dark, lamp, drawn, fire, dread.level])
-	get_tree().quit()
+	_quit()
 
 
 ## Testing aid: a snug base with spare beds draws settlers, who bring goods and keep fires.
@@ -11047,7 +11122,7 @@ func debug_meter() -> void:
 	dev.toggle_meter()
 	await get_tree().create_timer(2.0).timeout
 	print("METER shown=%s text=%s" % [dev._meter.visible, dev._meter.text.replace("\n", " | ")])
-	get_tree().quit()
+	_quit()
 
 
 ## Testing aid: the thirteen forms of the far lands. Each stands up with its name and way; then the ways
@@ -11146,7 +11221,7 @@ func debug_newforms() -> void:
 	print("NEWFORMS made=%d/13 named=%d choir_band=%d" % [made, named, choirs])
 	print("NEWFORMS flicker went=%s struck_hidden=%s back=%s vent_hid=%s vent_up=%s" % [went, struck_hidden, back, vent_hid, vent_up])
 	print("NEWFORMS husk blunt>blade=%s shards=%d before=%d robbed=%d returned=%s blinded=%s frozen=%s faded=%s" % [by_blunt > by_blade * 1.5, shards, before, robbed, returned, blinded, frozen, faded])
-	get_tree().quit()
+	_quit()
 
 
 ## Testing aid: a fellowship of one to eight. The waste sends more and harder forms for more pilgrims,
@@ -11199,7 +11274,7 @@ func debug_crowd() -> void:
 	print("CROWD one=%d four=%d eight=%d hp1=%.2f hp_up=%s boss8=%.2f capped=%s" % [one, four, eight, hp1, b_hp > a_hp * 1.3, boss8, capped])
 	print("CROWD bed mine=%s saved=%s given=%s freed=%s label='%s'" % [mine, saved, given, freed, label])
 	print("CROWD longboat seats=%s recipe=%s max=%d trials=%d" % [lb_seats, recipe, Net.MAX_PLAYERS, Net.MAX_TRIALS])
-	get_tree().quit()
+	_quit()
 
 
 ## Testing aid: the last two endings. Ruth found and talked to, a beacon put out for her; the journal's
@@ -11245,7 +11320,7 @@ func debug_endings() -> void:
 		_night_wave()
 	var quiet := alive_count() == n0
 	print("ENDINGS ruth=%s forest=%s early_refused=%s met=%s out=%d pact=%s first=%s pilgrim_open=%s vow=%s harder=%.2f unlit_quiet=%s" % [found, biome == "forest", not asked_early and early != "", met, out, pact, first, pilgrim_open, flags.has("second_vow"), ratio, quiet])
-	get_tree().quit()
+	_quit()
 
 
 ## Testing aid: trades. Only a smith makes tempered steel; changing trade wants a town and coin;
@@ -11291,7 +11366,7 @@ func debug_trades() -> void:
 	var kept = char_data().trade
 	trades.from_data(kept)
 	print("TRADES untrained=%d first=%s smithed=%d sword=%d/%d away_refused=%s changed=%s paid=%d tinker_rounds=%d alch_brews=%d kept=%s" % [untrained, first, smithed, sword_smith, sword_full, away, changed, paid, tink, two, trades.trade])
-	get_tree().quit()
+	_quit()
 
 
 ## Testing aid: calling a spirit-cat, its bites, the relic going cold and kindling again.
@@ -11325,7 +11400,7 @@ func debug_spirit() -> void:
 	await get_tree().create_timer(0.5).timeout
 	var town := spirits.refusal("spirit_ember") != ""
 	print("SPIRIT came=%s again_refused=%s bitten=%s left=%d faded=%s cold=%s warm=%s town_refused=%s" % [came, again, bitten, int(left), faded, cold, warm, town])
-	get_tree().quit()
+	_quit()
 
 
 func debug_settlers() -> void:
@@ -11377,7 +11452,7 @@ func debug_settlers() -> void:
 	pieces[fire].fuel = world_hours() - 1.0
 	settlers.host_dawn(0.0)
 	print("SETTLERS snug=%d room=%s came=%d shown=%d brought=%d reloaded=%s gone=%s taught=%s paid=%s" % [snug, room, n, shown, brought, reloaded, settlers.list.is_empty(), taught, paid])
-	get_tree().quit()
+	_quit()
 
 
 ## Settler towns (0.50): a camp keeps three; at three it may be named; named, with a well and a cooking station, it is a
@@ -11441,7 +11516,7 @@ func debug_towns() -> void:
 	var kept: bool = str(d.pieces[fire][5].get("name", "")) == "Emberhold"
 	print("TOWNS early_refused=%s camp_full=%s told=%s named=%s hamlet=%s room=%s halved=%s stayed=%s tallied=%s fed=%s marked=%s label=%s kept=%s" % [
 		early_refused, camp_full, told, named, hamlet, room, halved, stayed, tallied, fed, marked, label, kept])
-	get_tree().quit()
+	_quit()
 
 
 ## The last base pack (0.50): the tinker's Clockwork Sentry and the cook's Long Table cost three times over in other
@@ -11535,7 +11610,7 @@ func debug_lastpack() -> void:
 	var shared_meal: bool = meals.has("smoked_meat") and inv.count("smoked_meat") == 0
 	print("LASTPACK costs=%s rungs=%s two=%s shot=%s spent=%s dry=%s full=%s lit=%s burnt=%s emptied=%s refilled=%s laid=%s once=%s shared=%s" % [
 		costs, rungs, two, shot, spent, dry, full, lit, burnt, emptied, refilled, laid, once, shared_meal])
-	get_tree().quit()
+	_quit()
 
 
 func w_empty_rounds(cid: String) -> void:
@@ -11628,7 +11703,7 @@ func debug_village() -> void:
 	var traded: bool = lines.any(func(l): return "Ivo the trader's caravan came in" in str(l))
 	print("VILLAGE hamlet=%s told=%s early_jobs=%s village=%s watched=%s shot=%s down=%s alive=%s up=%s farmed=%s traded=%s" % [
 		hamlet, told, early_jobs, village, watched, shot, down, alive, up, farmed, traded])
-	get_tree().quit()
+	_quit()
 
 
 ## (testing) Whether a fire's place is not snug enough to draw settlers (so room_at says no for that, not the cap).
@@ -11671,7 +11746,7 @@ func debug_kin() -> void:
 				in_lands += 1
 				break
 	print("KIN made=%d/%d copies=%d in_lands=%d bad=%s kinds=%d" % [ok, LesserSpeeb.VARIANTS.keys().filter(func(x): return LesserSpeeb.VARIANTS[x].base != "serpent").size(), copies, in_lands, bad, LesserSpeeb.KINDS.size() - 2 + LesserSpeeb.VARIANTS.size()])
-	get_tree().quit()
+	_quit()
 
 
 ## Testing aid: the Kraken-Bell's whirlpool draws a boat in, the Bell-Wound rises, and its fall
@@ -11684,7 +11759,7 @@ func debug_kraken() -> void:
 	var found := kraken.spot != Vector3.INF
 	if not found:
 		print("KRAKEN found=false")
-		get_tree().quit()
+		_quit()
 		return
 	var start: Vector3 = kraken.spot + Vector3(70, 0, 0)
 	_w_boat(79, "sloop", start, 0.0, 420.0)
@@ -11710,7 +11785,7 @@ func debug_kraken() -> void:
 	kraken.host_tick()
 	var again: bool = kraken.beast != null
 	print("KRAKEN found=%s pulled=%s rose=%s hp=%d chest=%s trophy=%d stays_down=%s" % [found, d1 < d0 - 5.0, rose, int(hp), chest, trophy, not again])
-	get_tree().quit()
+	_quit()
 
 
 func debug_serpent() -> void:
@@ -11731,7 +11806,7 @@ func debug_serpent() -> void:
 			break
 	print("SERPENT open_water_found=%s" % [spot != Vector3.INF])
 	if spot == Vector3.INF:
-		get_tree().quit()
+		_quit()
 		return
 	_w_boat(77, "sloop", spot, 0.0, 420.0)
 	var b: WBoat = boats[77]
@@ -11750,7 +11825,7 @@ func debug_serpent() -> void:
 	while b.hp >= 420.0 and Time.get_ticks_msec() - t0 < 25000 and is_instance_valid(b):
 		await get_tree().create_timer(0.5).timeout
 	print("SERPENT boat_hurt=%s" % [not is_instance_valid(b) or b.hp < 420.0])
-	get_tree().quit()
+	_quit()
 
 
 ## Testing aid (two machines): the host launches a raft and takes the helm, a friend climbs aboard,
@@ -11785,7 +11860,7 @@ func debug_boat_host() -> void:
 	Input.action_release("move_forward")
 	await get_tree().create_timer(10.0).timeout
 	print("HOSTBOAT done")
-	get_tree().quit()
+	_quit()
 
 
 func debug_boat_join() -> void:
@@ -11796,7 +11871,7 @@ func debug_boat_join() -> void:
 		await get_tree().create_timer(0.5).timeout
 	if boats.is_empty():
 		print("JOINBOAT no boat")
-		get_tree().quit()
+		_quit()
 		return
 	var b: WBoat = boats.values()[0]
 	await get_tree().create_timer(1.5).timeout
@@ -11809,7 +11884,7 @@ func debug_boat_join() -> void:
 	print("JOINBOAT aboard=%s seat=%s same=%s vessel=%s riders=%s me=%s" % [player.vessel == b, b.riders.get(Net.me(), -1), boats.values()[0] == b, player.vessel, b.riders, Net.me()])
 	await get_tree().create_timer(5.0).timeout
 	print("JOINBOAT carried=%s moved=%.1f" % [player.global_position.distance_to(b.global_position) < 3.0, b.global_position.distance_to(p0)])
-	get_tree().quit()
+	_quit()
 
 
 func debug_great() -> void:
@@ -11842,7 +11917,7 @@ func debug_great() -> void:
 	_great_dawn()
 	await get_tree().create_timer(0.5).timeout
 	print("GREAT spoils=%s" % [inv.count("salt") > salt0])
-	get_tree().quit()
+	_quit()
 
 
 func debug_powers() -> void:
@@ -11883,7 +11958,7 @@ func debug_powers() -> void:
 	var without := hp0 - player.health
 	player.health = player.max_health
 	print("POWERS built=%s refused=%s laid=%s lighter=%s ended=%s" % [built, refused, flags.has("shrine_t_basalt"), with < without - 0.1, power == ""])
-	get_tree().quit()
+	_quit()
 
 
 ## Testing aid: the open sea toward the Bell-Wound (WOpenSea). Its rare places and the Grey Ferry stand on open water
@@ -12096,7 +12171,7 @@ func debug_sea4() -> void:
 	print("SEA4 tale offered=%s reached=%s crew=%d horn=%s recovered=%s paid=%s charted=%s" % [offered, reached, crew, horn_in, recovered, paid_tale, charted])
 	var journal_ok: bool = finds_journal().contains("At sea:")
 	print("SEA4 all=%s" % (placed_ok and by_tier and watch_ok and events_ok and rares_ok and tale_ok and journal_ok))
-	get_tree().quit()
+	_quit()
 
 
 ## Every tale's places, chests, people and rewards are real, and its words read cleanly.
@@ -12161,7 +12236,7 @@ func debug_tales() -> void:
 		if WPlaces.ruin_story(str(r.id), str(r.kind)) != "":
 			told += 1
 	print("TALES bad=%s told=%d/%d far=%d" % [bad, told, ruins.size(), far_told])
-	get_tree().quit()
+	_quit()
 
 
 ## Testing aid: the far lands' tales. Each land's first tale is offered in its town, taken, walked (its place
@@ -12182,7 +12257,7 @@ func debug_lostfind() -> void:
 	var q: Dictionary = quests.quests.get("story_wagon", {})
 	if q.is_empty():
 		print("LOSTFIND offered=false")
-		get_tree().quit()
+		_quit()
 		return
 	quests.advance(q.id, 0)   # (at the wagon)
 	await get_tree().create_timer(0.3).timeout
@@ -12210,7 +12285,7 @@ func debug_lostfind() -> void:
 	await get_tree().create_timer(0.6).timeout
 	var unlit: bool = not crates["tobin_wagon_0"].has("mark")
 	print("LOSTFIND first=%d at_talk=%s asked=%s lit_again=%s again=%d twice=%d done=%s paid=%s unlit=%s" % [first.size(), at_talk, asked, lit_again, again.size(), twice.size(), flags.has("done_wagon"), inv.count("salt") > salt0, unlit])
-	get_tree().quit()
+	_quit()
 
 
 func debug_fartales() -> void:
@@ -12276,7 +12351,7 @@ func debug_fartales() -> void:
 	for l in out:
 		print("FARTALES ", l)
 	print("FARTALES all=%s" % all_ok)
-	get_tree().quit()
+	_quit()
 
 
 ## Testing aid: the far lands' variety (0.35). Every far kind of place has eight lines or more, and its pointers fill
@@ -12511,7 +12586,7 @@ func debug_farvar() -> void:
 		print("FARVAR ", b)
 	var all_ok: bool = lines_ok and crates_ok and rare_ok and rite_ok and night_ok and guard_ok and fauna_ok and errands_ok and events_ok
 	print("FARVAR all=%s" % all_ok)
-	get_tree().quit()
+	_quit()
 
 
 ## Testing aid (0.36): the near isles' own few and their tales, the Sunk Fen's own forms, the Lamp-Mother's
@@ -12791,7 +12866,7 @@ func debug_isles2() -> void:
 	var all_ok: bool = hamlets_ok and late_ok and offered and escort_ok and hold_ok and choice_ok and hunt_ok and fen_ok and fleet_ok and corra_offered and heart_ok
 	print("ISLES2 hamlets=%s late=%s offered=%s escort=%s hold=%s choice=%s hunt=%s fen=%s fleet=%s corra=%s heart=%s" % [hamlets_ok, late_ok, offered, escort_ok, hold_ok, choice_ok, hunt_ok, fen_ok, fleet_ok, corra_offered, heart_ok])
 	print("ISLES2 all=%s" % all_ok)
-	get_tree().quit()
+	_quit()
 
 
 ## Testing aid: the Order's keeps and Ione's day-books. Each hard land has its keep, at danger 3 or more, clear of
@@ -12899,7 +12974,7 @@ func debug_keeps() -> void:
 	var all_ok: bool = placed and asked and marked and points and found and once and to_ione and each and handed and unmarked and reveal and moved and skipped
 	print("KEEPS asked=%s marked=%s points=%s found=%s once=%s to_ione=%s each=%s handed=%s unmarked=%s reveal=%s moved=%s skipped=%s" % [asked, marked, points, found, once, to_ione, each, handed, unmarked, reveal, moved, skipped])
 	print("KEEPS all=%s" % all_ok)
-	get_tree().quit()
+	_quit()
 
 
 ## Testing aid: the early road (early9). "Sell all trinkets" sells only plain trinkets (never a keepsake, a named
@@ -13205,7 +13280,7 @@ func debug_early9() -> void:
 		print("EARLY9 wanted alone=%s tale_first=%s" % [alone, tale_first])
 	var all_ok: bool = valued and sold and kept and smith_ok and way_ok and not_late and camp_ok and keeps_ok and wn_ok
 	print("EARLY9 all=%s" % all_ok)
-	get_tree().quit()
+	_quit()
 
 
 ## Testing aid: the fourth road's filling (0.37). Dren's last order is on the beacon road between the eighth fire
@@ -13496,7 +13571,7 @@ func debug_road4() -> void:
 	var all_ok: bool = order_ok and rares_ok and hob_ok and renown_ok and olive_ok
 	print("ROAD4 order=%s rares=%s hob=%s renown=%s olive=%s" % [order_ok, rares_ok, hob_ok, renown_ok, olive_ok])
 	print("ROAD4 all=%s" % all_ok)
-	get_tree().quit()
+	_quit()
 
 
 ## Testing aid: the fifth beasts and the waste's ruins (0.41). Quietglass and the Thousand Domes have their own beasts
@@ -13726,7 +13801,7 @@ func debug_beasts5() -> void:
 	print("BEASTS5 events=%s done=%s" % [events_ok, done])
 	var all_ok: bool = fauna_ok and lines_ok and looks_ok and events_ok
 	print("BEASTS5 all=%s" % all_ok)
-	get_tree().quit()
+	_quit()
 
 
 ## Testing aid: the shrine-bowl trials (WBowls). No teller speaks of a bowl before the eighth fire; then the coals
@@ -14012,7 +14087,7 @@ func debug_coals() -> void:
 	all_ok = all_ok and keyed and saved and old_kept and no_free and past
 	print("COALS keyed=%s saved=%s old_kept=%s no_free=%s past=%s" % [keyed, saved, old_kept, no_free, past])
 	print("COALS all=%s" % all_ok)
-	get_tree().quit()
+	_quit()
 
 
 ## Testing aid: Wanted (WWanted). No notice before the second fire; then a home town posts a named one of its own
@@ -14044,7 +14119,7 @@ func debug_wanted() -> void:
 	if not posted:
 		print("WANTED posted=false")
 		print("WANTED all=false")
-		get_tree().quit()
+		_quit()
 		return
 	var cpos: Vector3 = c.pos
 	var dist := Vector2(cpos.x, cpos.z).distance_to(WPlaces.spos(k))
@@ -14158,7 +14233,7 @@ func debug_wanted() -> void:
 	print("WANTED not_yet=%s posted=%s named=%s native=%s in_land=%s spot=%s same=%s shore_waits=%s shown=%s taken=%s marked=%s screens=%s whatnow=%s" % [not_yet, posted, named, native, in_land, spot, same, shore_waits, shown, taken, marked, screens, whatnow])
 	print("WANTED rose=%s escort=%d again=%s dropped=%s token=%s back=%s paid=%s fitting=%s standing=%s record=%s waits=%s next=%s kept=%s old=%s capped=%s" % [rose, escort, again, dropped, token_named, back, paid, fitting, standing, record, waits, next_ok, kept, old, capped])
 	print("WANTED all=%s" % all_ok)
-	get_tree().quit()
+	_quit()
 
 
 ## Testing aid: festivals (WFestivals). With two towns known and Safe, stepping the days to each season's turn: the
@@ -14394,7 +14469,7 @@ func debug_festivals() -> void:
 	print("FESTIVALS paid=%s once=%s card=%s kept_n=%d record=%s journal=%s kept=%s old=%s fallback=%s" % [ok.paid, ok.once, ok.card, kept_n, record, journal, kept, old, fallback])
 	print("FESTIVALS keeper=%s towns=%s" % [ok.keeper, ok.towns])
 	print("FESTIVALS all=%s" % all_ok)
-	get_tree().quit()
+	_quit()
 
 
 ## Testing aid: walks the whole world and works every system a while, so script errors show up.
@@ -14528,7 +14603,7 @@ func debug_soak() -> void:
 	save_all()
 	await get_tree().create_timer(2.0).timeout
 	print("SOAK done %.0fs" % [(Time.get_ticks_msec() - t0) / 1000.0])
-	get_tree().quit()
+	_quit()
 
 
 ## Testing aid: a second pilgrim who joins, follows the host about and opens things, for the co-op soak.
@@ -14546,7 +14621,7 @@ func debug_soak_join() -> void:
 		ui.close_all()
 		await get_tree().create_timer(4.0).timeout
 	print("SOAKJOIN done day=%d boats=%d quests=%d weather=%s" % [day, boats.size(), quests.active().size(), weather.kind])
-	get_tree().quit()
+	_quit()
 
 
 ## Testing aid: how many things are drawn about a town, and of what kind (for draw calls).
@@ -14625,7 +14700,7 @@ func debug_drawcount() -> void:
 						q = q.get_parent()
 					print("DRAW   mesh vr=%s tr=%s vis=%s chain=%s" % [mi.visibility_range_end, mi.transparency, mi.visible, chain])
 				break
-	get_tree().quit()
+	_quit()
 
 
 ## Testing aid: spilled rounds lie about the waste and can be gathered; a fired gun throws its cases.
@@ -14656,7 +14731,7 @@ func debug_ammo() -> void:
 	await get_tree().create_timer(0.2).timeout
 	var theirs: int = wpn._cases.filter(func(c): return is_instance_valid(c)).size() - cases
 	print("AMMO piles=%d shown=%d gathered=%s cases=%d theirs=%d gun=%s" % [piles.size(), shown, inv.count(item) > before, cases, theirs, wpn.gun()])
-	get_tree().quit()
+	_quit()
 
 
 ## Testing aid: a pack of box cats comes at the pilgrim, screaming, and dies to a few pellets.
@@ -14718,7 +14793,7 @@ func debug_boxcat() -> void:
 	print("BOXCATHIT own=%s head=%s trunk=%s beside=%s crit=%s brain=%s chest=%s legs=%d limbs=%d lit=%s" % [
 		not c.anat_frame().is_empty(), not head_r.is_empty(), not trunk_r.is_empty(), not beside.is_empty(), crit,
 		brain.get("organs", []).any(func(o): return o in ["brain", "skull", "face"]), not chest.get("organs", []).is_empty(), legs, fr.limbs.size(), lit])
-	get_tree().quit()
+	_quit()
 
 
 ## Testing aid: at a workbench, the Arms tab opens and the Make tab can be entered from it.
@@ -14791,7 +14866,7 @@ func debug_benchtabs() -> void:
 	await get_tree().process_frame
 	var craft_n: int = ui._body.get_child_count() if ui._body else -1
 	print("BENCHTABS arms=%d craft=%d tab=%s open=%s" % [arms_n, craft_n, ui._tab, ui._panel_name])
-	get_tree().quit()
+	_quit()
 
 
 ## Testing aid: a kindled beacon gives its gift, offers three boons, one is taken and works, and it is kept.
@@ -14824,7 +14899,7 @@ func debug_boons() -> void:
 	back.from_data(skills.to_data())
 	ui.close_all()
 	print("BOONS gift=%s offered=%d opened=%s took=%s faster=%s bigger=%s kept=%s next=%s" % [gift, offered, opened, took, faster, bigger, back.boons.size() == skills.boons.size() and "pack_cat" in back.boons, next_shown])
-	get_tree().quit()
+	_quit()
 
 
 ## Testing aid: from Cinderwick, looking toward the first dark beacon; saves what is seen.
@@ -14843,7 +14918,7 @@ func debug_horizonshot() -> void:
 	await get_tree().create_timer(3.0).timeout
 	get_viewport().get_texture().get_image().save_png("/tmp/claude-0/horizon.png")
 	print("HORIZON dist=%d" % int(at.distance_to(b)))
-	get_tree().quit()
+	_quit()
 
 
 ## Testing aid: What now always has three goals, the road first with a place to go, and shows in the journal.
@@ -14858,7 +14933,7 @@ func debug_whatnow() -> void:
 	skills.boon_offer = ["fleet", "pack_cat", "salvager"]
 	var boon_first: bool = what_now()[2].title == "A beacon boon waits"
 	print("WHATNOW n=%d kinds=%s road_at=%s shown=%s boon=%s first=%s" % [g.size(), ",".join(kinds), g[0].at is Vector3, shown, boon_first, g[0].text.left(40)])
-	get_tree().quit()
+	_quit()
 
 
 ## Testing aid: a long beacon step names the small next thing, and points the way to it.
@@ -14879,7 +14954,7 @@ func debug_subgoal() -> void:
 	inv.add("beacon_oil", 1)
 	var c: String = quests.next_hint(q)
 	print("SUBGOAL well=%s to_well=%s make=%s carry=%s" % ["Lantern Well" in a, to_well, "workbench" in b, "carry" in c and "Beacon" in c])
-	get_tree().quit()
+	_quit()
 
 
 ## Testing aid: a roaming event starts near, shows on What now, ends when its foes fall, and gives.
@@ -14923,7 +14998,7 @@ func debug_events() -> void:
 		made += 1
 	await get_tree().process_frame
 	print("EVENTS started=%d kind=%s shown=%s ended=%s gave=%s made=%d" % [started, kind, shown, not events.active.has(id), have1 > have0, events.active.size()])
-	get_tree().quit()
+	_quit()
 
 
 ## Testing aid: walk in at the doors of houses near the start, from a step outside.
@@ -14965,7 +15040,7 @@ func debug_doorwalk() -> void:
 		if ok:
 			inside += 1
 	print("DOORWALK tried=%d inside=%d" % [tried, inside])
-	get_tree().quit()
+	_quit()
 
 
 ## Testing aid: the towns' doors (WTownDoors). How many hang, of which kinds; a shut one stops a pilgrim's ray and
@@ -15071,7 +15146,7 @@ func debug_towndoors() -> void:
 			changed += 1
 	print("TOWNDOORS kinds=%s near=%.0f shut_blocks=%s opened=%s clear=%s prompt=%s reshut=%s folk_open=%s folk_shut=%s" % [kinds, bd, shut_blocks, opened, open_clear, prompt, reshut, folk_open, folk_shut])
 	print("TOWNDOORS noon=%d/%d inns=%d morning=%d later=%d rain=%d night=%d changed=%d" % [noon[0], noon[1], noon[2], morning[0], later[0], rain[0], late[0], changed])
-	get_tree().quit()
+	_quit()
 
 
 ## Testing aid: a pilgrim walks straight over a house's rug and is not stopped by it.
@@ -15101,7 +15176,7 @@ func debug_rugwalk() -> void:
 			break
 	Input.action_release("move_forward")
 	print("RUGWALK crossed=%s z=%.1f" % [crossed, player.global_position.z - base.z])
-	get_tree().quit()
+	_quit()
 
 
 ## Testing aid: trees and rocks of the cover are solid now; fallen branches are not.
@@ -15124,7 +15199,7 @@ func debug_treebody() -> void:
 	q.collision_mask = 1
 	var hit: bool = probe != Vector3.INF and not get_world_3d().direct_space_state.intersect_point(q, 1).is_empty()
 	print("TREEBODY bodies=%d shapes=%d solid=%s" % [bodies, shapes, hit])
-	get_tree().quit()
+	_quit()
 
 
 ## Testing aid: Escape closes the topmost layer only: a dialog over the menu, then the menu.
@@ -15159,7 +15234,7 @@ func debug_escape() -> void:
 	Input.parse_input_event(up)
 	await get_tree().process_frame
 	print("ESCAPE dialogs=%d->%d menu_kept=%s menu_closed=%s" % [dlg.size(), left, menu_after_one, not hud.pause_panel.visible])
-	get_tree().quit()
+	_quit()
 
 
 func debug_escape_all() -> void:
@@ -15188,7 +15263,7 @@ func debug_escape_all() -> void:
 	await _esc_once()
 	out.append("closed=%s" % [not hud.pause_panel.visible and not get_tree().paused])
 	print("ESCAPEALL " + " ".join(out))
-	get_tree().quit()
+	_quit()
 
 
 ## Testing aid: a rocket falls as it flies, and points along its path.
@@ -15224,7 +15299,7 @@ func debug_rocketdrop() -> void:
 		if is_instance_valid(z) and off > 90.0 and z.global_position.x - start.x >= Arms.Rocket.ZERO:
 			off = absf(z.global_position.y - start.y)
 	print("ROCKETDROP zeroed=%s ends=%s" % [off < 0.15, absf(ticks / float(Engine.physics_ticks_per_second) - BlastSim.LIFE_S) < 0.1])
-	get_tree().quit()
+	_quit()
 
 
 ## Test (the audio profiles): by default the chain stands idle; each of the others lays its own on the world's lines
@@ -15262,7 +15337,7 @@ func debug_audioprofile() -> void:
 	Game.audio_profile = was
 	Game.save()
 	print("AUDIOPROFILE idle=%s lines=%s back=%s laid=%d kept=%d of=%d" % [idle, lines, back, laid, kept, AudioProfiles.LIST.size() - 1])
-	get_tree().quit()
+	_quit()
 
 
 ## Test (the blasts of a grenade, a rocket and the gunship): every take is there; a wall stops a grenade's fragments
@@ -15353,7 +15428,7 @@ func debug_blasts() -> void:
 	h.queue_free()
 	await get_tree().create_timer(2.0).timeout
 	print("BLASTS late=%s heard=%s ends=%s level=%.0f" % [early <= -79.0, later > -50.0, not is_instance_valid(v), later])
-	get_tree().quit()
+	_quit()
 
 
 ## Test: rounds past the near reach fall, a light pistol round more than a heavy rifle one; and the rocket
@@ -15385,7 +15460,7 @@ func debug_bulletdrop() -> void:
 		lined = lined and absf(c.x) < 0.0005 and absf(c.y) < 0.0005 and c.z < -0.05
 	n.free()
 	print("BULLETDROP pistol=%.2f sniper=%.2f heavier_holds=%s sights=%s" % [fell.pistol, fell.sniper, fell.pistol > fell.sniper and fell.sniper > 0.05, lined])
-	get_tree().quit()
+	_quit()
 
 
 ## Testing aid: a pilgrim fallen through the ground is set back on top, and never kept below it.
@@ -15407,7 +15482,7 @@ func debug_stuck() -> void:
 	unstick(false)
 	var to_spot: bool = player.global_position.distance_to(p) < 30.0
 	print("STUCK spots=%d kept_ok=%s back=%s menu=%s" % [spots, kept_ok, back, to_spot])
-	get_tree().quit()
+	_quit()
 
 
 ## Testing aid: a swarm left alone digs in as a raid camp, and breaking the camp pays.
@@ -15443,7 +15518,7 @@ func debug_raidcamp() -> void:
 	events.host_tick(0.1)
 	await get_tree().create_timer(0.5).timeout
 	print("CAMP dug=%s foes=%d broken=%s paid=%s" % [dug, foes, not events.active.has(camp_id), inv.count("salt") > salt0])
-	get_tree().quit()
+	_quit()
 
 
 ## Testing aid: a great pine of the woods cut down, its wood, its stump, the fellowship's and the saved world (see WFell).
@@ -15475,7 +15550,7 @@ func debug_treeshot() -> void:
 	await get_tree().create_timer(2.0).timeout
 	get_viewport().get_texture().get_image().save_png("/tmp/claude-0/tree.png")
 	print("TREESHOT at=%s" % best.pos)
-	get_tree().quit()
+	_quit()
 
 
 ## Testing aid: a tomb's door lets you in, its walls do not, and it has a roof.
@@ -15504,7 +15579,7 @@ func debug_tomb() -> void:
 	var roof := PhysicsRayQueryParameters3D.create(mid + Vector3(0, 12, 0), mid, 1)
 	roof.exclude = [player.get_rid()]
 	print("TOMB door_open=%s wall=%s roof=%s" % [space.intersect_ray(door).is_empty(), not space.intersect_ray(side).is_empty(), not space.intersect_ray(roof).is_empty()])
-	get_tree().quit()
+	_quit()
 
 
 ## Testing aid: named nights come after the first few, are the same for everyone, and pay at dawn if held.
@@ -15528,7 +15603,7 @@ func debug_nights() -> void:
 	_w_dawn(day + 1)
 	var paid := inv.count("fittings_rare") > r0
 	print("NIGHTS kinds=%d early_plain=%s same=%s themed=%s paid=%s" % [seen.size(), early, same, themed, paid])
-	get_tree().quit()
+	_quit()
 
 
 ## Testing aid: foes of every body slain by blows from the front, the back and the side: each goes down by its
@@ -15586,7 +15661,7 @@ func debug_falls() -> void:
 	var left := foes.filter(func(x): return is_instance_valid(x)).size()
 	print("FALLS limp=%d bones=%d own=%d left=%d %s" % [limp, bones, own, left, " ".join(out)])
 	if not Array(OS.get_cmdline_user_args()).any(func(a): return str(a).begins_with("shots=")):
-		get_tree().quit()
+		_quit()
 
 
 ## Testing aid: a figure is drawn in a handful of meshes, not thirty.
@@ -15598,7 +15673,7 @@ func debug_figjoin() -> void:
 		most = maxi(most, f.find_children("*", "MeshInstance3D", true, false).size())
 		f.free()
 	print("FIGJOIN few=%s" % (most <= 14))
-	get_tree().quit()
+	_quit()
 
 
 ## Testing aid: the folk's code-drawn textures. Their joined meshes take the figure shader and say what
@@ -15624,7 +15699,7 @@ func debug_figlook() -> void:
 	var ms := (Time.get_ticks_usec() - t0) / 40000.0
 	var need := [Figure.K_SKIN, Figure.K_CLOTH, Figure.K_LEATHER, Figure.K_HAIR, Figure.K_EYE, Figure.K_METAL]
 	print("FIGLOOK shader=%s kinds=%s quick=%s" % [shader, need.all(func(k): return kinds.has(k)), ms < 6.0])
-	get_tree().quit()
+	_quit()
 
 
 ## Testing aid: the Low preset shortens the shadows and drops the glow; Standard puts them back.
@@ -15649,7 +15724,7 @@ func debug_gfx() -> void:
 	Game.render_scale = 0
 	Game.apply_display()
 	print("GFX low=%s back=%s high=%s scaled=%s" % [low, back, high, scaled])
-	get_tree().quit()
+	_quit()
 
 
 ## Testing aid: at every common screen size and text size, no words on the HUD are drawn over others.
@@ -15684,7 +15759,7 @@ func debug_uiscale() -> void:
 	Game.ui_scale = 1
 	Game.apply_display()
 	print("UISCALE bigger=%s fit=%s" % [bigger, fit])
-	get_tree().quit()
+	_quit()
 
 
 ## A night in a bed halves what a fall's wounds have left: not by a bedroll, not for a nap; and an inn's bed does it
@@ -15743,7 +15818,7 @@ func debug_bednight() -> void:
 	town_people.night_in_inn = true
 	r = await lie.call()
 	print("BEDNIGHT roll_plain=%s beds=%s unpaid=%s inn=%s" % [plain, beds, unpaid, halved.call(r)])
-	get_tree().quit()
+	_quit()
 
 
 ## Testing aid (call=debug_character): the journal's character page draws, with what a pilgrim carries partway
@@ -15789,7 +15864,7 @@ func debug_character() -> void:
 	await get_tree().process_frame
 	var back: bool = not ui._body.find_children("*", "Label", true, false).any(func(l): return (l as Label).text == "The Road")
 	print("CHARPAGE labels=%d fits=%s back=%s ok=%s" % [texts.size(), fits, back, ok and fits and back])
-	get_tree().quit()
+	_quit()
 
 
 ## Testing aid: Settings for all: a press-to-switch sprint, subtitles for spoken lines, colour-blind safety colours.
@@ -15819,7 +15894,7 @@ func debug_access() -> void:
 	var cb_safe: Color = Game.safety_tint(70.0)
 	Game.colorblind = false
 	print("ACCESS toggle=%s/%s/%s sub=%s cb=%s" % [on, off, ended, sub, plain != cb and cb_safe.b > cb_safe.g])
-	get_tree().quit()
+	_quit()
 
 
 func debug_reports() -> void:
@@ -15839,7 +15914,7 @@ func debug_reports() -> void:
 	var scrubbed: String = Game.ErrorReport.scrub("at C:\\Users\\Ann Smith\\AppData\\x.gd and /home/bob/.local/x and /Users/carl/Library")
 	var named := scrubbed.contains("Ann") or scrubbed.contains("bob") or scrubbed.contains("carl")
 	print("REPORTS found=%s once=%s clean=%s crash=%s none=%s quiet=%s private=%s" % [found, once, clean, crash, none, quiet, not named])
-	get_tree().quit()
+	_quit()
 
 
 func debug_polish2() -> void:
@@ -15881,7 +15956,7 @@ func debug_polish2() -> void:
 	await get_tree().create_timer(3.0).timeout
 	var gone: bool = not is_instance_valid(e)
 	print("POLISH2 words=%s pad=%s reset=%s turned=%s rest=%s fell=%s gone=%s" % [words, pad, reset, turned, rest, fell, gone])
-	get_tree().quit()
+	_quit()
 
 
 ## Testing aid: a great one (BOSS, default boss_ash) at noon before the eye, the sky behind it, a few frames in
@@ -15926,7 +16001,7 @@ func debug_fogshot() -> void:
 				if c.v < 0.05 or (c.s > 0.6 and c.v > 0.3):
 					odd += 1
 		print("FOGSHOT %d odd=%d fog=%s" % [i, odd, env.volumetric_fog_enabled if env else "?"])
-	get_tree().quit()
+	_quit()
 
 
 ## Testing aid: every body that walks the waste, measured as it moves: how high its lowest bone stays over the
@@ -15999,7 +16074,7 @@ func debug_feet() -> void:
 			bad += 1
 		print("FEET ", l)
 	print("FEET done bad=%d of %d" % [bad, lines.size()])
-	get_tree().quit()
+	_quit()
 
 
 ## Watches these bodies for a while; one line each. The body's pace is taken over a quarter second (it moves in
@@ -16014,7 +16089,7 @@ func debug_worldname() -> void:
 	var named := Wasteland.world_name("2")
 	Wasteland.set_world_name("2", "")
 	print("WORLDNAME before=%s named=%s cleared=%s" % [before, named, Wasteland.world_name("2")])
-	get_tree().quit()
+	_quit()
 
 
 ## Testing aid: tar pools lie along the ground they sit on: every edge within a hand of it, and every point the
@@ -16040,7 +16115,7 @@ func debug_tarpools() -> void:
 		lifted = maxf(lifted, absf(p.y - terrain.height_at(p.x, p.z)))
 	print("TARPOOLS n=%d bad=%d worst_gap=%.2f ok=%s" % [_tar_pools, bad, worst, _tar_pools > 50 and bad == 0])
 	print("TARGROUND cells=%d lifted=%.2f ok=%s" % [_tar_ground.size() / 4, lifted, _tar_ground.size() / 4 >= _tar_pools and lifted < 0.01])
-	get_tree().quit()
+	_quit()
 
 
 ## Testing aid: a gob of bile burns whoever stands within its round, no further, for as long as it always did, and
@@ -16079,7 +16154,7 @@ func debug_bile() -> void:
 	b.global_position = player.global_position + Vector3(4, 1.5, 0)
 	await get_tree().create_timer(1.0).timeout
 	print("BILE inside=%d edge=%d outside=%d secs=%.1f looks=%d tar=%d" % [harms[0][0], harms[1][0], harms[2][0], harms[0][1], looks.size(), int(Stain.counts(self).laid) - laid0])
-	get_tree().quit()
+	_quit()
 
 
 ## Testing aid: in the saddle a chest in reach is not opened: the key gets the rider down, then opens it.
@@ -16114,7 +16189,7 @@ func debug_saddle() -> void:
 	for i in 6:
 		await get_tree().physics_frame
 	print("SADDLE riding=%s blocked=%s down=%s target_after=%s" % [riding, blocked, player.mount == null, player.target == body])
-	get_tree().quit()
+	_quit()
 
 
 ## Testing aid: the knight and the gravewarden walk by their moves, not a long empty drift (their clips
@@ -16133,7 +16208,7 @@ func debug_knightwalk() -> void:
 		out.append("%s=%.2f" % [kind, walk])
 		e.queue_free()
 	print("KNIGHTWALK %s" % " ".join(out))
-	get_tree().quit()
+	_quit()
 
 
 ## Testing aid: a sight fitted to the pistol rides on its slide.
@@ -16153,7 +16228,7 @@ func debug_slidesight() -> void:
 	for c in (plain.get_meta("pump") as Node3D).find_children("*", "MeshInstance3D", true, false):
 		off += 1
 	print("SLIDESIGHT on_slide=%d bare_slide=%d rides=%s" % [on, off, on > off])
-	get_tree().quit()
+	_quit()
 
 
 ## Testing aid: in a town the gun is on safe and carried low; out of it, it fires again.
@@ -16173,7 +16248,7 @@ func debug_townsafe() -> void:
 	player.place(c + Vector3(0, 0.5, float(WPlaces.SETTLEMENTS.cinderwick.radius) + 80.0), 0.0)
 	await get_tree().create_timer(1.5).timeout
 	print("TOWNSAFE low=%s held=%s out=%s raised=%s" % [low, held, not wp.in_town, wp._holder.rotation.x > -0.1])
-	get_tree().quit()
+	_quit()
 
 
 ## Test: the seventh night's great raid never comes down inside a town. A pilgrim within a town's watch (one in
@@ -16248,7 +16323,7 @@ func debug_greattown() -> void:
 	var kept_ok: bool = kept.is_alive()
 	print("GREATTOWN town=%s inside_spot=%s town_spots=%d spawned_in=%d in_town=%d" % [tk, spot_in == Vector3.INF, town_spots, spawned_in, in_town])
 	print("GREATTOWN out spot=%s spawned_out=%d near_out=%d stray_gone=%s kept=%s" % [spot_out != Vector3.INF, spawned_out, near_out, stray_gone, kept_ok])
-	get_tree().quit()
+	_quit()
 
 
 ## Testing aid: a cat's paws are heard as its paws come down, at every gait and pace: your own cat, and a friend's
@@ -16332,7 +16407,7 @@ func debug_paws() -> void:
 	Engine.time_scale = 1.0
 	print("PAWS " + " | ".join(out))
 	print("PAWS all=%s" % ok)
-	get_tree().quit()
+	_quit()
 
 
 ## Testing aid: a cigarette burns quicker on a draw and in a gale, grows ash, and the rain puts it out.
@@ -16360,7 +16435,7 @@ func debug_cigrain() -> void:
 	weather.sheltered = false
 	await get_tree().create_timer(5.0).timeout
 	print("CIGRAIN calm=%.1f windy=%.1f quicker=%s ash=%s out=%s" % [calm, windy, windy > calm * 1.2, ash, not c.lit])
-	get_tree().quit()
+	_quit()
 
 
 ## Testing aid: a smoke steadies the hands (less sway, quicker settle) and slows the breath's return;
@@ -16383,7 +16458,7 @@ func debug_calm() -> void:
 	smoking.put_out()
 	await get_tree().create_timer(9.0).timeout
 	print("CALM steadier=%s shared=%s lit=%.2f faded=%s" % [s1 < s0 * 0.9, shared_ok, lit_k, player.calm_k() <= 0.0])
-	get_tree().quit()
+	_quit()
 
 
 ## Testing aid: a smoker in town asks for a cigarette, then takes it and gives something back, once a
@@ -16418,7 +16493,7 @@ func debug_barter() -> void:
 	await get_tree().create_timer(1.0).timeout
 	var gone_peace: bool = took and int(e._talk) == 4 and inv.count("cigarettes") == c0 - 2
 	print("BARTER asked=%s traded=%s once=%s coat=%s" % [asked, traded, once, gone_peace])
-	get_tree().quit()
+	_quit()
 
 
 ## Testing aid: roll your own. Ash-leaf seed grows in a planter; the leaf rolls into cigarettes at a
@@ -16452,7 +16527,7 @@ func debug_rollown() -> void:
 			ui._make(r)
 	var seed_back := Items.RECIPES.any(func(r): return r.id == "ash_leaf_seed")
 	print("ROLLOWN grew=%s recipes=%s made=%d seed=%s" % [leaf >= 3, rolled, inv.count("cigarettes") - c0, seed_back])
-	get_tree().quit()
+	_quit()
 
 
 ## Testing aid (needs a real renderer): a patch that gives back "not a number" in front of the eye, seen
@@ -16487,7 +16562,7 @@ func debug_scrubshot() -> void:
 	await get_tree().create_timer(0.5).timeout
 	get_viewport().get_texture().get_image().save_png(out + "/nan_on.png")
 	print("SCRUBSHOT saved")
-	get_tree().quit()
+	_quit()
 
 
 ## Testing aid: the smoke key. A tap lights one; held, the wheel offers what fits (put out, roll by hand,
@@ -16583,7 +16658,7 @@ func debug_smokekey() -> void:
 		inv.take(k, inv.count(k))
 	var none: bool = smoke_options()[0][0] == "none"
 	print("SMOKEKEY key=%s tap=%s wheel=%s ids=%s out=%s rolled=%s offers=%s took=%s once=%s none=%s waits=%s/%s" % [key, tapped, shown, ids, out_ok, rolled, offers, took, once, none, waits, clicked])
-	get_tree().quit()
+	_quit()
 
 
 ## Testing aid: smoking's side paths. Kinds of leaf burn and steady their own ways; with nothing to light
@@ -16662,7 +16737,7 @@ func debug_smokelife() -> void:
 	var coin: bool = ui.sell_price("cig_ember") > int(Items.info("cig_ember").value * 0.6 * skills.sell_mult())
 	var journal: String = smoke_journal()
 	print("SMOKELIFE nolight=%s slow=%s strong=%s src=%s offfire=%s fireside=%s sat=%s up=%s curing=%s cured=%d friend=%s coin=%s journal=%s" % [nolight, slow, strong, src, offfire, fireside, sat, up, curing, cured, friend, coin, journal.contains("Tried")])
-	get_tree().quit()
+	_quit()
 
 
 ## Testing aid: the pack's pouch. Smokes and lights go to it first, nothing else lies there, it saves and
@@ -16707,7 +16782,7 @@ func debug_pouch() -> void:
 	toggle_ears()
 	var back_ok: bool = arms.wear.get("ears", "") == "" and inv.slots[ep] != null and inv.slots[ep].id == "earmuffs"
 	print("POUCH placed=%s kept_out=%s loaded=%s settled=%s grown=%s earpro=%s cotton=%s" % [placed, kept_out, loaded, settled, grown, ears_in and worn_ok and back_ok, cotton])
-	get_tree().quit()
+	_quit()
 
 
 ## Chickens: a coop, birds let loose, fed birds laying and hungry ones not, eggs taken, a hen sitting and
@@ -16735,7 +16810,7 @@ func debug_signal() -> void:
 	signals[Net.me()][2] = Time.get_ticks_msec() - 1
 	var gone := signals_now().is_empty()
 	print("SIGNAL offered=%s not_unlit=%s spent=%s up=%s shown=%s red=%s gone=%s" % [offered, not offered_unlit, spent, up, shown, red, gone])
-	get_tree().quit()
+	_quit()
 
 
 func debug_wind() -> void:
@@ -16790,7 +16865,7 @@ func debug_wind() -> void:
 	await get_tree().create_timer(2.5).timeout
 	var friend_leans: bool = friend._gust.distance_to(WFire.gust) < 0.01
 	print("WIND varies=%s still=%s brisk=%s gale=%s dir=%s turned=%s fire=%s cig=%s friend=%s  (%.2f %.2f %.2f sail %.2f)" % [varies, still < 0.08, brisk > 0.25, gale > 0.8, dir_ok, turned, fire_leans, cig_leans, friend_leans, still, brisk, gale, still_sail])
-	get_tree().quit()
+	_quit()
 
 
 ## Testing aid: the name-a-child prompt waits till the pilgrim is safe in the town (where the weapon goes on safe):
@@ -16820,7 +16895,7 @@ func debug_childask() -> void:
 	var asked: bool = ui.is_open() and ui._panel_name == "child"
 	ui.close_all()
 	print("CHILDASK outside=%s born=%s held=%s asked=%s" % [outside, born, held, asked])
-	get_tree().quit()
+	_quit()
 
 
 ## Testing aid: villages grow. A town counts good dawns only while safe, fed (not the lean Salt Frost) and
@@ -16940,7 +17015,7 @@ func debug_births() -> void:
 	print("BIRTHS held_unsafe=%s held_lean=%s due=%s waited=%s born=%s bundle=%s small=%s grown=%s unseen=%s capped=%s drawn=%d kept=%s old=%s" % [
 		held_unsafe, held_lean, due, waited, born_now, bundle, small, grown, unseen, capped, drawn, kept, old])
 	print("BIRTHS base %s" % base)
-	get_tree().quit()
+	_quit()
 
 
 ## Testing aid: the naming rite. Those near are asked, with names from the land's own words or their own;
@@ -16997,7 +17072,7 @@ func debug_namerite() -> void:
 	var kept: bool = births.ledger(k).contains("Tallow") and str(births.kids_of(k)[0].by) == bed_name()
 	print("NAMERITE asked=%s shown=%s offered=%s refused=%s short=%s first=%s closed=%s greet=%s mention=%s ledger=%s town=%s kept=%s" % [
 		asked, shown, offered, refused, short, first, closed, greet, mention, ledger, town, kept])
-	get_tree().quit()
+	_quit()
 
 
 ## Testing aid: kits and kids. Your cat, kept fed at home for three dawns, has a kit; it follows you, is too
@@ -17096,7 +17171,7 @@ func debug_kits() -> void:
 	print("KITS friend_sees=%s" % seen)
 	print("KITS home=%s unfed=%s fed=%s capped=%s away=%s born=%s small=%s norides=%s petted=%s follows=%s grown=%s rides=%s saved=%s back=%s goatkid=%s thaw=%s" % [
 		home, unfed, fed, capped, away, born_ok, small, norides, petted, follows, grown, rides, saved, back, at_side, thaw])
-	get_tree().quit()
+	_quit()
 
 
 ## A kit grows across nights slept before midnight (to 0.52 the clock went back to dawn with no new day, and a kit
@@ -17134,7 +17209,7 @@ func debug_kit_nights() -> void:
 	apply_world(wd)
 	var mended: bool = day == 11
 	print("KITNIGHTS four=%s on=%s counts=%s grown=%s napped=%s mended=%s" % [four, on, counts, grown, napped, mended])
-	get_tree().quit()
+	_quit()
 
 
 func debug_chickens() -> void:
@@ -17237,7 +17312,7 @@ func debug_chickens() -> void:
 	var sold: bool = "crate_hen" in town_roads.stock_at("trader", "cinderwick") and Items.RECIPES.any(func(r): return r.id == "egg_pie")
 	print("CHICKENS loose=%s hungry=%s filled=%s laid=%s sat=%s took=%s hatched=%s grew=%s crated=%s butchered=%s saved=%s drawn=%s open=%s guarded=%s raid=%s tall_fails=%s caught=%s soft=%s sold=%s" % [
 		loose, hungry, filled, laid, sat, took, hatched, grew, crated, butchered, saved, drawn, open_coop, guarded, raid_took, tall_fails, caught, soft, sold])
-	get_tree().quit()
+	_quit()
 
 
 ## Pictures of a coop with its flock out, and of a town's birds (SHOT_DIR), to look over by eye.
@@ -17268,7 +17343,7 @@ func debug_coopshot() -> void:
 	await get_tree().create_timer(6.0).timeout
 	var out := OS.get_environment("SHOT_DIR")
 	get_viewport().get_texture().get_image().save_png(out + "/coop.png")
-	get_tree().quit()
+	_quit()
 
 
 ## Testing aid for the road bot (tools/roadbot.py): the world's places, the beacon road's steps and a coarse map
@@ -17528,7 +17603,7 @@ func debug_worlddump() -> void:
 	f.close()
 	print("WORLDDUMP settlements=%d beacons=%d ruins=%d lairs=%d shrines=%d isles=%d rows=%d lands=%d houses=%d fleet=%d hamlets=%d isle_places=%d fleet_log=%s" % [d.settlements.size(), d.beacons.size(), d.ruins.size(), d.lairs.size(), d.shrines.size(), d.isles.size(), rows.size(), lands.size(), d.lights.houses.size(), d.fleet.ships,
 		d.isle_folk.hamlets.size(), d.isle_folk.places.size(), d.isle_folk.fleet_log])
-	get_tree().quit()
+	_quit()
 
 
 ## How far one is ever from something worth walking to (the gameplay bible's rule 4: something every
@@ -17603,7 +17678,7 @@ func debug_roadwalk() -> void:
 		worst = maxf(worst, longest)
 		print("ROADLEG %s -> %s length=%dm walk=%.1fmin run=%.1fmin longest_blank=%dm (%.1f min run)" % [stops[i - 1][0], stops[i][0], int(len), len / walk / 60.0, len / run / 60.0, int(longest), longest / run / 60.0])
 	print("ROADWALK legs=%d total=%dm walk=%.0fmin run=%.0fmin worst_blank=%dm (%.1f min run) under10=%s" % [stops.size() - 1, int(total), total / walk / 60.0, total / run / 60.0, int(worst), worst / run / 60.0, worst / run / 60.0 < 10.0])
-	get_tree().quit()
+	_quit()
 
 
 func debug_farstock() -> void:
@@ -17638,7 +17713,7 @@ func debug_farstock() -> void:
 			print("FARISLE key=%s r=%d at=%s land=%s" % [il.key, int(il.r), c, land_at(Vector3(c.x, 0, c.y))])
 	for land in per:
 		print("FARSTOCK %s %s" % [land, per[land]])
-	get_tree().quit()
+	_quit()
 
 
 func debug_frostmark() -> void:
@@ -17737,7 +17812,7 @@ func debug_frostmark() -> void:
 	print("VENTS woke=%s wights=%d plumes=%d only_frost=%s" % [woke, wights, plumes, only_frost])
 	print("RIMEFOLD dry=%s level=%s apart=%s folk=%s safe=%s clear=%s" % [dry, level, apart, folk_there, town_safe, no_ruin_in])
 	print("FROSTMARK own=%s stories=%s chest=%s chest_in=%s warm=%s fast=%s dead=%d inside=%d rimefold=%s vents=%s kinds=%s mended=%.1f" % [own, stories, chest, chest_in, warm, fast, dead, inside, dry and level and apart and folk_there and town_safe and no_ruin_in, woke and wights > 0 and plumes >= 6 and only_frost, kinds, mended])
-	get_tree().quit()
+	_quit()
 
 
 ## Testing aid: the two far isles' own places, delves, camps and events (0.31).
@@ -17839,6 +17914,7 @@ func debug_farisles() -> void:
 	# Round's stations, the home lands' rare places, are their own)
 	var waste_ok := ruins.all(func(r): return str(r.get("far", "")) != "" or WPlaces.NAMED_RUINS.has(r.id) or r.kind in OLD_RUIN_KINDS or r.kind == "keep" or r.has("rare"))
 	print("FARISLES waste_kinds=%s" % waste_ok)
+	_quit()
 
 
 func debug_steppe() -> void:
@@ -17965,7 +18041,7 @@ func debug_steppe() -> void:
 	print("HERD crossed=%s ghosts=%d runners=%d only_steppe=%s pays=%s" % [crossed, ghosts, runners, only_steppe, WEvents.GIVES.herd[0][0]])
 	print("HORNRING dry=%s level=%s apart=%s folk=%s safe=%s clear=%s at=%s" % [dry, level, apart, folk_there, town_safe, no_ruin_in, hp])
 	print("STEPPE own=%s stories=%s chest=%s chest_in=%s hums=%s humming=%s breath=%s fords=%s guard=%d inside=%d hornring=%s herd=%s kinds=%s gain=%.1f/%.1f" % [own, stories, chest, chest_in, hums, humming, breath, ford_ok, guard, inside, dry and level and apart and folk_there and town_safe and no_ruin_in, crossed and ghosts > 0 and runners > 0 and only_steppe, kinds, night_gain, day_gain])
-	get_tree().quit()
+	_quit()
 
 
 ## Testing aid: a look at each of the Pale Steppe's own places, inside a kurgan, and Hornring. Renders only.
@@ -18020,7 +18096,7 @@ func debug_steppeshot() -> void:
 		player.pitch = atan2(to.y, Vector2(to.x, to.z).length())
 		await get_tree().create_timer(5.0).timeout
 		get_viewport().get_texture().get_image().save_png(out + "/steppe_%s.png" % sh[0])
-	get_tree().quit()
+	_quit()
 
 
 func debug_density() -> void:
@@ -18103,7 +18179,7 @@ func debug_density() -> void:
 			rings[rk][1] += 1
 	var far_n := ruins.filter(func(o): return not o.has("isle") and not o.has("far") and maxf(absf(o.pos.x), absf(o.pos.z)) > 1010.0).size()
 	print("DENSITY rings %s far_ruins=%d waysides=%d" % [rings, far_n, waysides.size()])
-	get_tree().quit()
+	_quit()
 
 
 ## Pictures of one wayside of each kind (SHOT_DIR), to look over by eye.
@@ -18133,7 +18209,7 @@ func debug_waysideshot() -> void:
 		player.pitch = -0.15
 		await get_tree().create_timer(4.0).timeout
 		get_viewport().get_texture().get_image().save_png(out + "/wayside_%s.png" % kind)
-	get_tree().quit()
+	_quit()
 
 
 ## Testing aid: a picture of each of the Order's keeps, from just outside its gate (to $SHOT_DIR).
@@ -18157,7 +18233,7 @@ func debug_keepshot() -> void:
 		player.pitch = -0.25
 		await get_tree().create_timer(4.0).timeout
 		get_viewport().get_texture().get_image().save_png(out + "/keep_%s.png" % k.land)
-	get_tree().quit()
+	_quit()
 
 
 func debug_sunward() -> void:
@@ -18251,7 +18327,7 @@ func debug_sunward() -> void:
 	print("DUSTWALL came=%s foes=%d cloud=%s only_sun=%s" % [came, foes_out, cloud, only_sun])
 	print("SHADEWELL dry=%s level=%s apart=%s folk=%s safe=%s clear=%s" % [dry, level, apart, folk_there, town_safe, no_ruin_in])
 	print("SUNWARD own=%s stories=%s chest=%s chest_in=%s up=%s foes=%d inside=%d shadewell=%s dustwall=%s kinds=%s" % [own, stories, chest, chest_in, up, foes, inside, dry and level and apart and folk_there and town_safe and no_ruin_in, came and foes_out > 0 and cloud and only_sun, kinds])
-	get_tree().quit()
+	_quit()
 
 
 ## Testing aid: a look at each of the Sunward Reach's own places, inside a cistern, Shadewell and the dust wall.
@@ -18324,7 +18400,7 @@ func debug_sunshot() -> void:
 		player.pitch = atan2(to.y, Vector2(to.x, to.z).length())
 		await get_tree().create_timer(5.0).timeout
 		get_viewport().get_texture().get_image().save_png(out + "/sun_%s.png" % sh[0])
-	get_tree().quit()
+	_quit()
 
 
 ## Testing aid: a look at each of the Frostmark's own places, and inside a barrow. Renders only.
@@ -18373,7 +18449,7 @@ func debug_frostshot() -> void:
 		player.pitch = atan2(to.y, Vector2(to.x, to.z).length())
 		await get_tree().create_timer(5.0).timeout
 		get_viewport().get_texture().get_image().save_png(out + "/frost_%s.png" % sh[0])
-	get_tree().quit()
+	_quit()
 
 
 ## Testing aid: views of the far isles' own places, saved under SHOT_DIR (ISLE_ONLY=archive,... for some).
@@ -18434,7 +18510,7 @@ func debug_farisleshot() -> void:
 		player.pitch = atan2(to.y, Vector2(to.x, to.z).length())
 		await get_tree().create_timer(5.0).timeout
 		get_viewport().get_texture().get_image().save_png(out + "/camp_%s.png" % ck)
-	get_tree().quit()
+	_quit()
 
 
 ## Testing aid: what smoke does beyond steadying the hands (see WSmokeWays). The smoke leans with the
@@ -18608,7 +18684,7 @@ func debug_smokeways() -> void:
 		and (world_data().smokeways.brands as Dictionary).has(sw.my_key())
 	var journal := smoke_journal()
 	print("SMOKEWAYS sign=%s stub=%s told=%s roll=%s tell=%s leaf=%s blend=%s named=%s stocked=%s travelled=%s bought=%s ring=%s nine=%s coat=%s pass=%s/%s kept=%s journal=%s break=%s/%s act=%s screen=%s" % [sign_ok, stub_mine, stub_told, roll_ok, tell_ok, leaf_ok, blend_ok, named, stocked, travelled, bought_name, ring_ok, nine_ok, coat_ok, holding, passed_on, kept, journal.contains("Your brand: Shore Blend"), telling, turned, neat, brand_screen])
-	get_tree().quit()
+	_quit()
 
 
 ## Testing aid: the cigarette's glow and ember sit on its lit end, first person and on a friend's figure,
@@ -18656,7 +18732,7 @@ func debug_cigtip() -> void:
 	var ash_on: bool = c._ash.visible and c._ash.global_position.distance_to(c._glow.global_position) < 0.01
 	print("CIGTIP fp=%.4f tp=%.4f thin=%s worst=%.4f full=%.3f lens=%s shrinks=%s ash=%s glow_on_cig=%s" % [fp.off, tp.off,
 		fp.thin and tp.thin, worst, fp.len, lens, shrinks, ash_on, c._glow.get_parent() == c._cig])
-	get_tree().quit()
+	_quit()
 
 
 ## Testing aid: the belt shows each long gun as it is fitted: its picture is made from the gun's model,
@@ -18695,7 +18771,7 @@ func debug_gunicons() -> void:
 	var t1 = WGunIcons.cache.get(k1)
 	var tex_ok: bool = t0 is Texture2D and t1 is Texture2D and t1 != t0 and (t1 as Texture2D).get_width() == WGunIcons.SIZE.x
 	print("GUNICONS gun=%s part=%s first=%s once=%s key_changed=%s new_texture=%s made=%d" % [g, part, t0 is Texture2D, once, k1 != k0 and part in k1, tex_ok, gi.made_n if gi else -1])
-	get_tree().quit()
+	_quit()
 
 
 ## Testing aid: the late game's gear and growth. Far parts exist for every far land, fit guns, show on
@@ -18937,7 +19013,7 @@ func debug_post9() -> void:
 		print("POST9 " + bt)
 	print("POST9 shelf=%s star=%s verse=%s tales=%s rebuild=%s fires=%s wanted=%s renown=%s dump=%s" % [shelf_ok, star_ok, verse_ok, tales_ok, rebuild_ok, fire and not_fest, wanted_ok, renown_ok, dump_ok])
 	print("POST9 all=%s" % all)
-	get_tree().quit()
+	_quit()
 
 
 func debug_fargear() -> void:
@@ -19148,7 +19224,7 @@ func debug_fargear() -> void:
 	all = all and old_ok
 	print("FARGEAR " + "  ".join(bits))
 	print("FARGEAR all=%s" % all)
-	get_tree().quit()
+	_quit()
 
 
 ## Testing aid (pace5): what was done so that a normal road lands near its hours again, without cutting anything.
@@ -19275,7 +19351,7 @@ func debug_pace5() -> void:
 		print("PACE5 " + b)
 	print("PACE5 roads=%s hob=%s sigrun=%s" % [roads_ok, hob_ok, sigrun_ok])
 	print("PACE5 all=%s" % all_ok)
-	get_tree().quit()
+	_quit()
 
 
 ## Testing aid (0.38, the pace of the fourth and fifth fires): 1. Hob's second tale waits for five fires, and he says so.
@@ -19439,7 +19515,7 @@ func debug_pace6() -> void:
 		print("PACE6 " + b)
 	print("PACE6 hob=%s floor=%s pleas=%s" % [hob_ok, floor_ok, pleas_ok])
 	print("PACE6 all=%s" % all_ok)
-	get_tree().quit()
+	_quit()
 
 
 ## The late road's own (0.39): the Still Star raised by Lens Camp in three tales, the Mouth's three heralds on the
@@ -19632,7 +19708,7 @@ func debug_late7() -> void:
 		print("LATE7 " + bt)
 	print("LATE7 star=%s heralds=%s ready=%s" % [star_ok, her_ok, dump_ok])
 	print("LATE7 all=%s" % all_ok)
-	get_tree().quit()
+	_quit()
 
 
 ## Testing aid: the late road's ninth part (0.40). 1. The three bowls are kept three ways: the Sun Bowl only by day,
@@ -19928,7 +20004,7 @@ func debug_late9() -> void:
 		print("LATE9 " + bt)
 	print("LATE9 bowls=%s shores=%s lay=%s lights=%s" % [bowls_ok, shores_ok, lay_ok, lights_ok])
 	print("LATE9 all=%s" % (bowls_ok and shores_ok and lay_ok and lights_ok))
-	get_tree().quit()
+	_quit()
 
 
 ## Testing aid: the late road's pace (0.41). Sigrun's three shores no longer hold the eighth fire back: 1. a shore
@@ -20044,7 +20120,7 @@ func debug_pace10() -> void:
 	for bt in bits:
 		print("PACE10 " + bt)
 	print("PACE10 all=%s" % (words and sea_ok and heart_ok and spawn_ok))
-	get_tree().quit()
+	_quit()
 
 
 ## Testing aid: content review 3 fixes. 1. Wanted notices go by a way (WWanted.WAYS): a town's first stands;
@@ -20339,7 +20415,7 @@ func debug_wanted11() -> void:
 		print("WANTED11 " + bt)
 	print("WANTED11 wanted=%s ruins=%s events=%s" % [wanted_ok, ruin_ok, ev_ok])
 	print("WANTED11 all=%s" % (wanted_ok and ruin_ok and ev_ok))
-	get_tree().quit()
+	_quit()
 
 
 ## Testing aid (review 3): night themes by land and the Far Host at eight fires; the waste stirs at eight fires;
@@ -20585,7 +20661,7 @@ func debug_nights11() -> void:
 	for bt in bits:
 		print("NIGHTS11 " + bt)
 	print("NIGHTS11 all=%s" % (themes_ok and host_ok and stir_ok and rebuild_ok and heaps_ok and fav_ok))
-	get_tree().quit()
+	_quit()
 
 
 ## Testing aid (call=debug_worldmap): writes the waste's ground (height, land, water on a 16 m grid) and where
@@ -20630,7 +20706,7 @@ func debug_worldmap() -> void:
 	f.store_string(JSON.stringify(out))
 	f.close()
 	print("WORLDMAP written")
-	get_tree().quit()
+	_quit()
 
 
 ## Testing aid (call=debug_balance): how thick on the ground the waste's stores, ruins, crates and waysides are per
@@ -20692,7 +20768,7 @@ func debug_balance() -> void:
 		gaps.append(best)
 	gaps.sort()
 	print("BALANCE towns=%d nearest_gap median=%d min=%d" % [towns.size(), int(gaps[gaps.size() / 2]), int(gaps[0])])
-	get_tree().quit()
+	_quit()
 
 
 ## Testing aid (call=debug_city_view): looks over the city and along its streets, saved to $SHOT_OUT_<n>.png.
@@ -20733,7 +20809,7 @@ func debug_city_view() -> void:
 		await get_tree().create_timer(5.0).timeout
 		get_viewport().get_texture().get_image().save_png("%s_%d.png" % [OS.get_environment("SHOT_OUT"), i])
 		print("CITYVIEW %d" % i)
-	get_tree().quit()
+	_quit()
 
 
 ## Test: the talk menu (overhaul Phase 1). Every named person's menu fits the number keys at the top and in each
@@ -20786,7 +20862,7 @@ func debug_talkmenu() -> void:
 	var not_again: bool = not ui.talk_back()
 	print("TALKMENU fake pinned_first=%s folded=%s inside=%d flat=%s group=%s back=%s" % [pinned_first, folded, inside, maud_flat, in_group, back and not_again])
 	ui.close_all()
-	get_tree().quit()
+	_quit()
 
 
 
@@ -20820,7 +20896,7 @@ func debug_townsound() -> void:
 	var forge_night: bool = _smithies.any(func(sm): return is_instance_valid(sm) and sm.playing)
 	print("TOWNSOUND village town=%d city=%d crowd town=%d city=%d" % [village_town, village_city, crowd_town, crowd_city])
 	print("TOWNSOUND smiths=%d forge day=%s night=%s (%s)" % [_smithies.size(), forge_day, forge_night, smith_pid])
-	get_tree().quit()
+	_quit()
 
 
 ## Testing aid (call=debug_uirule): the art bible's rule for the screens, checked on each one at the
@@ -20904,7 +20980,7 @@ func debug_uirule() -> void:
 	Game.ui_scale = 1
 	Game.apply_display()
 	print("UIRULE all=%s off_sizes=%d" % [all_ok, off_total])
-	get_tree().quit()
+	_quit()
 
 
 ## Test: the lost one of a "Finding <name>" quest is alive (WLost). Sat hunched where they hid, they get up and
@@ -20993,7 +21069,7 @@ func debug_lostsoul() -> void:
 				unfilled += 1
 	print("LOSTSOUL made=%s sat=%s stood=%s facing=%s open=%s bind=%s/%s passed=%s going=%s bye=%s walked=%s gone=%s home=%s sorts=%d unfilled=%d" %
 			[made, sat, stood, facing, open1, offered_bind, bound, passed, going, bye_said, walked, gone, at_home, sorts.size(), unfilled])
-	get_tree().quit()
+	_quit()
 
 
 ## Testing aid (under Xvfb, tools/shoot.sh): a portrait of everyone who speaks, each from three metres in front of
@@ -21064,7 +21140,7 @@ func debug_npcshots() -> void:
 		await RenderingServer.frame_post_draw
 		get_viewport().get_texture().get_image().save_png("user://shot_%d.png" % i)
 		print("NPCSHOTS %d lost_stood" % i)
-	get_tree().quit()
+	_quit()
 
 
 ## Cats keep out of walls and built things: your cat called from behind a wall goes round it (never in it) and
@@ -21128,7 +21204,7 @@ func debug_catwalls() -> void:
 	var built_blocks: bool = WSteer.blocked(self, pa + Vector3(0, WSteer.KNEE, -2.0), pa + Vector3(0, WSteer.KNEE, 2.0)) \
 			or WSteer.blocked(self, pa + Vector3(-2.0, WSteer.KNEE, 0), pa + Vector3(2.0, WSteer.KNEE, 0))
 	print("CATWALLS in_wall=%d came=%s stray_in=%d built_blocks=%s" % [in_wall, came, stray_in, built_blocks])
-	get_tree().quit()
+	_quit()
 
 
 ## Test: a cat got down from on a base's floor stands on it (by the land alone it sank through), stays on it
@@ -21196,7 +21272,7 @@ func debug_catfloor() -> void:
 	await get_tree().create_timer(1.2).timeout
 	hs = hs and absf(horse.global_position.y - stand) < 0.3
 	print("CATFLOOR rode=%s on_floor=%s walked=%s lifted=%s horse=%s" % [rode, on_floor, walked, lifted, hs])
-	get_tree().quit()
+	_quit()
 
 
 ## Test: the folk keep out of walls and each other (WSteer). A wall stood up in open ground: the way through it is
@@ -21279,7 +21355,7 @@ func debug_npcsteer() -> void:
 			in_wall += 1
 	var round_ok: bool = is_instance_valid(lost) and lost.global_position.z > c.z + 1.0
 	print("NPCSTEER shut=%s open=%s inside=%s crossed=%d closest=%.2f solid=%s lost_in_wall=%d round=%s" % [shut, open, inside, crossed, closest, solid, in_wall, round_ok])
-	get_tree().quit()
+	_quit()
 
 
 ## Picture aid: Cinderwick's houses from its own kit (WTownKit). VIEW=far (from 50 m, a little raised),
@@ -21357,7 +21433,7 @@ func debug_townkitshot() -> void:
 	if DisplayServer.get_name() != "headless":
 		await RenderingServer.frame_post_draw
 		get_viewport().get_texture().get_image().save_png(OS.get_environment("SHOT_OUT"))
-	get_tree().quit()
+	_quit()
 
 
 ## Test: the home tales (0.42). Each is offered with the fire that opens what it teaches, and each "home" step
@@ -21585,6 +21661,7 @@ func debug_hometales() -> void:
 		and handed and box_ok and sown_ok and crop_ok and not_grain and grain_ok and f1_done and f2_up and crates and coop_ok and loose_ok and fed_ok and guard_ok and eggs_ok and sit_ok and chick_ok and f2_done \
 		and cat_ok and ride_ok and k1_done and one_wait and pair_ok and walk_ok and w1_done and keyed
 	print("HOMETALES all=%s" % all_ok)
+	_quit()
 
 
 ## Voices come from the speaker's head, never as flat sound: a recorded line plays from a 3D player on the
@@ -21643,7 +21720,7 @@ func debug_spoken() -> void:
 	ui.close_all()
 	print("SPOKEN vid=%s head=%s spoken=%s flat=%s facing=%.1f dull=%d murmur3d=%s off=%s pieces=%s" % [vid, on_head, spoken,
 		flat, front - back, int(dull), murmur3d, off, WVoices.pieces("\"One.\"\n\nTwo\nlines.\n\n(Marked on your map.)")])
-	get_tree().quit()
+	_quit()
 
 
 
@@ -21700,7 +21777,7 @@ func debug_lastword() -> void:
 	await get_tree().create_timer(2.5).timeout
 	var gone: bool = v == null or not is_instance_valid(v)
 	print("LASTWORD unrecorded=%s said=%s placed=%s sub=%s off=%s none=%s gone=%s six=%d" % [unrecorded, said, placed, sub, off, none, gone, LesserSpeeb.LAST_WORDS.size()])
-	get_tree().quit()
+	_quit()
 
 
 ## Testing aid: townsfolk get a crowd voice of their own town for life (a child a child's, a hawker a trader's),
@@ -21760,7 +21837,7 @@ func debug_chatter() -> void:
 	var heard: Dictionary = ch._heard.get("cinderwick", {})
 	print("CHATTER same=%s town=%s child=%s hawker=%s head=%s started=%s said=%s spoke=%s faced=%s most=%d heard=%d" % [
 		same, town_ok, child_ok, hawker_ok, on_head, ch.started >= 1, ch.said >= 3, spoke, faced, most, heard.size()])
-	get_tree().quit()
+	_quit()
 
 
 ## Testing aid: every way the found can speak has its recording named in the voices' manifest: for many "find"
@@ -21811,6 +21888,7 @@ func debug_lostvoice() -> void:
 	add_child(tf)
 	var home_voice: bool = tf._voice.voice == "lost.hiding" and tf.crowd.is_empty()
 	print("LOSTVOICE sorts=%d checked=%s missing=%d home_voice=%s %s" % [sorts.size(), checked > 100, missing.size(), home_voice, str(missing.slice(0, 3))])
+	_quit()
 
 
 ## Test: a Saint Hesk's townhouse (WTownKit.hesk_house), built in the air over the pilgrim: walked up its stair
@@ -21878,6 +21956,7 @@ func debug_heskstair() -> void:
 		n.queue_free()
 		await get_tree().physics_frame
 	print("HESKSTAIR %s" % " ".join(results))
+	_quit()
 
 ## Testing aid: the arms screen with a fitted machine gun, saved as <SHOT_OUT>_<step>.png: as it opens, with a part
 ## chosen to try, and at the largest text size.
@@ -21922,7 +22001,7 @@ func debug_armsview() -> void:
 		if out != "":
 			get_viewport().get_texture().get_image().save_png("%s_%s.png" % [out, st[0]])
 	print("ARMSVIEW done")
-	get_tree().quit()
+	_quit()
 
 
 ## Test: the arms screen's gunsmith bench. Choosing a part only tries it (the picture and the measures show it
@@ -22042,7 +22121,7 @@ func debug_armsbench() -> void:
 	var shut: Array = ["revolver", "knife", "red_dot", "foregrip", "machine_gun", "scope", "minigun"].map(func(id): return ui._arm_open(id))
 	var built_open: bool = WBuildTiers.open(self, "armoury")
 	print("ARMSBENCH clipped=%d %s armoury none=%s near=%s buildable=%s open=%s" % [clipped.size(), clipped, at_none, at_one, built_open, shut])
-	get_tree().quit()
+	_quit()
 
 
 ## Testing aid: the one who speaks for a town tells of its safety, what would help and its roads, from the world as it
@@ -22119,7 +22198,7 @@ func debug_elderword() -> void:
 	print(some)
 	print("ELDERWORD who=%s asked=%s not_tobin=%s low=%s wall=%s high=%s roads=%d/%d safe=%s camp=%s do_camp=%s some=%s shore=%s loose=%d" % [
 		",".join(who), asked, not_tobin, low_ok, wall_ok, high_ok, rs.size(), ends, safe_ok, camp_ok, do_camp, some_ok, shore_ok, loose])
-	get_tree().quit()
+	_quit()
 
 
 ## Testing aid: windows tell the hour. House lamps are lit at dusk, dim by day, dark once each house is abed
@@ -22180,7 +22259,7 @@ func debug_townlights() -> void:
 			and g.distance_fade_min_distance > 1.0 and g.distance_fade_max_distance > g.distance_fade_min_distance and g.cull_mode == BaseMaterial3D.CULL_DISABLED
 	print("TOWNLIGHTS lamps=%s day_dim=%s dusk_lit=%s late_dark=%s faded=%s smokes_many=%s noon=%s afternoon_home=%d soft=%s windows=%s clear=%s" % [
 		n > 10, day_dim, dusk_lit, late_dark, faded, smokes > 3, noon > smokes / 2, afternoon, soft, panes > 5 and panes_lit == panes, clear])
-	get_tree().quit()
+	_quit()
 
 
 ## The town kits' pictures held only near their towns: far off, Cinderwick's let go (its mean colour worn), Saint
@@ -22215,7 +22294,7 @@ func debug_kitstream() -> void:
 		await get_tree().create_timer(0.25).timeout
 	set_process(true)
 	print("KITSTREAM far_off=%s hesk_on=%s fewer=%s back=%s white=%s" % [far_off, hesk_on, held < all, back, wall.albedo_color == Color.WHITE])
-	get_tree().quit()
+	_quit()
 
 
 ## Testing aid (call=debug_skillfit): the skills page at every menu size. All five trees sit inside the frame
@@ -22271,7 +22350,7 @@ func debug_skillfit() -> void:
 	Game.ui_scale = 1
 	Game.apply_display()
 	print("SKILLFIT all=%s" % all_ok)
-	get_tree().quit()
+	_quit()
 
 
 ## Testing aid: trade signs hang behind the named people with a trade, away from the town's middle, on
@@ -22303,6 +22382,7 @@ func debug_tradesigns() -> void:
 			if is_instance_valid(n) and n.global_position.distance_to(c) < 60.0 and Vector2(n.global_position.x - bp.x, n.global_position.z - bp.z).length() < float(b.fr) * 0.6:
 				clear = false
 	print("TRADESIGNS some=%s tobin=%s behind=%s clear=%s" % [town_people.signs.size() >= 3, near_tobin, behind, clear])
+	_quit()
 
 ## Testing aid (call=debug_caravanwalk): the day's caravan seen on its road. Its wheels turn as far as it goes,
 ## its carters walk with their feet on the ground beside it, and the cart sits on the ground under its wheels.
@@ -22315,7 +22395,7 @@ func debug_caravanwalk() -> void:
 	var c := towns.caravan_today()
 	if c.is_empty():
 		print("CARAVANWALK none")
-		get_tree().quit()
+		_quit()
 		return
 	var h: float = float(c.len) * 0.3 / WTowns.CARAVAN_SPEED / DAY_SECONDS * 24.0
 	clock = float(c.out) + h
@@ -22341,7 +22421,7 @@ func debug_caravanwalk() -> void:
 		var wp: Vector3 = (wh as Node3D).global_position
 		wheels = maxf(wheels, absf(wp.y - WTowns.WHEEL_R - terrain.height_at(wp.x, wp.z)))
 	print("CARAVANWALK went=%.1f spin=%.2f rolled=%s walk=%.2f stride=%.2f feet=%.3f wheels=%.3f" % [a1 - a0, spin, rolled, walk, stride, feet, wheels])
-	get_tree().quit()   # (it waited out the suite's 150 s limit every run)
+	_quit()   # (it waited out the suite's 150 s limit every run)
 
 ## Testing aid (call=debug_caravans): the caravan overhaul. A caravan set upon is somebody's (a master, a load, a town
 ## it is bound for); its wagon is worn down while its attackers live, and lost when it is gone, and the town it was
@@ -22420,7 +22500,7 @@ func debug_caravans() -> void:
 			print("CARAVANS cart lost=%s mark=%s cond=%.1f foes=%d news=%d" % [towns.is_lost(c), towns.caravan_mark(), towns.cart_cond(), towns._ambush.size(), WNews.since(self, "cvlost", str(c.to))])
 		cart = "told=%s hit=%s gone=%s pay=%d" % [told, hit, gone, towns.caravan_pay(c)]
 	print("CARAVANS named=%s label=%s titled=%s worn=%s lost=%s saved=%s cart=%s" % [named, label, titled, worn, lost, saved, cart])
-	get_tree().quit()
+	_quit()
 
 
 ## Smelting (0.43): the dunes' scrap gives red ore, not red iron; a furnace (open from the first rung) burns
@@ -22548,7 +22628,7 @@ func debug_smelt() -> void:
 	print("SMELT open_first=%s recipes=%s ore=%s away=%s where=%s built=%s near=%s charcoal=%d one=%s smith=%s spends=%s kiln=%s ice=%s" % [
 		open_first, r_ore >= 0 and r_char >= 0 and r_ice >= 0, ore_ok, away, where, built, near, charcoal, one, smith, spends, kiln_ok,
 		str(Items.RECIPES[r_ice].cost) if r_ice >= 0 else "-"])
-	get_tree().quit()
+	_quit()
 
 
 ## Footfalls: every ground the pilgrim can stand on has takes (ash, marsh mud and shallow water among them), the
@@ -22582,7 +22662,7 @@ func debug_footfalls() -> void:
 	player._footfall(false)
 	var gear_on: bool = player._gear.playing and player._gear.stream != null
 	print("FOOTFALLS takes=%s gear=%d ash=%s marsh=%s wade=%s gear_on=%s" % [takes, gear, read.get("ash", "?"), read.get("marsh", "?"), wading, gear_on])
-	get_tree().quit()
+	_quit()
 
 
 ## Foes' feet: a beast running in on the open ground is heard stepping (soft pads and claws), and a great one
@@ -22631,7 +22711,7 @@ func debug_farvoices() -> void:
 		if is_instance_valid(e):
 			e.die(false)
 	print("FARVOICES takes=%s swapped=%s wyrm_pain=%s idle=%d/5 last=%s %s" % [missing.is_empty(), swapped, wyrm_silent_pain, idle.size(), ",".join(lasts), missing])
-	get_tree().quit()
+	_quit()
 
 
 ## Testing aid: every foe's cries are heard. Each last cry and tell names a sound that has takes (a family name
@@ -22666,7 +22746,7 @@ func debug_cries() -> void:
 	e.die(false)
 	print("CRIES heard=%s family=%s takes=%s voices=%s howl=%s yelps=%d %s" % [silent.is_empty(), fam, takes, voices,
 		howl_s > 1.6 and howl_s < 2.8, yelps, silent])
-	get_tree().quit()
+	_quit()
 
 
 func debug_foesteps() -> void:
@@ -22713,7 +22793,7 @@ func debug_foesteps() -> void:
 	for e in pack + [a, b]:
 		if is_instance_valid(e):
 			e.queue_free()
-	get_tree().quit()
+	_quit()
 
 
 ## Testing aid (with a window, SHOT_OUT set to a folder): pictures of the screens of the UI pass, with the
@@ -22748,7 +22828,7 @@ func debug_uishots() -> void:
 		img.convert(Image.FORMAT_RGB8)
 		img.save_jpg("%s/ui_%s.jpg" % [out, s[0]], 0.85)
 		print("UISHOT ", s[0])
-	get_tree().quit()
+	_quit()
 
 
 ## Testing aid: a form drawn in code (SculptForm; the Ash Stalker, or foe=brute / foe=spider). Near, it wears its sculpted skin and its feet hold
@@ -22758,10 +22838,7 @@ func debug_sculptform() -> void:
 		await get_tree().create_timer(1.0).timeout
 	_debug_open()
 	await get_tree().create_timer(0.5).timeout
-	var foe := "rusher"   # foe=brute (the Bone Hauler) or foe=spider (the Tar Crawler)
-	for a in OS.get_cmdline_user_args():
-		if a.begins_with("foe="):
-			foe = a.substr(4)
+	var foe := _arg("foe", "rusher")   # foe=brute (the Bone Hauler) or foe=spider (the Tar Crawler)
 	var near: Array = []
 	var far: Array = []
 	for i in 3:
@@ -22847,7 +22924,7 @@ func debug_sculptform() -> void:
 		await get_tree().process_frame
 		fell = not is_instance_valid(slain)
 	print("SCULPTFALL fell=%s crowd=%d->%d" % [fell, crowd_was, crowd_of.call()])
-	get_tree().quit()
+	_quit()
 
 
 
@@ -22884,7 +22961,7 @@ func debug_sculptshot() -> void:
 	await RenderingServer.frame_post_draw
 	get_viewport().get_texture().get_image().save_png(out + "_crowd.png")
 	print("SCULPTSHOT crowd=%s" % FormCrowd.drawn)
-	get_tree().quit()
+	_quit()
 
 
 ## Test: the day books at work (WDayBook). Every inn has its keeper behind the counter, every stall its keeper
@@ -23018,7 +23095,7 @@ func debug_daybook() -> void:
 	print("DAYBOOK dusk stalls_empty=%s night asleep=%d/%d rain=%s" % [stall_empty, asleep, sleepers.size(), rain])
 	var hesk_keepers: int = db.keepers.filter(func(f): return f.town == hk).size()
 	print("DAYBOOK cost block_us=%.2f folk=%d keepers=%d hesk_keepers=%d fps=%d" % [per_us, all.size(), db.keepers.size(), hesk_keepers, Engine.get_frames_per_second()])
-	get_tree().quit()
+	_quit()
 
 
 ## Test: every town's written residents (WResidents, from assets/voice/roll.json) are in their town with their own
@@ -23135,7 +23212,7 @@ func debug_residents() -> void:
 	print("RESIDENTS cinderwick here=%d seen=%d busy=%d diggers=%d out=%d watch_at_gate=%d" % [here.size(), seen, busy, diggers, out_pans, at_gate])
 	var all: int = get_tree().get_nodes_in_group("townsfolk").size()
 	print("RESIDENTS townsfolk=%d fps=%d" % [all, Engine.get_frames_per_second()])
-	get_tree().quit()
+	_quit()
 
 
 ## Pictures of the day books at work (needs a renderer): a merchant at their table, an innkeeper at the counter,
@@ -23227,7 +23304,7 @@ func debug_darknight() -> void:
 	e.reveal(3.0)
 	var flare: bool = not e.in_dark()
 	print("DARKNIGHT moon=%.3f ambient=%.3f dark=%s mark_hid=%s lamp=%s flare=%s" % [sun.light_energy, env.ambient_light_energy, dark, mark_hid, lamp_ok, flare])
-	get_tree().quit()
+	_quit()
 
 
 ## Testing aid: every foe drawn in code is struck where it is drawn: a ray at its chest and one at its head (from
@@ -23286,7 +23363,7 @@ func debug_formhits() -> void:
 		await get_tree().physics_frame
 	print("FORMHITS tried=%d missed=%s" % [n, ",".join(missed) if missed.size() > 0 else "none"])
 	if DisplayServer.get_name() == "headless":
-		get_tree().quit()
+		_quit()
 
 
 ## Testing aid: words over people's heads. A line heard in a recorded voice is not written over the speaker
@@ -23307,7 +23384,7 @@ func debug_speechtext() -> void:
 	v.free()
 	Game.speech_text = was
 	print("SPEECHTEXT default_off=%s heard_hidden=%s heard_shown=%s murmur_shown=%s" % [Game.speech_text == false, heard_hidden, heard_shown, murmur_shown])
-	get_tree().quit()
+	_quit()
 
 
 ## Old gear (0.43): broken down at a workbench for half its makings (smelted iron back as scrap), melted down at
@@ -23383,6 +23460,7 @@ func debug_recycle() -> void:
 	var errand_kept: bool = inv.count("ketil_letter") == 1
 	print("RECYCLE kinds=%s fair=%s bench=%s furnace=%s away=%s broke=%s offered=%s tossed=%s errand=%s" % [kinds_ok, fair, bench_ok, furn_ok, away_ok, broke, offered, tossed, errand_kept])
 	ui.debug_bench = false
+	_quit()
 
 
 ## Built ground (0.45): no deadwood, stone or tree stands under a base, nothing rises on its floors, and what was
@@ -23444,7 +23522,7 @@ func debug_builtground() -> void:
 	await get_tree().process_frame
 	var back: bool = nd.node.visible and not woodcut.cleared(tk, ti)
 	print("BUILTGROUND node_gone=%s tree_gone=%s rose=%d on_floor=%d back=%s" % [node_gone, tree_gone, rose, on_floor, back])
-	get_tree().quit()
+	_quit()
 
 
 ## A pilgrim's base (0.50): nothing rises within 40 paces of a campfire (lit or not) or 15 of anything built, even
@@ -23523,7 +23601,7 @@ func debug_basespawn() -> void:
 	var gone := not in_base(fire_at)
 	print("BASESPAWN lit=%s rose=%d inside=%d anywhere_inside=%d far=%d/%d map_ms=%.1f looks_ms=%.2f gone=%s" % [lit_now, rose, inside, anywhere_inside, near_ok, tried, map_ms, looks_ms, gone])
 	print("BASESPAWN by_me=%d close=%d" % [by_me, close])
-	get_tree().quit()
+	_quit()
 
 
 ## Every other way a foe comes to be somewhere (0.50.1): one set down by name (a ruin's guard, a named one, a pack's
@@ -23594,7 +23672,7 @@ func debug_baseways() -> void:
 	for pid in made:
 		builder._w_piece_gone(pid)
 	print("BASEWAYS rose=%d inside=%d far_kept=%s ambush_in=%s rise_in=%s rescued_in=%s" % [rose, put_in, far_kept, ambush_in, rise_in, rescued_in])
-	get_tree().quit()
+	_quit()
 
 
 ## Whom foes go for in a fellowship (0.50.1): a band that rises between two pilgrims is shared between them, not
@@ -23656,7 +23734,7 @@ func debug_preyshare() -> void:
 	avatars.erase(77)
 	a.queue_free()
 	print("PREYSHARE two=%d alone=%s me=%d friend=%d turned=%s inside=%d" % [two, alone_ok, on_me, on_friend, turned, inside])
-	get_tree().quit()
+	_quit()
 
 
 ## Storeys (0.45): a house three storeys high on one square, with a balcony and a porch roof, built as a pilgrim
@@ -23794,7 +23872,7 @@ func debug_storeys() -> void:
 	var held: bool = pieces[w0].pos == keep
 	print("STOREYS stacked=%s capped=%s walls=%d/12 roofed=%s balcony=%s upper=%d footed=%d snug=%s saved=%s moved=%s held=%s" % [stacked, capped, walls, roofed, balcony, upper_ok, footed, snug, saved, moved, held])
 	print("STOREYS draw: %d pieces, %d meshes, %d surfaces" % [built, meshes, draws])
-	get_tree().quit()
+	_quit()
 
 
 ## Test: taking down is a mode of its own (0.52). Right click while building turns to it and takes nothing down;
@@ -23852,7 +23930,7 @@ func debug_takedown() -> void:
 	b.choose(1)
 	var off_wheel: bool = not b.taking
 	print("TAKEDOWN mode_on=%s bare_gone=%s asks=%s first_kept=%s second_gone=%s spilled=%s off_click=%s off_wheel=%s" % [mode_on, bare_gone, asks != "", first_kept, second_gone, spilled, off_click, off_wheel])
-	get_tree().quit()
+	_quit()
 
 
 ## Test: Saint Hesk's crowd (overhaul Phase 2, folk in three tiers; bible: Day books, Saint Hesk's Crossing).
@@ -23947,7 +24025,7 @@ func debug_heskcrowd() -> void:
 	print("HESKCROWD written=%d of=%d named_near=%d" % [cr.written_n, WResidents.for_town(k).size(), named_near])
 	print("HESKCROWD cost per_us=%.1f promote_ms=%.1f bake_ms=%.1f baked=%d evening=%d asleep=%s left=%d" % [
 		per_us, promote_ms, bake_ms, cr.baked_n, eve, cr.asleep, left])
-	get_tree().quit()
+	_quit()
 
 
 ## Testing aid: pictures of Saint Hesk's crowd (SHOT_OUT=<path prefix>): a townsperson's full figure beside the
@@ -24043,7 +24121,7 @@ func debug_landshots() -> void:
 			RenderingServer.render_loop_enabled = false
 			get_viewport().get_texture().get_image().save_png("/tmp/claude-0/" + OS.get_environment("SHOTDIR") + "/land_stones_%s.png" % hr)
 			print("LANDSHOT stones ", hr)
-	get_tree().quit()
+	_quit()
 
 
 ## One open spot well inside each land of the waste, away from towns and home's gentle ground.
@@ -24168,6 +24246,7 @@ func debug_landways() -> void:
 		lands._devils_tick(player.global_position, 0.1)
 		once = inv.count("scrap") + inv.count("coin") + inv.count("matches") == had
 	print("LANDWAYS sky=%s dim=%s hush=%.2f open=%.2f soft=%.2f up=%.2f riding=%.2f sand_storm=%s ridged=%s devils=%d same=%s gave=%s once=%s bed=%s simhush=%s" % [sky_ok, dim, hush, open_hush, slowed, up, riding, sand_storm, ridged, found.size(), same, gave, once, _beds.has("sand"), sim_hush])
+	_quit()
 
 ## Testing aid: each launch land's own sound. The Ash Plains' bed is heard on the plains and nowhere else (the sand's
 ## in the dunes, the leaves in the forest); each land's spot sounds are its own (a creak or a falling limb in the
@@ -24235,7 +24314,7 @@ func debug_landsounds() -> void:
 	var files := Level.takes_of("land_creak").size() == 4 and Level.takes_of("land_crack").size() == 3 and Level.takes_of("land_dunesong").size() == 3 \
 		and Level.takes_of("land_slide").size() == 3 and ResourceLoader.exists("res://assets/audio/amb_ash.ogg") and ResourceLoader.exists("res://assets/audio/land_whirl.ogg")
 	print("LANDSOUNDS ash_bed=%s own_beds=%s kinds=%s played=%s forest=%d roar=%s files=%s" % [ash_bed, own_beds, kinds_ok, played, forest_heard, roar, files])
-	get_tree().quit()
+	_quit()
 
 
 ## Testing aid: the cigarette's own physics and what it does to you. The coal flares under a draw and dulls
@@ -24394,6 +24473,7 @@ func debug_cigphys() -> void:
 	Engine.time_scale = 1.0
 	print("CIGPHYS flare=%s dulled=%s sags=%s char=%s ash_flies=%s ash_gone=%s flew=%.2f on_ground=%s butt=%s damp=%s out=%s" % [flare, dulled, sags, char_behind, ash_flies, ash_gone, flew, on_ground, butt_out, wet_e < dry_e * 0.7, rained_out])
 	print("CIGPHYS nic rose=%s rush=%.2f sick=%.2f shakier=%s habit=%.2f rush_habit=%.2f faint=%s bears=%s craves=%s drink=%s kept=%s faded=%s" % [rose, rush, sick_k, shakier, built, rush_habit, rush_habit < rush * 0.5, bears_more, craves, drink_craves, kept_ok, faded])
+	_quit()
 
 
 ## Testing aid: the Lamp-Horse (WHorse). Wendel's Shed is planned on the salt; its strongbox is shut before four
@@ -24537,7 +24617,7 @@ func debug_lamphorse() -> void:
 		flags.erase("book_ironhorse")
 	print("LAMPHORSE shed=%s shut=%s finds=%s taught=%s down=%s order=%s whole=%s drawn=%s dry=%s filled=%s speeds=%s rides=%s fast=%s burned=%s heard=%s engine=%s stopped=%s kept=%s back=%s" % [
 		shed_planned, shut, finds, taught, down, order, whole, drawn, dry, filled, speeds, rides, fast, burned, heard, engine, stopped, kept, back])
-	get_tree().quit()
+	_quit()
 
 
 ## Testing aid (0.45, Marksman): real hands. The hand's error runs about twelve times from never fired to Olympic,
@@ -24725,7 +24805,7 @@ func debug_marksman() -> void:
 		walk > mg * 2.0, run > walk * 1.5, hip > green_calm * 1000.0 * 5.0, g_scared, p_scared, felt])
 	print("MARKSMAN kicked=%s came_back=%s left=%s flinch_green=%d flinch_master=%d sway=%s moved=%s" % [back[0][0] > 0.01,
 		back[0][1] < back[0][0] * 0.6 and back[20][1] < back[20][0] * 0.2, back[0][1] > back[20][1], fl[0], fl[20], raw > pro * 8.0, moved > 1.0])
-	get_tree().quit()
+	_quit()
 
 
 ## Testing aid: what in each town (and the city) cuts into what else. Each settlement is built again, unbatched, and
@@ -24769,7 +24849,7 @@ func debug_townclip() -> void:
 			print("TOWNCLIP   ", e)
 		worst[k] = res[0].size() + res[1].size()
 	print("TOWNCLIP all solid=%d loose=%d" % [total, loose_total])
-	get_tree().quit()
+	_quit()
 
 
 ## Which solid things under roots cut into one another, and which loose things cut into a solid one:
@@ -25078,7 +25158,7 @@ func debug_folkclip() -> void:
 		all_in += in_frames
 		all_close += close_frames
 	print("FOLKCLIP all in_solid=%d close=%d tiles=%d tile_ms=%.1f" % [all_in, all_close, WWalkGrid.built_tiles, WWalkGrid.last_tile_us / 1000.0])
-	get_tree().quit()
+	_quit()
 
 
 ## The thicker forest: the undergrowth lies thick in the trees and thin on the plain, and each tile of
@@ -25114,7 +25194,7 @@ func debug_growth() -> void:
 		most = maxi(most, kinds)
 	print("GROWTH forest=%d ash=%d thick=%s same=%s tiles=%d kinds=%d trees=%d batches=%d capped=%s" % [n.forest, n.ash,
 		n.forest > 1500 and n.forest > n.ash * 4, again, tiles, most, trees, batches, most <= WTrees.TILE_KINDS])
-	get_tree().quit()
+	_quit()
 
 
 ## The sounds that replaced code-made ones or filled silences (0.46): the doors' takes, the tossed pack item, the
@@ -25169,7 +25249,7 @@ func debug_newsounds() -> void:
 	bw.tick(1.0, [0.0, 0.0, 0.0, 0.8, false, 0.01, "dark"])
 	var want := ["skull_hit", "bone_snap", "sac_burst", "stifled_moan", "lung_choke", "artery_spurt", "throat_gurgle", "agonal_gasp", "death_rattle", "limp_drop", "beast_labour", "great_labour"]
 	print("WOUNDSOUNDS missing=%s unheard=%s slowing=%s gaps=%s" % [none, want.filter(func(n): return not WoundSounds.played.has(n)), gaps.size() >= 6 and gaps[-1] > gaps[1] * 1.5, gaps])
-	get_tree().quit()
+	_quit()
 
 
 ## Testing aid (call=debug_lightcount): every light in the raised world, how many never fade with distance, and how
@@ -25215,7 +25295,7 @@ func debug_lightcount() -> void:
 	var hk := town_build.city_key()
 	var hs: Array = near_of.call(gpos(WPlaces.spos(hk)), 700.0) if hk != "" else [0, 0]
 	print("LIGHTCOUNT lights=%d unfaded=%d cinderwick_lit=%d (unfaded %d) city_lit=%d (unfaded %d) top=%s" % [omni, unfaded, cw[0], cw[1], hs[0], hs[1], ", ".join(tops)])
-	get_tree().quit()
+	_quit()
 
 
 ## Testing aid (call=debug_uicost): what the HUD's per-frame work costs (µs a call): the day's caravan worked out,
@@ -25249,7 +25329,7 @@ func debug_uicost() -> void:
 	var fog := (Time.get_ticks_usec() - t0) / 10.0
 	ui.close_all()
 	print("UICOST caravan_us=%.1f kept_us=%.1f strip_us=%.1f stamina_us=%.1f fog_us=%.1f" % [cv, cv_kept, strip, stam, fog])
-	get_tree().quit()
+	_quit()
 
 
 
@@ -25268,7 +25348,7 @@ func debug_mapfogpic() -> void:
 		out = "/tmp/mapfog.png"
 	get_viewport().get_texture().get_image().save_png(out)
 	print("MAPFOGPIC saved=%s" % out)
-	get_tree().quit()
+	_quit()
 
 
 ## Testing aid (code review part 3, combat): a gunman fires its own magazine from the first; a pair's every blow
@@ -25334,7 +25414,7 @@ func debug_review3() -> void:
 		s.queue_free()
 	var once: int = hits - hits0
 	print("REVIEW3 ammo=%s pair=%s alone=%.1f paired=%.1f pellets_tally=%d" % [",".join(ammo), is_equal_approx(paired / maxf(alone, 0.01), 1.3), alone, paired, once])
-	get_tree().quit()
+	_quit()
 
 
 ## Testing aid (review part 5): a town's wall kept by night brings its own foes and counts out past its safe
@@ -25464,7 +25544,7 @@ func debug_review5() -> void:
 	print("REVIEW5B droppable=%s gives_once=%s near_miss=%s bell_first_quiet=%s bell_rang=%s bowl_oil_kept=%s" % [droppable, once, near_miss, first_quiet, rang, oil1 == oil0 + 1])
 	print("REVIEW5 hesk_safe_stand=%s past_old=%s came=%s counted=%d held=%s kept_in=%s gone_after=%s stale=%s empty_won=%s convoy_rep=%s" % [
 		safe_stand, stand + 25.0 > old_reach, came > 0, counted, held, kept_in, gone_after, stale_dropped, won_empty, rep_ok])
-	get_tree().quit()
+	_quit()
 
 
 func _kept_has(id: String) -> bool:
@@ -25504,7 +25584,7 @@ func debug_settingsnull() -> void:
 	print("SETTINGSNULL later=%s kept=%s json_nan_null=%s" % [later, kept, json_nan])
 	if keep != "":
 		Game.write_safe(Game.SAVE_PATH, keep)
-	get_tree().quit()
+	_quit()
 
 
 ## Testing aid: what is kept in a Pack-Cat's 8 places is still there after the pilgrim is loaded again
@@ -25539,7 +25619,7 @@ func debug_packcatload() -> void:
 	var placed: bool = cat != null
 	var size_kept: bool = inv.general_size() == n
 	print("PACKCATLOAD size=%d kept_size=%s last_kept=%s scrap=%d cat_back=%s" % [n, size_kept, kept, inv.count("scrap"), placed])
-	get_tree().quit()
+	_quit()
 
 
 ## Testing aid: the night gates are knocked at from close by as from further off, outside and in (the prompt went
@@ -25594,7 +25674,7 @@ func debug_gateknock() -> void:
 	await get_tree().physics_frame
 	var day_open: bool = city.has("open") and (city.open as Node3D).visible and (city.knock as Area3D).collision_layer == 0
 	print("GATEKNOCK city=%s town=%s kit=%s shut_hidden=%s day_open=%s walls=%d" % [res.hesk, res.cinderwick, kit_leaf, shut_hidden, day_open, find_children("CityWall*", "MeshInstance3D", false, false).size()])
-	get_tree().quit()
+	_quit()
 
 
 ## Testing aid: a nest is a grown mound now (not a ball), still solid, still hurt, still bursts.
@@ -25614,7 +25694,7 @@ func debug_nestlook() -> void:
 		if c is MeshInstance3D and c != body:
 			roots += 1
 	print("NESTLOOK ball=%s parts=%d roots=%d hit=%s swelled=%s solid=%s" % [ball, parts, roots, hit, swelled, n.collision_layer == 2])
-	get_tree().quit()
+	_quit()
 
 
 ## (testing aid) a foe of this kind set at this place, grown and standing, held from thinking.
@@ -25721,7 +25801,7 @@ func debug_limp() -> void:
 			f[2].queue_free()
 		await get_tree().process_frame
 	print("LIMP n=%d slope=%.2f in_time=%s flat_off=%.2f slope_off=%.2f many_off=%.2f rests=%s trunk=%.2f..%.2f bad=%d us=%d worst_us=%d" % [n, spots.slope[0], off.flat <= 0.15, off.flat, off.slope, off.many, lo > -0.25 and hi < 0.12, lo, hi, bad, us / maxi(n, 1), Limp.worst_us])
-	get_tree().quit()
+	_quit()
 
 
 ## Testing aid: what goes with the nerve death: the cap and the plain fall past it, the Ash Stalker's last strides,
@@ -25906,7 +25986,7 @@ func debug_limpmore() -> void:
 			got.append("%s=plain%s" % [b.kind, "" if absf(b.rotation.z) > 1.0 else "?"])
 		b.queue_free()
 	print("LIMPBEASTS " + " ".join(got))
-	get_tree().quit()
+	_quit()
 
 
 ## The pilgrim's wounds (WWounds): what each hit leaves, what each wound does, that the right thing treats it and the
@@ -26215,7 +26295,7 @@ func debug_wounds() -> void:
 	print("WOUNDS dies=%s woke=%s" % [dies, wo.open.is_empty() and p.health > 0.0 and scars.wound_count() == 1])
 	nights = nights0
 	lit.assign(lit0)
-	get_tree().quit()
+	_quit()
 
 
 ## Testing aid (host): stands by the first who joins, binds their arm with the treat key, stops their bleeding out once
@@ -26238,7 +26318,7 @@ func debug_woundhost() -> void:
 			break
 	if a == null:
 		print("WOUNDHOST nobody")
-		get_tree().quit()
+		_quit()
 		return
 	var by_them := func() -> void:
 		player.global_position = a.global_position + Vector3(0, 0.2, 1.6)
@@ -26271,7 +26351,7 @@ func debug_woundhost() -> void:
 			break
 	print("WOUNDHOST helped=%s" % (float(wounds.open.get("break:leg", 0.0)) > 0.0))
 	await get_tree().create_timer(3.0).timeout
-	get_tree().quit()
+	_quit()
 
 
 ## Testing aid (joiner): the other half of debug_woundhost.
@@ -26324,7 +26404,7 @@ func debug_woundclient() -> void:
 	Input.action_release("treat")
 	await get_tree().create_timer(0.5).timeout
 	print("WOUNDCLIENT bound=%s stopped=%s up=%s helps=%s" % [bound, stopped, up, inv.count("splint") == 0 and not a.hurts.has("break:leg")])
-	get_tree().quit()
+	_quit()
 
 
 ## Townsfolk hurt in a raid (WWounded): over many nights at a wall one to three are hurt, never a child, on open
@@ -26521,7 +26601,7 @@ func debug_raidhurt() -> void:
 	flags = {}
 	old.hurt.local_tick(3.0)
 	print("RAIDHURT save kept=%s nodes=%d back=%d dead_about=%d loaded=%s dark=%d old=%d" % [kept, rh.hurt.size(), back, lone, loaded, dark, old.hurt.missing.size()])
-	get_tree().quit()
+	_quit()
 
 
 ## Testing aid (Stefan, 26 Dec: rockets): the three rockets' harm in the open, the OG-7V's fragments reaching
@@ -26635,7 +26715,7 @@ func debug_rockets() -> void:
 	print("ROCKETS flew=%s" % ",".join(flew))
 	print("ROCKETS near=%s og_far=%s wave=%s dud=%s burst=%s picked=%s plain=%s gated=%s took=%s" % [near, far_og > 2.0 * far_tbg, wave,
 		dud, burst, picked, plain, at4 == [true, false] and at5, ",".join(took.map(func(t): return "%d/%d" % t))])
-	get_tree().quit()
+	_quit()
 
 
 ## (testing aid) one round into a foe held still, from `side` of it, at a point of its body, as the guns deal it.
@@ -26877,7 +26957,7 @@ func debug_anatomy() -> void:
 	# told to a friend's machine and back
 	var w := LesserSpeeb.ways_from(g, LesserSpeeb.ways_to(g, [[knee, way, 0.6, 12.0]]))
 	print("ANAT wire same=%s" % [w.size() == 1 and (w[0][0] as Vector3).distance_to(knee) < 0.01 and (w[0][1] as Vector3).dot(way) > 0.999])
-	get_tree().quit()
+	_quit()
 
 
 ## Testing aid: deleting a world from the title takes the pilgrims kept in it along, and no other world's.
@@ -26896,7 +26976,7 @@ func debug_deleteworld() -> void:
 	for f in ["char_5550.dat", "char_5550.dat.bak", "char_555.dat.tmp", "char_5550.dat.tmp"]:
 		DirAccess.remove_absolute("user://wasteland/" + f)
 	print("DELETEWORLD gone=%s other_kept=%s" % [gone, other_kept])
-	get_tree().quit()
+	_quit()
 
 
 ## Picture aid for a PC with a graphics card (tools/bench.ps1 -Mode check): one world, and pictures of what the
@@ -27067,7 +27147,7 @@ func debug_pccheck() -> void:
 	print("PCCHECK knock prompt=\"%s\" shown=%s" % [hp.text, hp.is_visible_in_tree()])
 	town_roads.safety = keep
 	print("PCCHECK done in %.0f s" % ((Time.get_ticks_msec() - t_all) / 1000.0))
-	get_tree().quit()
+	_quit()
 
 
 ## Testing aid and check: a foe's first spawn of its kind, made cold, against one whose kind was warmed first
@@ -27100,7 +27180,7 @@ func debug_spawncost() -> void:
 	warm.sort_custom(func(a, b): return a[1] > b[1])
 	var med := func(a: Array) -> int: return int(a[a.size() / 2][1]) if not a.is_empty() else 0
 	print("SPAWNCOST cold_worst=%d cold_median=%d warmed_worst=%d warmed_median=%d n=%d/%d at_load=%d" % [cold[0][1], med.call(cold), warm[0][1], med.call(warm), cold.size(), warm.size(), _warmed.size() - warm.size()])
-	get_tree().quit()
+	_quit()
 
 
 ## Testing aid (check foethrift): when the machine draws so slowly that each frame holds several physics steps, a foe is
@@ -27136,7 +27216,7 @@ func debug_foethrift() -> void:
 			es[i].global_position = from[i] + Vector3.UP * 0.05
 			es[i].velocity = Vector3.ZERO
 	print("FOETHRIFT steps=%s poses_once=%s keeps_pace=%s %s" % [runs[1].steps > 2.5, runs[1].poses <= 1.05, absf(runs[1].went - runs[0].went) < 0.35 * runs[0].went, runs])
-	get_tree().quit()
+	_quit()
 
 
 ## Testing aid: the Hearthless's weave (FoeArmour). A vest stops a pistol round in the chest and back, and not in the
@@ -27215,7 +27295,7 @@ func debug_weave() -> void:
 		said.append("%s=%s(%.1f/%.1f)%s" % [spot, p[0], p[1], r[1], "" if ok else "!"])
 	print("WEAVE right=%s %s" % [right, " ".join(said)])
 	if DisplayServer.get_name() == "headless":
-		get_tree().quit()
+		_quit()
 
 
 ## Testing aid: foes that fight with their heads (FoeTactics) and beasts that go by their nature. A gunman hit hard
@@ -27352,7 +27432,7 @@ func debug_tactics() -> void:
 	lx.queue_free()
 	print("TACTICS covered=%s peeked=%s round=%s held=%s rushed=%s threw=%s loosed=%s jammed=%s bolted=%s crept=%s %s" % [covered, peeked, went_round, held, rushed, threw, loosed, jammed, bolted, crept, FoeTactics.counts])
 	if DisplayServer.get_name() == "headless":
-		get_tree().quit()
+		_quit()
 
 
 ## A foe set down near a spot, tried at a few spots about it (the waste's leavings and cover can stand on the one asked
@@ -27476,7 +27556,7 @@ func debug_packs() -> void:
 	print("PACKS stalkers=%s gap=%.0f bitten=%.0f blades=%s gap=%.0f round=%s rings=%d pack=%d %s" % [stalkers_round, stalker_gap, bitten, blades_round, blade_gap, went_round, rings, pack.size(), FoeTactics.counts])
 	print("PACKS right=%s" % [stalkers_round and blades_round and went_round and rings > 0 and pack.size() == 4])
 	if DisplayServer.get_name() == "headless":
-		get_tree().quit()
+		_quit()
 
 
 ## Testing aid: where the Hearthless are met (WHearthless). On the road: one alone waiting, a few lying in wait, a
@@ -27518,7 +27598,7 @@ func debug_looks() -> void:
 	SculptForm.near_m = 32.0
 	print("LOOKS n=%d seeds=%d heights=%d hl_looks=%d hl_heads=%d armour=%s far_own=%d" % [n, seeds.size(), tall.size(), masks.size(), heads.size(), armour_right, far_own])
 	print("LOOKS right=%s" % [n == 14 and seeds.size() == 14 and tall.size() >= 10 and masks.size() >= 3 and heads.size() >= 2 and armour_right and far_own >= 10])
-	get_tree().quit()
+	_quit()
 
 
 ## Armour for the pilgrim (the roadmap's "more armour for the player"): a weave vest stops most pistol rounds and
@@ -27579,7 +27659,7 @@ func debug_player_armour() -> void:
 		vest_pistol, vest_rifle, plated_rifle, helm_pistol, vest_bite, iron_bite, limbs, spent, each, looks.size(), gated, dropped])
 	print("PARMOUR right=%s" % [vest_pistol < 0.5 and vest_rifle > 0.85 and plated_rifle < 0.6 and helm_pistol < 0.6 and vest_bite < 0.9 and limbs < 0.95 and limbs > 0.6
 		and spent and each and own_looks and gated and dropped > 20 and dropped < 130])
-	get_tree().quit()
+	_quit()
 
 
 func debug_hearthless() -> void:
@@ -27655,7 +27735,7 @@ func debug_hearthless() -> void:
 	print("HEARTHLESS lone=%s wait=%s band=%s waits=%s roams=%s camp=%s camped=%s cleared=%s" % [got.get("hl_lone", false), got.get("hl_wait", false),
 		got.get("hl_band", false), got.get("waits", false), got.get("roams", false), not camp.is_empty(), camped, cleared])
 	if DisplayServer.get_name() == "headless":
-		get_tree().quit()
+		_quit()
 
 ## A great crowd costs what is seen of it: past the nearest few, foes walk with their kind's crowd or wear its lighter
 ## skin, one in the sights is itself however far; sounds take turns at a few players and the short ones are kept unpacked;
@@ -27709,7 +27789,7 @@ func debug_crowdthrift() -> void:
 	await get_tree().create_timer(1.5).timeout
 	var woke: bool = one.is_processing() and one.fig.is_processing()
 	print("CROWDTHRIFT budget=%s aimed=%s sounds=%s kept=%s rests=%s wakes=%s (posed %d light %d players %d/%d resting %d of %d)" % [budget, aimed, turns, kept, rest > folk.size() / 2, woke, posed, light, _players.size(), _flat_players.size(), rest, folk.size()])
-	get_tree().quit()
+	_quit()
 
 
 ## The Rag-Bag (WAirship): Gaffer's tale waits on a finished near isle; the Lift-Book teaches five parts; the hull
@@ -27754,7 +27834,7 @@ func debug_ragbag() -> void:
 	var one: bool = a != null and a.parts == ["hull"] and not WAirship.set_down(self, WAirship.PART_ITEM.hull)
 	if a == null:
 		print("RAGBAG none")
-		get_tree().quit()
+		_quit()
 		return
 	# Away from the sea and the town, on open ground
 	var at := player.global_position + Vector3(0, 0, 6)
@@ -27878,7 +27958,7 @@ func debug_ragbag() -> void:
 	old_ok = boats.has(991) and not boats[991] is WAirship and _boats_data()[991].size() == 4
 	_w_boat_gone(991, false)
 	print("RAGBAG kept saved=%s old=%s" % [saved, old_ok])
-	get_tree().quit()
+	_quit()
 
 
 ## Whether a tale is on offer anywhere now.
@@ -27938,7 +28018,7 @@ func debug_foeheap() -> void:
 		if is_instance_valid(one):
 			went = maxf(went, one.global_position.y - terrain.height_at(one.global_position.x, one.global_position.z))
 	print("FOEHEAP seen=%s down=%s climbs=%s (%d of %d above 2.2 m, the highest %.1f m; up the wall %.1f m)" % [seen > 300, high < seen * 0.03, went > 2.5, high, seen, top, went])
-	get_tree().quit()
+	_quit()
 
 
 ## Test (call=debug_landhours): each land its own hour and stone (each land its own world, Phase 2). Dawn is not
@@ -28034,7 +28114,7 @@ func debug_landhours() -> void:
 				out_n += 1
 		outward = outward and side > 0 and out_n > side * 0.9
 	print("LANDHOURS own_dawn=%s red_dusk=%s green_dawn=%s mist=%s thick=%s g_dusk=%s g_night=%s g_dawn=%s g_land=%s painted=%s mossy=%d stones=%d in_dunes=%s clear=%s same=%s solid=%s spared=%s outward=%s" % [own_dawn, red_dusk, green_dawn, mist, thick, g_dusk, g_night, g_dawn, g_land, painted, mossy, n, in_dunes, clear, same, solid, spared, outward])
-	get_tree().quit()
+	_quit()
 
 
 
@@ -28124,7 +28204,7 @@ func debug_signkeep() -> void:
 	print("SIGNKEEP places=%d bad=%d blocked=%d roles=%s bought=%s back=%s shut=%s" % [n, bad.size(), blocked, ",".join(roles.keys()), bought, back, shut])
 	for b in bad:
 		print("SIGNKEEP bad ", b)
-	get_tree().quit()
+	_quit()
 
 
 ## Built stairs walk up from the ground: the player walks into their foot and climbs, no jump wanted.
@@ -28151,6 +28231,7 @@ func debug_stairwalk() -> void:
 	Input.action_release("move_forward")
 	var climbed := top - y0
 	print("STAIRWALK climbed=%.2f up=%s" % [climbed, climbed > 2.0])
+	_quit()
 
 
 ## Testing aid: how the Unlit and the Hearthless hold their guns, and when a hurt man crawls (Stefan, 27 December:
@@ -28202,7 +28283,7 @@ func debug_holds() -> void:
 	var gone: Array = b.pose(leg)
 	print("HOLDS poses=%d wrong=%s" % [n, wrong])
 	print("HOLDS lamed_limps=%s gone_crawls=%s" % [float(lamed[1]) == 0.0 and float(lamed[0]) > 0.0, float(gone[1]) == 1.0])
-	get_tree().quit()
+	_quit()
 
 ## The Guild Post (0.50, WPost): shut until Orla has the Engine Vault's blocks, and her tale offered once the vault
 ## is open; three bundles a day at her yard; an order paid for and told; the rider drawn on the road with its bag,
@@ -28344,7 +28425,7 @@ func debug_post() -> void:
 	var cargo: bool = "vault_engines" in WAY_CARGO
 	print("POST closed=%s offered=%s tale=%s three=%s nobed=%s found=%s ordered=%s told=%s starts=%s leaves=%s again=%s" % [closed, offered, tale, three, nobed, found, ordered, told, starts, leaves, again])
 	print("POST drawn=%s rolls=%s marked=%s set_upon=%s held=%s paid=%s dropped=%s chest=%s folded=%s late=%s back=%s kept=%s cargo=%s len=%d" % [drawn, rolls, marked, set_upon, held, paid, dropped, chest, folded, late, back, kept, cargo, int(len)])
-	get_tree().quit()
+	_quit()
 
 
 ## Picture aid (the Guild Post, WPost): a rider on the road near the end of its ride, and the crate it sets down at
@@ -28394,7 +28475,7 @@ func debug_post_shot() -> void:
 	await RenderingServer.frame_post_draw
 	get_viewport().get_texture().get_image().save_png(out + "_crate.png")
 	print("POSTSHOT crate=%s" % [crate != Vector3.ZERO])
-	get_tree().quit()
+	_quit()
 
 
 ## Testing aid: cotton for the ears. A pilgrim from a save before it was given (no "cotton" key) and with no
@@ -28426,7 +28507,7 @@ func debug_cotton() -> void:
 	arms.wear.erase("ears")
 	var twisted: bool = twist_cotton() and inv.count("cotton_plugs") == 1 and not twist_cotton() and inv.count("cotton_plugs") == 1
 	print("COTTON fresh=%s kept=%s old=%s new_not=%s carried_not=%s worn_not=%s twisted=%s" % [fresh, kept, old_given, new_not, carried_not, worn_not, twisted])
-	get_tree().quit()
+	_quit()
 
 
 ## Rain by land: the ground soaks in the rain and its shader is told; after, the open ground dries before the
@@ -28449,7 +28530,7 @@ func debug_landweather() -> void:
 	weather.tick_wet(weather.DRY_SLOW)
 	print("LANDWEATHER soaked=%s dried=%s slow=%s mist=%s no_mist_in_rain=%s mist_gone=%s" % [soaked, dried, slow,
 		mist > 0.5, mist_in_rain == 0.0, weather.mist_k() == 0.0])
-	get_tree().quit()
+	_quit()
 
 
 ## Testing aid: treating a wound is seen done. The weapon goes down, what is used comes up in its place, a friend is told
@@ -28498,7 +28579,7 @@ func debug_tending() -> void:
 	cam.fov = 12.0
 	print("TENDING falls eye=%.0f scope=%.0f" % [eye, Limp.near(cam)])
 	cam.free()
-	get_tree().quit()
+	_quit()
 
 
 ## The barks of the moment: the townsfolk's chatter now takes the crowd lines kept for the weather, the season, the
@@ -28529,7 +28610,7 @@ func debug_barks() -> void:
 					kept += 1
 					kinds[l[1]] = true
 	print("BARKS rain=%s clear=%s danger=%s season=%s feast=%s kept=%d kinds=%d" % [rain_ok, clear_ok, danger_ok, season_ok, feast_ok, kept, kinds.size()])
-	get_tree().quit()
+	_quit()
 
 
 ## Testing aid: the journal's People. One spoken with is written there, by town, with where they are and what they
@@ -28569,7 +28650,7 @@ func debug_people() -> void:
 	rep = r0
 	var joiner: bool = Net.JOINER_FLAGS.any(func(p): return "met_maud".begins_with(p))
 	print("PEOPLE none=%s met=%s hours=%s drawn=%s old=%s joiner=%s (%s / %s)" % [none, met, hours, drawn, old, joiner, by_day, by_night])
-	get_tree().quit()
+	_quit()
 
 
 ## Testing aid: what happened lately reaches the townsfolk (WNews). Each happening is news for as long as it should be,
@@ -28658,7 +28739,7 @@ func debug_news() -> void:
 	inv.take("salt", WNews.CARRY_SALT)
 	print("NEWS quiet=%s lit=%s/%s/%s lost=%s held=%s mourned=%s caravans=%s seventh=%s face=%s first=%s between=%s to_face=%s talk=%s kept=%d kinds=%d" % [
 		quiet, lit_now, lit_next, lit_gone, lost_ok, held, mourned, cv_ok, seventh_ok, face_ok, news_first, never_between, to_face_ok, talk, kept, kinds.size()])
-	get_tree().quit()
+	_quit()
 
 
 ## Testing aid: what the waste's cover is made of. Thin timber, tin and straw let a pistol's round through;
@@ -28735,7 +28816,7 @@ func debug_coverstuff() -> void:
 	var stones := get_tree().get_nodes_in_group(WCoverSpots.GROUP).filter(func(b): return b.has_meta("hard")).size()
 	print("COVERSPOTS behind=%s wrong_way=%s too_low=%s gone=%s passed=%d world=%d stones=%d" % [behind, typeof(wrong) == TYPE_VECTOR3,
 		typeof(stand) == TYPE_VECTOR3, typeof(gone) == TYPE_VECTOR3, passed, WCoverSpots.count, stones])
-	get_tree().quit()
+	_quit()
 
 
 ## Testing aid: one calm after every fight met on the way. A foe near holds it open; once it falls the calm
@@ -28774,7 +28855,7 @@ func debug_roadcalm() -> void:
 	_road_tick(1.0)
 	var soon := _road_t == QUIET_RETRY
 	print("ROADCALM none=%s held=%s full=%s runs=%s fights_in_calm=%d retry_soon=%s" % [none_at_first, held, full, runs, fights, soon])
-	get_tree().quit()
+	_quit()
 
 
 ## Testing aid: the middle of the first town, where nothing is met on the road.
@@ -28856,7 +28937,7 @@ func debug_leavings() -> void:
 	print("LEAVINGS sites=%d kinds=%d %s" % [leavings.sites.size(), keys.size(), " ".join(keys.map(func(x): return "%s:%d" % [x, kinds[x]]))])
 	print("LEAVINGS ok stands_covered=%s all_marked=%s" % [stands > 20 and stand7 >= stands * 0.7, bodies == marked and bodies > 100])
 	print("LEAVINGS on_road=%d in_town=%d bodies=%d marked=%d meshes=%d took=%dms near7=%d/%d near12=%d median=%.1f stands=%d stand7=%d spots=%d" % [on_road, in_town, bodies, marked, draws, leavings.took_ms, near7, tried, near12, float(dists[dists.size() / 2]), stands, stand7, WCoverSpots.count])
-	get_tree().quit()
+	_quit()
 
 
 ## Testing aid: a picture of one leaving of each kind, from a man's height a few paces off (SHOT_OUT_<kind>.png).
@@ -28896,7 +28977,7 @@ func debug_leavingshot() -> void:
 		await get_tree().create_timer(4.0).timeout
 		get_viewport().get_texture().get_image().save_png(OS.get_environment("SHOT_OUT") + "_" + kind + ("_%d" % done[kind] if each > 1 else "") + ".png")
 		print("LEAVINGSHOT " + kind)
-	get_tree().quit()
+	_quit()
 
 
 ## Testing aid: gunmen use the cover the world has laid out (WCoverSpots), further off than their own look about them
@@ -28965,7 +29046,7 @@ func debug_coveruse() -> void:
 		if near_it and int(FoeTactics.counts.get("peek", 0)) > 0:
 			break
 	print("COVERUSE goes=%s peeks=%s known=%s" % [near_it, int(FoeTactics.counts.get("peek", 0)) > 0, int(FoeTactics.counts.get("cover_known", 0)) > 0])
-	get_tree().quit()
+	_quit()
 
 
 ## The Guild Post between camps (0.51, WPost): the post box opens with the post; it sends what lies in it to another
@@ -29054,7 +29135,7 @@ func debug_postcarry() -> void:
 		holds = ci.count("scrap") == 12 and ci.count("oil") == 3
 	var arrived: bool = crate >= 0 and holds and post.mine.is_empty()
 	print("POSTCARRY shut=%s opens=%s made=%s lists=%s panel=%s empty=%s sent=%s straight=%s roads=%s arrived=%s len=%d far=%d" % [shut, opens, made, lists, panel, empty, sent, straight, roads, arrived, int(len), int(WPost.path_len(far))])
-	get_tree().quit()
+	_quit()
 ## Testing aid: one who was let go is met again, once (WSpared): not before his day, not by night, only with a camp to
 ## tell of; he waves, speaks as one comes near, the camp is marked for everyone, he walks off, and no other comes.
 func debug_sparedback() -> void:
@@ -29124,7 +29205,7 @@ func debug_sparedback() -> void:
 		for line in [WSpared.WORDS.hail] + said:
 			on_it += int(listed.contains('"id": "%s"' % WVoices.clip_id("road.bandit_%d" % v, line)))
 	print("SPAREDVOICE listed=%d/16" % on_it)
-	get_tree().quit()
+	_quit()
 
 
 ## Testing aid (tools/spared_coop.sh): the host's spared man is seen by a joiner, who hears him out; the camp is then on
@@ -29152,7 +29233,7 @@ func debug_sparedhost() -> void:
 	await get_tree().create_timer(1.0).timeout
 	print("SPAREDHOST done=%s marks=%d leaving=%s" % [flags.has("hl_back"), map_marks.size(), not is_instance_valid(WSpared.now) or WSpared.now.leaving])
 	await get_tree().create_timer(60.0).timeout
-	get_tree().quit()
+	_quit()
 
 
 func debug_sparedclient() -> void:
@@ -29176,7 +29257,7 @@ func debug_sparedclient() -> void:
 		if flags.has("hl_back"):
 			break
 	print("SPAREDCLIENT refused=%s saw=%s marks=%d leaving=%s" % [refused, saw, map_marks.size(), not is_instance_valid(WSpared.now) or WSpared.now.leaving])
-	get_tree().quit()
+	_quit()
 
 
 ## Testing aid (not a check): where a town's frames go, with the bench's timing on, headless (no drawing). Stands
@@ -29235,7 +29316,7 @@ func debug_towncost() -> void:
 			print("TOWNCOST   %-16s %7.1f ms/s  %7.0f us/call  worst frame %5.1f ms" % r)
 		for k in spikes:
 			print("TOWNCOST   over4ms %-16s n=%d max=%.0fms" % [k, spikes[k][0], spikes[k][1]])
-	get_tree().quit()
+	_quit()
 
 
 ## Test (0.51): the fellowship's bases show on the map and the compass, apart from marked spots. Two campfires close
@@ -29286,7 +29367,7 @@ func debug_basemap() -> void:
 		for i in 8:
 			await RenderingServer.frame_post_draw
 		get_viewport().get_texture().get_image().save_png(out)
-	get_tree().quit()
+	_quit()
 
 
 ## The road ledger's bands (WBands): laid where the ledger puts them, at camp or on the road by the hour, built when a
@@ -29474,7 +29555,7 @@ func debug_bands() -> void:
 	print("BANDS built=%s held=%s asked=%s outcomes=%s" % [built_ok, held, asked, ",".join(outcomes)])
 	print("BANDS paid=%s fed=%s fought=%s silent=%s broken=%s left=%s kept=%s fresh=%s" % [paid, fed, fought, silent, broken, left, kept, fresh])
 	print("BANDS dressed=%s owed=%s thrice=%s fire=%s at_fire=%s talk=%s letter=%s paper=%s" % [dressed, owed_hail, thrice, fire_lit, at_fire, talk, letter_ok, paper])
-	get_tree().quit()
+	_quit()
 
 
 ## Test (call=debug_ahead): the journal's Ahead page (0.51). A new world shows the nine fires with none
@@ -29535,7 +29616,7 @@ func debug_ahead() -> void:
 		i += 1
 	print("AHEAD every=%s fresh_next=%s none_lit=%s greyed=%d hidden=%s third_next=%s first_open=%s sides=%s" % [every, fresh_next, none_lit, greyed, hidden, third_next, first_open, sides])
 	ui.close_all()
-	get_tree().quit()
+	_quit()
 
 
 ## How many of the Ahead page's tiles are had (or greyed).
@@ -29611,7 +29692,7 @@ func debug_heldaway() -> void:
 	var clear := Vector2(hand.x, hand.z).length() > 0.3
 	print("HELDAWAY stood=%s walking=%s work=%s lamp_day=%s lamp_night=%s pot_walk=%s pot_carry=%s robe_hands=%s" % [stood, walking,
 		at_work, lamp_day, lamp_night, pot_walk, pot_carry, clear])
-	get_tree().quit()
+	_quit()
 
 
 ## Testing aid (0.50.1): a gunman's round flies as its calibre does (Calibres: the carbine's 850 m/s, not the old
@@ -29623,7 +29704,7 @@ func debug_foeround() -> void:
 	var gm := _spawn_one("unlit_gun", player.global_position, 25.0, 26.0, true)
 	if gm == null:
 		print("FOEROUND no gunman")
-		get_tree().quit()
+		_quit()
 		return
 	await get_tree().create_timer(0.5).timeout
 	var hp0: float = player.health
@@ -29732,7 +29813,7 @@ func debug_charttable() -> void:
 	chart.from_data(wd.get("chart"))
 	var gate: bool = "_w_chart" in Net.HOST_ONLY and not "_w_chart" in Net.JOINER_W and not "_w_chart_read" in Net.JOINER_W
 	print("CHARTTABLE rung=%d modelled=%s hold=%s blank=%s mine=%s only_new=%s fresh_blank=%s read_both=%s refused=%s saved=%s old_world=%s gate=%s pct=%d" % [rung, modelled, prompt, blank, mine, only_new, fresh_blank, read_both, refused, saved, old_world, gate, chart.pct()])
-	get_tree().quit()
+	_quit()
 
 
 const _CHART_A := Vector3(-1500, 0, 900)
@@ -29758,7 +29839,7 @@ func debug_charthost() -> void:
 			var j := int((_CHART_B.z + REVEAL_HALF) / cell)
 			print("CHARTHOST guest_inked=true theirs=%s" % (chart.cells[j * REVEAL_N + i] != 0))
 			break
-	get_tree().quit()
+	_quit()
 
 
 ## Testing aid (joiner): a newcomer with a blank map is given the chart with the world, reads the host's road from
@@ -29777,7 +29858,7 @@ func debug_chartclient() -> void:
 		await get_tree().create_timer(0.2).timeout
 	print("CHARTCLIENT ready=%s given=%s blank=%s read=%s" % [ready_world, given, blank, is_revealed(_CHART_A)])
 	await get_tree().create_timer(3.0).timeout
-	get_tree().quit()
+	_quit()
 
 
 ## The written road bands' ends told in town (WBands.ENDS): each offered only when the band is met or its letter found,
@@ -29939,7 +30020,7 @@ func debug_bandends() -> void:
 	print("BANDENDS none=%s untrusted=%s pinned=%s inside=%s both=%s marro=%s" % [none, untrusted, pinned, inside, both, marro])
 	print("BANDENDS kin_wanted=%s kin_heard=%s foe_kept=%s wardens=%s kept=%s off=%s gilt=%s page=%s" % [kin_wanted, kin_heard, foe_kept, wardens, kept, off, shared_gilt, page])
 	print("BANDENDS priced=%s claimed=%s far=%s wants=%s causeway=%s" % [priced, claimed, far_ends, want_ok, causeway])
-	get_tree().quit()
+	_quit()
 
 
 ## The road ledger's soak (overhaul plan, New tests): thirty world days of a pilgrim going from band to band at
@@ -30020,7 +30101,7 @@ func debug_bandsoak() -> void:
 	night = false
 	Game.road_bands = false
 	print("BANDSOAK same=%s counts=%s visits=%d spoken=%d orphans=%d doubled=%d hung=%d misplaced=%d left_far=%d" % [same, counts_ok, visits, spoken, orphans, doubled, hung, misplaced, still_built])
-	get_tree().quit()
+	_quit()
 
 
 ## Co-op (tools/bands_coop.sh): the host's road bands, met by a joiner. The joiner is told the host's switch, lays
@@ -30053,7 +30134,7 @@ func debug_bandshost() -> void:
 	print("BANDSHOST done=%s paid=%s" % [a.size() == 3, by_joiner])
 	await get_tree().create_timer(20.0).timeout
 	Game.road_bands = false
-	get_tree().quit()
+	_quit()
 
 
 func debug_bandsclient() -> void:
@@ -30105,7 +30186,7 @@ func debug_bandsclient() -> void:
 	await get_tree().create_timer(3.0).timeout
 	var paid: bool = inv.count("salt") == salt0 - int(bands._ui_toll) and int(bands._ui_toll) > 0
 	print("BANDSCLIENT told=%s laid=%s dressed=%s hailed=%s paid=%s" % [told, laid, dressed, hailed, paid])
-	get_tree().quit()
+	_quit()
 
 
 ## Test: towns remember (WKnown). A named person remembers the last thing done for or against them (a tale seen
@@ -30219,7 +30300,7 @@ func debug_known() -> void:
 				break
 	print("KNOWN pim=%d pim_follows=%s" % [pims.size(), pim_follows])
 	print("KNOWN kids=%d follows=%s kept_up=%s count=%s stranger_follow=%s aside=%s stranger_aside=%s" % [kids.size(), follows, kept_up, count_ok, strange_follow, aside_trusted, aside_stranger])
-	get_tree().quit()
+	_quit()
 
 
 ## Test: the town's fortune in the street (WFortune). Cinderwick's dark house (the Pike house) stays dark at night
@@ -30268,7 +30349,7 @@ func debug_fortune() -> void:
 	var tar := widows.filter(func(r): return str(WResidents.trade_of(r)[0]) == "boiler").size()
 	print("FORTUNE home=%s dig=%s words=%s lit_again=%s once=%s gained=%d widows=%d tar=%d" % [home, dig, words, lit_again, once, fortune.gained(k).size(),
 		widows.filter(func(r): return r.sex == "f").size(), tar])
-	get_tree().quit()
+	_quit()
 
 
 ## Test: a shot inside the walls (WTownsfolk.shot_in). At Cinderwick at ten in the morning a shot sends its folk
@@ -30328,7 +30409,7 @@ func debug_shotintown() -> void:
 	print("SHOTINTOWN pit_quiet=%s" % pit_quiet)
 	print("SHOTINTOWN waste_quiet=%s heard=%s folk=%d out0=%d going=%d inside=%d out_again=%d" % [waste_quiet, heard, folk.size(), out0, going, inside, out_again])
 	print("SHOTINTOWN ok=%s" % [pit_quiet and waste_quiet and heard and folk.size() >= 5 and going >= folk.size() * 0.8 and inside >= folk.size() * 0.4 and out_again >= folk.size() * 0.6])
-	get_tree().quit()
+	_quit()
 
 
 ## Test: a raid at the wall (WTownsfolk.wall_rung). With the night at Cinderwick's wall, its able folk go to stand
@@ -30381,7 +30462,7 @@ func debug_wallfolk() -> void:
 	unsafe_ok = unsafe_ok and not WTownsfolk.unsafe(self, k)
 	print("WALLFOLK snow=%s unsafe=%s" % [snow_ok, unsafe_ok])
 	print("WALLFOLK ok=%s" % [folk.size() >= 5 and able > 0 and to_gate >= able * 0.9 and to_hall >= hall_n * 0.9 and at_gate >= able * 0.6 and in_lane == 0 and home_again >= folk.size() * 0.8])
-	get_tree().quit()
+	_quit()
 
 
 ## Test: the named people's own days (WDayBook.NAMED_DAYS). With no pilgrim near, Maud holds court at the fire in the
@@ -30450,7 +30531,7 @@ func debug_namedday() -> void:
 		at_mark[pk[0]] = not e.is_empty() and str(e.get("place", "")) == "mark" and not mk.is_empty() and (e.pos as Vector3).distance_to(mk[0].stand) < float(mk[0].fr) + 3.0
 	print("NAMEDDAY marks hal=%s ione=%s" % [at_mark.get("hal", false), at_mark.get("ione", false)])
 	print("NAMEDDAY maud_fire=%s tobin_pans=%s wren_post=%s body=%s journal=%s tobin_stall=%s wren_gate=%s stays=%s" % [maud_fire, tobin_pans, wren_post, body_moved, journal_ok, tobin_stall, wren_gate, stays])
-	get_tree().quit()
+	_quit()
 
 
 ## The Sweetwater Mariachi (WRoadshow): each day's town is joined by a road to the day before's; they walk the road
@@ -30598,7 +30679,7 @@ func debug_roadshow() -> void:
 	print("ROADSHOW linked=%s towns=%d walking=%s walked=%s feet=%.3f marked=%s" % [linked, seen.size(), walking, walked, feet, marked])
 	print("ROADSHOW playing=%s sound=%s len=%.1f song=%.1f title=%s kind=%s same=%s differ=%s held=%s standing=%.2f quiet=%s lifted=%s" % [
 		playing, sound, length, float(s0.length), s0.title != "", s0.kind, same, differ, held, standing, quiet, lifted])
-	get_tree().quit()
+	_quit()
 
 
 ## Testing aid: the Sweetwater Mariachi at a town's fire, playing, seen from among the listeners, saved to SHOT_OUT;
@@ -30638,7 +30719,7 @@ func debug_roadshowshot() -> void:
 	await RenderingServer.frame_post_draw
 	print("RSSHOT town=%s doing=%s figs=%d" % [k, rs.now().doing, rs._figs.size()])
 	get_viewport().get_texture().get_image().save_png(OS.get_environment("SHOT_OUT"))
-	get_tree().quit()
+	_quit()
 
 
 ## Testing aid (0.51, stealth): how much of the waste is out of a pilgrim's sight at each distance (over every
@@ -30799,7 +30880,7 @@ func debug_stealth() -> void:
 		await get_tree().physics_frame
 	var left := gone.filter(func(x): return is_instance_valid(x) and x.is_alive()).size()
 	print("STEALTH let_go=%d left=%d bags=%d kills=%d" % [gone.size(), left, satchels.size() - bags, kills - kills_was])
-	get_tree().quit()
+	_quit()
 
 
 ## Test: the week (WCalendar). The days are named from the night count, the Seventh being the great raid's; the
@@ -30875,7 +30956,7 @@ func debug_calendar() -> void:
 		and shut == 0 and outdoors == 0 and in_seventh >= 3 and mourners >= (folk.size() - keepers.size()) * 0.6 and watch_kept == 0 \
 		and there >= mourners * 0.9 and after == 0
 	print("CALENDAR ok=%s" % ok)
-	get_tree().quit()
+	_quit()
 
 
 ## Test: the Blink and the feasts (WCalendar). On the year's last day the town gathers at the hearth before dusk;
@@ -31026,7 +31107,7 @@ func debug_blink() -> void:
 		and near_n > 0 and near_lit == near_n and far_n > 0 and far_lit == 0 and hearth_back and all_back == mine.size() and told_after and gallow_ok and feast_ok and vis_ok and wed_ok and sw_ok and bone_ok \
 		and coal_ok and cats_all >= 5 and cats_n == cats_all and cats_after == 0
 	print("BLINK ok=%s" % ok)
-	get_tree().quit()
+	_quit()
 
 
 # ------------------------------------------------------------------ the foes' spread and the danger curve (0.52)
@@ -31499,7 +31580,7 @@ func debug_foecurve() -> void:
 			print("FOECURVE   %-18s %5.1fs with %-12s harm %.0f/s  gun %s %.1fs at %.0f m" % [k, a[0], a[1], a[2], a[4][1], a[4][0], _curve_range(_curve_full(k), k)])
 	print("FOECURVE pace=%s spread=%s" % [shares, spread_ok])
 	print("FOECURVE ok=%s pace=%s spread=%s curve=%s ramp=%s bands=%s risks=%s band_risks=%s total=%d" % [pace_ok and spread_ok and curve_ok and ramp_ok and bands_ok, pace_ok, spread_ok, curve_ok, ramp_ok, bands_ok, risks, band_risks, total])
-	get_tree().quit()
+	_quit()
 
 
 ## Testing aid: Cinderwick's market-day visitors (the cart and the trestle inside the south gate) at ten on
@@ -31526,7 +31607,7 @@ func debug_visitorshot() -> void:
 	for f in 5:
 		await RenderingServer.frame_post_draw
 	get_viewport().get_texture().get_image().save_png(OS.get_environment("SHOT_OUT"))
-	get_tree().quit()
+	_quit()
 
 
 ## (0.51.1) A foe that chases a pilgrim who keeps away gives it up after a while (or once drawn too far from its
@@ -31633,7 +31714,7 @@ func debug_giveup() -> void:
 	var raid_kept: bool = not raider.homing and raider.mind == "hunt"
 	print("GIVEUP hunted=%s gave_up=%s d0=%.1f settled=%s home_d=%.1f unharmed=%s rested=%s going=%s turned=%s leashed=%s cut=%s raid_kept=%s" % [
 		hunted, gave_up, d0, settled, home_d, player.health >= hp0, rested, going, turned, leashed, cut_ok, raid_kept])
-	get_tree().quit()
+	_quit()
 
 
 ## Test: the far towns' named people keep their days too (WDayBook.NAMED_DAYS, from the day books of the far
@@ -31673,7 +31754,7 @@ func debug_farday() -> void:
 		and day_book.named_block("sigrun", 14.0)[0] == "fire"
 	print("FARDAY gorm_pit=%s pell_pit=%s apart=%s gorm_forge=%s hours=%s journal=%s" % [gorm_pit, pell_pit, apart, gorm_forge, hours_ok, line.replace("\n", " | ")])
 	print("FARDAY ok=%s" % [gorm_pit and pell_pit and apart and gorm_forge and hours_ok and line.contains("pit-head")])
-	get_tree().quit()
+	_quit()
 
 
 ## Test: the Gun Light. It fits every long gun and no side arm, it has its own place and is made at the armoury from
@@ -31728,7 +31809,7 @@ func debug_gunlight() -> void:
 	var side_none: bool = wp.gun() != mg and not wp._torch_fitted
 	wp.light_on = false
 	print("GUNLIGHT fits=%s longs=%d placed=%s lens=%s dark_off=%s on=%s off=%s seen_further=%s (%.0f/%.0f) side_none=%s" % [fits, longs.size(), placed, lens, dark_off, on, off, seen_further, lit_reach, dark_reach, side_none])
-	get_tree().quit()
+	_quit()
 
 
 ## Test: a townsperson's few words more (WTownsfolk.ask). Stopped in Cinderwick, one offers three choices in the
@@ -31753,7 +31834,7 @@ func debug_folkask() -> void:
 		and not f.smoker and not f.on_talk.is_valid() and not f._is_child())
 	if folk.is_empty():
 		print("FOLKASK none")
-		get_tree().quit()
+		_quit()
 		return
 	var f: WTownsfolk = folk[0]
 	await get_tree().create_timer(1.0).timeout
@@ -31789,7 +31870,7 @@ func debug_folkask() -> void:
 	print("FOLKASK book=%s three=%s one_box=%s doing=\"%s\" doing_ok=%s where=\"%s\" where_ok=%s gave=%s not_twice=%s curt=%s" % [
 		f.book, three, one_box, doing, doing_ok, where, where_ok, gave, not_twice, curt])
 	print("FOLKASK ok=%s" % [three and one_box and doing_ok and where_ok and gave and not_twice and curt])
-	get_tree().quit()
+	_quit()
 
 
 ## Check: a figure put by is taken back by the same look (Figure.put_by, Figure.reused), stood as it was made and
@@ -31825,7 +31906,7 @@ func debug_figpool() -> void:
 	var capped: bool = Figure._pool_order.size() <= Figure.POOL_MAX
 	print("FIGPOOL off=%s same=%s fresh=%s other=%s posed=%s capped=%s quick=%s (made %.1f ms, again %.2f ms)" % [off, same, fresh,
 		other, posed, capped, again_us * 5 < made_us, made_us / 1000.0, again_us / 1000.0])
-	get_tree().quit()
+	_quit()
 
 
 ## Test: the inn's talk of the road in the talk window's frame (WTownPeople.inn_talk): at the tables, a ruin not
@@ -31869,7 +31950,7 @@ func debug_inntalk() -> void:
 	ui.close_all()
 	print("INNTALK framed=%s two=%s keys=%s keeper=%s needs=%s meal=%s day=%s" % [framed, two, keys_ok, keeper_ok, needs_named, meal, one_by_day])
 	print("INNTALK ok=%s" % [framed and two and keys_ok and keeper_ok and needs_named and meal and one_by_day])
-	get_tree().quit()
+	_quit()
 
 
 ## Test (0.52, the systems review F1, P1, G1): a fair first gunfight. With no fire lit the Hearthless carry no rifles
@@ -31943,7 +32024,7 @@ func debug_firstfight() -> void:
 	var s4: int = stage.call()
 	print("FIRSTFIGHT drill offered=%s stages=%d,%d,%d,%d" % [offered, s1, s2, s3, s4])
 	print("FIRSTFIGHT ok=%s" % [early_ok and late_ok and hands_ok and offered and s1 == 1 and s2 == 2 and s3 == 3 and s4 == 4])
-	get_tree().quit()
+	_quit()
 
 
 ## Testing aid (0.52, the systems review G2): a gunfight fought by a bot, with the real cone, the real rounds coming
@@ -32052,7 +32133,7 @@ func debug_gunfight() -> void:
 	for key in keys:
 		print("GUNFIGHT seen %s %d" % [key, seen[key]])
 	print("GUNFIGHT ok=%s" % all_ok)
-	get_tree().quit()
+	_quit()
 
 
 ## Testing aid (0.52, the systems review W1): every gun's harm a round is its round's (Calibres.harm), so one
@@ -32081,7 +32162,7 @@ func debug_roundharm() -> void:
 		for v in same[key]:
 			alike = alike and absf(float(v) - float(same[key][0])) < 0.01
 	print("ROUNDHARM ok=%s bad=%s alike=%s" % [bad.is_empty() and alike, bad, alike])
-	get_tree().quit()
+	_quit()
 
 
 ## Testing aid (0.52, the systems review W7, W8, B1, B2): a foe's round and the pilgrim. Where it strikes comes from
@@ -32145,7 +32226,7 @@ func debug_roundplace() -> void:
 	var ok: bool = places_ok and guard_ok and open_harm > 0.0 and dodge_harm > 0.0 and plank_harm > 0.0 and plank_harm < open_harm and stone_harm == 0.0
 	print("ROUNDPLACE places=%s guard_trunk=%.2f open=%.1f dodged=%.1f plank=%.1f stone=%.1f" % [places, WArms.guard_at(a, "trunk"), open_harm, dodge_harm, plank_harm, stone_harm])
 	print("ROUNDPLACE ok=%s" % ok)
-	get_tree().quit()
+	_quit()
 
 
 ## Testing aid (review step 7): a dodge does not step out of what is underfoot (R7); a called-in strike's foe_k
@@ -32185,7 +32266,7 @@ func debug_reviewfix() -> void:
 	var back_ok: bool = stone_back == str([["stone", 6], ["wood", 1]]) and ["bar_iron", 2] in iron_back and ["stone", 7] in iron_back and WBuilder.tier_back(0).is_empty()
 	var ok: bool = dodged == 0.0 and under > 5.0 and ratio > 1.8 and ratio < 2.2 and kept_ok and back_ok
 	print("REVIEWFIX ok=%s dodged=%.1f underfoot=%.1f foe_k_ratio=%.2f kept=%s back=%s %s" % [ok, dodged, under, ratio, kept_ok, back_ok, iron_back])
-	get_tree().quit()
+	_quit()
 
 
 ## Test: the towns' own holy days (WCalendar.HOLY; bible: the Calendar, section 5). The Hesk: no night toll, and
@@ -32263,7 +32344,7 @@ func debug_holy() -> void:
 	print("JOURNAL6 " + j6)
 	print("JOURNAL7 " + j7)
 	print("HOLY ok=%s" % [hesk_ok and hesk_eve and forge_ok and pits_ok and paid_again and gorm_back and thing_ok and pay_ok and sun_ok and rift_ok and aud_back and journal_ok])
-	get_tree().quit()
+	_quit()
 
 
 ## Test: the season's festival in the towns not keeping it (WCalendar.elsewhere_change; bible: the Calendar,
@@ -32311,6 +32392,7 @@ func debug_fests() -> void:
 	festivals.cur = keep
 	print("FESTS naming=%s games=%s supper=%s fed=%s windows=%s (%d/%d) after=%s" % [naming, games, supper, fed, windows, lit_n, mine.size(), after])
 	print("FESTS ok=%s" % [naming and games and supper and fed and windows and after])
+	_quit()
 
 
 ## (0.51.1) The caravan stops for a pilgrim who stands in its road and goes on once they step aside; one walking
@@ -32325,7 +32407,7 @@ func debug_cartway() -> void:
 	var c := t.caravan_today()
 	if c.is_empty():
 		print("CARTWAY none")
-		get_tree().quit()
+		_quit()
 		return
 	t._ambushed = day   # (no ambush in this check)
 	clock = float(c.out) + float(c.len) * 0.3 / WTowns.CARAVAN_SPEED / DAY_SECONDS * 24.0
@@ -32359,7 +32441,7 @@ func debug_cartway() -> void:
 	var a3 := t.caravan_along(c)
 	var goes := t._block_at < 0.0 and absf(a2 - a1) < 0.05 and a3 > a2 + 5.0 and a3 < a2 + 10.0
 	print("CARTWAY beside=%s stopped=%s held_still=%s goes=%s a=%.1f/%.1f/%.1f/%.1f held=%.1f" % [beside_ok, stopped, held_still, goes, a0, a1, a2, a3, t.held])
-	get_tree().quit()
+	_quit()
 
 
 ## (0.51.1) No foe keeps its place inside a base, nor about its very edge: a ruin's guard whose ruin is built over,
@@ -32415,7 +32497,7 @@ func debug_basehome() -> void:
 	for pid in made:
 		builder._w_piece_gone(pid)
 	print("BASEHOME guards=%d guard_in=%d gave_home_out=%s wander_in=%d far_kept=%s" % [guards, guard_in, gave_home_out, w_in, kept])
-	get_tree().quit()
+	_quit()
 
 
 ## (0.51.1) Buckshot flies on past the shotgun's listed range (45 m) until the air spends it, and a foe out past it
@@ -32445,7 +32527,7 @@ func debug_buckreach() -> void:
 				n = maxi(n, 1)
 				far = maxf(far, Vector2(c.global_position.x - origin.x, c.global_position.z - origin.z).length())
 	print("BUCKREACH slugs=%s far=%.0f past=%s" % [n > 0, far, far > 60.0])
-	get_tree().quit()
+	_quit()
 
 
 ## (0.51.1) A gunman standing off with its gun up, turned to what it shoots at, and not a sure shot: from 45 m at a
@@ -32509,7 +32591,7 @@ func debug_foeaim() -> void:
 	for c in get_children():
 		if c is LesserSpeeb.Bolt:
 			c.queue_free()
-	get_tree().quit()
+	_quit()
 
 
 ## (0.51.1) Asked "Seen the band?", a townsperson says where the Sweetwater Mariachi are, through their day.
@@ -32533,7 +32615,7 @@ func debug_bandhint() -> void:
 	print("BANDHINT kinds=%d bad=%d no_mark=%s" % [said.size(), bad, no_mark])
 	for k in said:
 		print("BANDHINT ", k, " -> ", said[k])
-	get_tree().quit()
+	_quit()
 
 
 ## Test: rumours that travel (WNews.rumours; bible: the Calendar, section 7): a caravan lost near the Lantern Well
@@ -32588,7 +32670,7 @@ func debug_rumours() -> void:
 	festivals.hist = keep
 	print("RUMOURS near=%s same_day=%s next_day=%s far=%s gone=%s fest=%s told=%s" % [near_ok, same_day, next_day, far_none, gone, fest, told])
 	print("RUMOURS ok=%s" % [near_ok and same_day and next_day and far_none and gone and fest and told])
-	get_tree().quit()
+	_quit()
 
 
 ## Test: how a written band's story ended is talked of in town (WBandTalk; the Calendar, section 7): heard in its
@@ -32657,7 +32739,7 @@ func debug_bandtalk() -> void:
 	flags.erase(fq)
 	print("BANDTALK towns=%s own=%s near_not_yet=%s near_next=%s far=%s kept=%s told=%s inn=%s gone=%s choir=%s (%s)" % [towns_ok, own_now, near_not_yet, near_next, far_none, kept, told, inn, gone, choir, tq])
 	print("BANDTALK ok=%s" % [towns_ok and own_now and near_not_yet and near_next and far_none and kept and told and inn and gone and choir])
-	get_tree().quit()
+	_quit()
 
 
 ## Test: the Calendar's other rumours (section 7), once they stop being news: a beacon lit and a beacon lost, heard
@@ -32703,7 +32785,7 @@ func debug_calrumours() -> void:
 	day = 20
 	print("CALRUMOURS none_first=%s lit=%s dark=%s great=%s grave=%s gone=%s" % [none_first, lit_ok, dark_ok, great_ok, grave_ok, gone])
 	print("CALRUMOURS ok=%s" % [none_first and lit_ok and dark_ok and great_ok and grave_ok and gone])
-	get_tree().quit()
+	_quit()
 
 
 ## Test: the lone houses in the open waste (WShells.lone_barns, building step 4): each drawn from the nearest town's
@@ -32733,7 +32815,7 @@ func debug_lonehouse() -> void:
 	var none_left: bool = not DirAccess.dir_exists_absolute("res://assets/models/buildings") or DirAccess.get_files_at("res://assets/models/buildings").is_empty()
 	print("LONEHOUSE n=%d kit=%s no_lamp=%s no_door=%s solid=%s none_left=%s" % [n, kit_ok, no_lamp, no_door, solid, none_left])
 	print("LONEHOUSE ok=%s" % [n >= 5 and kit_ok and no_lamp and no_door and solid and none_left])
-	get_tree().quit()
+	_quit()
 
 
 ## Test: the quickslots on 7, 8, 9 and G (Inventory.quick, use_quick): a stack dragged from the pack leaves the
@@ -32792,7 +32874,7 @@ func debug_quickslot() -> void:
 	ui.close_all()
 	print("QUICKSLOT put=%s topped=%s thrown=%s ate=%s empty_key=%s kept=%s back=%s row=%s" % [put, topped, thrown, ate, empty_key, kept, back, row])
 	print("QUICKSLOT ok=%s" % [put and topped and thrown and ate and empty_key and kept and back and row])
-	get_tree().quit()
+	_quit()
 
 
 ## Test: the Salt Flats', the Tar Marsh's and the Basalt Heights' own sights (WLands: the mirage, the marsh lights,
@@ -32841,7 +32923,7 @@ func debug_landsights() -> void:
 	print("LANDSIGHTS ", got)
 	print("LANDSIGHTS salt=%s marsh=%s basalt=%s ash=%s carry=%s" % [salt_ok, marsh_ok, basalt_ok, ash_ok, carry_ok])
 	print("LANDSIGHTS ok=%s" % [salt_ok and marsh_ok and basalt_ok and ash_ok and carry_ok])
-	get_tree().quit()
+	_quit()
 
 
 ## The Tar Marsh's and the Basalt Heights' ways (WLands.tar_at, hide_at): fire on the marsh burns wider and longer,
@@ -32885,7 +32967,7 @@ func debug_landways2() -> void:
 		night = false
 	var ok := have and tar_ok and pool > 4.0 and hide_ok and WLands.WAY.has("marsh") and WLands.WAY.has("basalt")
 	print("LANDWAYS2 ok=", ok, " have=", have, " tar=", tar_ok, " pool=", snappedf(pool, 0.01), " hide=", reach)
-	get_tree().quit()
+	_quit()
 
 
 ## Test: the city's attractions (0.52; WCityLife, WSluice). The new people stand in the city; the Exchange's slate
@@ -33029,7 +33111,7 @@ func debug_citylife() -> void:
 		print("CITYLIFE exchange why: p1=%d base=%d got=%d p2=%d glut_low=%s capped=%s left=%d" % [p1, base, got, p2, glut_low, capped, inv.count(wid)])
 	print("CITYLIFE people=%s exchange=%s pit=%s card=%s dagny=%s house=%s cloth=%s sluice=%s" % [people_ok, exch_ok, pit_ok, card_ok, dagny_ok, house_ok, cloth, sluice_ok])
 	print("CITYLIFE ok=%s" % [people_ok and exch_ok and pit_ok and card_ok and dagny_ok and house_ok and cloth and sluice_ok])
-	get_tree().quit()
+	_quit()
 
 
 ## Ride the Sluice down to the pool at a steady 60 frames a second: leaning against each bend's throw (or not at all).
@@ -33092,7 +33174,7 @@ func debug_citylife_shots() -> void:
 			await get_tree().process_frame
 		get_viewport().get_texture().get_image().save_png("%s_%d.png" % [OS.get_environment("SHOT_OUT"), i])
 		print("CITYSHOT %d" % i)
-	get_tree().quit()
+	_quit()
 
 
 ## Pictures of the map (SHOT_OUT): far out (only the land and its towns), the first look, and close in on Saint
@@ -33120,7 +33202,7 @@ func debug_citymap_shots() -> void:
 		print("MAPSHOT %d" % i)
 		i += 1
 		ui.close_all()
-	get_tree().quit()
+	_quit()
 
 
 
@@ -33173,7 +33255,7 @@ func debug_moving() -> void:
 	var lamps_ok: bool = n > 0 and usual > 0 and half > 0 and half < usual and gone == 0 and still_dark == 0 and back == usual
 	print("MOVING lamps=%d usual=%d half=%d gone=%d dawn=%d back=%d folk=%s said=%s panel=%s" % [n, usual, half, gone, still_dark, back, folk_ok, said_ok, panel_ok])
 	print("MOVING ok=%s" % [lamps_ok and folk_ok and said_ok and panel_ok])
-	get_tree().quit()
+	_quit()
 
 
 ## (0.52) Hearing protection carried in the pack's Ears place is not worn: the mark by the bars shows bare ears
@@ -33217,7 +33299,7 @@ func debug_earmark() -> void:
 		await get_tree().create_timer(1.6).timeout
 	var kept: bool = ears.ring <= 0.0 and ears.dose < WEars.RING_AT * 0.1
 	print("EARMARK bare_shown=%s told=%s worn_shown=%s kept=%s dose=%.2f" % [bare_shown, told, worn_shown, kept, ears.dose])
-	get_tree().quit()
+	_quit()
 
 
 ## Test: the Quiet Kiln's Lantern Night and the Lantern Well's feasts (bible: the Calendar, section 5). On Lantern
@@ -33286,7 +33368,7 @@ func debug_jarvigil() -> void:
 	var said_well: bool = WCalendar._said.has("2:lanternwell:holy")
 	print("JARVIGIL jars=%d before=%s lit=%s dawn=%s after=%s panel=%s said=%s vigil=%s oil=%s well=%s" % [mm, before, lit, dawn_lit, after, panel_ok, said_kiln, vigil_ok, oil_ok, said_well])
 	print("JARVIGIL ok=%s" % [jars_ok and vigil_ok and oil_ok and said_well])
-	get_tree().quit()
+	_quit()
 
 
 ## Test: the Salt Flats', the Tar Marsh's and the Basalt Heights' own sounds (WLands; tools/make_land_sounds.py).
@@ -33358,7 +33440,7 @@ func debug_landsounds2() -> void:
 		and ResourceLoader.exists("res://assets/audio/amb_marsh.ogg") and ResourceLoader.exists("res://assets/audio/amb_basalt.ogg")
 	print("LANDSOUNDS2 beds=%s heard=%s" % [beds, heard])
 	print("LANDSOUNDS2 ok=%s beds=%s kinds=%s night_more=%s played=%s files=%s" % [beds_ok and kinds_ok and night_salt > day_salt and played and files, beds_ok, kinds_ok, night_salt > day_salt, played, files])
-	get_tree().quit()
+	_quit()
 
 
 ## Test: each Far Shore its own world (the audit of 31 December). On the Frostmark, the Sunward Reach and the Pale
@@ -33469,7 +33551,7 @@ func debug_shoreworld() -> void:
 		and ResourceLoader.exists("res://assets/audio/amb_steppe.ogg") and ["land_icegroan", "land_geyser", "land_rockping", "land_canyonfall", "land_grassrun", "land_bell"].all(func(n): return Level.takes_of(n).size() == 3)
 	print("SHOREWORLD got=%s tufts=%s bells=%s grown=%s files=%s" % [got, tufts, bells, grown, files])
 	print("SHOREWORLD ok=%s" % [ok and got.size() == 3 and bells and grown and files])
-	get_tree().quit()
+	_quit()
 
 
 static func _cdist(a: Color, b: Color) -> float:
@@ -33527,7 +33609,7 @@ func debug_hardlands() -> void:
 	var stands: int = lc.stands.size() if lc else 0
 	print("HARDLANDS columns=%d stands=%d in_basalt=%s clear=%s same=%s solid=%s spared=%s outward=%s painted=%s grows=%s" % [n, stands, in_basalt, clear, same, solid, spared, outward, painted, grows])
 	print("HARDLANDS ok=%s" % [n > 20 and stands >= 8 and in_basalt and clear and same and solid and spared and outward and painted and grows])
-	get_tree().quit()
+	_quit()
 
 
 ## Test: the Road Wardens (WWardens; bible: Peoples and factions). Three patrols keep the roads nearest the Crossing,
@@ -33595,7 +33677,7 @@ func debug_wardens() -> void:
 	var ok: bool = n_patrols == WWardens.PATROLS and walking and moved and drawn and day_out and vouch_ok and fire_ok and escorted and near_ok and gate_ok
 	print("WARDENS patrols=%d walking=%s moved=%s drawn=%s day_out=%s vouch=%s fire=%s escort=%s near=%s gate=%s said=%s" % [n_patrols, walking, moved, drawn, day_out, vouch_ok, fire_ok, escorted, near_ok, gate_ok, wardens.said])
 	print("WARDENS ok=%s" % ok)
-	get_tree().quit()
+	_quit()
 
 
 func w_camp(pi: int) -> Vector3:
@@ -33663,7 +33745,7 @@ func debug_gateshot() -> void:
 		get_viewport().get_texture().get_image().save_png("%s_%s_%s%s.png" % [out, k, view, "_shut" if shut else ""])
 		RenderingServer.render_loop_enabled = false
 		print("GATESHOT %s %s saved" % [k, view])
-	get_tree().quit()
+	_quit()
 
 
 ## Test: the Unlit by the road (WUnlitRoad; bible: Peoples and factions, "The Unlit"). On their day they stand by a
@@ -33748,7 +33830,7 @@ func debug_unlitroad() -> void:
 	var ok: bool = off_day and drawn and away and taken_ok and sent and gone and snuffed and back
 	print("UNLITROAD off_day=%s drawn=%s away=%s taken=%s sent=%s gone=%s snuffed=%s back=%s" % [off_day, drawn, away, taken_ok, sent, gone, snuffed, back])
 	print("UNLITROAD ok=%s" % ok)
-	get_tree().quit()
+	_quit()
 
 
 ## Testing aid: in trade, an amount typed in the box is bought or sold, and comes down to what can be had.
@@ -33798,7 +33880,7 @@ func debug_tradeamount() -> void:
 	f.text_submitted.emit("abc")
 	var junk := inv.count("bandage") == had - 3
 	print("TRADEAMOUNT shown=%s bought=%s capped=%s sold=%s junk=%s price=%d" % [shown, bought, capped, sold, junk, price])
-	get_tree().quit()
+	_quit()
 
 
 ## Test: take a job, the hail's fifth answer (Peoples and factions; the road ledger's fill, "A lost member held in a
@@ -33857,7 +33939,7 @@ func debug_bandjob() -> void:
 	var ok := held_n > 0 and offered and answered and asked and not_yet and walked
 	print("BANDJOB held=%d band=%s town=%s offered=%s answered=%s asked=%s not_yet=%s walked=%s" % [held_n, pick, town, offered, answered, asked, not_yet, walked])
 	print("BANDJOB ok=%s" % ok)
-	get_tree().quit()
+	_quit()
 
 
 ## Test: Varro's Second Patrol (WWardens; the road ledger, 11). Ilse's five ride a road out of the Crossing; met by
@@ -33965,7 +34047,7 @@ func debug_secondpatrol() -> void:
 	var ok: bool = five and met and drawn and not_first and ambushed and held and vigil and once and fell
 	print("SECONDPATROL five=%s met=%s drawn=%s not_first=%s band=%s ambushed=%s foes=%d held=%s vigil=%s once=%s fell=%s" % [five, met, drawn, not_first, band, ambushed, wardens._ambush_foes.size(), held, vigil, once, fell])
 	print("SECONDPATROL ok=%s" % ok)
-	get_tree().quit()
+	_quit()
 
 
 ## Testing aid: every foe's body against where it is struck and what is inside it. Each kind, variant and great one is
@@ -34007,7 +34089,7 @@ func debug_anataudit() -> void:
 		if is_instance_valid(e):
 			e.free()
 		await get_tree().physics_frame
-	get_tree().quit()
+	_quit()
 
 
 func _audit_one(e: LesserSpeeb, k: String, space: PhysicsDirectSpaceState3D) -> String:
@@ -34202,7 +34284,7 @@ func debug_lampwalk() -> void:
 	var ok := between and drawn and met and turned and apart and asked and defended and owned and sent and blessed and away and agna and lost
 	print("LAMPWALK between=%s drawn=%s met=%s turned=%s apart=%s asked=%s defended=%s owned=%s sent=%s blessed=%s away=%s agna=%s lost=%s" % [between, drawn, met, turned, apart, asked, defended, owned, sent, blessed, away, agna, lost])
 	print("LAMPWALK ok=%s" % ok)
-	get_tree().quit()
+	_quit()
 
 
 ## Bench aid (0.52, towns under the frame budget): what Saint Hesk's sends to be drawn, by pass and by kind,
@@ -34294,7 +34376,7 @@ func debug_heskdraw() -> void:
 		keys.sort_custom(func(a, b): return by[a][1] > by[b][1])
 		for kk in keys.slice(0, 25):
 			print("HESKDRAW %s near %s instances=%d surfaces=%d" % [sk, kk, by[kk][0], by[kk][1]])
-	get_tree().quit()
+	_quit()
 
 
 ## Test (0.52, towns under the frame budget): no light casts shadows that cannot be seen. The relic lantern is out
@@ -34331,7 +34413,7 @@ func debug_shadowlights() -> void:
 		if hl is OmniLight3D:
 			night_on = night_on and (hl as OmniLight3D).shadow_enabled
 	print("SHADOWLIGHTS lamp_out=%s lamp_lit=%s hearths=%d noon_off=%s night_on=%s faded=%s" % [lamp_out, lamp_lit, hearths, noon_off, night_on, faded])
-	get_tree().quit()
+	_quit()
 
 
 ## The Quiet Choir (the road ledger, 5): Ivar lights the forest road at dusk and the Choir put the lamps out behind
@@ -34411,7 +34493,7 @@ func debug_quietchoir() -> void:
 	var ok := laid and in_forest and choir_out and drawn and asked and met and not_yet and turned and two and forced and talked and went
 	print("QUIETCHOIR laid=%s forest=%s choir_out=%s(%d,%d) drawn=%s asked=%s met=%s not_yet=%s turned=%s two=%s forced=%s(%d) talked=%s went=%s" % [laid, in_forest, choir_out, lit_half, after, drawn, asked, met, not_yet, turned, two, forced, roused, talked, went])
 	print("QUIETCHOIR ok=%s" % ok)
-	get_tree().quit()
+	_quit()
 
 
 ## The Rook Brothers (the road ledger, 6): met at the forest's edge, then asked to the Watcher's ground; going, they
@@ -34474,7 +34556,7 @@ func debug_rookbrothers() -> void:
 	var ok := laid and edge and rounds and drawn and met and asked and marked and went and friends and alone and calling
 	print("ROOKS laid=%s edge=%s rounds=%s drawn=%s met=%s asked=%s marked=%s went=%s friends=%s alone=%s calling=%s ground=%s" % [laid, edge, rounds, drawn, met, asked, marked, went, friends, alone, calling, g])
 	print("ROOKS ok=%s" % ok)
-	get_tree().quit()
+	_quit()
 
 
 ## Orla's Long Line (the road ledger, 12): three wagons round the home towns; met, walked with and paid at the yard;
@@ -34531,7 +34613,7 @@ func debug_longline() -> void:
 	var ok := route and rest and drawn and met and marked and paid and turned and asked and through and orla and broke
 	print("LONGLINE route=%s rest=%s drawn=%s met=%s marked=%s paid=%s turned=%s asked=%s through=%s orla=%s broke=%s" % [route, rest, drawn, met, marked, paid, turned, asked, through, orla, broke])
 	print("LONGLINE ok=%s" % ok)
-	get_tree().quit()
+	_quit()
 
 
 ## Check: the beasts drawn in code in the first lands (the tusker and the hares) are struck where their drawn body
@@ -34587,7 +34669,7 @@ func debug_beasthits() -> void:
 		if over != Vector3.ZERO and cast.call(over) == b:
 			through.append(k)
 	print("BEASTHITS tried=%d missed=%s ears_crest_clear=%s" % [n, ",".join(missed) if missed.size() > 0 else "none", "true" if through.is_empty() else ",".join(through)])
-	get_tree().quit()
+	_quit()
 
 
 ## The Lampless (the road ledger, 14): by day at their dry well, by night on the Well's cart roads; met, then the turn
@@ -34657,6 +34739,7 @@ func debug_lampless() -> void:
 	var ok := laid and by_day and by_night and drawn and met and turned and two and to_benedek and broken and fouled
 	print("LAMPLESS laid=%s by_day=%s by_night=%s drawn=%s met=%s turned=%s two=%s to_benedek=%s broken=%s(%d) fouled=%s" % [laid, by_day, by_night, drawn, met, turned, two, to_benedek, broken, roused, fouled])
 	print("LAMPLESS ok=%s" % ok)
+	_quit()
 
 
 ## Testing aid (call=debug_world_sum, 0.53): a fingerprint of the raised world, to show a change to how it is raised
@@ -34740,7 +34823,7 @@ func debug_world_sum() -> void:
 		cl.append(row)
 	print("WORLDSUM crates %d" % hash(str(cl)))
 	print("WORLDSUM took %d ms" % (Time.get_ticks_msec() - t0))
-	get_tree().quit()
+	_quit()
 
 
 ## The Dark-Sailers (the road ledger, 15): a cove where the chain sets out, the sloop dark along the lane by night;
@@ -34789,7 +34872,7 @@ func debug_darksailers() -> void:
 	var ok := laid and sails and drawn and met and chart and sander and lanes
 	print("DARKSAIL laid=%s sails=%s drawn=%s met=%s chart=%s sander=%s lanes=%s houses=%d" % [laid, sails, drawn, met, chart, sander, lanes, lights.houses.size()])
 	print("DARKSAIL ok=%s" % ok)
-	get_tree().quit()
+	_quit()
 
 
 ## The Low Brines (the road ledger, 16): the red lamp off Kalaja on their nights; Nell's ask; the ends: put out on the
@@ -34838,7 +34921,7 @@ func debug_lowbrines() -> void:
 	var ok := laid and not_day and lit_even and dark_odd and seen and turned and put and solveig and shared
 	print("LOWBRINES laid=%s not_day=%s lit=%s dark=%s seen=%s turned=%s put=%s solveig=%s shared=%s" % [laid, not_day, lit_even, dark_odd, seen, turned, put, solveig, shared])
 	print("LOWBRINES ok=%s" % ok)
-	get_tree().quit()
+	_quit()
 
 
 ## The Gull Stack Hermit (the road ledger, 24): a stack off the Quietglass lane; met from below; once the Star is lit,
@@ -34889,7 +34972,7 @@ func debug_gullstack() -> void:
 	var ok := laid and drawn and met and waits and asked and told and rowed
 	print("GULLSTACK laid=%s drawn=%s met=%s waits=%s asked=%s told=%s rowed=%s site=%s" % [laid, drawn, met, waits, asked, told, rowed, star_site])
 	print("GULLSTACK ok=%s" % ok)
-	get_tree().quit()
+	_quit()
 
 
 ## The Ninth's men on the Far Shores (the road ledger, 17 to 19): each band by its bowl rises when come near; beaten,
@@ -34964,7 +35047,7 @@ func debug_ninthbands() -> void:
 	var ok := folk_ok and placed and rose and letter and thora and burned and skin and idris and ennis and kit and let_go and saddle
 	print("NINTH people=%s placed=%s rose=%s letter=%s(%d) thora=%s burned=%s skin=%s idris=%s ennis=%s kit=%s let_go=%s saddle=%s" % [folk_ok, placed, rose, letter, n_up, thora, burned, skin, idris, ennis, kit, let_go, saddle])
 	print("NINTH ok=%s" % ok)
-	get_tree().quit()
+	_quit()
 
 
 ## Testing aid: the journal holds every stat, skill, wound, band and person met (bible, Gameplay 15, "Nothing
@@ -35089,6 +35172,7 @@ func debug_journalfull() -> void:
 	print("JOURNALFULL none=%s listed=%s states=%s ended=%s turned=%s who=%s keys=%s joiner=%s page=%s open=%s rows=%s broken=%s row_page=%s body=%s fire=%s"
 		% [none, listed, states, ended, turned, who, keys_ok, joiner, page, open_end, rows_too, broken, row_page, body, fire])
 	print("JOURNALFULL ok=%s" % ok)
+	_quit()
 
 
 ## (0.53) The grand pieces and the builder's tools: every new piece builds, is drawn (its ghost with no collision),
@@ -35360,7 +35444,7 @@ func debug_grand() -> void:
 	var ok: bool = drawn == news.size() and ghosts_clean == news.size() and opened == news.size() and floors_ok and walls_ok and mirror_ok and mirrored == run.size() \
 		and balanced and kept and plan_ok and turned and saved and int(g2.score) > int(gr.score) and short_ok and hill_ok
 	print("GRAND ok=%s" % ok)
-	get_tree().quit()
+	_quit()
 
 
 ## (0.53) For the eye, not the checks (call=debug_view_grand, with a window): the grand pieces in a row on the
@@ -35459,7 +35543,7 @@ func debug_view_grand() -> void:
 	player.pitch = 0.0
 	await _grand_snap(3)
 	print("VIEWGRAND pieces=%d" % pieces.size())
-	get_tree().quit()
+	_quit()
 
 
 func _grand_snap(i: int) -> void:
@@ -35575,7 +35659,7 @@ func debug_drawnprops() -> void:
 	print("DRAWNPROPS drawn=%d/%d off=%s unpainted=%s" % [drawn, was.size(), off, unpainted])
 	print("DRAWNPROPS trees=%d ok=%s furniture=%d ok=%s rounds=%d cases=%s cig=%s raft=%s shrine=%s gone=%s woods=%s land=%s" % [trees, tree_ok, furn, furn_ok,
 		rounds, cases_ok, cig_ok, raft_ok, shrine_ok, gone, woods > 100, land_ok])
-	get_tree().quit()
+	_quit()
 
 
 # ------------------------------------------------------------------ the "complete" gate (Gameplay bible, 15)
@@ -35719,7 +35803,7 @@ func debug_gatetowns() -> void:
 	night = false
 	print("GATETOWNS towns=%d worst=%.0f below=%s empty_by_day=%s why=%s" % [towns_n, worst, below, empty, why_all])
 	print("GATETOWNS ok=%s" % [towns_n == (WPlaces.SETTLEMENTS.size() if only.is_empty() else only.size()) and below.is_empty() and empty.is_empty()])
-	get_tree().quit()
+	_quit()
 
 
 ## Test (the "complete" gate; Gameplay bible 15, "Every face has a day"): one stranger's whole day holds together.
@@ -35749,7 +35833,7 @@ func debug_strangerday() -> void:
 	if f == null:
 		print("STRANGERDAY none of trade=%s in %s" % [trade, k])
 		print("STRANGERDAY ok=false")
-		get_tree().quit()
+		_quit()
 		return
 	# Their day, block by block, from the first after three in the morning round to the same again
 	var hs: Array = []
@@ -35835,7 +35919,7 @@ func debug_strangerday() -> void:
 	var ok: bool = reached == order.size() and jumps == 0 and stuck_max < 4.0 and door_ok and said_bad.is_empty()
 	print("STRANGERDAY who=%s trade=%s town=%s blocks=%d reached=%d late=%s jumps=%d worst=%.1f stuck_max=%.1f door=%s said_bad=%s" % [f.who, trade, k, order.size(), reached, late, jumps, worst_jump, stuck_max, door_ok, said_bad])
 	print("STRANGERDAY ok=%s" % ok)
-	get_tree().quit()
+	_quit()
 
 
 ## Test (the "complete" gate; Gameplay bible 15, "Every band has a reason": "the town hears about it in a day"):
@@ -35915,7 +35999,7 @@ func debug_bandheard() -> void:
 	var ok: bool = talked and fought and res.talk.named and res.talk.told and res.fight.heard and res.fight.told
 	Game.road_bands = false
 	print("BANDHEARD ok=%s talk_named=%s fight_named=%s" % [ok, res.talk.named, res.fight.named])
-	get_tree().quit()
+	_quit()
 
 
 ## (tools/gate_soak.sh) What every machine must agree on, as a short digest: the day, the weather, and where every
@@ -35988,7 +36072,7 @@ func debug_vram() -> void:
 		for t in r.mesh_top:
 			print("VRAMMESH %s %.0f MB %s" % [spot[0], t[1], t[0]])
 	print("VRAM done worst_tex_mb=%.0f budget=%.0f worst_mesh_mb=%.0f mesh_budget=%.0f ok=%s" % [worst, budget, worst_mesh, mesh_budget, worst <= budget and worst_mesh <= mesh_budget])
-	get_tree().quit()
+	_quit()
 
 
 ## (debug_vram) Pictures and shapes held now: in the tree and in the kept models.
@@ -36237,4 +36321,4 @@ func debug_kitshots() -> void:
 	var then_shut: bool = not ui.talk_back()
 	ui.close_all()
 	print("KITSHOTS opened=%d missed=%s tradeback=%s" % [opened, missed, in_trade and stepped and then_shut])
-	get_tree().quit()
+	_quit()

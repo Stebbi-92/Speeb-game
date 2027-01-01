@@ -1,44 +1,141 @@
 #!/bin/bash
 # Runs the game's headless checks and says which passed. Usage: GODOT=/path/to/godot bash tools/test.sh
+#   JOBS=n        run n checks at once (each game holds about 3 GB: on 16 GB, JOBS=3). The checks that time
+#                 things, hold a port or start games of their own (SERIAL below, and every sh: script) still
+#                 run one at a time, after the rest. Results are printed in list order at the end.
+#   QUICK=1       leave out the longest checks (QUICK_SKIP) and load only some old saves: for a PR, not a release
+#   SEED=n        the world every check raises (default 1111, the same world each run); SEED=random for a new
+#                 one each check, as before 0.53
+#   FROM=n UPTO=n ONLY="a b"   run only that stretch of the list, or only those names
+#   RERUN=0       do not run a failure a second time
+#   NOGROUP=1     run the checks of a group (group_begin ... group_end) one world each, as before
 G=${GODOT:-/home/user/godot/Godot_v4.6.3-stable_linux.x86_64}
 cd "$(dirname "$0")/.."
 D=$(mktemp -d)
-pass=0; fail=0; flaky=0
+mkdir -p "$D/res"
+JOBS=${JOBS:-1}
+SEED=${SEED:-1111}
+SEEDARG=""; [ "$SEED" != random ] && SEEDARG="seed=$SEED"
+# Checks that measure time or memory, or hold a fixed port: never beside another game
+SERIAL=" uicost spawncost meter drawcount foethrift crowdthrift heskcrowd vram serverui "
+# Left out by QUICK=1 (each takes a quarter of an hour or more); GATE=1's gatesoak is left out unless asked
+QUICK_SKIP=" gatetowns strangerday bandsoak "
+[ "$QUICK" = 1 ] && export OLDSAVE_QUICK=1
 n_check=0
-check() {   # name, call, then patterns that must all be in the output
-	local name=$1 call=$2; shift 2
-	n_check=$((n_check+1))
-	# FROM=n / UPTO=n run only that stretch of the list; ONLY="a b c" only those names
-	[ -n "$FROM" ] && [ $n_check -lt $FROM ] && return
-	[ -n "$UPTO" ] && [ $n_check -gt $UPTO ] && return
-	[ -n "$ONLY" ] && [[ " $ONLY " != *" $name "* ]] && return
-	local t0=$SECONDS
-	local data=$D
-	data=$(mktemp -d)   # every check gets a fresh world: earlier checks leave camps, floors, lit beacons and a full pack about
+DEFER=()      # in a JOBS run, the serial checks, kept for the end (each a quoted command line)
+GROUP=""      # inside group_begin ... group_end: the group's name, and its checks so far
+G_IDX=(); G_NAME=(); G_CALL=(); G_PATS=()
+
+selected() {   # n name: whether FROM / UPTO / ONLY leave this check in
+	[ -n "$FROM" ] && [ $1 -lt $FROM ] && return 1
+	[ -n "$UPTO" ] && [ $1 -gt $UPTO ] && return 1
+	[ -n "$ONLY" ] && [[ " $ONLY " != *" $2 "* ]] && return 1
+	[ "$QUICK" = 1 ] && [[ "$QUICK_SKIP" == *" $2 "* ]] && return 1
+	return 0
+}
+
+game() {   # log, timeout, call words...: one game, in a fresh world; returns its exit code (124: timed out)
+	local log=$1 t=$2; shift 2
+	XDG_DATA_HOME=$(mktemp -d) timeout $t "$G" --headless --path . -- level=12 $SEEDARG "$@" > "$log" 2>&1
+}
+
+looks_ok() {   # log, patterns...: no script error, and every pattern is there
+	local log=$1; shift
+	grep -q "SCRIPT ERROR" "$log" && return 1
+	local p
+	for p in "$@"; do grep -qE "$p" "$log" || return 1; done
+	return 0
+}
+
+run_check() {   # n name call T patterns...: runs one check and writes its result line to $D/res/<n>
+	local n=$1 name=$2 call=$3 t=$4; shift 4
+	local t0=$SECONDS rc=0 out="$D/res/$(printf %04d $n)"
 	if [[ $call == sh:* ]]; then   # a check of its own, in a script (several programs at once)
 		GODOT=$G bash tools/${call#sh:} > "$D/$name.log" 2>&1
 	else
-		XDG_DATA_HOME=$data timeout ${T:-150} "$G" --headless --path . -- level=12 call=$call > "$D/$name.log" 2>&1
+		game "$D/$name.log" $t call=$call; rc=$?
 	fi
-	local ok=1
-	grep -q "SCRIPT ERROR" "$D/$name.log" && ok=0
-	for p in "$@"; do grep -qE "$p" "$D/$name.log" || ok=0; done
 	local dt=$((SECONDS-t0))
-	if [ $ok = 1 ]; then echo "pass  $name  ${dt}s"; pass=$((pass+1)); return; fi
+	# A check must end by itself: one killed by its timeout fails, even if its lines were all printed
+	if [ $rc != 124 ] && looks_ok "$D/$name.log" "$@"; then echo "pass  $name  ${dt}s" > "$out"; return; fi
+	local why=""; [ $rc = 124 ] && why="timed out after ${t}s, "
 	# (0.52, the systems review C4) A failure is run once more on its own, and both results are shown: a pass the
 	# second time is "flaky", counted apart, never as a pass. RERUN=0 turns it off.
 	if [ "${RERUN:-1}" != 0 ] && [[ $call != sh:* ]]; then
-		data=$(mktemp -d)
-		XDG_DATA_HOME=$data timeout ${T:-150} "$G" --headless --path . -- level=12 call=$call > "$D/$name.again.log" 2>&1
-		local ok2=1
-		grep -q "SCRIPT ERROR" "$D/$name.again.log" && ok2=0
-		for p in "$@"; do grep -qE "$p" "$D/$name.again.log" || ok2=0; done
-		if [ $ok2 = 1 ]; then
-			echo "FLAKY $name  ${dt}s   failed, then passed on a second run   (logs: $D/$name.log, $D/$name.again.log)"; flaky=$((flaky+1)); return
+		game "$D/$name.again.log" $t call=$call; local rc2=$?
+		if [ $rc2 != 124 ] && looks_ok "$D/$name.again.log" "$@"; then
+			echo "FLAKY $name  ${dt}s   ${why}failed, then passed on a second run   (logs: $D/$name.log, $D/$name.again.log)" > "$out"; return
 		fi
-		echo "FAIL  $name  ${dt}s   failed twice   (logs: $D/$name.log, $D/$name.again.log)"; fail=$((fail+1)); return
+		[ $rc2 = 124 ] && why="${why}timed out again, "
+		echo "FAIL  $name  ${dt}s   ${why}failed twice   (logs: $D/$name.log, $D/$name.again.log)" > "$out"; return
 	fi
-	echo "FAIL  $name  ${dt}s   (log: $D/$name.log)"; fail=$((fail+1))
+	echo "FAIL  $name  ${dt}s   ${why}(log: $D/$name.log)" > "$out"
+}
+
+run_group() {   # group name, then "n|name|call|quoted patterns" per check: all of them in one world (main.gd's
+	# list run), each read from its own stretch of the log. One that fails there is run again alone (run_check),
+	# so a failure is still one check's, and a check that passes only alone is said so.
+	local gname=$1; shift
+	local t0=$SECONDS calls="" m=0 item c
+	for item in "$@"; do
+		IFS='|' read -r _ _ c _ <<< "$item"
+		calls+="${calls:+;}$c"; m=$((m+1))
+	done
+	local glog="$D/group_$gname.log"
+	LIST_EACH_SECS=150 game "$glog" $((120 + 150 * m)) "call=$calls"
+	local dt=$((SECONDS-t0)) i=0
+	for item in "$@"; do
+		local n name q
+		IFS='|' read -r n name c q <<< "$item"
+		local slice="$D/$name.log"
+		awk -v b="LISTRUN begin $i " -v e="LISTRUN end $i " 'index($0,b)==1{on=1;next} index($0,e)==1{if(index($0,"done"))print "LISTRUN_DONE"; on=0} on' "$glog" > "$slice"
+		eval "local pats=($q)"
+		local r="$D/res/$(printf %04d $n)"
+		if grep -q LISTRUN_DONE "$slice" && looks_ok "$slice" "${pats[@]}"; then
+			echo "pass  $name  (group $gname: $m checks in ${dt}s)" > "$r"
+		else
+			cp "$slice" "$D/$name.ingroup.log"
+			run_check "$n" "$name" "$c" 150 "${pats[@]}"
+			grep -q "^pass" "$r" && echo "pass  $name  (alone; it failed in group $gname: $D/$name.ingroup.log)" > "$r"
+		fi
+		i=$((i+1))
+	done
+}
+
+throttle() { while [ "$(jobs -rp | wc -l)" -ge "$JOBS" ]; do wait -n; done; }
+
+check() {   # name, call, then patterns that must all be in the output
+	local name=$1 call=$2; shift 2
+	n_check=$((n_check+1))
+	selected $n_check "$name" || return
+	if [ -n "$GROUP" ] && [ "$NOGROUP" != 1 ]; then
+		G_IDX+=($n_check); G_NAME+=("$name"); G_CALL+=("$call"); G_PATS+=("$(printf '%q ' "$@")")
+		return
+	fi
+	dispatch $n_check "$name" "$call" ${T:-150} "$@"
+}
+
+dispatch() {   # n name call T patterns...: now, beside others (JOBS), or kept for the serial end
+	local n=$1 name=$2 call=$3
+	if [ "$JOBS" -gt 1 ] && { [[ $call == sh:* ]] || [[ "$SERIAL" == *" $name "* ]]; }; then
+		DEFER+=("$(printf '%q ' run_check "$@")"); return
+	fi
+	if [ "$JOBS" -gt 1 ]; then throttle; run_check "$@" & else run_check "$@"; cat "$D/res/$(printf %04d $n)"; fi
+}
+
+group_begin() { GROUP=$1; G_IDX=(); G_NAME=(); G_CALL=(); G_PATS=(); }
+
+group_end() {
+	local gname=$GROUP; GROUP=""
+	local k=${#G_IDX[@]} items=() j
+	[ $k = 0 ] && return
+	if [ $k = 1 ]; then   # one left in by FROM / ONLY: as any other check
+		eval "local p1=(${G_PATS[0]})"
+		dispatch ${G_IDX[0]} "${G_NAME[0]}" "${G_CALL[0]}" 150 "${p1[@]}"
+		return
+	fi
+	for ((j=0; j<k; j++)); do items+=("${G_IDX[j]}|${G_NAME[j]}|${G_CALL[j]}|${G_PATS[j]}"); done
+	if [ "$JOBS" -gt 1 ]; then throttle; run_group "$gname" "${items[@]}" & else run_group "$gname" "${items[@]}"; for ((j=0; j<k; j++)); do cat "$D/res/$(printf %04d ${G_IDX[j]})"; done; fi
 }
 check talkmenu   debug_talkmenu "TALKMENU people=[0-9]+ worst=[1-9] \\(.*\\) over=0" "TALKMENU fake pinned_first=true folded=true inside=5 flat=true group=true back=true"
 check known       debug_known "KNOWN done=true chose=true dropped=true talk=true" "KNOWN pim=1 pim_follows=true" "KNOWN kids=[1-9][0-9]* follows=true kept_up=true count=true stranger_follow=false aside=true stranger_aside=false"
@@ -85,10 +182,22 @@ check bands    debug_bands    "BANDS far=true" "BANDS road=true" "BANDS off=true
 check news     debug_news     "NEWS quiet=true lit=true/true/true lost=true held=true mourned=true caravans=true seventh=true face=true first=true between=true to_face=true talk=(true|none) kept=[1-9][0-9][0-9][0-9]+ kinds=17"
 check people   debug_people   "PEOPLE none=true met=true hours=true drawn=true old=true joiner=true"
 check journalfull debug_journalfull "JOURNALFULL ok=true"
+# The screens fit (the art bible's rule, the pack and its tabs, the HUD, the skills), in one world
+group_begin screens
 check uirule    debug_uirule   "UIRULE all=true off_sizes=0"
+check uiscale   debug_uiscale  "UISCALE bigger=true fit=true"
+check packfit   debug_packfit  "PACKFIT fits=true"
+check tabsfit    debug_tabsfit  "TABSFIT { \"craft\": 700, \"arms\": 700, \"wear\": 700, \"build\": 700 }"
+check wearfit   debug_wearfit  "WEARFIT slots=9 over=0"
+check skillfit  debug_skillfit "SKILLFIT all=true"
+check hudfit    debug_hudfit   "HUDFIT layouts=32 all=true" "HUDFIT search=true"
+check chestui   debug_chestshot "CHESTUI fits=true slots=51"
+check escape     debug_escape   "ESCAPE dialogs=1->0 menu_kept=true menu_closed=true"
+check escapeall debug_escape_all "ESCAPEALL pack=true map=true build=true menu=true options=true closed=true"
+check ghosts     debug_ghosts   "GHOSTS n=0"
+group_end
 check kitshots  debug_kitshots "KITSHOTS opened=(3[0-9]) missed=.* tradeback=true"
 check ahead     debug_ahead    "AHEAD every=true fresh_next=true none_lit=true greyed=[1-9][0-9]* hidden=true third_next=true first_open=true sides=true"
-check skillfit  debug_skillfit "SKILLFIT all=true"
 check armsbench debug_armsbench "ARMSBENCH slots=[6-9] fit_named=true tried_only=true zoom_shown=true fitted=true off_named=true off=true most=[2-9] pictures=([0-9]+)/\\1" "ARMSBENCH clipped=0 \\[\\] armoury none=false near=true buildable=true open=\\[true, true, true, true, false, false, false\\]"
 check gunlight debug_gunlight "GUNLIGHT fits=true longs=7 placed=true lens=true dark_off=true on=true off=true seen_further=true .* side_none=true"
 check townclip debug_townclip "TOWNCLIP cinderwick solid=0 loose=0" "TOWNCLIP all solid=([0-9]|[1-5][0-9]) loose=0"
@@ -116,7 +225,6 @@ check tarpools debug_tarpools "TARPOOLS n=[0-9]+ bad=0 worst_gap=[0-9.]+ ok=true
 check base_stock debug_basestock "STOCK paid true"
 check knock      debug_knock    "KNOCK idol start=[0-9.]+ furthest=(1[0-2]|[0-9])\\." "KNOCK rusher start=[0-9.]+ furthest=(1[0-3]|[0-9])\\."
 check chest_name debug_chestname "CHESTNAME .*panel=container saved=mjikbr"
-check chestui   debug_chestshot "CHESTUI fits=true slots=51"
 check blade      debug_blade    "BLADE out=true light=[1-9][0-9]* heavy=[1-9][0-9]* stamina [0-9]+ -> [0-9]+ stops=2 time=1.00" "BLADE guarded=[0-9.]+ open=[0-9.]+ stamina_after_guard<100=true" "BLADE winded=true refused=true" "BLADE sheathed=true"
 check recoil     debug_recoil   "RECOIL same=true lifted=0\.[0-9]+ settled=0\.0"
 check sway       debug_sway     "SWAY gun=\S+ raw=[0-9.]+ pro=[0-9.]+ scoped=[0-9.]+ less=true moved=true"
@@ -132,6 +240,8 @@ check greathits debug_greathits "GREATHITS ok=true"
 check greatshell debug_greatshell "boss_dunes_frame=true organs=true reeled=true" "boss_basalt_frame=true organs=true reeled=true" "GREATSHELL .*boss_dunes on=0.30 gap=1.50 pierce=0.60 blast=1.30 n=[1-9][0-9]*/[1-9]" "boss_basalt on=0.25 gap=1.20 pierce=0.50 blast=1.60 n=[1-9][0-9]*/[1-9]" "boss_ash on=0.30 gap=1.30 pierce=0.60 blast=1.50 n=[1-9][0-9]*/[1-9]" "marsh_fire=2.00 breaker_plate=900"
 check patterns  debug_patterns "PATTERNS quake=3 .*line=[1-9][0-9]* .*ambush=1 moved"
 check boxcat    debug_boxcat   "BOXCAT made=6 name=Box Cat boxed=true closed=true hp=[0-9]+ tall=(0\.[6-9]|1\.[0-3])" "BOXCATHIT own=true head=true trunk=true beside=false crit=true brain=true chest=true legs=2 limbs=4 lit=true"
+# The forms drawn in code, every one in one world (a group: see group_begin)
+group_begin sculpt
 check sculptform debug_sculptform "SCULPTFORM built=true near=3 far=5 far_hidden=5 crowd=5 head=true moved=[1-9][0-9.]* gaits=[a-z,]*walk[a-z,]* drift=0\.0[0-2][0-9] slips=[0-3]/[0-9]+ ground=0\.0[0-4][0-9]" "SCULPTFALL fell=true crowd=5->4"
 check sculpthauler "debug_sculptform foe=brute" "SCULPTFORM built=true near=3 far=5 far_hidden=5 crowd=5 head=true moved=[1-9][0-9.]* gaits=[a-z,]*walk[a-z,]* drift=0\.0[0-2][0-9] slips=[0-9]+/[0-9]+ ground=0\.0[0-6][0-9]" "SCULPTLOAD loads=3 rope=true" "SCULPTFALL fell=true crowd=5->4"
 check sculptcrawler "debug_sculptform foe=spider" "SCULPTFORM built=true near=3 far=5 far_hidden=5 crowd=5 head=true moved=[1-9][0-9.]* gaits=[a-z,]*walk[a-z,]* drift=0\.0[0-2][0-9] slips=[0-9]+/[0-9]+ ground=0\.0[0-4][0-9]" "SCULPTFALL fell=true crowd=5->4"
@@ -157,6 +267,20 @@ check sculptcoat "debug_sculptform foe=stranger" "SCULPTFORM built=true near=3 f
 check sculpthlrifle "debug_sculptform foe=hl_rifle" "SCULPTFORM built=true near=3 far=5 far_hidden=5 crowd=5 head=true moved=[1-9][0-9.]* gaits=[a-z,]* drift=0\\.0[0-2][0-9] slips=[0-9]+/[0-9]+ ground=0\\.0[0-4][0-9]" "SCULPTFALL fell=true crowd=5->4"
 check sculpthlspear "debug_sculptform foe=hl_spear" "SCULPTFORM built=true near=3 far=5 far_hidden=5 crowd=5 head=true moved=[1-9][0-9.]* gaits=[a-z,]* drift=0\\.0[0-2][0-9] slips=[0-9]+/[0-9]+ ground=0\\.0[0-4][0-9]" "SCULPTFALL fell=true crowd=5->4"
 check sculpthlbow "debug_sculptform foe=hl_bow" "SCULPTFORM built=true near=3 far=5 far_hidden=5 crowd=5 head=true moved=[1-9][0-9.]* gaits=[a-z,]* drift=0\\.0[0-2][0-9] slips=[0-9]+/[0-9]+ ground=0\\.0[0-4][0-9]" "SCULPTFALL fell=true crowd=5->4"
+check sculptweaver "debug_sculptform foe=ash_weaver" "SCULPTFORM built=true near=3 far=5 far_hidden=5 crowd=5 head=true moved=[1-9][0-9.]* gaits=[a-z,]*walk[a-z,]* drift=0\.0[0-2][0-9] slips=[0-9]+/[0-9]+ ground=0\.0[0-4][0-9]" "SCULPTFALL fell=true crowd=5->4"
+check sculptgaunt "debug_sculptform foe=gaunt" "SCULPTFORM built=true near=3 far=5 far_hidden=5 crowd=[0-5] head=true moved=[1-9][0-9.]* gaits=[a-z,]* drift=0\\.0[0-2][0-9] slips=[0-9]+/[0-9]+ ground=0\\.[01][0-9][0-9]" "SCULPTFALL fell=true crowd=[0-5]->[0-5]"
+check sculptnykur "debug_sculptform foe=nykur" "SCULPTFORM built=true near=3 far=5 far_hidden=5 crowd=[0-5] head=true moved=[1-9][0-9.]* gaits=[a-z,]* drift=0\\.0[0-2][0-9] slips=[0-9]+/[0-9]+ ground=0\\.0[0-6][0-9]" "SCULPTFALL fell=true crowd=[0-5]->[0-5]"
+check sculptsack "debug_sculptform foe=bloater" "SCULPTFORM built=true near=3 far=5 far_hidden=5 crowd=[0-5] head=true moved=[1-9][0-9.]* gaits=[a-z,]* drift=0\\.0[0-2][0-9] slips=[0-9]+/[0-9]+ ground=0\\.0[0-6][0-9]" "SCULPTFALL fell=true crowd=[0-5]->[0-5]"
+check sculptkulsh "debug_sculptform foe=kulshedra" "SCULPTFORM built=true near=3 far=5 far_hidden=5 crowd=[0-5] head=true moved=[1-9][0-9.]* gaits=[a-z,]* drift=0\\.0[0-2][0-9] slips=[0-9]+/[0-9]+ ground=0\\.0[0-6][0-9]" "SCULPTFALL fell=true crowd=[0-5]->[0-5]"
+check sculptharrow "debug_sculptform foe=harrow" "SCULPTFORM built=true near=3 far=5 far_hidden=5 crowd=5 head=true moved=[1-9][0-9.]* gaits=[a-z,]*walk[a-z,]* drift=0\.0[0-2][0-9] slips=[0-9]+/[0-9]+ ground=0\.0[0-7][0-9]" "SCULPTFALL fell=true crowd=5->4"
+check sculptunseen "debug_sculptform foe=unseen" "SCULPTFORM built=true near=3 far=5 far_hidden=5 crowd=5 head=true moved=[1-9][0-9.]* gaits=[a-z,]*walk[a-z,]* drift=0\.0[0-2][0-9] slips=[0-9]+/[0-9]+ ground=0\.0[0-4][0-9]" "SCULPTFALL fell=true crowd=5->4"
+check sculptvigil "debug_sculptform foe=vigil" "SCULPTFORM built=true near=3 far=5 far_hidden=5 crowd=5 head=true moved=[1-9][0-9.]* gaits=[a-z,]*" "SCULPTFALL fell=true crowd=5->4"
+check sculptwisp "debug_sculptform foe=wisp" "SCULPTFORM built=true near=3 far=5 far_hidden=5 crowd=5 head=true moved=[1-9][0-9.]* gaits=[a-z,]*" "SCULPTFALL fell=true crowd=5->4"
+check sculpthollow "debug_sculptform foe=hollow" "SCULPTFORM built=true near=3 far=5 far_hidden=5 crowd=5 head=true moved=[1-9][0-9.]* gaits=[a-z,]* drift=0\\.0[0-2][0-9] slips=[0-9]+/[0-9]+ ground=0\\.0[0-4][0-9]" "SCULPTFALL fell=true crowd=5->4"
+check sculptdrowned "debug_sculptform foe=drowned" "SCULPTFORM built=true near=3 far=5 far_hidden=5 crowd=5 head=true moved=[1-9][0-9.]* gaits=[a-z,]* drift=0\\.0[0-2][0-9] slips=[0-9]+/[0-9]+ ground=0\\.0[0-4][0-9]" "SCULPTFALL fell=true crowd=5->4"
+check sculptcolossus "debug_sculptform foe=colossus" "SCULPTFORM built=true near=3 far=5 far_hidden=5 crowd=5 head=true moved=[1-9][0-9.]* gaits=[a-z,]* drift=0\\.0[0-2][0-9] slips=[0-9]+/[0-9]+ ground=0\\.0[0-6][0-9]" "SCULPTFALL fell=true crowd=5->4"
+check sculptdraugr "debug_sculptform foe=draugr" "SCULPTFORM built=true near=3 far=5 far_hidden=5 crowd=5 head=true moved=[1-9][0-9.]* gaits=[a-z,]* drift=0\\.0[0-2][0-9] slips=[0-9]+/[0-9]+ ground=0\\.0[0-6][0-9]" "SCULPTFALL fell=true crowd=5->4"
+group_end
 check formhits "debug_formhits" "FORMHITS tried=50 missed=none"
 check weave "debug_weave" "WEAVE right=true"
 check looks "debug_looks" "LOOKS right=true"
@@ -167,24 +291,11 @@ check packs "debug_packs" "PACKS right=true"
 check hearthless "debug_hearthless" "HEARTHLESS lone=true wait=true band=true waits=true roams=true camp=true camped=true cleared=true"
 check beasthits "debug_beasthits" "BEASTHITS tried=12 missed=none ears_crest_clear=true"
 check sculptbeast "debug_sculptbeast" "BEASTFORM built=19/19 gaits=[a-z,]*run[a-z,]* ground=0\\.0[0-7][0-9] samples=[1-9][0-9]+" "BEASTBITE struck=true bitten=true" "BEASTDEAD dead=true shown=true"
-check sculptweaver "debug_sculptform foe=ash_weaver" "SCULPTFORM built=true near=3 far=5 far_hidden=5 crowd=5 head=true moved=[1-9][0-9.]* gaits=[a-z,]*walk[a-z,]* drift=0\.0[0-2][0-9] slips=[0-9]+/[0-9]+ ground=0\.0[0-4][0-9]" "SCULPTFALL fell=true crowd=5->4"
-check sculptgaunt "debug_sculptform foe=gaunt" "SCULPTFORM built=true near=3 far=5 far_hidden=5 crowd=[0-5] head=true moved=[1-9][0-9.]* gaits=[a-z,]* drift=0\\.0[0-2][0-9] slips=[0-9]+/[0-9]+ ground=0\\.[01][0-9][0-9]" "SCULPTFALL fell=true crowd=[0-5]->[0-5]"
-check sculptnykur "debug_sculptform foe=nykur" "SCULPTFORM built=true near=3 far=5 far_hidden=5 crowd=[0-5] head=true moved=[1-9][0-9.]* gaits=[a-z,]* drift=0\\.0[0-2][0-9] slips=[0-9]+/[0-9]+ ground=0\\.0[0-6][0-9]" "SCULPTFALL fell=true crowd=[0-5]->[0-5]"
-check sculptsack "debug_sculptform foe=bloater" "SCULPTFORM built=true near=3 far=5 far_hidden=5 crowd=[0-5] head=true moved=[1-9][0-9.]* gaits=[a-z,]* drift=0\\.0[0-2][0-9] slips=[0-9]+/[0-9]+ ground=0\\.0[0-6][0-9]" "SCULPTFALL fell=true crowd=[0-5]->[0-5]"
-check sculptkulsh "debug_sculptform foe=kulshedra" "SCULPTFORM built=true near=3 far=5 far_hidden=5 crowd=[0-5] head=true moved=[1-9][0-9.]* gaits=[a-z,]* drift=0\\.0[0-2][0-9] slips=[0-9]+/[0-9]+ ground=0\\.0[0-6][0-9]" "SCULPTFALL fell=true crowd=[0-5]->[0-5]"
-check sculptharrow "debug_sculptform foe=harrow" "SCULPTFORM built=true near=3 far=5 far_hidden=5 crowd=5 head=true moved=[1-9][0-9.]* gaits=[a-z,]*walk[a-z,]* drift=0\.0[0-2][0-9] slips=[0-9]+/[0-9]+ ground=0\.0[0-7][0-9]" "SCULPTFALL fell=true crowd=5->4"
-check sculptunseen "debug_sculptform foe=unseen" "SCULPTFORM built=true near=3 far=5 far_hidden=5 crowd=5 head=true moved=[1-9][0-9.]* gaits=[a-z,]*walk[a-z,]* drift=0\.0[0-2][0-9] slips=[0-9]+/[0-9]+ ground=0\.0[0-4][0-9]" "SCULPTFALL fell=true crowd=5->4"
-check sculptvigil "debug_sculptform foe=vigil" "SCULPTFORM built=true near=3 far=5 far_hidden=5 crowd=5 head=true moved=[1-9][0-9.]* gaits=[a-z,]*" "SCULPTFALL fell=true crowd=5->4"
-check sculptwisp "debug_sculptform foe=wisp" "SCULPTFORM built=true near=3 far=5 far_hidden=5 crowd=5 head=true moved=[1-9][0-9.]* gaits=[a-z,]*" "SCULPTFALL fell=true crowd=5->4"
 check limp       debug_limp     "LIMP n=[23][0-9] .* in_time=true .* rests=true .* bad=0 "
 check foethrift  debug_foethrift "FOETHRIFT steps=true poses_once=true keeps_pace=true"
 check crowdthrift debug_crowdthrift "CROWDTHRIFT budget=true aimed=true sounds=true kept=true rests=true wakes=true"
 check foeheap debug_foeheap "FOEHEAP seen=true down=true climbs=true"
 check limpmore   debug_limpmore "LIMPCAP at_once=6 plain_lie=4 left=0" "LIMPRUN secs=true went=true dropped=true" "FAINT unlit_blade down=true hits=true up=true same=true stays=true" "FAINT howler down=true hits=true up=true same=true stays=true" "LIMPDEATHS stands=\[\]" "LIMPSPINE down=true up=true crawls=true worst_step=0\.[01]" "WOUNDPOSE unlit_gun lower=true back=true" "WOUNDPOSE rusher lower=true back=true" "LIMPBEASTS goat=limp wild_horse=limp steppe_wolf=limp tusker=limp hare=limp grey_crab=plain( |$)"
-check sculpthollow "debug_sculptform foe=hollow" "SCULPTFORM built=true near=3 far=5 far_hidden=5 crowd=5 head=true moved=[1-9][0-9.]* gaits=[a-z,]* drift=0\\.0[0-2][0-9] slips=[0-9]+/[0-9]+ ground=0\\.0[0-4][0-9]" "SCULPTFALL fell=true crowd=5->4"
-check sculptdrowned "debug_sculptform foe=drowned" "SCULPTFORM built=true near=3 far=5 far_hidden=5 crowd=5 head=true moved=[1-9][0-9.]* gaits=[a-z,]* drift=0\\.0[0-2][0-9] slips=[0-9]+/[0-9]+ ground=0\\.0[0-4][0-9]" "SCULPTFALL fell=true crowd=5->4"
-check sculptcolossus "debug_sculptform foe=colossus" "SCULPTFORM built=true near=3 far=5 far_hidden=5 crowd=5 head=true moved=[1-9][0-9.]* gaits=[a-z,]* drift=0\\.0[0-2][0-9] slips=[0-9]+/[0-9]+ ground=0\\.0[0-6][0-9]" "SCULPTFALL fell=true crowd=5->4"
-check sculptdraugr "debug_sculptform foe=draugr" "SCULPTFORM built=true near=3 far=5 far_hidden=5 crowd=5 head=true moved=[1-9][0-9.]* gaits=[a-z,]* drift=0\\.0[0-2][0-9] slips=[0-9]+/[0-9]+ ground=0\\.0[0-6][0-9]" "SCULPTFALL fell=true crowd=5->4"
 check packtabs  "debug_benchtabs tab=pack click=Wear busy" "BENCHBLOCKERS n=0" "BENCHTABS .*tab=wear open=pack"
 check rugwalk   debug_rugwalk  "RUGWALK crossed=true"
 check towndoors debug_towndoors "TOWNDOORS kinds=.*\"wood\": [1-9][0-9]+.*\"knock\": [1-9][0-9]+ .*shut_blocks=true opened=true clear=true prompt=Close the door reshut=true folk_open=true folk_shut=true" "TOWNDOORS noon=[1-9][0-9]*/[0-9]+ inns=[1-9][0-9]* morning=[1-9][0-9]* later=[1-9][0-9]* rain=0 night=0 changed=[1-9][0-9]*"
@@ -255,7 +366,6 @@ check tiers     builder.debug_tiers "TIERS start=true first=19 refused=true buil
 check campkit   debug_campkit  "CAMPKIT modelled=7/7 tent=true barrel=true anvil=true"
 check stairwalk debug_stairwalk "STAIRWALK" "up=true"
 check inn       debug_inn      "INN towns=true meal=true talk=true snug=true walls=true"
-check tabsfit    debug_tabsfit  "TABSFIT { \"craft\": 700, \"arms\": 700, \"wear\": 700, \"build\": 700 }"
 check fixes     debug_fixes    "FIXES map_ready=true map_open_fast=true slept=true woke=true"
 check newfoes   debug_newfoes  "NEWFOES made=8 hit=8 burning=true slowed=true hurts=true slow_speed=true"
 check questfoes debug_questfoes "QUESTFOES cleared=true"
@@ -268,11 +378,9 @@ check vault     debug_vault    "VAULT count=[1-9][0-9]* down=true rooms=[4-5] ga
 check ruinshells debug_ruinshells "RUINSHELLS gone=true empty=0 towers=true tombs=true keeps=true camps=true heaps=true kala=true" "RUINSHELLS door=true side=true tower=true heap=true" "RUINSHELLS shells=[1-9][0-9]* tris=[0-9]+ each=[0-9]+ light=true"
 check home      debug_home     "HOME gen=5 ash=25[0-9]/256 gentle_forms=true tiers=\[1, [1-4], [2-4], [2-4]\] lands=6 tiered=true knight_from=4"
 check slug      debug_slug     "SLUG early=false landed=true flight_ms=true"
-check packfit   debug_packfit  "PACKFIT fits=true"
 check regrow    debug_regrow   "REGROW far=true near_kept=true seen=true"
 check power     debug_power    "POWER flat=true tiers=\\[1, 1.5, 2.2, 3, 3.6\\]"
 check wear      debug_wear     "WEAR before=false on=true off=true moved=true told=true"
-check wearfit   debug_wearfit  "WEARFIT slots=9 over=0"
 check sprint    debug_sprint   "SPRINT faster=true spends=true"
 check crouch    debug_crouch   "CROUCH eye=1\.60>1\.0[0-9] tall=1\.75>1\.20 kept=true stood=true far=true>false wall=true>false steadier=true friend=0\.55 feet=\[0\.1, 0\.1\]" "CROUCH walked=1\.[0-9]+ planted=[1-9][0-9]* slip=0\.00[0-9]"
 check sea       debug_sea      "SEA isles=9 dry=9 nodes=[1-9][0-9]+ ruins=9 open=true name=The Grey Sea" "SEA swimming=true afloat=true" "SEA tires=true" "SEA spawn_in_water=false"
@@ -374,7 +482,6 @@ check bgsave     debug_bgsave   "BGSAVE back=true after=true"
 check oldsaves   sh:oldsave_test.sh "OLDSAVES n=[1-9][0-9]* all=true"
 check newersave sh:newer_test.sh "NEWER kept=true not_moved=true none_new=true said=true"
 check update     sh:update_test.sh "UPDATE code ok" "UPDATE textures ok" "UPDATE whole ok" "UPDATE old ok" "UPDATE forged ok"
-check ghosts     debug_ghosts   "GHOSTS n=0"
 check fogcap     debug_fogcap   "FOGCAP worst=[0-9.]+ capped=true"
 check isleground debug_isleground "ISLEGROUND tried=[0-9]+ holes=0 off=0"
 check figjoin   debug_figjoin  "FIGJOIN few=true"
@@ -389,8 +496,6 @@ check townlights debug_townlights "TOWNLIGHTS lamps=true day_dim=true dusk_lit=t
 check kitstream debug_kitstream "KITSTREAM far_off=true hesk_on=true fewer=true back=true white=true"
 check tradesigns debug_tradesigns "TRADESIGNS some=true tobin=true behind=true clear=true"
 check access    debug_access   "ACCESS toggle=true/true/true sub=true cb=true"
-check uiscale   debug_uiscale  "UISCALE bigger=true fit=true"
-check hudfit    debug_hudfit   "HUDFIT layouts=32 all=true" "HUDFIT search=true"
 check reports   debug_reports  "REPORTS found=true once=true clean=true crash=true none=true quiet=true private=true"
 check polish2   debug_polish2  "POLISH2 words=true pad=true reset=true turned=true rest=true fell=true gone=true"
 check gfx       debug_gfx      "GFX low=true back=true high=true scaled=true"
@@ -428,7 +533,6 @@ check coveruse debug_coveruse "COVERUSE none=true tall=true shared=false stood=f
 check coverstuff debug_coverstuff "COVERSTUFF plank=0\\.[6-9][0-9]/0\\.9[0-9]/0\\.[89][0-9] fence=0\\.[6-9][0-9]/[^ ]+ cart=0\\.[3-8][0-9]/0\\.[89][0-9]/[^ ]+ tin=0\\.[0-9]+/[^ ]+ straw=0\\.[0-9]+/0\\.[0-9]+/[^ ]+ logs=-/0\\.[1-6][0-9]/- mud=-/0\\.[0-9]+/- drum=-/0\\.[0-9]+/0\\.[0-9]+ stone=-/-/- sandbag=-/-/-" "COVERSPOTS behind=true wrong_way=true too_low=true gone=true passed=2 world=[1-9][0-9]{3,} stones=[1-9][0-9]{2,}"
 check roadcalm debug_roadcalm "ROADCALM none=true held=true full=true runs=true fights_in_calm=0 retry_soon=true"
 check leavings debug_leavings "LEAVINGS sites=[1-9][0-9]{2,} kinds=(1[5-9]|2[0-9])" "LEAVINGS ok stands_covered=true all_marked=true" "LEAVINGS on_road=0 in_town=0"
-check escapeall debug_escape_all "ESCAPEALL pack=true map=true build=true menu=true options=true closed=true"
 check gatewalk   debug_gatewalk "GATEWALK through=true solid=true"
 check radio      debug_radio    "RADIO called=1 warned=true"
 check director   debug_director "DIRECTOR base=1.00 after_fall=0.88 held=0.93 beacons=1.02"
@@ -463,7 +567,6 @@ check stagewait  debug_stagewait  "STAGEWAIT held=true shown=true gold=true alar
 check isleshot   debug_isleshot "ISLESHOT own=2"
 check raidcamp   debug_raidcamp "CAMP dug=true foes=([6-9]|1[0-9]) broken=true paid=true"
 check stuck      debug_stuck    "STUCK spots=[1-6] kept_ok=true back=true menu=true"
-check escape     debug_escape   "ESCAPE dialogs=1->0 menu_kept=true menu_closed=true"
 check treebody   debug_treebody "TREEBODY bodies=[0-9]+ shapes=[0-9]+ solid=true"
 check fell       debug_fell     "FELL big land=[a-z]+ blows=1[0-2] aimed=true prompt='Cut the tree' chops=1[0-2] wood=[0-9]+ heartwood=[0-9]+ ok=true heard=chop,carve gone=true solid=false fell=1 stumps=1 batches=\+1 log_left=0" "FELL peer=true saved=true days=[3-6] early=true regrown=true dead_chops=[1-6] dead_wood=[0-9]+ dead_stumps=1"
 check drawnprops debug_drawnprops "DRAWNPROPS drawn=23/23 off=\\[\\] unpainted=\\[\\]" "DRAWNPROPS trees=17 ok=true furniture=22 ok=true rounds=6 cases=true cig=true raft=true shrine=true gone=true woods=true land=true"
@@ -553,5 +656,12 @@ T=1500 check gatetowns debug_gatetowns "GATETOWNS ok=true"
 T=900 check strangerday debug_strangerday "STRANGERDAY ok=true"
 check bandheard debug_bandheard "BANDHEARD ok=true"
 [ "$GATE" = 1 ] && check gatesoak sh:gate_soak.sh "SOAKGATE agree=([0-9]+)/\\1" "SOAK bots=.* ok=true"
-echo "$pass passed, $fail failed$([ $flaky -gt 0 ] && echo ", $flaky flaky (failed once, passed on a second run)")"
+if [ "$JOBS" -gt 1 ]; then
+	wait
+	for c in "${DEFER[@]}"; do eval "$c"; done   # the serial ones, one at a time
+	cat "$D"/res/* 2>/dev/null
+fi
+pass=$(cat "$D"/res/* 2>/dev/null | grep -c '^pass'); fail=$(cat "$D"/res/* 2>/dev/null | grep -c '^FAIL'); flaky=$(cat "$D"/res/* 2>/dev/null | grep -c '^FLAKY')
+alone=$(cat "$D"/res/* 2>/dev/null | grep -c 'it failed in group')
+echo "$pass passed, $fail failed$([ $flaky -gt 0 ] && echo ", $flaky flaky (failed once, passed on a second run)")$([ $alone -gt 0 ] && echo ", $alone passed only alone (see their group's log)")"
 [ $fail = 0 ]
