@@ -932,6 +932,8 @@ func _finish(w: Wasteland) -> void:
 		"hitches_over_50ms": over, "static_mb_end": snappedf(Performance.get_monitor(Performance.MEMORY_STATIC) / 1048576.0, 0.1),
 		"static_mb_peak": snappedf(Performance.get_monitor(Performance.MEMORY_STATIC_MAX) / 1048576.0, 0.1),
 		"rss_mb_end": snappedf(rss_mb(), 0.1), "video_mb_end": snappedf(Performance.get_monitor(Performance.RENDER_VIDEO_MEM_USED) / 1048576.0, 0.1),
+		"texture_mb_end": snappedf(Performance.get_monitor(Performance.RENDER_TEXTURE_MEM_USED) / 1048576.0, 0.1),   # (0.53) the pictures' share of video memory
+		"buffer_mb_end": snappedf(Performance.get_monitor(Performance.RENDER_BUFFER_MEM_USED) / 1048576.0, 0.1),     # and the shapes' (meshes, instances)
 		"gpu_avg_ms": _avg(_gpu_all), "gpu_p95_ms": _p(_gpu_all, 0.95), "cpu_draw_p95_ms": _p(_cpu_draw_all, 0.95),
 		"fps_avg": snappedf(1000.0 / maxf(sum / maxf(s.size(), 1), 0.001), 0.1), "fps_1pct_low": snappedf(1000.0 / maxf(pct(s, 0.99), 0.001), 0.1),
 		"scene": _scene,

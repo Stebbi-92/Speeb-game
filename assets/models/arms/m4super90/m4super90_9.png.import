@@ -3,9 +3,11 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://bcgp2gp5k5c62"
-path="res://.godot/imported/m4super90_9.png-8d9e15e7b3c9cf2126b400259498f022.ctex"
+path.s3tc="res://.godot/imported/m4super90_9.png-8d9e15e7b3c9cf2126b400259498f022.s3tc.ctex"
+path.etc2="res://.godot/imported/m4super90_9.png-8d9e15e7b3c9cf2126b400259498f022.etc2.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "c37086e703e6c526ea8657e1c5f8ffa0"
@@ -14,11 +16,11 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/arms/m4super90/m4super90_9.png"
-dest_files=["res://.godot/imported/m4super90_9.png-8d9e15e7b3c9cf2126b400259498f022.ctex"]
+dest_files=["res://.godot/imported/m4super90_9.png-8d9e15e7b3c9cf2126b400259498f022.s3tc.ctex", "res://.godot/imported/m4super90_9.png-8d9e15e7b3c9cf2126b400259498f022.etc2.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0
@@ -40,4 +42,4 @@ process/normal_map_invert_y=false
 process/hdr_as_srgb=false
 process/hdr_clamp_exposure=false
 process/size_limit=0
-detect_3d/compress_to=1
+detect_3d/compress_to=0

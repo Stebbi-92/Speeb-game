@@ -35850,3 +35850,191 @@ func _gate_ledger() -> String:
 			hung += 1
 	var counts_ok: bool = bands.rows.values().all(func(r): return int(r.alive) >= 0 and int(r.alive) <= int(r.size))
 	return "doubled=%d orphans=%d hung=%d counts=%s ended=%d" % [doubled, orphans, hung, counts_ok, bands.ended.size()]
+
+
+## (0.53, 4 GB cards) What the pictures and shapes held in the world would take on a graphics card, counted headless
+## (the dummy renderer holds nothing, so it is worked out from each picture's size and import settings, and each
+## shape's vertex and index counts). Counts every picture on anything in the world, shown or hidden, and in the
+## models kept for the session (foes, beasts, guns): all of them are on the card. Stands at Cinderwick, then at the
+## raid's camp 300 m off. Prints VRAM lines; VRAMTOP names the costliest pictures, VRAMMESH the costliest shapes by
+## what holds them (VRAM_WHY=1: also what is drawn near and the pictures still raw). ok=true while the pictures stay
+## under BUDGET_MB (default 700; 0.52 held about 495) and the shapes under MESH_MB (default 1400; 0.52 held about 2,400).
+func debug_vram() -> void:
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	var budget := float(OS.get_environment("BUDGET_MB")) if OS.get_environment("BUDGET_MB") != "" else 700.0
+	var mesh_budget := float(OS.get_environment("MESH_MB")) if OS.get_environment("MESH_MB") != "" else 1400.0
+	var worst := 0.0
+	var worst_mesh := 0.0
+	for spot in [["cinderwick", WPlaces.spos("cinderwick")], ["raidcamp", WPlaces.spos("cinderwick") + Vector2(300, 0)]]:
+		player.place(gpos(spot[1]) + Vector3(0, 1.0, 4.0), 0.0)
+		await get_tree().create_timer(15.0).timeout   # (the ground, growth and near towns stream in around the eye)
+		var r := _vram_count()
+		worst = maxf(worst, r.tex_mb)
+		worst_mesh = maxf(worst_mesh, r.mesh_mb)
+		print("VRAM %s tex_mb=%.0f raw_mb=%.0f textures=%d raw=%d mesh_mb=%.0f meshes=%d tris_k=%.0f instances=%d shadow_casters=%d unranged=%d" % [spot[0], r.tex_mb, r.raw_mb, r.textures, r.raw, r.mesh_mb, r.meshes, r.tris / 1000.0, r.instances, r.casters, r.unranged])
+		print("VRAMDRAW %s drawn=%d shadow=%d tiny=%d tiny_shadow=%d" % [spot[0], r.near.drawn, r.near.shadow, r.near.tiny, r.near.tiny_shadow])
+		var why: Array = r.near.keys().filter(func(k): return not (k in ["drawn", "shadow", "tiny", "tiny_shadow"]))
+		why.sort_custom(func(a, b): return r.near[a] > r.near[b])
+		for k in why.slice(0, 15):
+			print("VRAMWHY %s %s %d" % [spot[0], k, r.near[k]])
+		if OS.get_environment("VRAM_WHY") != "":
+			for t in r.raw_top:
+				print("VRAMRAW %s %.1f MB %s" % [spot[0], t[1], t[0]])
+		for t in r.top:
+			print("VRAMTOP %s %.1f MB %s" % [spot[0], t[1], t[0]])
+		for t in r.mesh_top:
+			print("VRAMMESH %s %.0f MB %s" % [spot[0], t[1], t[0]])
+	print("VRAM done worst_tex_mb=%.0f budget=%.0f worst_mesh_mb=%.0f mesh_budget=%.0f ok=%s" % [worst, budget, worst_mesh, mesh_budget, worst <= budget and worst_mesh <= mesh_budget])
+	get_tree().quit()
+
+
+## (debug_vram) Pictures and shapes held now: in the tree and in the kept models.
+func _vram_count() -> Dictionary:
+	var texs := {}   # Texture2D -> true
+	var meshes := {}
+	var seen_mats := {}
+	var instances := 0
+	var casters := 0
+	var unranged := 0
+	var eye := player.global_position
+	var near := {"drawn": 0, "shadow": 0, "tiny": 0, "tiny_shadow": 0}   # what the eye's frame would draw from here
+	var take_mat := func(m: Material, rec: Callable) -> void:
+		if m == null or seen_mats.has(m):
+			return
+		seen_mats[m] = true
+		for p in m.get_property_list():
+			if p.type == TYPE_OBJECT:
+				var v = m.get(p.name)
+				if v is Texture2D:
+					texs[v] = true
+				elif v is Material:
+					rec.call(v, rec)
+	var take_mesh := func(me: Mesh, owner_key: String) -> void:
+		if me == null:
+			return
+		if not meshes.has(me):
+			meshes[me] = owner_key
+		for s in me.get_surface_count():
+			take_mat.call(me.surface_get_material(s), take_mat)
+	for g in find_children("*", "GeometryInstance3D", true, false):
+		var gi := g as GeometryInstance3D
+		instances += 1
+		var top: Node = gi
+		while top.get_parent() != self and top.get_parent() != null:
+			top = top.get_parent()
+		var ok_key := "%s/%s" % [top.get_class(), str(top.name).left(16).rstrip("0123456789_@")]
+		if gi.cast_shadow != GeometryInstance3D.SHADOW_CASTING_SETTING_OFF:
+			casters += 1
+		if gi.visibility_range_end <= 0.0:
+			unranged += 1
+		if gi.is_visible_in_tree():
+			var d := gi.global_position.distance_to(eye)
+			if d < 900.0 and d >= gi.visibility_range_begin and (gi.visibility_range_end <= 0.0 or d < gi.visibility_range_end + gi.visibility_range_end_margin):
+				var tiny := gi.get_aabb().get_longest_axis_size() * gi.global_basis.get_scale().abs()[gi.global_basis.get_scale().abs().max_axis_index()] < 0.25
+				near.drawn += 1
+				if OS.get_environment("VRAM_WHY") != "":
+					var wk := "%s/%s r=%d" % [top.get_class(), str(top.name).left(14).rstrip("0123456789_@"), int(gi.visibility_range_end)]
+					near[wk] = int(near.get(wk, 0)) + 1
+				near.tiny += int(tiny)
+				if gi.cast_shadow != GeometryInstance3D.SHADOW_CASTING_SETTING_OFF and d < 90.0:
+					near.shadow += 1
+					near.tiny_shadow += int(tiny)
+		take_mat.call(gi.material_override, take_mat)
+		take_mat.call(gi.material_overlay, take_mat)
+		if gi is MeshInstance3D:
+			var mi := gi as MeshInstance3D
+			take_mesh.call(mi.mesh, ok_key)
+			for s in mi.get_surface_override_material_count():
+				take_mat.call(mi.get_surface_override_material(s), take_mat)
+		elif gi is MultiMeshInstance3D and (gi as MultiMeshInstance3D).multimesh:
+			take_mesh.call((gi as MultiMeshInstance3D).multimesh.mesh, ok_key)
+		elif gi is GPUParticles3D:
+			var gp := gi as GPUParticles3D
+			for k in gp.draw_passes:
+				take_mesh.call(gp.get_draw_pass_mesh(k), ok_key)
+		elif gi is CPUParticles3D:
+			take_mesh.call((gi as CPUParticles3D).mesh, ok_key)
+		elif gi is SpriteBase3D and gi is Sprite3D:
+			if (gi as Sprite3D).texture:
+				texs[(gi as Sprite3D).texture] = true
+	for d in find_children("*", "Decal", true, false):
+		for k in [Decal.TEXTURE_ALBEDO, Decal.TEXTURE_NORMAL, Decal.TEXTURE_ORM, Decal.TEXTURE_EMISSION]:
+			var t = (d as Decal).get_texture(k)
+			if t:
+				texs[t] = true
+	# The models kept for the session: every picture they name is on the card whether a body is out or not.
+	var dep_paths := {}
+	for held in [FoeBody._kept, Arms._kept, WBeast._kept]:
+		for p in held:
+			if held[p] is Texture2D:
+				texs[held[p]] = true
+			elif held[p] is PackedScene:
+				for d in ResourceLoader.get_dependencies(p):
+					var dp: String = d.get_slice("::", d.get_slice_count("::") - 1) if d.contains("::") else d
+					if dp.get_extension().to_lower() in ["png", "jpg", "jpeg", "webp", "tga"]:
+						dep_paths[dp] = true
+	var by_path := {}
+	var acc := {"tot": 0.0, "raw": 0.0, "n": 0}   # (a lambda sees a copy of a plain local: sums go in here)
+	var cost := []
+	var one := func(path: String, w: int, h: int, fallback_raw: bool) -> void:
+		var raw := fallback_raw
+		var mips := true
+		var normal := false
+		if path != "" and FileAccess.file_exists(path + ".import"):
+			var cf := ConfigFile.new()
+			if cf.load(path + ".import") == OK:
+				raw = int(cf.get_value("params", "compress/mode", 0)) in [0, 1]
+				mips = bool(cf.get_value("params", "mipmaps/generate", false))
+				normal = int(cf.get_value("params", "compress/normal_map", 0)) == 1
+		var b := float(w * h) * (4.0 if raw else (1.0 if normal else 0.75)) * (4.0 / 3.0 if mips else 1.0)
+		acc.tot += b
+		if raw:
+			acc.raw += b
+			acc.n += 1
+		cost.append([(path if path != "" else "(made in code %dx%d)" % [w, h]) + (" raw" if raw else ""), b / 1048576.0])
+	for t in texs:
+		var tx := t as Texture2D
+		var p := tx.resource_path
+		if p != "" and not p.contains("::"):
+			if by_path.has(p):
+				continue
+			by_path[p] = true
+		if tx is ViewportTexture:
+			continue
+		one.call(p if not p.contains("::") else "", tx.get_width(), tx.get_height(), true)
+	for p in dep_paths:
+		if by_path.has(p):
+			continue
+		by_path[p] = true
+		var tx = load(p)
+		if tx is Texture2D:
+			one.call(p, (tx as Texture2D).get_width(), (tx as Texture2D).get_height(), true)
+	cost.sort_custom(func(a, b): return a[1] > b[1])
+	var mesh_b := 0.0
+	var tris := 0
+	var by_owner := {}
+	for me in meshes:
+		var m := me as Mesh
+		var mb0 := mesh_b
+		for s in m.get_surface_count():
+			var v := 0
+			var ix := 0
+			if m is ArrayMesh:
+				v = (m as ArrayMesh).surface_get_array_len(s)
+				ix = (m as ArrayMesh).surface_get_array_index_len(s)
+			else:
+				var arr := m.surface_get_arrays(s)
+				if arr.size() > Mesh.ARRAY_VERTEX and arr[Mesh.ARRAY_VERTEX] != null:
+					v = (arr[Mesh.ARRAY_VERTEX] as PackedVector3Array).size()
+				if arr.size() > Mesh.ARRAY_INDEX and arr[Mesh.ARRAY_INDEX] != null:
+					ix = (arr[Mesh.ARRAY_INDEX] as PackedInt32Array).size()
+			tris += (ix if ix > 0 else v) / 3
+			mesh_b += v * 32.0 + ix * 4.0 * 1.6   # position, normal, tangent, uv, colour; indices with their LODs
+		by_owner[meshes[me]] = float(by_owner.get(meshes[me], 0.0)) + (mesh_b - mb0) / 1048576.0
+	var owners := by_owner.keys()
+	owners.sort_custom(func(a, b): return by_owner[a] > by_owner[b])
+	return {"tex_mb": acc.tot / 1048576.0, "raw_mb": acc.raw / 1048576.0, "textures": cost.size(), "raw": acc.n,
+		"mesh_mb": mesh_b / 1048576.0, "meshes": meshes.size(), "tris": tris, "instances": instances,
+		"casters": casters, "unranged": unranged, "near": near, "top": cost.slice(0, 12), "raw_top": cost.filter(func(c): return str(c[0]).ends_with(" raw")).slice(0, 30),
+		"mesh_top": owners.slice(0, 12).map(func(o): return [o, by_owner[o]])}

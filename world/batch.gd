@@ -50,6 +50,100 @@ static func src(m: Mesh) -> Mesh:
 	return r
 
 
+## (0.53, 4 GB cards) A made round shape (sphere, cylinder, capsule, ring) cut with no more sides than its size
+## needs: Godot's own are 64 sides round whatever their size, so an 18 cm berry or nail head was 4,224 triangles, and
+## the world held some 40 million of them (about 2 GB on the card, all drawn again for the shadows). The sides are
+## the fewest that keep the round within 1.5 mm of true at its size in the world, so nothing changes to the eye
+## (64 sides still from about 1.2 m across). A shape under a shader of its own (which may move its points) is left.
+const TRUE_TO := 0.0015
+static var _lean := {}
+
+static func lean(m: Mesh, scale: float, mat: Material = null) -> Mesh:
+	if not (m is PrimitiveMesh) or mat is ShaderMaterial or (m as PrimitiveMesh).material is ShaderMaterial:
+		return m
+	var key = makings(m as PrimitiveMesh)
+	if m is CapsuleMesh:
+		var c := m as CapsuleMesh
+		key = [7, c.radius, c.height, c.radial_segments, c.rings]
+	if key == null:
+		return m
+	key = [key, snappedf(scale, 0.05), (m as PrimitiveMesh).material]
+	if _lean.has(key):
+		return _lean[key]
+	var out: PrimitiveMesh = null
+	if m is SphereMesh:
+		var sm := m as SphereMesh
+		var n := _sides(maxf(sm.radius, sm.height * 0.5) * scale, sm.radial_segments)
+		if n < sm.radial_segments:
+			out = sm.duplicate()
+			(out as SphereMesh).radial_segments = n
+			(out as SphereMesh).rings = mini(sm.rings, maxi(4, n / 2))
+	elif m is CylinderMesh:
+		var cm := m as CylinderMesh
+		var n := _sides(maxf(cm.top_radius, cm.bottom_radius) * scale, cm.radial_segments)
+		if n < cm.radial_segments or cm.rings > 0:
+			out = cm.duplicate()
+			(out as CylinderMesh).radial_segments = n
+			(out as CylinderMesh).rings = 0   # (rings along the height change nothing lit by the sun)
+	elif m is CapsuleMesh:
+		var cp := m as CapsuleMesh
+		var n := _sides(cp.radius * scale, cp.radial_segments)
+		if n < cp.radial_segments:
+			out = cp.duplicate()
+			(out as CapsuleMesh).radial_segments = n
+			(out as CapsuleMesh).rings = mini(cp.rings, maxi(2, n / 4))
+	elif m is TorusMesh:
+		var t := m as TorusMesh
+		var tube := _sides((t.outer_radius - t.inner_radius) * 0.5 * scale, t.ring_segments)
+		var around := _sides(t.outer_radius * scale, t.rings)
+		if tube < t.ring_segments or around < t.rings:
+			out = t.duplicate()
+			(out as TorusMesh).ring_segments = tube
+			(out as TorusMesh).rings = around
+	_lean[key] = out if out != null else m
+	return _lean[key]
+
+
+## (0.53) How far a thing joined on its own (flatten) of this size (metres across, in the world) is drawn, and whether
+## it casts a shadow: [reach, shadow]. A thing under 25 cm is drawn to 60 m at most and casts none; under 60 cm, to 150 m. Past those it
+## is three or four pixels on a 1080p screen, but each was still sent to be drawn, and drawn again for the shadows,
+## every frame: most of a raid's or a town's frame on a PC is that sending, not the card's drawing. A larger piece
+## keeps what it had. reach 0 means no range of its own (drawn as far as the eye sees). (A town's pieces joined by
+## merge() are left as they were: there many small pieces are one call already, and cutting them apart would add calls.)
+static func small(size: float, reach: float, shadow: bool) -> Array:
+	var cap := 0.0
+	if size < 0.25:
+		cap = 60.0
+		shadow = false
+	elif size < 0.6:
+		cap = 150.0
+	if cap > 0.0 and (reach <= 0.0 or reach > cap):
+		reach = cap
+	return [reach, shadow]
+
+
+## (0.53) A joined mesh without its repeated points: pieces are joined point for point, three to a triangle for the
+## shapes drawn in code, so the same corner was held on the card up to six times. Joining equal points (same place,
+## normal, colour and UV to the bit) leaves the shape exactly as it was, in about 40% fewer points.
+static func _commit(st: SurfaceTool) -> ArrayMesh:
+	st.deindex()
+	st.index()
+	return st.commit()
+
+
+## The sides a round of this radius (in metres, in the world) needs to stay within TRUE_TO of true; never more than it had.
+static func _sides(r: float, had: int) -> int:
+	var n := int(ceil(PI * sqrt(maxf(r, 0.0) / (2.0 * TRUE_TO))))
+	n = int(ceil(n / 4.0)) * 4   # (a multiple of four: flat faces stay facing the four ways)
+	return clampi(n, 8, maxi(8, had))
+
+
+## How large a piece is drawn in the world: the largest of its transform's scales.
+static func _reach(b: Basis) -> float:
+	var sc := b.get_scale().abs()
+	return maxf(sc.x, maxf(sc.y, sc.z))
+
+
 ## What a made shape's arrays are made from (each kind's own sizes, see PrimitiveMesh._create_mesh_array), or null for
 ## a kind not known here (it is then known only as itself).
 static func makings(m: PrimitiveMesh) -> Variant:
@@ -159,8 +253,9 @@ static func merge(holder: Node3D, roots: Array, keep := {}) -> int:
 		st.begin(Mesh.PRIMITIVE_TRIANGLES)
 		for part in gr.parts:
 			var m: MeshInstance3D = part[0]
-			st.append_from(src(m.mesh), part[1], Transform3D(Basis.IDENTITY, -mid) * m.global_transform)
-		var am: ArrayMesh = st.commit()
+			var xf := Transform3D(Basis.IDENTITY, -mid) * m.global_transform
+			st.append_from(src(lean(m.mesh, _reach(xf.basis), gr.mat)), part[1], xf)
+		var am: ArrayMesh = _commit(st)
 		if am == null or am.get_surface_count() == 0:
 			continue
 		var out := MeshInstance3D.new()
@@ -246,18 +341,21 @@ static func flatten(n: Node3D) -> int:
 		var g: Dictionary = groups[key]
 		var st := SurfaceTool.new()
 		st.begin(Mesh.PRIMITIVE_TRIANGLES)
+		var up := (n.global_basis if n.is_inside_tree() else n.basis)
 		for part in g.parts:
-			st.append_from(src((part[0] as MeshInstance3D).mesh), part[1], WTrees._chain(part[0], n))
-		var am: ArrayMesh = st.commit()
+			var xf := WTrees._chain(part[0], n)
+			st.append_from(src(lean((part[0] as MeshInstance3D).mesh, _reach(up * xf.basis), g.mat)), part[1], xf)
+		var am: ArrayMesh = _commit(st)
 		if am == null or am.get_surface_count() == 0:
 			continue
 		var out := MeshInstance3D.new()
 		out.mesh = am
 		out.material_override = g.mat
 		out.material_overlay = g.over
-		out.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if g.shadow else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		if float(g.reach) > 0.0:
-			out.visibility_range_end = g.reach
+		var fit := small(am.get_aabb().get_longest_axis_size() * _reach(up), float(g.reach) if float(g.reach) > 0.0 else 0.0, g.shadow)
+		out.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if fit[1] else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		if float(fit[0]) > 0.0:
+			out.visibility_range_end = fit[0]
 		n.add_child(out)
 	# Deepest first: a piece's own pieces are gone before it is
 	for i in range(found.size() - 1, -1, -1):

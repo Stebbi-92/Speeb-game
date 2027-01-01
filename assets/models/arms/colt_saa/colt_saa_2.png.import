@@ -3,9 +3,11 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://dfn563lwnydyd"
-path="res://.godot/imported/colt_saa_2.png-be0b8eaeae9f99b171f4fd0b086e838e.ctex"
+path.s3tc="res://.godot/imported/colt_saa_2.png-be0b8eaeae9f99b171f4fd0b086e838e.s3tc.ctex"
+path.etc2="res://.godot/imported/colt_saa_2.png-be0b8eaeae9f99b171f4fd0b086e838e.etc2.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "9922d22fd95e3fd44f6da0d93aefe076"
@@ -14,11 +16,11 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/arms/colt_saa/colt_saa_2.png"
-dest_files=["res://.godot/imported/colt_saa_2.png-be0b8eaeae9f99b171f4fd0b086e838e.ctex"]
+dest_files=["res://.godot/imported/colt_saa_2.png-be0b8eaeae9f99b171f4fd0b086e838e.s3tc.ctex", "res://.godot/imported/colt_saa_2.png-be0b8eaeae9f99b171f4fd0b086e838e.etc2.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0
@@ -40,4 +42,4 @@ process/normal_map_invert_y=false
 process/hdr_as_srgb=false
 process/hdr_clamp_exposure=false
 process/size_limit=0
-detect_3d/compress_to=1
+detect_3d/compress_to=0

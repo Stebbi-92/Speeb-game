@@ -3,9 +3,11 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://b7xq1l7j5dp41"
-path="res://.godot/imported/widow_8.png-7f64747a7420ede62e74843455224702.ctex"
+path.s3tc="res://.godot/imported/widow_8.png-7f64747a7420ede62e74843455224702.s3tc.ctex"
+path.etc2="res://.godot/imported/widow_8.png-7f64747a7420ede62e74843455224702.etc2.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "b2885dda293b48333bb7f516ef0f364a"
@@ -14,11 +16,11 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/foes/widow/widow_8.png"
-dest_files=["res://.godot/imported/widow_8.png-7f64747a7420ede62e74843455224702.ctex"]
+dest_files=["res://.godot/imported/widow_8.png-7f64747a7420ede62e74843455224702.s3tc.ctex", "res://.godot/imported/widow_8.png-7f64747a7420ede62e74843455224702.etc2.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0
@@ -40,4 +42,4 @@ process/normal_map_invert_y=false
 process/hdr_as_srgb=false
 process/hdr_clamp_exposure=false
 process/size_limit=0
-detect_3d/compress_to=1
+detect_3d/compress_to=0

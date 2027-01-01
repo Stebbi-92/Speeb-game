@@ -260,6 +260,14 @@ timings in `bench=arms`, and a `beast:<kind>` mark for each beast made.
    Needs a cached raised world or a much smaller first stage; a large change, so a decision for Steve.
 2. **Memory 5.1 GB vs 2 GB** (unknown impact until measured on a PC: headless keeps mesh data in RAM that a GPU
    build moves to video memory). Needs `tools/bench.ps1` numbers first. 101k live nodes are the likely bulk.
+   **0.53 (4 GB cards):** `call=debug_vram` counts what the world holds on the card headless. The bulk was shapes:
+   round pieces made in code kept Godot's 64 sides whatever their size (an 18 cm berry was 4,224 triangles), about
+   57 million triangles and 2.4 GB in all. `WBatch.lean` cuts each round to the sides its size needs (within 1.5 mm of
+   true) and joined meshes drop repeated points: 20 million triangles, about 1.0 GB. 339 pictures out of .glb files
+   and the drawn props were raw RGBA8 (Godot's 3D detection only runs in the editor); `tools/vram_textures.py` sets
+   them VRAM compressed with mipmaps: about 495 to 345 MB held in the world. Things under 25 cm joined on their own
+   are drawn to 60 m and cast no shadow. Headless raid: world ready 65 to 60 s, memory 4.1 to 3.1 GB. The PC's
+   numbers: `tools/Brelm Benchmark - 4 GB card.bat`.
 3. **First gun put straight in hand** (medium impact, small-medium effort): still read at once (50-400 ms on this
    CPU). Showing it a few frames later, once read in the background, would end it; that is a visible behaviour
    change, so it waits for Steve.
