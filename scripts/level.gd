@@ -583,7 +583,7 @@ func kill_line_due(now: float) -> bool:
 
 ## A kill: Brelm speaks over it when one is due.
 func kill_spoken() -> void:
-	if kill_line_due(Time.get_ticks_msec() / 1000.0):
+	if kill_line_due(Game.ms() / 1000.0):
 		kill_line()
 
 
@@ -2730,7 +2730,7 @@ func _net_tick(delta: float) -> void:
 			_send_foes_near(live)
 	else:
 		# A form the host has not spoken of for a while is gone
-		var now := Time.get_ticks_msec()
+		var now := Game.ms()
 		for id in foes.keys():
 			var e = foes[id]
 			if not is_instance_valid(e):
@@ -3002,7 +3002,7 @@ func sim_hit(surface: String, g: String, v: float, at: Vector3) -> void:
 	var cam := get_viewport().get_camera_3d()
 	if cam == null or not HIT_SURFACES.has(surface):
 		return
-	var now := Time.get_ticks_msec()
+	var now := Game.ms()
 	if HitSim.klass(g) == "b" and now - int(_last_hit_ms.get(g, -1000)) < 40:
 		return
 	_last_hit_ms[g] = now
@@ -3192,9 +3192,9 @@ func net_fx(id: int, kind: String, a: Vector3, b: Vector3) -> void:
 					av.add_child(fs)
 				if not fs.playing:
 					fs.play()
-				fs.set_meta("until", Time.get_ticks_msec() + 350)
+				fs.set_meta("until", Game.ms() + 350)
 				get_tree().create_timer(0.4, false).timeout.connect(func():
-					if is_instance_valid(fs) and Time.get_ticks_msec() >= int(fs.get_meta("until", 0)):
+					if is_instance_valid(fs) and Game.ms() >= int(fs.get_meta("until", 0)):
 						fs.stop())
 			return
 		if Game.sim_shots and GunSim.GUNS.has(parts[1]):
@@ -3404,7 +3404,7 @@ var guard_up := {}   ## (host) peer -> when a friend last raised their guard, in
 
 func _w_guard_up(id: int) -> void:
 	if Net.authority():
-		guard_up[id] = Time.get_ticks_msec()
+		guard_up[id] = Game.ms()
 
 
 ## (all) A friend's guard turned a foe's blow on the host's side: the ring of it there, and the one who
@@ -3423,7 +3423,7 @@ func friend_guarded(c: Node3D, foe: Vector3) -> bool:
 	if not c is Companion:
 		return false
 	var at: int = int(guard_up.get(c.peer_id, -100000))
-	if Time.get_ticks_msec() - at > int((Arms.PERFECT_GUARD + 0.15) * 1000.0):
+	if Game.ms() - at > int((Arms.PERFECT_GUARD + 0.15) * 1000.0):
 		return false
 	var yaw: float = float(c.get("_yaw"))
 	var cf := Vector3(-sin(yaw), 0.0, -cos(yaw))   # the way the friend looks (their model is turned about)
@@ -3462,7 +3462,7 @@ func net_run_event(id: int) -> void:
 
 
 func net_foes(batch: Array) -> void:
-	var now := Time.get_ticks_msec()
+	var now := Game.ms()
 	for st in batch:
 		var id: int = st[0]
 		if _gone.has(id):
@@ -3590,7 +3590,7 @@ func debug_censer() -> void:
 
 
 func debug_gather() -> void:
-	var t0 := Time.get_ticks_msec()
+	var t0 := Game.ms()
 	var killer := func():
 		while true:
 			await get_tree().create_timer(1.5, false).timeout
@@ -3601,7 +3601,7 @@ func debug_gather() -> void:
 	killer.call()
 	player.health = 99999.0
 	await survive("speebchef", player.global_position + Vector3(0, 3, -8), "pulse")
-	print("GATHERING DONE kills=%d secs=%.1f" % [kills, (Time.get_ticks_msec() - t0) / 1000.0])
+	print("GATHERING DONE kills=%d secs=%.1f" % [kills, (Game.ms() - t0) / 1000.0])
 	get_tree().quit()
 
 

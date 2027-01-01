@@ -5,7 +5,7 @@ extends Control
 ## after each smelt (flared_at), and the molten iron runs down the spout into the mould.
 
 var lit := false
-var flared_at := -10.0   ## Time.get_ticks_msec() / 1000.0 at the last smelt
+var flared_at := -10.0   ## Game.ms() / 1000.0 at the last smelt
 var out_colour := Color(0.62, 0.3, 0.2)   ## what runs from the spout: the colour of what is made
 
 const STONE := Color(0.46, 0.44, 0.41)
@@ -19,7 +19,7 @@ func _ready() -> void:
 
 
 func flare() -> void:
-	flared_at = Time.get_ticks_msec() / 1000.0
+	flared_at = Game.ms() / 1000.0
 
 
 func _process(_dt: float) -> void:
@@ -41,7 +41,7 @@ func _poly(pts: Array, c: Color) -> void:
 
 func _draw() -> void:
 	var s := minf(size.x, size.y)
-	var t := Time.get_ticks_msec() / 1000.0
+	var t := Game.ms() / 1000.0
 	var fl := clampf(1.0 - (t - flared_at) / 0.9, 0.0, 1.0)   # how much it roars just now
 	var heat := (0.55 + 0.12 * sin(t * 5.3) + 0.08 * sin(t * 11.7)) if lit else 0.0
 	heat = maxf(heat, fl)

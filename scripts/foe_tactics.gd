@@ -391,7 +391,7 @@ static func ring_place(foe: Node) -> float:
 ## second for all foes together: each its own place, evenly spaced, in the order they already stand about the prey
 ## (so none crosses another's way to its place), the whole ring turned to sit as near as it can to where they stand.
 static func _share_ring(lv: Object) -> void:
-	var now := Time.get_ticks_msec()
+	var now := Game.ms()
 	if lv == _ring_lv and now - _ring_at < RING_EVERY:
 		return
 	_ring_at = now

@@ -189,7 +189,7 @@ static func _care(f: SculptForm, a: float) -> void:
 	var side := f.wound_side
 	var L1: float = legs[0]["len"][0]
 	var L2: float = legs[0]["len"][1]
-	var t := Time.get_ticks_msec() * 0.001 + f._off * 7.0
+	var t := Game.ms() * 0.001 + f._off * 7.0
 	var hip_y: float = (glob[legs[0].idx[0]] as Transform3D).origin.y
 	var down := hip * 0.1 if what == DRAG else 0.12 * hip if what == BELLY else 0.05 * hip if what == THROAT else 0.0 if what == HAIL else maxf(hip_y - (L1 + 0.07 * hip), 0.0)
 	var pitch: float = {TIE_LEG: 0.3, TIE_ARM: 0.12, PRESS: 0.2, TEND: 0.62, DRAG: 0.66, THROAT: 0.35, BELLY: 0.85, HAIL: 0.0}.get(what, 0.2)
@@ -330,6 +330,6 @@ static func _sag(f: SculptForm, weak: float) -> void:
 static func carry(at: Node3D, rest: Transform3D, w: Vector4, side: float, tall: float, walked: float) -> void:
 	var beat_ := sin(walked * PI / maxf(tall * 0.45, 0.1))
 	var weak := w.w
-	var sw := sin(Time.get_ticks_msec() * 0.0016) * 0.04 * weak
+	var sw := sin(Game.ms() * 0.0016) * 0.04 * weak
 	var r := Basis.from_euler(Vector3(0.1 * weak - 0.18 * w.y, 0, -side * maxf(w.x, w.z * 0.5) * (0.06 + 0.05 * beat_) + sw))
 	at.transform = Transform3D(r * rest.basis, rest.origin - Vector3(0, tall * (0.02 * w.x * (1.0 + maxf(beat_, 0.0)) + 0.14 * w.y + 0.03 * weak), 0))

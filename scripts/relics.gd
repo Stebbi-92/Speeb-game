@@ -423,7 +423,7 @@ func _process(delta: float) -> void:
 			m.position.y = _base_y(k) - _raise * 0.25 - (0.4 if hiding else 0.0)
 	# The lantern burns while carried lit, whatever is in hand
 	_lamp.light_energy = lerpf(_lamp.light_energy, 2.6 if lantern_lit else 0.0, delta * 6.0)
-	_lamp.light_energy *= 1.0 + sin(Time.get_ticks_msec() * 0.023) * 0.02
+	_lamp.light_energy *= 1.0 + sin(Game.ms() * 0.023) * 0.02
 	# Out while the lantern is dark: a light at no strength is still a light to the renderer, and this one casts
 	# shadows and goes where the player goes, so its six shadow faces were drawn again every frame (in a town,
 	# all within 15 m: over a thousand draw calls a frame for nothing; the towns bench, 0.52)
@@ -434,7 +434,7 @@ func _process(delta: float) -> void:
 	flame.visible = lantern_lit
 	# The halo brightens as faith gathers
 	_halo.scale = Vector3.ONE * (0.3 + 0.7 * faith)
-	_hands_glow.albedo_color = Color(1.0, 0.85, 0.45) * (0.4 + 0.8 * faith) if faith < 1.0 else Color(1.0, 0.92, 0.6) * (1.2 + 0.3 * sin(Time.get_ticks_msec() * 0.006))
+	_hands_glow.albedo_color = Color(1.0, 0.85, 0.45) * (0.4 + 0.8 * faith) if faith < 1.0 else Color(1.0, 0.92, 0.6) * (1.2 + 0.3 * sin(Game.ms() * 0.006))
 	(_models["hands"].get_node("glow") as OmniLight3D).light_energy = 0.2 + faith * 0.8
 	# The censer swings; lit, it smokes and shows the hidden
 	var burning: bool = censer_lit and current() == "censer" and player.armed and not holstered

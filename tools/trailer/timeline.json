@@ -1,0 +1,148 @@
+{
+ "seed": 1111,
+ "fps": 60,
+ "length": 91.5,
+ "music": {
+  "file": "music/beneath_the_iron_sky.mp3",
+  "gain": -3
+ },
+ "fade_out": 90.7,
+ "voices": [
+  {
+   "key": "fire",
+   "at": 1.6
+  },
+  {
+   "key": "lead",
+   "at": 6.5
+  },
+  {
+   "key": "lamps",
+   "at": 29.2
+  },
+  {
+   "key": "dark",
+   "at": 37.2
+  },
+  {
+   "key": "light",
+   "at": 67.9
+  },
+  {
+   "key": "sees",
+   "at": 88.0
+  }
+ ],
+ "shots": [
+  {
+   "id": "dead_beacon",
+   "len": 6.07,
+   "gain": -2
+  },
+  {
+   "id": "ridge",
+   "len": 6.0,
+   "gain": -2
+  },
+  {
+   "id": "dunes_run",
+   "len": 3.0,
+   "gain": -3
+  },
+  {
+   "id": "forest",
+   "len": 3.0,
+   "gain": -3
+  },
+  {
+   "id": "cinderwick",
+   "len": 6.0,
+   "gain": -3
+  },
+  {
+   "id": "hesk_wide",
+   "len": 3.0,
+   "gain": -6
+  },
+  {
+   "id": "hesk_street",
+   "len": 6.0,
+   "gain": -3
+  },
+  {
+   "id": "lamps",
+   "len": 3.0,
+   "gain": -4
+  },
+  {
+   "id": "ears",
+   "len": 5.65,
+   "gain": 4
+  },
+  {
+   "id": "machine_gun",
+   "len": 5.6,
+   "gain": 0
+  },
+  {
+   "id": "shotgun",
+   "len": 6.0,
+   "gain": 0
+  },
+  {
+   "id": "sniper",
+   "len": 3.0,
+   "gain": 0
+  },
+  {
+   "id": "pistol",
+   "len": 4.5,
+   "gain": 0
+  },
+  {
+   "id": "rocket",
+   "len": 3.0,
+   "gain": 0
+  },
+  {
+   "id": "last_stand",
+   "len": 2.43,
+   "gain": 0
+  },
+  {
+   "id": "bowl",
+   "len": 5.47,
+   "gain": 2
+  },
+  {
+   "id": "catches",
+   "len": 3.35,
+   "gain": 0
+  },
+  {
+   "id": "pillar",
+   "len": 3.75,
+   "gain": -4
+  },
+  {
+   "id": "gun_a",
+   "len": 1.5,
+   "gain": -1
+  },
+  {
+   "id": "gun_b",
+   "len": 1.5,
+   "gain": -1
+  },
+  {
+   "id": "gun_c",
+   "len": 1.5,
+   "gain": -1
+  },
+  {
+   "id": "title",
+   "len": 8.18,
+   "gain": -4
+  }
+ ]
+}

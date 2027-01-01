@@ -842,7 +842,7 @@ func _sights_tick(delta: float) -> void:
 			(mi.material_override as ShaderMaterial).set_shader_parameter("strength", float(_sight_a.aurora) * (1.0 - 0.35 * i))
 	for k in 4:
 		_sight_a[names[k]] = move_toward(float(_sight_a[names[k]]), float(want[k]), delta * (0.08 if k == 3 else 0.3))
-	var now := Time.get_ticks_msec() * 0.001
+	var now := Game.ms() * 0.001
 	if _mirage.visible:
 		var mm := _mirage.multimesh
 		for i in MIRAGES:

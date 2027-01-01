@@ -124,6 +124,9 @@ func _ready() -> void:
 		if a.begins_with("tour") and ResourceLoader.exists("res://tools/first_hour.gd"):   # testing aid: tools/first_hour.sh
 			add_child(load("res://tools/first_hour.gd").new())
 	for a in args:
+		if a.begins_with("film=") and ResourceLoader.exists("res://tools/trailer/director.gd"):   # the trailer: tools/trailer/film.py
+			add_child(load("res://tools/trailer/director.gd").new())
+	for a in args:
 		if a.begins_with("begin="):
 			_debug_begin(int(a.substr(6)))
 	if lvl >= 0:

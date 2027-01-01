@@ -162,6 +162,13 @@ var lesser := {}
 var meta := {}
 var main: Node
 
+## The clock that what is seen and heard goes by (a shake, a flicker, a foe's cries): real milliseconds, but while
+## the trailer is filmed (tools/trailer) the film's own, since a filmed frame takes as long as it takes to draw.
+var film_ms := -1.0
+func ms() -> int:
+	return Time.get_ticks_msec() if film_ms < 0.0 else int(film_ms)
+
+
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS

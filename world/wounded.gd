@@ -179,7 +179,7 @@ func say(kind: String) -> void:
 	var v := WVoices.on(fig, str(rec.voice), str(rec.who))
 	var secs := v.say(line, clampf(line.length() / 40.0, 0.7, 2.6))
 	fig.talk_t = maxf(secs, 1.5)
-	_call_gap = Time.get_ticks_msec() + int(secs * 1000.0) + 3000
+	_call_gap = Game.ms() + int(secs * 1000.0) + 3000
 	_unbubble()
 	if WVoices.text_over_head(v):
 		_bubble = Label3D.new()
@@ -224,7 +224,7 @@ func _process(delta: float) -> void:
 		return
 	_call_t -= delta
 	if _call_t <= 0.0:
-		if Time.get_ticks_msec() < _call_gap:
+		if Game.ms() < _call_gap:
 			_call_t = 1.0
 			return
 		_call_t = randf_range(CALL_EVERY.x, CALL_EVERY.y)
@@ -494,7 +494,7 @@ class Raid extends RefCounted:
 		elif best is WTownsfolk:
 			var line := WVoices.wounded_line(str(best.crowd.get("id", "")), "witness")
 			if line != "":
-				WWounded._call_gap = Time.get_ticks_msec() + int(best.speak(line) * 1000.0) + 1000
+				WWounded._call_gap = Game.ms() + int(best.speak(line) * 1000.0) + 1000
 		_who_heard = {"by": best}
 
 	## (the host) A standing for the one who helped, to so many a night. Kept in the save as the night and the
