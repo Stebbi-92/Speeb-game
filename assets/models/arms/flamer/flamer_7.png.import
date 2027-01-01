@@ -3,9 +3,11 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://blfsorjkqmykq"
-path="res://.godot/imported/flamer_7.png-00754014f0c086ad3dab749e77608346.ctex"
+path.s3tc="res://.godot/imported/flamer_7.png-00754014f0c086ad3dab749e77608346.s3tc.ctex"
+path.etc2="res://.godot/imported/flamer_7.png-00754014f0c086ad3dab749e77608346.etc2.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "55b4e51d953db794a85e68dbdd4c38a3"
@@ -14,11 +16,11 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/arms/flamer/flamer_7.png"
-dest_files=["res://.godot/imported/flamer_7.png-00754014f0c086ad3dab749e77608346.ctex"]
+dest_files=["res://.godot/imported/flamer_7.png-00754014f0c086ad3dab749e77608346.s3tc.ctex", "res://.godot/imported/flamer_7.png-00754014f0c086ad3dab749e77608346.etc2.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0
@@ -40,4 +42,4 @@ process/normal_map_invert_y=false
 process/hdr_as_srgb=false
 process/hdr_clamp_exposure=false
 process/size_limit=0
-detect_3d/compress_to=1
+detect_3d/compress_to=0

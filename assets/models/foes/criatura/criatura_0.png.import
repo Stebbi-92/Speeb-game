@@ -3,9 +3,11 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://bb5fds6ob40ff"
-path="res://.godot/imported/criatura_0.png-49c7cf579b18f20605ced647f8867d0c.ctex"
+path.s3tc="res://.godot/imported/criatura_0.png-49c7cf579b18f20605ced647f8867d0c.s3tc.ctex"
+path.etc2="res://.godot/imported/criatura_0.png-49c7cf579b18f20605ced647f8867d0c.etc2.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "e2dd47b29182ac696d715e4daa2f5a47"
@@ -14,11 +16,11 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/foes/criatura/criatura_0.png"
-dest_files=["res://.godot/imported/criatura_0.png-49c7cf579b18f20605ced647f8867d0c.ctex"]
+dest_files=["res://.godot/imported/criatura_0.png-49c7cf579b18f20605ced647f8867d0c.s3tc.ctex", "res://.godot/imported/criatura_0.png-49c7cf579b18f20605ced647f8867d0c.etc2.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0
@@ -40,4 +42,4 @@ process/normal_map_invert_y=false
 process/hdr_as_srgb=false
 process/hdr_clamp_exposure=false
 process/size_limit=0
-detect_3d/compress_to=1
+detect_3d/compress_to=0

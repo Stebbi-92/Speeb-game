@@ -107,6 +107,8 @@ static func _fur(c: String, tex: Texture2D) -> Color:
 	if _fur_cache.has(c):
 		return _fur_cache[c]
 	var img := tex.get_image()
+	if img == null:   # (headless: the dummy renderer may hand back no picture)
+		return Color(0.85, 0.83, 0.8)
 	if img.is_compressed():
 		img.decompress()
 	var acc := Vector3.ZERO

@@ -3,9 +3,11 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://bdiswa57lxca3"
-path="res://.godot/imported/gun_light_1.png-77f8556fe5f6df73b63dab037743309d.ctex"
+path.s3tc="res://.godot/imported/gun_light_1.png-77f8556fe5f6df73b63dab037743309d.s3tc.ctex"
+path.etc2="res://.godot/imported/gun_light_1.png-77f8556fe5f6df73b63dab037743309d.etc2.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "ad5c0ca0624dc9e4852fe856a6805c98"
@@ -14,11 +16,11 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/arms/accessories/gun_light_1.png"
-dest_files=["res://.godot/imported/gun_light_1.png-77f8556fe5f6df73b63dab037743309d.ctex"]
+dest_files=["res://.godot/imported/gun_light_1.png-77f8556fe5f6df73b63dab037743309d.s3tc.ctex", "res://.godot/imported/gun_light_1.png-77f8556fe5f6df73b63dab037743309d.etc2.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0
@@ -40,4 +42,4 @@ process/normal_map_invert_y=false
 process/hdr_as_srgb=false
 process/hdr_clamp_exposure=false
 process/size_limit=0
-detect_3d/compress_to=1
+detect_3d/compress_to=0

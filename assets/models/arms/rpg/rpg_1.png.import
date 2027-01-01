@@ -3,9 +3,11 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://dhji2frd1c1rg"
-path="res://.godot/imported/rpg_1.png-ac8a1b23f6fe4c63a351473ecb7c51b6.ctex"
+path.s3tc="res://.godot/imported/rpg_1.png-ac8a1b23f6fe4c63a351473ecb7c51b6.s3tc.ctex"
+path.etc2="res://.godot/imported/rpg_1.png-ac8a1b23f6fe4c63a351473ecb7c51b6.etc2.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "1b9558586e0b703446ffb09a1635402d"
@@ -14,11 +16,11 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/arms/rpg/rpg_1.png"
-dest_files=["res://.godot/imported/rpg_1.png-ac8a1b23f6fe4c63a351473ecb7c51b6.ctex"]
+dest_files=["res://.godot/imported/rpg_1.png-ac8a1b23f6fe4c63a351473ecb7c51b6.s3tc.ctex", "res://.godot/imported/rpg_1.png-ac8a1b23f6fe4c63a351473ecb7c51b6.etc2.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0
@@ -40,4 +42,4 @@ process/normal_map_invert_y=false
 process/hdr_as_srgb=false
 process/hdr_clamp_exposure=false
 process/size_limit=0
-detect_3d/compress_to=1
+detect_3d/compress_to=0
