@@ -100,6 +100,8 @@ func _process(delta: float) -> bool:
 	if step == 0:
 		cam.look_at_from_position(Vector3(4.2, 1.9, 4.6) * H, Vector3(0, 0.45, -1.4) * H)
 	for f in forms:
+		if OS.has_environment("LOOK"):
+			f.look_to = cam.global_position   # (LOOK=1: each turns its head to the camera)
 		f.tick(1.0 / 30.0)
 	for r in ropes:
 		var front: Vector3 = r[2].global_transform * Vector3(0, 0.15, 0.9)
