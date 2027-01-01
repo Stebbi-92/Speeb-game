@@ -451,7 +451,9 @@ func build_city(city) -> void:
 	var off: Vector2 = WCity.SQUARES["house"][0]
 	var yaw: float = atan2(-off.x, -off.y)
 	var b := {"kind": "house", "off": off, "yaw": yaw, "w": 3, "d": 2, "fr": 5.4, "city": true, "empty": true}
+	var was := int(WTownKit.count.get(city.k, 0))
 	w.town_build._town_house(city.k, city.c, b)
+	WTownKit.count[city.k] = was   # (the fellowship's, no home of the city's)
 	house_node = b.get("node")
 	if house_node:
 		house_at = house_node.global_position if house_node.is_inside_tree() else house_node.position
