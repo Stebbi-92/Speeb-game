@@ -575,9 +575,35 @@ func _label(t: String, size: int, c: Color) -> Label:
 
 
 func _title(t: String) -> Label:
-	var l := _label(t, 34, PALE)
-	l.add_theme_font_override("font", load("res://assets/fonts/Marcellus-Regular.ttf"))
+	var l := _label(t, UiKit.TITLE, PALE)
+	l.add_theme_font_override("font", load(UiKit.BOOK_FACE))
 	return l
+
+
+## The name of the thing chosen, at the head of a screen's right-hand column: the book face, section size.
+func _name_label(t: String) -> Label:
+	var l := _label(t, UiKit.HEAD, PALE)
+	l.add_theme_font_override("font", load(UiKit.BOOK_FACE))
+	return l
+
+
+## A heading over a part of a screen (a column, a card, a group): the kit's book face in old gold.
+func _sub(t: String) -> Label:
+	return UiKit.subhead(t)
+
+
+## The way out at the top right of every screen.
+func _close_btn() -> Button:
+	var x := _btn("✕  Close", func(): close_all(), UiKit.SMALL, DIM)
+	x.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	x.focus_mode = Control.FOCUS_NONE
+	x.tooltip_text = "Close (Esc, or B on a pad)"
+	return x
+
+
+## The kit's gold line under a screen's head, fading at both ends.
+func _rule() -> Control:
+	return UiKit.rule()
 
 
 func _btn(t: String, cb: Callable, size := 20, c := DIM) -> Button:
@@ -797,7 +823,7 @@ func _open(name: String) -> void:
 	# The small screens sit in a smaller frame
 	# (as tall as their words: no empty half-frame under a short screen). The pack is as wide as its widest
 	# tab, so switching tabs never moves the frame
-	var sz := Vector2(640, 0) if name in SMALL else (Vector2(1240, 700) if name == "pack" else Vector2(1120, 0 if name in ["trade", "brew"] else 700))
+	var sz := Vector2(640, 0) if name in SMALL else (Vector2(1240, 700) if name == "pack" else Vector2(1120, 0 if name in ["trade", "brew", "hall", "page", "ending"] else 700))
 	_frame.custom_minimum_size = sz
 	_pin(_frame, 0.5, 0.5, Rect2(-sz.x * 0.5, -maxf(sz.y, 300.0) * 0.5, sz.x, sz.y))
 	_frame.reset_size()
@@ -842,6 +868,7 @@ func is_open() -> bool:
 
 
 func _clear() -> void:
+	_trading = false
 	for c in _body.get_children():
 		_body.remove_child(c)
 		c.queue_free()
@@ -872,7 +899,7 @@ func _on_node_added(n: Node) -> void:
 		_snap_type.call_deferred(n)
 
 
-func _snap_type(o: Object) -> void:
+func _snap_type(o: Variant) -> void:
 	if not is_instance_valid(o) or not o is Control:   # (freed before the deferred call came: a screen opened and shut at once)
 		return
 	var n: Control = o
@@ -1237,17 +1264,9 @@ func _header(title: String, tabs: Array, current: String, pick: Callable, right:
 		right.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		hb.add_child(right)
 		hb.add_child(_gap_x(14))
-	var x := _btn("✕  Close", func(): close_all(), 15, DIM)
-	x.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	x.focus_mode = Control.FOCUS_NONE
-	x.tooltip_text = "Close (Esc, or B on a pad)"
-	hb.add_child(x)
+	hb.add_child(_close_btn())
 	_body.add_child(hb)
-	var rule := ColorRect.new()
-	rule.color = Color(1, 1, 1, 0.08)
-	rule.custom_minimum_size.y = 1
-	rule.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_body.add_child(rule)
+	_body.add_child(_rule())
 
 
 ## Ends a screen's top row: a close button on the right and a thin rule beneath.
@@ -1261,16 +1280,8 @@ func _close_and_rule(top: HBoxContainer) -> void:
 		fill.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		fill.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		top.add_child(fill)
-	var x := _btn("✕  Close", func(): close_all(), 15, DIM)
-	x.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	x.focus_mode = Control.FOCUS_NONE
-	x.tooltip_text = "Close (Esc, or B on a pad)"
-	top.add_child(x)
-	var rule := ColorRect.new()
-	rule.color = Color(1, 1, 1, 0.08)
-	rule.custom_minimum_size.y = 1
-	rule.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_body.add_child(rule)
+	top.add_child(_close_btn())
+	_body.add_child(_rule())
 
 
 func _tab_btn(t: String, on: bool, cb: Callable) -> Button:
@@ -1359,8 +1370,9 @@ func _draw_pack() -> void:
 		# The pouch: two places for smokes, two for matches and lighters, one for hearing protection
 		var ph := HBoxContainer.new()
 		ph.add_theme_constant_override("separation", 10)
-		ph.add_child(_label("Pouch", 16, DIM))
-		var hint := _label("smokes, matches and lighters, and earpro", 14, DIM)
+		ph.add_child(_sub("Pouch"))
+		var hint := _label("smokes, matches and lighters, and earpro", UiKit.SMALL, DIM)
+		hint.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		hint.modulate.a = 0.7
 		ph.add_child(hint)
 		lv.add_child(ph)
@@ -1376,8 +1388,7 @@ func _draw_pack() -> void:
 	var side := _side_panel(split)
 	var s = w.inv.slots[_sel] if _sel >= 0 and _sel < w.inv.slots.size() else null
 	if s == null:
-		side.add_child(_label("Nothing chosen", 22, DIM))
-		side.add_child(_wrap("Click a thing to see it. Right click eats, uses or wears it at once.", 17, DIM, 330))
+		side.add_child(UiKit.empty("Nothing chosen", "Click a thing to see it. Right click eats, uses or wears it at once.", 330))
 		return
 	var info: Dictionary = Items.info(s.id)
 	var n := int(s.n)
@@ -1386,11 +1397,12 @@ func _draw_pack() -> void:
 	head.add_child(_icon(s.id, 44))
 	var hv := VBoxContainer.new()
 	hv.add_theme_constant_override("separation", 0)
-	hv.add_child(_label(info.name, 24, PALE))
-	hv.add_child(_label("%s,  %d carried" % [KIND_NAMES.get(info.kind, info.kind), n], 15, DIM))
+	hv.add_child(_name_label(info.name))
+	hv.add_child(_label("%s,  %d carried" % [KIND_NAMES.get(info.kind, info.kind), n], UiKit.SMALL, DIM))
 	head.add_child(hv)
 	side.add_child(head)
-	side.add_child(_wrap(info.text, 17, PALE, 330))
+	side.add_child(UiKit.rule(0.35))
+	side.add_child(_wrap(info.text, UiKit.LABEL, PALE, 330))
 	var facts: Array = []
 	if info.has("heal") and float(info.heal) > 0.0:
 		facts.append("Heals %d" % int(info.heal))
@@ -1399,7 +1411,7 @@ func _draw_pack() -> void:
 	if int(info.value) > 0:
 		facts.append("Worth %d salt each" % int(info.value))
 	if not facts.is_empty():
-		side.add_child(_label(",  ".join(facts), 16, GOLD))
+		side.add_child(_label(",  ".join(facts), UiKit.LABEL, GOLD))
 	side.add_child(_gap(6))
 	if info.kind == "spirit":
 		side.add_child(_wrap("Cold. Rest by a fire to kindle it." if w.spirits.is_spent(s.id) else "Ready to call.", 16, DIM))
@@ -1977,7 +1989,7 @@ func _arms_side(side: VBoxContainer, a: Dictionary, bench: bool) -> void:
 	if ArmsDB.GUNS.has(id):
 		var sp: Dictionary = ArmsDB.GUNS[id]
 		var t: int = int(a.tier.get(id, 0))
-		side.add_child(_label(sp.name, 23, PALE))
+		side.add_child(_name_label(sp.name))
 		side.add_child(_label(WArms.TIERS[t], 15, GOLD))
 		var dmg := float(sp.dmg) * WArms.tier_mult(t)
 		_stat(side, "Harm", "%d%s" % [int(round(dmg)), " × %d" % int(sp.pellets) if int(sp.pellets) > 1 else ""], clampf(dmg * float(sp.pellets) / 150.0, 0.05, 1.0))
@@ -1997,7 +2009,7 @@ func _arms_side(side: VBoxContainer, a: Dictionary, bench: bool) -> void:
 		info = WArms.WEAR[id]
 	if info.is_empty():
 		return
-	side.add_child(_label(info.name, 23, PALE))
+	side.add_child(_name_label(info.name))
 	var bt: int = int(a.tier.get(id, 0))
 	var works: bool = (ArmsDB.MELEE.has(id) and id in a.blades) or (id in WArms.WORKED_BURSTS and (id in a.thrown or id in a.kits))   # (R5)
 	if ArmsDB.MELEE.has(id) or works:
@@ -2146,7 +2158,7 @@ func _gun_view(side: VBoxContainer, a: Dictionary, g: String, bench: bool) -> vo
 			strip.add_child(_slot_tile(a, g, sl))
 		_slot_parts(foot, foot, a, g, parts, on, bench)
 	# The gun's care: how well it is known, its wear, and the work that raises it
-	side.add_child(UiKit.divider())
+	side.add_child(UiKit.rule(0.35))
 	side.add_child(_label("Your hand with it, and its care", UiKit.SMALL, DIM))
 	side.add_child(_practice_line(g))
 	side.add_child(_tech_lines(g))
@@ -3155,8 +3167,9 @@ func _quick_row() -> VBoxContainer:
 	v.add_theme_constant_override("separation", 4)
 	var hh := HBoxContainer.new()
 	hh.add_theme_constant_override("separation", 10)
-	hh.add_child(_label("Quickslots", 16, DIM))
-	var hint := _label("drag food, medicine, drink, smokes or grenades here; they leave the pack", 14, DIM)
+	hh.add_child(_sub("Quickslots"))
+	var hint := _label("drag food, medicine, drink, smokes or grenades here; they leave the pack", UiKit.SMALL, DIM)
+	hint.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	hint.modulate.a = 0.7
 	hh.add_child(hint)
 	v.add_child(hh)
@@ -3957,7 +3970,7 @@ func _draw_container() -> void:
 	hb.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	var left := VBoxContainer.new()
 	left.add_theme_constant_override("separation", 8)
-	left.add_child(_label("In the " + name.to_lower() if cpid < 0 else name, 20, GOLD))
+	left.add_child(_sub("In the " + name.to_lower() if cpid < 0 else name))
 	if town != "" and bag.slots.all(func(x): return x == null):
 		left.add_child(_label("Empty. Click a thing in your pack to put it in.", 15, DIM))
 	# A deep pack (or a big chest) scrolls inside the window, the buttons under it always in reach
@@ -3966,13 +3979,13 @@ func _draw_container() -> void:
 	hb.add_child(left)
 	var right := VBoxContainer.new()
 	right.add_theme_constant_override("separation", 8)
-	right.add_child(_label("Your pack", 20, GOLD))
+	right.add_child(_sub("Your pack"))
 	var pack := VBoxContainer.new()
 	pack.add_theme_constant_override("separation", 8)
 	pack.add_child(_slot_grid(w.inv, func(i, r): _put(i, r), 6, -1, [], 80))
 	if w.inv.pouch > 0:
 		# The pouch under its own name, as on the pack screen, not run on as the pack's last row
-		pack.add_child(_label("Pouch", 16, DIM))
+		pack.add_child(_sub("Pouch"))
 		pack.add_child(_slot_grid(w.inv, func(i, r): _put(i, r), 6, -1, [], 80, w.inv.general_size(), w.inv.slots.size()))
 	right.add_child(_grid_scroll(pack, 6))
 	if cpid >= 0 or town != "":
@@ -4253,6 +4266,10 @@ func _talk_open(g: String) -> void:
 
 ## Back from a group to the top of the talk menu. Whether it went back (else there was nothing to go back from).
 func talk_back() -> bool:
+	# Out of trade, back to the one you were talking with (art bible 8: Esc steps back once before it closes)
+	if _trading and _panel_name in ["talk", "meet"]:
+		_trade_back()
+		return true
 	if _panel_name != "talk" or _talk_group == "" or not is_instance_valid(_talk_keys):
 		return false
 	_talk_group = ""
@@ -4522,20 +4539,38 @@ var _tsel := ""      ## the chosen thing in trade
 var _tside := ""     ## "buy" or "sell"
 
 
+var _trading := false   ## trade is open over a talk, so Esc steps back to it
+
+
+func _trade_back() -> void:
+	if not _shop.is_empty():
+		_draw_meet()
+	else:
+		_talk(_seller().greet)
+
+
 func _trade() -> void:
 	_clear()
+	_trading = true
 	var pd: Dictionary = _seller()
 	var top := HBoxContainer.new()
 	top.add_theme_constant_override("separation", 16)
 	top.add_child(_title(("Trade at %s" if not _shop.is_empty() else "Trade with %s") % pd.name))
-	var salt := _label("Salt  %d" % w.inv.count("salt"), 22, GOLD)
-	salt.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	salt.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	# Your salt at the head, as the pack shows it: its own picture and the count
+	var fill := Control.new()
+	fill.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	fill.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	top.add_child(fill)
+	var salt_ic := WGlyph.make("salt", 22, false)
+	salt_ic.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	top.add_child(salt_ic)
+	var salt := _label("%d salt" % w.inv.count("salt"), UiKit.BODY, GOLD)
+	salt.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	top.add_child(salt)
 	_body.add_child(top)
 	_close_and_rule(top)
 	var disc := int(round(_discount(pd.at) * 100.0))
-	_body.add_child(_label(("Your standing in %s takes %d%% off." % [WPlaces.place_name(str(pd.at)), disc]) if disc > 0 else "Better standing with %s brings better prices." % WPlaces.place_name(str(pd.at)), 16, DIM))
+	_body.add_child(_label(("Your standing in %s takes %d%% off." % [WPlaces.place_name(str(pd.at)), disc]) if disc > 0 else "Better standing with %s brings better prices." % WPlaces.place_name(str(pd.at)), UiKit.LABEL, UiKit.GAIN if disc > 0 else DIM))
 	var split := HBoxContainer.new()
 	split.add_theme_constant_override("separation", 18)
 	split.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -4562,13 +4597,12 @@ func _trade() -> void:
 			continue
 		ls.add_child(_trade_row(s.id, "sell", "%d" % sell_price(s.id), true, w.inv.count(s.id)))
 	if seen.is_empty():
-		ls.add_child(_label("Nothing they would take.", 16, DIM))
+		ls.add_child(_label("Nothing they would take.", UiKit.LABEL, DIM))
 	var side := _side_panel(split)
 	side.custom_minimum_size.x = 330
 	if _tsel == "" or (_tside == "sell" and w.inv.count(_tsel) <= 0) or (_tside == "buy" and not _tsel in buy_ids):
 		_tsel = ""
-		side.add_child(_label("Choose something", 22, DIM))
-		side.add_child(_wrap("Click a thing on either side to buy or sell it.", 17, DIM, 300))
+		side.add_child(UiKit.empty("Choose something", "Click a thing on either side to buy or sell it.", 300))
 		var junk := _junk_value()
 		if junk > 0:
 			side.add_child(_gap(10))
@@ -4580,18 +4614,19 @@ func _trade() -> void:
 		head.add_child(_icon(_tsel, 44))
 		var hv := VBoxContainer.new()
 		hv.add_theme_constant_override("separation", 0)
-		hv.add_child(_label(info.name, 24, PALE))
-		hv.add_child(_label("You have %d" % w.inv.count(_tsel), 15, DIM))
+		hv.add_child(_name_label(info.name))
+		hv.add_child(_label("You have %d" % w.inv.count(_tsel), UiKit.SMALL, DIM))
 		head.add_child(hv)
 		side.add_child(head)
-		side.add_child(_wrap(info.text, 17, PALE, 300))
+		side.add_child(UiKit.rule(0.35))
+		side.add_child(_wrap(info.text, UiKit.LABEL, PALE, 300))
 		side.add_child(_gap(6))
 		var id: String = _tsel
 		if _tside == "buy":
 			var lot := _lot(id)
 			var price := buy_price(id, pd.at)
 			var can: int = w.inv.count("salt") / maxi(1, price)
-			side.add_child(_label("%d salt for %d" % [price, lot], 18, GOLD))
+			side.add_child(_label("%d salt for %d" % [price, lot], UiKit.BODY, GOLD))
 			for k in [1, 5]:
 				if k == 1 or can >= k:
 					var b := _action("Buy %d" % (k * lot) if lot > 1 or k > 1 else "Buy", func(): _buy(id, lot * k, price * k))
@@ -4605,12 +4640,15 @@ func _trade() -> void:
 			var each := sell_price(id)
 			var lot := _lot(id)
 			var have: int = w.inv.count(id) / lot * lot
-			side.add_child(_label(("%d salt each" % each) if lot == 1 else ("%d salt for %d" % [each, lot]), 18, GOLD))
+			side.add_child(_label(("%d salt each" % each) if lot == 1 else ("%d salt for %d" % [each, lot]), UiKit.BODY, UiKit.GAIN))
 			side.add_child(_action("Sell one" if lot == 1 else "Sell %d" % lot, func(): _sell(id, lot)))
 			if have > lot:
 				side.add_child(_action("Sell all %d  (+%d salt)" % [have, have / lot * each], func(): _sell(id, have)))
 				_amount_row(side, id, lot, have, each, func(n: int): _sell(id, n))
-	_body.add_child(_btn("Back", func(): _draw_meet() if not _shop.is_empty() else _talk(pd.greet), 20))
+	var back := _action("Back", _trade_back, "Esc", DIM)
+	back.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	back.custom_minimum_size.x = 220
+	_body.add_child(back)
 
 
 var _tamt := {}   ## the amount typed for each thing in trade, by "side:id", kept while the screen redraws
@@ -4622,7 +4660,7 @@ func _amount_row(side: VBoxContainer, id: String, lot: int, most: int, price: in
 	var key := _tside + ":" + id
 	var buying := _tside == "buy"
 	side.add_child(_gap(8))
-	side.add_child(_label("Or choose how many:", 16, DIM))
+	side.add_child(_label("Or choose how many:", UiKit.SMALL, DIM))
 	var hb := HBoxContainer.new()
 	hb.add_theme_constant_override("separation", 6)
 	var field := LineEdit.new()
@@ -4677,9 +4715,10 @@ func _lot(id: String) -> int:
 func _list_col(parent: Control, title: String) -> VBoxContainer:
 	var col := VBoxContainer.new()
 	col.add_theme_constant_override("separation", 6)
-	col.add_child(_label(title, 19, GOLD))
+	col.add_child(_sub(title))
+	col.add_child(UiKit.rule(0.35))
 	var sc := ScrollContainer.new()
-	sc.custom_minimum_size = Vector2(326, 470)
+	sc.custom_minimum_size = Vector2(326, 450)
 	sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	var v := VBoxContainer.new()
 	v.add_theme_constant_override("separation", 3)
@@ -4715,11 +4754,11 @@ func _trade_row(id: String, side: String, price: String, ok: bool, n: int) -> Bu
 	var ic := _icon(id, 26)
 	ic.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	row.add_child(ic)
-	var nm := _label(Items.iname(id) + ("  × %d" % n if n > 1 else ""), 17, PALE if ok else DIM)
+	var nm := _label(Items.iname(id) + ("  × %d" % n if n > 1 else ""), UiKit.LABEL, PALE if ok else DIM)
 	nm.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	nm.clip_text = true
 	row.add_child(nm)
-	row.add_child(_label(price + " salt", 16, GOLD if ok else Color(DIM, 0.6)))
+	row.add_child(_label(("+" if side == "sell" else "") + price + " salt", UiKit.LABEL, (UiKit.GAIN if side == "sell" else GOLD) if ok else Color(DIM, 0.6)))
 	b.add_child(row)
 	b.pressed.connect(func(): _tsel = id; _tside = side; _trade())
 	return b
@@ -4895,7 +4934,7 @@ func _draw_people() -> void:
 	if met.is_empty():
 		list.add_child(_wrap("No one met yet. Speak with the people of the towns, and they are written here.", 19, DIM, 380))
 		_people_at_fire(list)
-		side.add_child(_label("No one yet", 22, DIM))
+		side.add_child(UiKit.empty("No one yet", ""))
 		return
 	if not _person_sel in met:
 		_person_sel = met[0]
@@ -4906,25 +4945,26 @@ func _draw_people() -> void:
 			town = str(pd.at)
 			if list.get_child_count() > 0:
 				list.add_child(_gap(6))
-			list.add_child(_label(WPlaces.place_name(town), 16, GOLD))
+			list.add_child(_sub(WPlaces.place_name(town)))
 		var key: String = pid
 		list.add_child(_action("%s, %s" % [pd.name, str(pd.title).to_lower()], func(): _person_sel = key; _redraw(), "", GOLD if pid == _person_sel else PALE))
 	_people_at_fire(list)
 	var p: Dictionary = WPlaces.PEOPLE[_person_sel]
-	side.add_child(_label(str(p.name), 25, PALE))
-	side.add_child(_label(str(p.title), 16, DIM))
+	side.add_child(_name_label(str(p.name)))
+	side.add_child(_label(str(p.title), UiKit.SMALL, DIM))
+	side.add_child(UiKit.rule(0.35))
 	side.add_child(_gap(6))
 	side.add_child(_wrap(person_now(_person_sel), 18, PALE, 520))
 	var does := str(ROLE_DOES.get(str(p.get("role", "")), ""))
 	if does != "":
 		side.add_child(_wrap(does, 17, DIM, 520))
 	side.add_child(_gap(8))
-	side.add_child(_label("What they told you", 16, GOLD))
+	side.add_child(_sub("What they told you"))
 	side.add_child(_wrap(WPlaces.words(str(p.get("about", ""))), 17, PALE, 520))
 	var deed := WKnown.page_line(w, _person_sel)
 	if deed != "":
 		side.add_child(_gap(8))
-		side.add_child(_label("What they remember of you", 16, GOLD))
+		side.add_child(_sub("What they remember of you"))
 		side.add_child(_wrap(deed, 17, PALE, 520))
 	if w.get("rep") != null:
 		var k := str(p.at)
@@ -5013,7 +5053,7 @@ func _draw_bands() -> void:
 	var side := _side_panel(split)
 	if met.is_empty():
 		list.add_child(_wrap("No band met yet. The bands of the road hail before they fire, and once one has, it is written here.", 19, DIM, 380))
-		side.add_child(_label("No bands yet", 22, DIM))
+		side.add_child(UiKit.empty("No bands yet", ""))
 		return
 	if not _band_sel in met:
 		_band_sel = str(met[0])
@@ -5021,8 +5061,9 @@ func _draw_bands() -> void:
 		var key := str(id)
 		var gone: bool = w.flags.has("bandgone_" + key) or WBandBook.ended(w, key) != ""
 		list.add_child(_action(WBandBook.name_of(w, key), func(): _band_sel = key; _redraw(), "", GOLD if key == _band_sel else (DIM if gone else PALE)))
-	side.add_child(_label(WBandBook.name_of(w, _band_sel), 25, PALE))
-	side.add_child(_label("Led by %s" % WBandBook.leader_of(w, _band_sel), 16, DIM))
+	side.add_child(_name_label(WBandBook.name_of(w, _band_sel)))
+	side.add_child(_label("Led by %s" % WBandBook.leader_of(w, _band_sel), UiKit.SMALL, DIM))
+	side.add_child(UiKit.rule(0.35))
 	side.add_child(_gap(6))
 	side.add_child(_wrap(band_stands(_band_sel), 18, PALE, 520))
 	if not WBandBook.is_row(w, _band_sel):
@@ -5047,7 +5088,7 @@ func _draw_bands() -> void:
 			side.add_child(_wrap("A price of %d coin on %s, paid by %s at %s." % [w.bands.price_of(_band_sel), str(b.leader), str(payer.get("name", "the town")), WPlaces.place_name(str(payer.get("at", "")))], 16, GOLD, 520))
 		if w.flags.has("bandnote_" + _band_sel):
 			side.add_child(_gap(6))
-			side.add_child(_label("What you found on one of them", 16, GOLD))
+			side.add_child(_sub("What you found on one of them"))
 			side.add_child(_wrap(str(WBands.LETTER_OF.get(_band_sel, "")), 17, PALE, 520))
 		var told: Array = []
 		for e in WBands.ENDS:
@@ -5107,7 +5148,7 @@ func _draw_bestiary() -> void:
 	var side := _side_panel(split)
 	if keys.is_empty():
 		list.add_child(_wrap("Nothing written yet. The first of each form you slay opens its page.", 19, DIM, 380))
-		side.add_child(_label("No pages", 22, DIM))
+		side.add_child(UiKit.empty("No pages", ""))
 		return
 	if not _bsel in keys:
 		_bsel = str(keys[0])
@@ -5124,7 +5165,7 @@ func _draw_bestiary() -> void:
 			row.add_child(_label("%d of %d" % [got.size(), all.size()], 15, DIM))
 		list.add_child(row)
 	var f := FoeLore.form_of(_bsel)
-	side.add_child(_label(str(f.name), 25, PALE))
+	side.add_child(_name_label(str(f.name)))
 	side.add_child(_gap(4))
 	if w.slain_kinds.has(_bsel):
 		side.add_child(_wrap(w.bestiary_text(f), 18, PALE, 520))
@@ -5132,7 +5173,7 @@ func _draw_bestiary() -> void:
 		side.add_child(_wrap("You have wounded one, and not yet slain one.", 18, DIM, 520))
 	var parts := FoeLore.parts_of(str(f.kind))
 	side.add_child(_gap(8))
-	side.add_child(_label("What is inside it", 16, GOLD))
+	side.add_child(_sub("What is inside it"))
 	if parts.is_empty():
 		side.add_child(_wrap("No body to speak of. Anything that strikes it ends it.", 17, DIM, 520))
 		return
@@ -5203,7 +5244,7 @@ func _draw_journal() -> void:
 	var qs: Array = w.quests.active()
 	if qs.is_empty():
 		list.add_child(_wrap("No tasks taken up. Ask in the settlements; there is always work.", 19, DIM, 540))
-		side.add_child(_label("No tasks", 22, DIM))
+		side.add_child(UiKit.empty("No tasks", ""))
 		return
 	if _jsel == "" or not w.quests.quests.has(_jsel) or w.quests.quests[_jsel].state != "active":
 		_jsel = w.quests.tracked if w.quests.quests.has(w.quests.tracked) else qs[0].id
@@ -5214,9 +5255,10 @@ func _draw_journal() -> void:
 		list.add_child(_wrap("More work is asked for in the settlements: talk to the people, and look for the wanted notices in their towns.", 15, DIM, 520))
 	var q: Dictionary = w.quests.quests[_jsel]
 	var tracked: bool = w.quests.tracked == q.id
-	side.add_child(_label(q.title, 25, PALE))
+	side.add_child(_name_label(q.title))
 	if q.get("main", false):
-		side.add_child(_label("The beacon road", 15, GOLD))
+		side.add_child(_label("The beacon road", UiKit.SMALL, GOLD))
+	side.add_child(UiKit.rule(0.35))
 	side.add_child(_gap(4))
 	side.add_child(_wrap(w.quests.step_text(q), 18, PALE, 380))
 	var hint: String = w.quests.next_hint(q)
@@ -5230,7 +5272,7 @@ func _draw_journal() -> void:
 	var r: Dictionary = q.get("reward", {})
 	if int(r.get("salt", 0)) > 0:
 		side.add_child(_gap(6))
-		side.add_child(_label("Reward", 16, GOLD))
+		side.add_child(_sub("Reward"))
 		var row := HBoxContainer.new()
 		row.add_theme_constant_override("separation", 8)
 		row.add_child(_icon("salt", 22))
@@ -5330,7 +5372,8 @@ func _char_card(parent: Control, title: String) -> VBoxContainer:
 	col.add_theme_constant_override("separation", 6)
 	col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	sc.add_child(col)
-	col.add_child(_label(title, 22, GOLD))
+	col.add_child(UiKit.heading(title))
+	col.add_child(UiKit.rule(0.35))
 	return col
 
 
@@ -5365,8 +5408,8 @@ func _char_bar(col: Control, name: String, value: float, reads: String, c := GOL
 
 ## A small heading inside a card.
 func _char_head(col: Control, t: String) -> void:
-	col.add_child(_gap(4))
-	col.add_child(_label(t, 14, GOLD))
+	col.add_child(_gap(6))
+	col.add_child(_label(t, UiKit.SMALL, GOLD))
 
 
 const HURT := Color(0.85, 0.45, 0.35)
@@ -5828,7 +5871,7 @@ func _ahead_fire(n: int, lit: int, grid: Control, side: VBoxContainer) -> void:
 	var next := n == lit + 1
 	var v := _verb_of(n, lit)
 	var need := "Light the %s fire" % WBuildTiers.ORDINAL[n]
-	side.add_child(_label("The %s fire" % WBuildTiers.ORDINAL[n], 25, PALE))
+	side.add_child(_name_label("The %s fire" % WBuildTiers.ORDINAL[n]))
 	if burns and n <= w.lit.size() and int(w.lit[n - 1]) < WPlaces.BEACONS.size():
 		side.add_child(_label(str(WPlaces.BEACONS[int(w.lit[n - 1])].name), 16, GOLD))
 	side.add_child(_label("It burns" if burns else ("Your next fire" if next else "%d fires away" % (n - lit)), 15, GOLD if burns or next else DIM))
@@ -5859,7 +5902,7 @@ func _ahead_fire(n: int, lit: int, grid: Control, side: VBoxContainer) -> void:
 
 func _ahead_great(grid: Control, side: VBoxContainer) -> void:
 	var felled := WBuildTiers.great_felled(w)
-	side.add_child(_label("The great ones", 25, PALE))
+	side.add_child(_name_label("The great ones"))
 	side.add_child(_label("%d felled" % felled, 16, GOLD))
 	side.add_child(_wrap("Each land has a great one in its lair. A great one felled leaves a trophy with a power of its own, and its own fittings for your guns.", 16, DIM, 330))
 	for r in WBuildTiers.RUNGS:
@@ -5876,7 +5919,7 @@ func _ahead_great(grid: Control, side: VBoxContainer) -> void:
 
 func _ahead_renown(grid: Control, side: VBoxContainer) -> void:
 	var s: WSkills = w.skills
-	side.add_child(_label("Levels and renown", 25, PALE))
+	side.add_child(_name_label("Levels and renown"))
 	if s.level < WSkills.MAX_LEVEL:
 		_char_bar(side, "Level %d" % s.level, float(s.xp) / maxf(1.0, WSkills.need(s.level)), "%d of %d" % [s.xp, WSkills.need(s.level)])
 	else:
@@ -5900,7 +5943,7 @@ func _ahead_renown(grid: Control, side: VBoxContainer) -> void:
 
 
 func _ahead_towns(grid: Control, side: VBoxContainer) -> void:
-	side.add_child(_label("Standing in the towns", 25, PALE))
+	side.add_child(_name_label("Standing in the towns"))
 	side.add_child(_wrap("What you do for a town, and on the roads near it, raises your standing there.", 16, DIM, 330))
 	for st in [[WTownRoads.HONOUR_FRIEND, "Friend: its inn's beds are yours, free."], [WTownRoads.HONOUR_GIFT, "A gift from its folk, once: a rare fitting and coin."], [WTownRoads.HONOUR_WARDEN, "Warden: its roads are yours to keep."]]:
 		side.add_child(_wrap("At %d standing. %s" % st, 15, PALE, 330))
@@ -6006,33 +6049,55 @@ func _draw_map() -> void:
 	fill.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	fill.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	head.add_child(fill)
-	var x := _btn("✕  Close", func(): close_all(), 15, DIM)
-	x.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	x.focus_mode = Control.FOCUS_NONE
-	x.tooltip_text = "Close (Esc, or B on a pad)"
-	head.add_child(x)
+	head.add_child(_close_btn())
 	side.add_child(head)
-	side.add_child(_label("Seed %d.  Day %d.  %d of 9 beacons burn." % [w.world_seed, w.day, w.lit.size()], 17, DIM))
-	side.add_child(_gap(4))
-	for k in [["◆", "your task"], ["●", "settlement"], ["▲", "beacon, bright when burning"], ["■", "ruin"], ["✶", "lair of a great one"],
-			["⌂", "your base, gold once named"], ["+", "your bed"], ["✕", "what you left when you fell"], ["⚑", "a marked spot"]]:
-		side.add_child(_label("%s   %s" % k, 16, DIM))
+	side.add_child(_rule())
+	# The rest scrolls beside the map, so at the largest text the screen still fits (the map sets its height)
+	var info_sc := ScrollContainer.new()
+	info_sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	info_sc.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	info_sc.custom_minimum_size.x = 350
+	var info := VBoxContainer.new()
+	info.add_theme_constant_override("separation", 6)
+	info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	info_sc.add_child(info)
+	side.add_child(info_sc)
+	info.add_child(_label("Seed %d.  Day %d.  %d of 9 beacons burn." % [w.world_seed, w.day, w.lit.size()], UiKit.LABEL, DIM))
+	info.add_child(_gap(4))
+	# What the marks mean, as one group in the kit's light frame: the mark in gold, its meaning beside it
+	info.add_child(_sub("The marks"))
+	var key_box := UiKit.light_box()
+	var keys := GridContainer.new()
+	keys.columns = 2
+	keys.add_theme_constant_override("h_separation", 10)
+	keys.add_theme_constant_override("v_separation", 2)
+	var marks := [["◆", "your task"], ["●", "settlement"], ["▲", "beacon, bright when burning"], ["■", "ruin"], ["✶", "lair of a great one"],
+			["⌂", "your base, gold once named"], ["+", "your bed"], ["✕", "what you left when you fell"], ["⚑", "a marked spot"]]
 	if Net.online:
-		side.add_child(_label("○   a friend not heard from lately, where last seen", 16, DIM))
-	side.add_child(_gap(6))
-	side.add_child(_wrap("Scroll to zoom, drag to move. The walking keys move it too, and + and - zoom; on a pad, the left stick and the triggers. Right click marks a spot for everyone, on the map and the compass (Y on a pad marks the middle). Right click a mark, or Y over it, takes it away. Far out the map shows only the towns and the fellowship; close in on Saint Hesk's Crossing to read its quarters.", 16, PALE, 330))
+		marks.append(["○", "a friend not heard from lately, where last seen"])
+	for k in marks:
+		var g := _label(k[0], UiKit.LABEL, GOLD)
+		g.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		g.custom_minimum_size.x = 18
+		keys.add_child(g)
+		keys.add_child(_label(k[1], UiKit.LABEL, PALE))
+	key_box.add_child(keys)
+	info.add_child(key_box)
+	info.add_child(_gap(6))
+	info.add_child(_sub("Moving about"))
+	info.add_child(_wrap("Scroll to zoom, drag to move. The walking keys move it too, and + and - zoom; on a pad, the left stick and the triggers. Right click marks a spot for everyone, on the map and the compass (Y on a pad marks the middle). Right click a mark, or Y over it, takes it away. Far out the map shows only the towns and the fellowship; close in on Saint Hesk's Crossing to read its quarters.", UiKit.SMALL, DIM, 330))
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 6)
 	row.add_child(_chip("Find me", false, func(): _map_center_on(w.player.global_position)))
 	row.add_child(_chip("Whole map", false, func(): _map_zoom = 1.0; _map_center_on(Vector3.ZERO)))
 	if not w.map_marks.is_empty():
 		row.add_child(_chip("Clear marks", false, func(): w.clear_marks(); _redraw.call_deferred()))
-	side.add_child(row)
+	info.add_child(row)
 	if not w.quests.tracked.is_empty() and w.quests.quests.has(w.quests.tracked):
 		var q: Dictionary = w.quests.quests[w.quests.tracked]
-		side.add_child(_gap(8))
-		side.add_child(_label(q.title, 22, GOLD))
-		side.add_child(_wrap(w.quests.step_text(q), 18, PALE, 330))
+		info.add_child(_gap(8))
+		info.add_child(_sub(q.title))
+		info.add_child(_wrap(w.quests.step_text(q), UiKit.LABEL, PALE, 330))
 	hb.add_child(side)
 	_body.add_child(hb)
 	_update_fog()
@@ -6190,8 +6255,10 @@ func _draw_trade() -> void:
 		row.add_theme_constant_override("separation", 14)
 		var col := VBoxContainer.new()
 		col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		col.add_child(_label(t.name + ("   (yours)" if tr.is_(k) else ""), 21, GOLD if tr.is_(k) else PALE))
-		col.add_child(_wrap(t.text, 16, DIM, 680))
+		var tn := UiKit.subhead(t.name + ("   (yours)" if tr.is_(k) else ""))
+		tn.add_theme_color_override("font_color", GOLD if tr.is_(k) else PALE)
+		col.add_child(tn)
+		col.add_child(_wrap(t.text, UiKit.LABEL, DIM, 680))
 		row.add_child(col)
 		if not tr.is_(k):
 			var id: String = k
@@ -6217,13 +6284,8 @@ func open_brew(tab := "draughts") -> void:
 func _draw_brew() -> void:
 	_clear()
 	var al: WAlchemy = w.alchemy
-	var top := HBoxContainer.new()
-	top.add_child(_title("Brewing"))
-	for t in [["draughts", "Draughts"], ["ale", "Ale"]]:
-		var tid: String = t[0]
-		top.add_child(_action(t[1], func(): brew_tab = tid; _redraw(), "", GOLD if brew_tab == tid else PALE))
-	_body.add_child(top)
-	_close_and_rule(top)
+	# Its two tabs as every screen's tabs are (the pack's, the journal's), under the one head
+	_header("Brewing", [["draughts", "Draughts"], ["ale", "Ale"]], brew_tab, func(t): brew_tab = t; _redraw())
 	if brew_tab == "ale":
 		_draw_ales(al)
 		return
@@ -7759,7 +7821,7 @@ func _draw_build_guide() -> void:
 		return
 	var pcs: Dictionary = Items.PIECES[chosen]
 	side.add_child(WGlyph.make("pc_" + chosen, 72))
-	side.add_child(_label(pcs.name, 23, PALE))
+	side.add_child(_name_label(pcs.name))
 	side.add_child(_wrap(pcs.text, 16, Color(PALE, 0.85), 220))
 	if WBuildTiers.why(w, chosen) != "":
 		side.add_child(_wrap("Not yet: %s." % WBuildTiers.why(w, chosen), 16, LOCKED_C, 220))
