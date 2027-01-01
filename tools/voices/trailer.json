@@ -1,0 +1,98 @@
+{
+ "format": 1,
+ "about": "The trailer's own voice (docs/trailer/plan.md). Kept apart from manifest.json: these lines are never packed for the game.",
+ "voices": [
+  {
+   "id": "trailer.keeper",
+   "town": "trailer",
+   "name": "The Keeper",
+   "title": "The trailer's narrator",
+   "kind": "trailer",
+   "description": "74-year-old man, lean, weathered; has tended a fire on a cold hill all his life. Sounds: low, dry and a little hoarse, worn by wood smoke and wind; slow and plain, close to the microphone, never grand, never a film-trailer voice.",
+   "says": [],
+   "src": "docs/trailer/plan.md",
+   "stage": 1,
+   "ready": true
+  }
+ ],
+ "lines": [
+  {
+   "id": "742f28dba697293c",
+   "voice": "trailer.keeper",
+   "key": "fire",
+   "text": "There were nine fires. We let them go out.",
+   "style": "tired, plain, owning it",
+   "tags": [
+    "trailer"
+   ],
+   "stage": 1,
+   "at": "0:05",
+   "src": "New line for the trailer"
+  },
+  {
+   "id": "4e74d8b03f1eb3ce",
+   "voice": "trailer.keeper",
+   "key": "lead",
+   "text": "Speeb does not lead. Speeb lights the hill, and waits to see who walks.",
+   "style": "quiet, sure, unhurried",
+   "tags": [
+    "trailer"
+   ],
+   "stage": 1,
+   "at": "0:09",
+   "src": "Book of Speeb, Lanterns 2:9"
+  },
+  {
+   "id": "56f8ead6ccfba43c",
+   "voice": "trailer.keeper",
+   "key": "lamps",
+   "text": "Speeb does not count the houses. Speeb counts the lamps that are lit in them.",
+   "style": "warm, low, a small smile",
+   "tags": [
+    "trailer"
+   ],
+   "stage": 1,
+   "at": "0:28",
+   "src": "Book of Speeb, Hearths 3:4"
+  },
+  {
+   "id": "3a7fd110c1d357c4",
+   "voice": "trailer.keeper",
+   "key": "dark",
+   "text": "Turn your back to the dark, never to the fire.",
+   "style": "low, close, a warning",
+   "tags": [
+    "trailer"
+   ],
+   "stage": 1,
+   "at": "0:38",
+   "src": "Book of Speeb, Lanterns 4:6"
+  },
+  {
+   "id": "251b3aa4cba5a0f0",
+   "voice": "trailer.keeper",
+   "key": "light",
+   "text": "Light one. It is enough to begin.",
+   "style": "very quiet, kind, out of breath",
+   "tags": [
+    "trailer"
+   ],
+   "stage": 1,
+   "at": "1:14",
+   "src": "Book of Speeb, Ash 4:9"
+  },
+  {
+   "id": "24a0414cdc89af18",
+   "voice": "trailer.keeper",
+   "key": "sees",
+   "text": "Speeb sees.",
+   "style": "near a whisper, flat, certain",
+   "tags": [
+    "trailer"
+   ],
+   "stage": 1,
+   "at": "1:25",
+   "src": "The faithful's saying (bible, Tab 1)"
+  }
+ ]
+}
