@@ -44,15 +44,17 @@ What is worn in the Ears slot shapes everything heard, much as the real thing do
 | Earmuffs | Passive earmuff, 3M Peltor Optime III headband (measured mean). Little comes off at the lows, so the world goes dull and boomy | 18 / 23 / 35 / 41 / 35 / 42 / 40 |
 | Electronic Earmuffs | Slim electronic shooting muff, about NRR 22 (an estimate for its passive cups) | 13 / 16 / 23 / 29 / 32 / 36 / 37 |
 
-The electronic pair hears the world, creatures and voices through its microphones rather than its cups:
-- **The microphones' band:** only about 150 Hz to 6 kHz gets through (cheap ones are thin at the top), raised 4 dB by their gain.
-- **The cutout:** real ones shut the microphones down at once for any sound over about 82 dB at the ear, which even a far or suppressed shot is. The game cuts those lines 24 dB at each shot, fully within 30 m and not at all past 300 m (a suppressed shot from a third as far). It holds for 60 ms, then comes back over 0.3 s.
-- **The shot itself:** it comes through the cups, as with plain muffs.
-- **Hiss:** a faint circuit hiss plays while they are on, and it cuts out with the microphones.
+### Electronic muffs (0.53)
+
+The electronic pair works as real level-dependent muffs do (3M Peltor, Howard Leight Impact): microphones on the cups play the world in, and a fast compressor holds what they put out to 82 dB SPL. The cups keep their own passive damping underneath all the time. Until 0.53 the game played the world through a narrow 150 Hz to 6 kHz band and cut the microphones by distance, so everything sounded thin and muffled, even far, quiet sounds that real muffs pass untouched. Now (`WEars`, `squeeze` and `_through`):
+- **Quiet sounds pass as they are.** The microphones are open from about 50 Hz to 12 kHz and raised 3 dB by their gain. A sound under the limit is not touched, however far off it is.
+- **The limiter.** Any shot or blast over 82 dB at the ear (its level from the gun model, plus the gain) squeezes the microphones by exactly how far it is over. This happens in the frame the shot plays (a real attack is a millisecond or two). The squeeze holds 20 ms, then lets go with a 90 ms time constant, as good muffs recover in 50 to 150 ms.
+- **What is heard is the sum.** In each octave band the ear gets the microphones' copy (gain minus the squeeze) plus what leaks through the cups (the band's passive attenuation), added as powers. This applies to the shot itself and to the world around it. So a far shot comes through the microphones, crisp but held down. Your own rifle at the cheek is squeezed some 80 dB, and what you hear of it is mostly the cups' dull leak, as with real muffs. Played at half depth, as the passive pieces are.
+- **Hiss:** a faint circuit hiss plays while they are on, and it is squeezed with the microphones.
 
 Music is not heard through the ears. Plugs and muffs dull it at 30 % depth so it sits with the rest, and the electronic pair leaves it as it is.
 
-A Godot compressor keyed by the Guns line (a sidechain) was tried for the cutout first. Recorded with the movie writer, it set in about 220 ms after the shot and released far more slowly than it was set to. So the cutout is driven from the shot events instead, which react within one frame.
+A Godot compressor keyed by the Guns line (a sidechain) was tried for the limiter first. Recorded with the movie writer, it set in about 220 ms after the shot and released far more slowly than it was set to. So the squeeze is driven from the shot events instead, which react within one frame.
 
 ## Code-made shots (playtest)
 
@@ -93,6 +95,8 @@ In the game:
   that per 3 dB more (see Hearing). Under each Ears piece it uses impulse figures. Muffs give under 10 dB below 400 Hz against a
   shot, and a long gun's stock lifts the right cup's seal, so a rifle through electronic muffs still reaches about
   145 dB (Murphy et al., shooting glasses and earmuff attenuation with firearm impulses).
+
+**Suppressed takes (0.53).** The can's blast had been stretched to four times its length and heavily low-passed, so a suppressed rifle sounded like a muffled thump (its spectrum centred near 320 Hz). It is now stretched to twice its length, and more of the direct blast is kept (centre near 580 Hz for the sniper rifle). With the blast some 22 dB down, the shooter of a supersonic round also hears the bullet itself: its Mach cone sweeps the ground ahead, and rough ground, scrub and stone throw the snap back as a crackle in the first tenth of a second (`gunsynth.back_scatter`). It peaks about 15 dB under the blast. Subsonic rounds and shotguns have none. Rebaked with `tools/bake_supp.py`, which leaves the rest of the table alone.
 
 ## Code-made impacts
 
@@ -172,6 +176,8 @@ The profile changes only the sound, never what a shot does to the pilgrim's ears
 - Schyma et al. 2019, Ballistic gelatine: what we see and what we get (temporary cavity sizes and times): https://boris.unibe.ch/134834/1/Schyma2019_Article_BallisticGelatineWhatWeSeeAndW.pdf
 - Richards, Energy input, vibrational level and machinery noise (acceleration and ringing noise): https://www.ioa.org.uk/system/files/publications/EJ%20RICHARDS%20ENERGY%20INPUT%20VIBRATIONAL%20LEVEL%20AND%20MACHINERY%20NOISE%20SOME%20SIMPLE%20RELATIONSHIPS.pdf
 - Why ricocheted bullets whistle (a recorded ricochet's tones): https://sky-lights.org/2021/08/23/qa-why-ricocheted-bullets-whistle/
+- 3M, Hearing protection for impulse noise (technical bulletin: PELTOR level-dependent muffs limit the microphones to 82 dB SPL): https://multimedia.3m.com/mws/media/1087488O/hearing-protection-for-impulse-noise-technical-bulletin.pdf
+- Hearing Review, How electronic hearing protection works (compressor gain and attack time): https://hearingreview.com/2016/11/back-basics-electronic-hearing-protection-work/
 - Shooting Illustrated, The science behind electronic hearing protection (82 dB cutoff, clipping and compression): https://www.shootingillustrated.com/articles/2021/2/7/the-science-behind-electronic-hearing-protection
 - Rezaee et al. 2012, tinnitus after 20 rounds in training: https://pmc.ncbi.nlm.nih.gov/articles/PMC3989570
 - Acute acoustic trauma in Finnish conscripts, shots and distances: https://pubmed.ncbi.nlm.nih.gov/9187006/

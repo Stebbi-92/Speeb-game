@@ -70,7 +70,7 @@ def own(gun, seed, **kw):
 	and its heard peak level."""
 	_, info, row = G.render(gun, dur=2.6 if kw.get("place_kind", "open") != "open" else 1.8, seed=seed, brass=False, **kw)
 	L = info["peak_db"]
-	x, _ = G.to_digital(G.ear_compress(info["_stereo"]), G.FS_EAR)
+	x, _ = G.to_digital(G.ear_compress(info["_stereo"], crack=info["_crack2"] if np.any(info["_crack2"]) else None), G.FS_EAR)
 	return trim(x), L
 
 
