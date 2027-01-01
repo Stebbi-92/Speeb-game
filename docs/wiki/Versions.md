@@ -29,6 +29,7 @@ Brelm is in alpha. Each version is on the [Releases page](https://github.com/Ste
 - **The last bought models drawn in code:** crates, drums, logs, boulders, stumps and the other props, the conifers, 22 pieces of furniture, rounds and shells, the cigarette, the raft and the grave altar.
 - **Town walls from each town's kit:** split-log palisades, framed and hooded gates, and painted, strapped leaves that swing back by day and are barred at night.
 - **A working fountain:** a jet, a spilling bowl and four arcs from the rim over a rippling pool, on a pedestal with Speeb's pawprint, in Shadewell's and Lastlight's squares and as a base fitting (now 2.8 m across, not 11).
+- **The screens in the book's own kit:** the pack, the journal, the map, trade and the small screens wear the UI kit: gold book-face headings and rules, the map's framed key, what traders pay shown in turquoise, and brewing's kit tabs. Esc in trade steps back to the talk.
 - **Trade by amount:** type how many to buy or sell, with − and +, Most, and a button that shows the price.
 - **A kitchen opens cooking:** E at a cooking station, stove, grill, oven or Long-Hearth opens that kitchen's own dishes, each with Cook.
 - **The sniper stays scoped:** after a shot, the next click works the bolt and the one after fires, while you hold aim.
