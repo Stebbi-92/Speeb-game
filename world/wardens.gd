@@ -160,13 +160,29 @@ func vigil_fire() -> Vector3:
 
 
 static func at_along(pts: PackedVector2Array, a: float) -> Vector2:
-	var left := a
-	for i in pts.size() - 1:
-		var seg := pts[i].distance_to(pts[i + 1])
-		if left <= seg:
-			return pts[i].lerp(pts[i + 1], left / maxf(seg, 0.01))
-		left -= seg
-	return pts[pts.size() - 1]
+	if pts.size() < 2:
+		return pts[pts.size() - 1]
+	# (0.53) The road's length at each point, worked out once a road and looked up, where each call walked it point by
+	# point: the road bands ask where their walkers are every frame, a dozen times over (the Quiet Choir alone took
+	# 0.3 ms of the raid bench's frame by its camp)
+	var cum: PackedFloat32Array = _cums.get(pts, PackedFloat32Array())
+	if cum.is_empty():
+		cum.resize(pts.size())
+		var run := 0.0
+		for i in range(1, pts.size()):
+			run += pts[i - 1].distance_to(pts[i])
+			cum[i] = run
+		if _cums.size() > 64:
+			_cums.clear()
+		_cums[pts] = cum
+	var j := cum.bsearch(a, true)
+	if j >= cum.size():
+		return pts[pts.size() - 1]
+	var i := maxi(j - 1, 0)
+	var seg := cum[i + 1] - cum[i]
+	return pts[i].lerp(pts[i + 1], (a - cum[i]) / maxf(seg, 0.01))
+
+static var _cums := {}   ## (at_along) a road's points -> the length along it at each
 
 
 ## Whether it is their night: from dusk until dawn they keep their fire.

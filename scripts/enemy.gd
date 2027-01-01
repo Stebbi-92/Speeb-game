@@ -1688,7 +1688,9 @@ func _spider_move(delta: float, p: Node3D, dist: float, frozen: bool) -> void:
 	if _tail:
 		_tail.rotation.x = -0.6 + sin(_t * 2.2) * 0.25
 		_tail.rotation.y = sin(_t * 1.7) * 0.4
+	if WPerf.on: _lap_mark("tail")
 	_cat_tick(pace)
+	if WPerf.on: _lap_mark("pose")   # (0.53: its drawn body posed, the dearest part of a beast's step; it was in "tail")
 	if _body_node:
 		_body_node.position.y = _lift - _buried * 1.6 * spec.size
 		_body_node.visible = _buried < 0.95
