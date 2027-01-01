@@ -132,7 +132,7 @@ Rules for writing the voice:
 
 The Wardens of Gallowmere did not put the fires out out of greed. The Mouth offered them a trade: every fire put out would buy their town one more generation of being passed over by the night. The Wardens were tired, and their children were dying in the dark. They took it.
 
-The terms were written. The Mouth cannot write, so it dictated and a warden named Ebba Kross took it down on the inside of a beacon bowl. That bowl is the one Old Hal is melting into his bell. The writing is still on it. If Hal finishes the bell, the bargain will ring every time it is struck. Hal does not know this. Corvin does.
+The terms were written. The Mouth cannot write, so it dictated and a warden named Ebba Kross scratched it on the inside of the bowl of the Beacon of Restraint, which burned on for five more years. That bowl is the one Old Hal carried down the ridge in 55 bK, never looking inside, and is melting into his bell. The writing is still on it. If Hal finishes the bell, the bargain will ring every time it is struck. Hal does not know this. Corvin does.
 
 ### The lesser forms, properly
 
@@ -208,7 +208,7 @@ Short facts that can surface anywhere: on a scrap of paper in a crate, from a to
 - Gallowmere children still play a game called Hide From Mother. Adults stop them.
 - Hesk never learned to read. His mark in the ledger is a cat with one ear.
 - Old Hal's line has never let the kiln go cold. Not once.
-- The Silent Clerics spoke nine sentences a year. Most saved them for the Blink.
+- The Silent Clerics spoke nine sentences a year. The last of the nine, Stillness's, was said on the Blink.
 - Cantors always sang in threes. A cantor alone was thought to be singing to the Mouth.
 - Wardens swore their vow on salt, not on the journal.
 - Quietglass had no curtains. Covering a window was a crime.
@@ -226,7 +226,7 @@ The Order kept three keeps on the edges of the hard lands: on the Salt Flats, th
 
 ### The Drowned Fleet
 
-The Order's last ships, the Lamp Fleet, sailed for Quietglass looking for the Still Star and never came home. Six of them still sail the Grey Sea on quiet nights, away from any lit lane: The Patient Wick, The Mercy of Hesk, The Long Vigil, The Ember Oath, The Star-Seeker and The Last Lamp. Their crews stand up when boarded. Each hold keeps one thing a sailor would not leave behind. The Fleet Log they kept to the end lies in Quietglass. Its last page names the bowls as they were fouled.
+The Order's last ships, the Lamp Fleet, sailed for Quietglass looking for the Still Star and most never came home. Six of them still sail the Grey Sea on quiet nights, away from any lit lane: The Patient Wick, The Mercy of Hesk, The Long Vigil, The Ember Oath, The Star-Seeker and The Last Lamp. Their crews stand up when boarded. Each hold keeps one thing a sailor would not leave behind. The Fleet Log they kept to the end lies in Quietglass. Its last page names the bowls as they were fouled.
 
 ### The shrine-bowls of the Far Shores
 
@@ -300,7 +300,7 @@ When the page was settled, water came back into the dry lake under Gallowmere, a
 - **Settled:** salt is a keeping thing. The beacons burned salt into the air. This is why the Salt Flats are safe at night.
 - **Settled:** Brelm's full name was Brelm Oszat. He was of the order of Stillness.
 - **Settled:** Hesk was a salt trader who could not read. The journal was sold to Odile Marr, founder of the Order.
-- **Settled:** the bargain was written on the inside of a beacon bowl by the warden Ebba Kross. That bowl is in Old Hal's bell.
+- **Settled:** the bargain was written on the inside of the Beacon of Restraint's bowl by the warden Ebba Kross. That bowl is in Old Hal's bell.
 - **Settled:** the Ladder heretics' "Tenth Fire" stood on the Frostmark glacier; the Frostfolk never fed it. Quietglass was founded by the Mirror heresy as a city of stored light.
 - **Settled:** the Far Shores' peoples kept themselves by their own fires and by watching one another. The old edge lies close under the shores, and danger 5 is where it shows.
 - **Open:** whether the Mouth can be closed for good, or only kept closed. This tab assumes only kept, and every ending should leave that door ajar.

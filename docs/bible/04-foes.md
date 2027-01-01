@@ -322,7 +322,7 @@ Hilde kept the Beacon of Bounty, the fire of plenty. She ran the Order's soup li
 
 ### The Sand Choir: Cantors Ivo, Osk and Sunniva (Rust Dunes)
 
-Three cantors of the Beacon of the Swift Cast, who sang the evening office each night at dusk. When the beacon was thrown down the hill they finished the verse anyway, standing in the dark. Then they started it again. They have been singing the same verse for forty years, and their bolts come in its rhythm. Sunniva, the youngest, wants it to end. Her echo walks the dunes at night asking travellers to help her stop.
+Three cantors of the Beacon of the Swift Cast, who sang the evening office each night at dusk. When the beacon was thrown down the hill they finished the verse anyway, standing in the dark. Then they started it again. They have been singing the same verse for fifty years, and their bolts come in its rhythm. Sunniva, the youngest, wants it to end. Her echo walks the dunes at night asking travellers to help her stop.
 
 **Last word:** "We only wanted to finish the verse." **Who knew them:** Fenwick the Road-Hermit, who carried their water as a novice.
 

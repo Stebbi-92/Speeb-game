@@ -34,7 +34,7 @@ The homeland of Hrafnsey's people, and the roadmap's Iceland-inspired land in fu
 - **Places:** the Ice Hall at the glacier's foot, the Thing-field where the old law was spoken, the Geyser Steps, a black church with a turf roof.
 - **People:** the Frostfolk, who never took the Order's faith. They keep a fire in every house and a name for every fire.
 - **Hazard:** cold. Salt frost every night and on bad days too. Wet clothes freeze. Hot springs warm you; the cold rivers kill.
-- **Material:** glacier iron, blue-grey and very hard.
+- **Material:** ice iron, blue-grey and very hard.
 - **In game (0.31):** a second settlement, Rimefold, a steading of turf halls on the lava field where the ice iron is worked. Eydis is its ice-smith and Orm keeps the steading. Three barrows are the land's delves: a turf mound, a stone passage, the dead rising inside, and grave goods in a chest at the far end. The Frostmark's other ruins are its own places now: hot springs that warm you and heal you fast, turf longhouses, raven trees and steam vents. Its own event is the vents wake: cracks open across the lava field, geyser wights and rime walkers come up with the steam, and the survivor who holds the ground takes ice iron, salt crystal and fine fittings.
 
 **In game (0.33): the Frostmark's tales.** Sigrun, the law-speaker of Hearthholm, wants the last law-speaker's staff back from the raven tree where he hung it when the Thing-field fell (The Law-Staff). The law is sworn on a ring, and the ring went into a barrow with the last man who wore it; Eydis at Rimefold sends you down for it (The Oath-Ring). With both, Sigrun will speak the law on the Thing-field again, and the dead may listen if they like.
@@ -47,7 +47,7 @@ Red canyons and flat-topped mesas, dry rivers in deep cuts, wind-carved arches, 
 - **Places:** the Hanging Town in a canyon wall, the Sun Clock (a stone ring that tells the season), the dry Sea of Glass where a lake boiled away, and the Long Road along a canyon floor.
 - **People:** the Reach-folk, traders and water-finders who travel in caravans and trust no one who has not shared their water.
 - **Hazard:** thirst. Water runs out by day; the Reach-folk's waterskins and the cliff springs keep you going.
-- **Material:** sunstone, which holds heat for a day.
+- **Material:** sunglass, which holds heat for a day.
 - **In game (0.31):** three old cisterns stand out in the sand: stone tanks built for water and dry for a hundred years, with steps up their sides and down into the dark. At the bottom the dust choir sings and glass husks rise, guarding a store someone sealed from the inside. Lookout rocks have steps cut up their faces, with a watcher's shade, a cairn and a sunglass signal mirror on top. Ring-shaped sun-dial stones kept time for the caravans, giant ribs stand over the old road like a gate, and dry wells still hold their crank and rope over nothing. Under a mesa lies Shadewell, a cistern camp with the last full cistern in the Reach, where Marah trades its water and Ennis keeps the dust out. Sometimes the sky goes red and a dust wall rolls across the Reach, trapping a caravan that calls for help; those who drive off what comes out of the dust are paid in sunglass.
 
 **In game (0.33): the Reach's tales.** Asha Redwater lost a caravan of twelve beasts and twelve bells on the Long Road; one bell, her mother's mark on it, hangs from a bone arch (Twelve Bells). Blind Tobiah hears through the rock that a dry cistern is singing. Something has nested in its dust; burn it out and bring its keeper's seal to Marah at Shadewell. It was her grandmother's sister's cistern, sealed when it ran dry (The Singing Cistern).
@@ -170,7 +170,7 @@ The far towns do not know the beacons as holy. To them the nine fires were a dis
 
 Each trade from 0.9 gets a master who teaches its higher ranks (see Features). Finding a master is a small tale of its own.
 
-- **Master Smith Halvard Grim** (Hearthholm). Forges glacier iron. Teaches only those who bring him something they made that broke. "A thing that never broke was never used."
+- **Master Smith Halvard Grim** (Hearthholm). Forges ice iron. Teaches only those who bring him something they made that broke. "A thing that never broke was never used."
 - **Cook Marisol** (the Hanging Town). Runs the canyon's only kitchen, feeding forty on one pot. Teaches those who will cook for the caravan on the Long Road.
 - **Alchemist Sister Wend** (the Sunk Fen, in the chapel's dry loft). The last fen-woman who knows the moss. Teaches those who bring her the six virtues in one season.
 - **Tinker Tibbe** (Cogwright, in the Engine Vault). The stoker. See below. Teaches those who let him out.
@@ -216,7 +216,7 @@ Each feature below grows something 0.9 shipped, so the wider world has new thing
 
 Each trade has three ranks: **Hand**, **Journeyman** and **Master**. A rank is taught by the trade's master (section 3), once the survivor has made enough of the trade's own work. Ranks are kept per character.
 
-- **Smith.** Journeyman: mend armour at half cost, and forge glacier iron. Master: one piece of arms or plate can be named and given a mark of its own (a small, lasting bonus chosen from three).
+- **Smith.** Journeyman: mend armour at half cost, and forge ice iron. Master: one piece of arms or plate can be named and given a mark of its own (a small, lasting bonus chosen from three).
 - **Cook.** Journeyman: meals last half again as long. Master: the Long Table, a meal for the whole fellowship at once, cooked at a base fire.
 - **Alchemist.** Journeyman: draughts with two virtues. Master: one draught a day that raises a fallen friend where they lie.
 - **Tinker.** Journeyman: fittings can be taken off a gun without losing them. Master: build a sentry, a small turret that guards a base or a lighthouse on its own fuel.
@@ -235,7 +235,7 @@ A base with three settlers can be named, and becomes a town of the survivor's ow
 
 ### Caravans and sea trade
 
-Every town makes some goods and wants others (salt from Cinderwick, oil from the Lantern Well, iron from the Kiln, glacier iron from Hearthholm, sunstone from the Reach). Caravans carry them on roads, and barges on sea lanes.
+Every town makes some goods and wants others (salt from Cinderwick, oil from the Lantern Well, iron from the Kiln, ice iron from Hearthholm, sunglass from the Reach). Caravans carry them on roads, and barges on sea lanes.
 
 - Escort a caravan for coin and reputation with both towns.
 - The Unlit raid caravans. A raided caravan leaves a trail; follow it to their camp and take the goods back.
@@ -321,8 +321,8 @@ What 0.10 needs to build, in one place. Danger 5 is new, and only the Far Shores
 | --- | --- | --- | --- | --- |
 | Harpoon gun | Gun | Scrap, steppe horn, clockwork | Tinker | Pulls small foes in and drives boats off the Wyrm |
 | Crossbow | Gun | Wood, steppe horn | None | Silent; bolts can be picked up again |
-| Glacier hammer | Blade | Glacier iron, tempered steel | Smith | Slow; shatters frozen foes |
-| Sunstone lance | Blade | Sunstone, heartwood | Smith | Long reach; sets foes burning on a heavy blow |
+| Glacier hammer | Blade | Ice iron, tempered steel | Smith | Slow; shatters frozen foes |
+| Sunglass lance | Blade | Sunglass, heartwood | Smith | Long reach; sets foes burning on a heavy blow |
 | Rider's sabre | Blade | Tempered steel, hide | Smith | Fast swings from a cat's back |
 | Sentry | Placed | Clockwork, scrap, fuel | Tinker (Master) | Guards a base or lighthouse on its own |
 | Frostfolk sheepskin | Wear | Hide, cloth | None | Ward against cold |
@@ -345,7 +345,7 @@ What 0.10 needs to build, in one place. Danger 5 is new, and only the Far Shores
 | The Thing-field | Frostmark | Law-speaking; Jarl Sigrun's tale |
 | The highest peak | Frostmark | All nine beacons seen at once; a lore card |
 | The Sun Clock | Sunward Reach | Tells which season is coming next |
-| The Sea of Glass | Sunward Reach | Glass Husks; the Reach's richest sunstone |
+| The Sea of Glass | Sunward Reach | Glass Husks; the Reach's richest sunglass |
 | The Spine | Pale Steppe | The Spine-King |
 | The ring of nine bells | Pale Steppe | Ring them in the beacons' order for a reward |
 | The Kelp Forest | The far sea | Kelp (a new cooking herb); Kelp Drowners |

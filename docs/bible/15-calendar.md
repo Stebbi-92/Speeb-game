@@ -117,8 +117,8 @@ The calendar also carries news. An event becomes a rumour in its own town at onc
 | The red moon | Hunger Night | Yes |
 | Named nights (Pilgrims’ Night, the Bell Night, the land nights) | The middle weeks; the land nights only on their shore | Yes (0.37) |
 | The Night of the Fires | Every sixth night after the page | Yes (0.36) |
-| The Blink | The year’s last night | New |
-| The Night of the Swallowing | Day 13, Ashfall | New (Gallowmere only, and the lip of the Mouth is louder) |
+| The Blink | The year’s last night | Yes (0.51) |
+| The Night of the Swallowing | Day 13, Ashfall | Yes (0.52; Gallowmere only, and the lip of the Mouth is louder) |
 
 ## 9. Rules
 
