@@ -141,6 +141,7 @@ Dec 22, 2026 · Every written band on the roads of Brelm: 24 bands with a leader
 - **Want:** to pay for what their grandparents did.
 - **Past:** Aldo has read his great-grandmother Ebba’s name in the ledgers and does not know what she wrote. Corvin does.
 - **Meet:** “We’re from Gallowmere. I know. Let us walk with you anyway.” **Turn:** Corvin asks the pilgrim to send them home before something tells Aldo. **End:** tell Aldo the truth about Ebba’s bowl (he goes to the Kiln to see Hal’s bell; Hal learns too), or send them home (they keep walking, without the pilgrim), or let them walk with you to the lip at the ninth vigil.
+- **In the game (1 January 2027):** they are not on the road until the pilgrim has heard Corvin’s bargain (“You put out the beacons”, Act III). By day they sit at Gallowmere; by night they walk one of its roads, a different one each night, out for four hours and back by dawn. Once met, they fall in behind the pilgrim until dawn, or until the pilgrim is more than 450 m from Gallowmere. Corvin gives the turn, and tells what Ebba wrote and where the bowl is. The truth: Aldo stands by Hal at the Kiln, and Hal has not decided what the bell will be. Home: they walk their roads, never with the pilgrim again. The lip (only before the ninth is lit): they stand in a line behind Gallowmere’s at the ninth vigil, with Hesper’s lamp, and Gallowmere’s rifles shoot every 4 seconds instead of 6. Their lines are in Road lines, section 14.
 
 ### 14. The Lampless (the Lantern Well roads)
 

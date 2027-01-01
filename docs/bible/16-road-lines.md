@@ -523,3 +523,39 @@ The travelling band of the road ledger (band 25). These lines are in the game, w
 **A song heard through, by the fire:** “The last note goes up with the smoke. The night feels further off.”
 
 **Song names.** Drawn by the seed. Some are the band’s own: Salt and Sweetwater, The Kept Fire, Cold Water, Warm Fire, The Long Road at Night, Little Dove of the Canyon, The Last Spring, A Lamp in the Window, The Red Mesa, Dust on the Strings, The Water-Runner, Nine Fires, The Sun Clock Turns, Shade at Noon, The Mule Who Would Not Drink, A Bell Without a Caravan, The White Cat Watches, Shared Water, Bread Before Talk, The Road Gives Back, Two Guitars and a Grave, The Moon Over the Cistern, Blue Scarf, One More Before the Dark, The Fire That Waited. Some take the town (“[Town] Under the Lamps”, “The Water at [Town]”, “Night Falls on [Town]”, “For the Hearth of [Town]”, “[Town] Kept Its Fire”) or the next town (“The Road to [Town]”). Some take one of the town’s named people (“The Ballad of [Name]”, “[Name] at the Fire”, “A Song for [Name]”, “[Name] Does Not Dance”, and for a waltz “[Name]’s Waltz”).
+
+## 14. The Penitents
+
+Gallowmere’s young (the road ledger, band 13). These lines are in the game, word for word.
+
+**Aldo, met on the road at night**
+
+- First time: “We’re from Gallowmere. I know. Let us walk with you anyway.”
+- After: “If you see a lamp on the road at night, it’s us.”
+- Once they will come to the lip: “Home. All four of us. Count us.”
+- Sent home, they keep their distance: The Penitents walk on at the edge of the lamp. They do not come any closer.
+
+**Corvin, the turn** (the pilgrim: “Your young ones walk the roads at night. Aldo Kross and the rest.”)
+
+Corvin does not look up from the ledger. “Saul’s boy. He has read his great-grandmother’s name in these books, and he thinks that walking the road pays for it. He does not know what she wrote. Ebba Kross took down the terms, the night we made the bargain. The Mouth cannot write, so she wrote for it, on the inside of a beacon bowl. That bowl is at the Kiln now. Old Hal is melting it into his bell, and he has never looked inside. Send them home before something tells Aldo. Please.”
+
+**Aldo, after the turn:** Aldo looks at you for a long moment. “Corvin’s talked to you. I can see it on you. What did he say?”
+
+| The pilgrim says | Aldo answers |
+| --- | --- |
+| Your great-grandmother wrote the bargain down. It is inside a bowl at the Kiln. | Aldo is quiet a long time. Hesper holds the lamp up to his face, and he turns away from it. “Then I’ll go and read it myself.” |
+| Go home, Aldo. All four of you. | “We’ll go home.” Aldo does not look at you. “And then we’ll go out again. Without you.” |
+| Walk with me to the lip, when the ninth is lit. | “The lip.” Aldo’s hand goes to the white strip at his cuff. “All four of us. We’ll be there before you.” |
+
+**At the Kiln, after the truth**
+
+- Aldo: “I read it three times. She had a good hand. That’s the worst of it.”
+- The pilgrim to Hal: “Aldo Kross came to see your bell.” Hal puts down the tongs. “The Kross boy read me the inside of that bowl before it went in the pot. Forty years at this fire, and I never once looked inside it. The bell can wait. I have not decided what it will be.”
+
+**At the ninth vigil, with them on the lip:** Aldo Kross, at the back: “All four of us. Count us.”
+
+**Heard in Gallowmere, by the end**
+
+- The truth: “Aldo Kross walked off to the Kiln alone. Saul hasn’t said a word since.”
+- Home: “The Penitents came home at dawn, all four. They went out again at dusk.”
+- The lip: “The Penitents say they’ll stand on the lip when the ninth is lit. Saul’s drilling them himself.”
