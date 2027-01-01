@@ -843,6 +843,34 @@ func alpha_cache() -> void:
 	_done()
 
 
+## A vault's stair keeps its prompt all the way up to it (0.53 playtest: it vanished once you were near), and
+## even looking away while standing on it.
+func alpha_vaultstair() -> void:
+	_name = "vaultstair"
+	await _ready_world()
+	var a: Area3D = null
+	for c in w.get_children():
+		if c is Area3D and str(c.get_meta("prompt", "")) == "Go down into the vault":
+			a = c
+			break
+	_check("stair_found", a != null, "")
+	if a == null:
+		_done()
+		return
+	var p := a.global_position
+	for back in [5.0, 3.0, 1.5, 0.5]:
+		w.player.place(Vector3(p.x, p.y - 1.4, p.z + back), 0.0)   # facing -z, toward the stair
+		w.player.velocity = Vector3.ZERO
+		w.player.pitch = 0.0
+		await _frames(6)
+		var t = w.player.target
+		_check("prompt_at_%.1f_m" % back, t == a, "target=%s" % (str(t.get_meta("prompt", "")) if t else "none"))
+	w.player.place(Vector3(p.x, p.y - 1.4, p.z + 1.0), PI)   # on it, looking away
+	await _frames(6)
+	_check("prompt_looking_away", w.player.target == a, "")
+	_done()
+
+
 ## The save format: written with this Brelm's format and version; a newer format or one older than the oldest
 ## still read is refused with a reason, and everything from 0.17 on is still read.
 func alpha_saveformat() -> void:

@@ -114,6 +114,7 @@ run_simple holster
 run_simple ears
 run_simple earkey
 run_simple cache
+run_simple vaultstair
 run_simple saveformat
 run_simple foes
 run_simple sleepless
