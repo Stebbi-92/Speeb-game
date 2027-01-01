@@ -70,7 +70,7 @@ The game needs nine ordinary houses here plus Annet’s, dark.
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | Benedek | 55 | Oilwright | Oilwright’s house | 5:30 | Measures the night’s draw at the well-house (6:00 to 9:00), then the vats | Eats alone, standing, at the vats | Renders oil at the vats | **Walks the derricks with a covered lamp** | 23:00 | Measures everything in paces |
 | Sister Agna | 60 | Healer | Healer’s house | 5:00 | Tends the sick at her house | Walks to those too sick to come | Makes salves | **The chapel, silent** | 22:00 | Speaks only when speech is owed |
-| Thessaly (bible only) | 38 | Cartographer | Map-room | 7:00 | Draws | Eats in the map-room | Walks out to a high point to sight | The map-room; on one clear night in four, **walks to the salt flats** | 1:00 | Ink on her left hand |
+| Thessaly (bible only) | 66 | Cartographer | Map-room | 7:00 | Draws | Eats in the map-room | Walks out to a high point to sight | The map-room; on one clear night in four, **walks to the salt flats** | 1:00 | Ink on her left hand |
 | Imke | 14 | Vat-worker | Vat row | 6:00 | Skims the vats | Eats at the yard | Carries jars to the store | Knucklebones by the winch | 21:00 | Never runs near the vats |
 | Old Dov | 72 | Rope-man | Rope-walk shed | 6:00 | Splices the well rope | Eats at home | Tests the winch | Sits by the well, listening | 22:00 | Says the well “breathes” |
 | Mara Tull | 40 | Carter | Carters’ house | 4:00 | Loads carts; leaves on Oil-day | On the road, or the yard | On the road, or the yard | The yard fire | 22:00 | Counts barrels twice |
@@ -154,7 +154,7 @@ What a voice is designed from, for everyone here who has lines. Trade and home a
 | --- | --- | --- | --- | --- | --- | --- |
 | Benedek | 55 | Man | Tall, gaunt, oil-black to the elbow; eats too little | Oilwright; alone in the oilwright’s house with an empty bed kept made | Measured, lonely, exact | Slow, low and deliberate; every distance counted |
 | Sister Agna | 60 | Woman | Slight, upright, cool hands; tired eyes | Healer; the healer’s house, a lamp in the window for the sick | Silent by vow and by grief; firm | Rarely speaks; when she does, a quiet, dry, exact voice |
-| Thessaly | 38 | Woman | Slim, ink on her left hand, sun-narrowed eyes | Cartographer; the map-room, alone, lamp late | Absorbed, secretive, a dry wit | Clear and precise, a scholar’s Crossing polish |
+| Thessaly | 66 | Woman | Slim, ink on her left hand, sun-narrowed eyes | Cartographer; the map-room, alone, lamp late | Absorbed, secretive, a dry wit | Clear and precise, a scholar’s Crossing polish |
 | Imke | 14 | Girl | Wiry, oil-stained, careful in her movements | Vat-worker; the vat row with her mother | Earnest, cautious, shy of asking | A young girl’s voice, careful and quiet |
 | Old Dov | 72 | Man | Small, rope-hard hands, rheumy eyes; slightly deaf | Rope-man; sleeps at the end of the rope-walk shed with his grandson | Mystical, stubborn, grieving | Old and creaky, half a whisper, as if listening to the well |
 | Mara Tull | 40 | Woman | Rangy, strong, a carter’s tan; one knee bad | Carter; the carters’ house on the yard | Shrewd, independent, haunted by one night | Firm and wary; counts twice in speech too |

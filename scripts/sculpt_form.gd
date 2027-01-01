@@ -88,6 +88,12 @@ var _was_at := Vector3.INF
 var _gt := Transform3D()       ## where it stands as it is posed, and the way back into its own space (asked for once a pose)
 var _gi := Transform3D()
 var _way := Vector2(0, 1)    ## the way it goes, in its own space
+## Where it looks, in the world (its prey's head), or INF: its head turns after it within a neck's reach, so a form
+## whose body goes one way still watches the pilgrim, and one below or above lifts or drops its gaze
+var look_to := Vector3.INF
+var _look := Vector2.ZERO    ## the head's turn now (yaw, pitch), eased toward the wanted
+const LOOK_YAW := 0.75       ## the furthest its head turns aside (radians),
+const LOOK_PITCH := 0.4      ## and up or down
 var _feet := []              ## per leg: [where it is held in the world (or null), where it left the ground (own space, or null)]
 
 
@@ -117,9 +123,10 @@ static func stalker() -> Dictionary:
 			cap.call("chest", Vector3(s * .145, y - .01, z), Vector3(s * .09, y - .12, z + .04), .018, .014, 1)
 	var z := .42
 	while z > -.6:
-		var y := .73 + .02 * cos(z * 3.0)
-		cap.call("chest" if z > .1 else ("spine" if z > -.3 else "pelvis"), Vector3(0, y, z), Vector3(0, y, z), .032, .032, 1)
-		z -= .11
+		# the spine's knuckles through the hide: each a blade of bone leaning back over the next, not a bead
+		var y := .72 + .02 * cos(z * 3.0)
+		cap.call("chest" if z > .1 else ("spine" if z > -.3 else "pelvis"), Vector3(0, y - .02, z + .02), Vector3(0, y + .035, z - .05), .03, .012, 1)
+		z -= .09
 	cap.call("neck", Vector3(0, .66, .44), Vector3(0, .76, .64), .07, .055)
 	cap.call("head", Vector3(0, .8, .64), Vector3(0, .78, .82), .095, .06, 1)
 	cap.call("head", Vector3(0, .76, .8), Vector3(0, .74, .9), .045, .03, 1)
@@ -611,7 +618,8 @@ static func lurker() -> Dictionary:
 	cap.call("tail3", Vector3(0, .19, -1.14), Vector3(0, .15, -1.4), .03, .008)
 	for s in [-1.0, 1.0]:
 		cap.call("head", Vector3(s * .07, .35, .7), Vector3(s * .07, .35, .7), .024, .024, 2, true)
-		cap.call("head", Vector3(s * .07, .365, .705), Vector3(s * .07, .365, .705), .012, .012, 3, true)
+		# (the eye stands clear of its socket of tar: sunk in it, it showed only as a black bead)
+		cap.call("head", Vector3(s * .072, .37, .708), Vector3(s * .072, .37, .708), .015, .015, 3, true)
 		for t in 6:
 			var tz := .81 - t * .035
 			var tx: float = s * (.02 + t * .011)
@@ -1699,6 +1707,7 @@ func tick(delta: float) -> void:
 		WoundPose.pose(self)
 	if reel > 0.0 or jolt_ms > 0:
 		WoundPose.react(self)
+	_look_pose(delta * every)
 	for i in _loc.size():
 		skel.set_bone_pose_position(i, _loc[i].origin)
 		skel.set_bone_pose_rotation(i, Quaternion((_loc[i] as Transform3D).basis))
@@ -1707,6 +1716,46 @@ func tick(delta: float) -> void:
 		if gi >= 0:
 			skel.set_bone_pose_scale(gi, Vector3.ONE * 0.001)
 	_follow_hits(dist)
+
+
+## Turns its head toward look_to, eased, over the gait's own pose (not while it strikes, lies limp or is held), and
+## carries the head's own parts (jaw, eyes, ears) with it. Only the head's bones are posed again: a few sums a pose.
+func _look_pose(dt: float) -> void:
+	var hi: int = _d.at.get("head", -1)
+	if hi < 0 or _glob.size() <= hi:
+		return
+	var want := Vector2.ZERO
+	if look_to != Vector3.INF and gait != "strike" and not held and is_inside_tree():
+		var h: Transform3D = _glob[hi]
+		var to := _gi * look_to - h.origin
+		# (measured in the form's own space: yaw about its up, pitch from level)
+		var flat := Vector2(to.x, to.z).length()
+		if flat > 0.05 and to.z > -flat * 0.2:   # (behind it, it does not wring its neck round: the body turns)
+			want = Vector2(clampf(atan2(to.x, to.z), -LOOK_YAW, LOOK_YAW), clampf(atan2(to.y, flat), -LOOK_PITCH, LOOK_PITCH))
+			var hb := h.basis.z   # where the head points in its pose (its +z): a head the gait has lowered lifts only so far
+			want.y -= clampf(atan2(hb.y, Vector2(hb.x, hb.z).length()), -LOOK_PITCH, LOOK_PITCH) * 0.5
+	_look = _look.lerp(want, minf(1.0, dt * 6.0))
+	if _look.length_squared() < 1e-5:
+		return
+	# the turn, in the form's space about the head's own place, laid onto the head's local pose
+	var parent: PackedInt32Array = _d.parent_i
+	var pg: Transform3D = _glob[parent[hi]] if parent[hi] >= 0 else Transform3D()
+	var turn := Basis(Vector3.UP, _look.x) * Basis(Vector3.RIGHT, -_look.y)
+	var g: Transform3D = _glob[hi]
+	g.basis = turn * g.basis
+	_glob[hi] = g
+	_loc[hi] = pg.affine_inverse() * g
+	for i in range(hi + 1, parent.size()):   # (bones come after their parents: the head's own follow it)
+		var pi_ := parent[i]
+		if pi_ >= hi and _under_head(i, hi, parent):
+			_glob[i] = (_glob[pi_] as Transform3D) * (_loc[i] as Transform3D)
+
+
+static func _under_head(i: int, hi: int, parent: PackedInt32Array) -> bool:
+	var j := parent[i]
+	while j > hi:
+		j = parent[j]
+	return j == hi
 
 
 ## How near it must be to be posed on its own (see POSED_MOST). One already posed is let go a little later than it is taken

@@ -2926,6 +2926,8 @@ func _sculpt_tick(pace: float) -> void:
 		_sculpt.climb = up
 		_sculpt.rotation.x = lerpf(_sculpt.rotation.x, -1.15 if up else 0.0, minf(1.0, _tick_dt * 8.0))
 	_sculpt.stride_of = _steps_held
+	# its head follows the pilgrim it hunts (the body may be going round, or below, or above it)
+	_sculpt.look_to = _prey.global_position + Vector3(0, 1.4, 0) if is_instance_valid(_prey) and _alive and not hidden else Vector3.INF
 	_sculpt.unseen_yet = Engine.get_process_frames() == _posed_in
 	var was := _sculpt.posed
 	_sculpt.tick(_tick_dt)

@@ -44,7 +44,7 @@ The fourteen of the approved tab keep their hours. Filled in by the hour:
 | Captain Varro | The citadel | 5:00 | Inspects the gate | The barracks | Rides out with the Road Wardens on Ash-day and Iron-day | **Walks the wall at dusk** | 22:00 |
 | Sule, Master of the Pit | Behind the pit | 11:00 | Sleeps | Trains fighters | Pit bouts from 15:00 | Pit bouts until midnight | 1:00 |
 | Margery, Lamplit Inn | The inn | 4:00 | Cooks | Serves | Cleans | **Serves until the last drinker**; lights the inn lamp at dusk, never before | 1:00 |
-| Dagny (bible only) | Over the butcher’s | 5:00 | Butchers | Sells meat | Posts bounties, buys trophies | The pit, cheering | 0:00 |
+| Dagny | Over the butcher’s | 5:00 | Butchers | Sells meat | Posts bounties, buys trophies | The pit, cheering | 0:00 |
 | Corrigan, Toll-keeper | The toll house | 5:00 | Takes the toll from first light | Takes the toll | Takes the toll | Locks the bridge gate at dusk | 22:00 |
 | Hedda Vane, Guild clerk | The Guild row | 6:00 | The Guild house | Market, checking weights | The Guild house | Home, sewing | 22:00 |
 | Brother Tull, Chaplain | The chapel | 5:00 | Keeps the chapel | Feeds the cast-out at the gate | The chapel | **Evening office, spoken** | 22:00 |
@@ -296,7 +296,7 @@ What a voice is designed from, for everyone here who has lines: the fourteen nam
 | Name | Age | Gender | Build and body | How they live | Temper | Sets them apart |
 | --- | --- | --- | --- | --- | --- | --- |
 | Marro | 56 | Man | Well-fed, soft hands, rings; good teeth | Factor; the Guild house in the citadel, rich and alone | Smooth, careful, afraid of looking a fool | The smoothest voice in the waste: polite, warm on the surface, a price in every line |
-| Orla | 55 | Woman | Broad, weathered, strong arms; a road tan, her Kalaja mother in her looks | Caravan Mistress; rooms above the caravan yard | Brisk, warm, grieving under the laugh | A big trader’s laugh, brisk and warm |
+| Orla | 70 | Woman | Broad, weathered, strong arms; a road tan, her Kalaja mother in her looks | Caravan Mistress; rooms above the caravan yard | Brisk, warm, grieving under the laugh | A big trader’s laugh, brisk and warm |
 | Odile | 50 | Woman | Tall, spare, upright, brass dust on her fingers from the weights | Reeve of the Market; the Reeve’s house on the square | Fair, weary, short with cheats | Crisp, official and tired; weighs each word |
 | Iska | 46 | Woman | Compact, powder-burnt hands, deaf in the left ear from the butts | Gunwright; lives over the Row | Exacting, blunt, Kiln-trained | Short and hard like the Kiln, a little loud from deafness |
 | Brother Pell | 64 | Man | Thin, stooped, short-sighted; a dry cough from archive dust | Keeper of the Archive; sleeps among the ledgers | Bookish, gentle, pedantic | Soft and precise, a reader’s voice, coughs between sentences |

@@ -1,10 +1,10 @@
 # Scripture: Brelm’s journal and the Book of Speeb
 
-Dec 22, 2026 · The two holy texts of the waste, written out for use in the game. Brelm’s journal is the hermit’s own record, 27 pages, three for each trial. The Book of Speeb is the scripture the Order built around it; the game quotes it in lore, loading screens and the Gameplay bible’s epigraphs. Pages and verses here follow the writing rule for lore: up to about 80 words, plain and exact.
+Dec 22, 2026 · The two holy texts of the waste, written out for use in the game. Brelm’s journal is the hermit’s own record, 30 pages: three from before the road, on the Plateau of Mirrors, and three for each trial. The Book of Speeb is the scripture the Order built around it; the game quotes it in lore, loading screens and the Gameplay bible’s epigraphs. Pages and verses here follow the writing rule for lore: up to about 80 words, plain and exact.
 
 ## 1. Brelm’s journal
 
-**How it is used.** The game today has nine journal leaves (one per trial) and the six Tenth Page leaves for the Pilgrim ending. The main tab’s sample pages are the first page of each trial. The other eighteen below complete the journal: they are the Second Vow’s own journal, found as the main tab’s section 7 describes (shrines on Brelm’s road, named jars, Fenwick’s gifts, great ones’ lairs). Brelm wrote the pages out of order on purpose; the numbers below are the trial’s order, not his.
+**How it is used.** The game today has nine journal leaves (one per trial) and the six Tenth Page leaves for the Pilgrim ending. The main tab’s sample pages are the first page of each trial. The rest below complete the journal: they are the Second Vow’s own journal, found as the main tab’s section 7 describes (shrines on Brelm’s road, named jars, Fenwick’s gifts, great ones’ lairs). Brelm wrote the pages out of order on purpose; the numbers below are the trial’s order, not his.
 
 **Voice.** Plain, tired, exact. He writes about weather, faces and what he did, almost never about what it meant. He names Speeb only twice after the first page (Cliffs II and the Silent Lake’s “he”). He never writes “I saw” about Speeb; he writes what happened around him.
 

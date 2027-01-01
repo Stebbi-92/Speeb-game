@@ -20,7 +20,7 @@ Dec 22, 2026 · The map of the whole bible, the rule for which source wins, ever
 | Day books | Every town’s people and their hours. The full rolls and life stories (approved 24 December 2026) are in the companion doc Brelm day books: every townsperson, town by town, copied to docs/bible/day-books/ | Building towns or placing a named person |
 | Voices and barks | Voice rules, tags, the picking rules and about 590 lines for any town. Each town’s own lines (2,688, by town, named person and roll folk) are in the Town voices tab, which sits beside it | Writing any line a townsperson says |
 | Wound lines | What each townsperson, bandit and Unlit says when hurt that nobody else says: two lines for each kind of wound (1,854) | Any line of the hurt |
-| The road ledger | 24 written bands and the tables for drawn ones | Writing or building anything on the road |
+| The road ledger | 25 written bands and the tables for drawn ones | Writing or building anything on the road |
 | The calendar | The week, the feasts, holy days, what each day changes | Anything tied to the clock |
 | Road lines | Hails, answers, campfire talk, letters, wanted notices, rumours | Any line said on the road |
 | Scripture | Brelm’s journal (27 pages) and the Book of Speeb | Lore pages, loading screens, plaques |
@@ -59,6 +59,10 @@ When two sources disagree, the higher one stands and the lower one is corrected 
 | Bible-only people | Thessaly, Fenwick, Brother Quill, Ivar, the Hollow Man, Old Kolbeinn, Cook Marisol, Edda Mor, Sander and Sister Wend are canon but not yet in the game | They are named in the bible only |
 | Brelm’s last line | Journal 9.III ends mid-sentence: “There is nothing to do here and I am not”. It is the last thing he wrote | Settles Deep lore’s “he stopped” |
 | The Book of Speeb | The Church’s own eight chapters are its First Book, quoted never rewritten. The Order added Lanterns, Salt, The Road, Hearths, Ash and The Blink | The bible already quoted those books |
+| Two Ottilies | Ottilie the Lamp-Keeper, one of the ninth beacon’s three keepers and now one of the Mouth’s heralds, and Ottilie Brand, the Wrights’ last Engine-Master on Cogwright, are different people. Ottilie’s Riders on the Pale Steppe are sworn to the herald | Names were close by chance |
+| Maud’s nine fires | Maud’s first words in the game, “When I was a girl there were nine fires”, are the camp’s memory, not hers: she was born in 61 bK, the autumn the ninth was swallowed, and saw the other eight go dark one by one | The game line stands; the chronicle fixes her birth |
+| Keepers of note | The Story tab’s beacon table names the keeper each fire is remembered by, mostly its last. The first hands that lit the fires (360 to 312 bK) are not named. The ninth’s last keepers were Ebbe, Mother Saltire and Ottilie | The table named great ones unmade in 41 to 27 bK as “first keepers” of fires lit three centuries before |
+| Ages of the old | People who knew the Order before the Long Night are old now: Thessaly 66 (Anselm’s student before he rose in 50 bK), Brother Quill 92 (a scribe in 71 bK), Orla 70 (she saw the Kalaja olive ships as a girl) | The day books gave ages the chronicle rules out |
 
 ## 4. Register of named people
 
@@ -85,7 +89,7 @@ Who is where, and whether they are in the game today. New names from this expans
 | Hatch Post | Brann Hatch, Mira | — | — |
 | Wendel's Shed (the salt flats) | — | — | Wendel Brand, dead; Ottilie's brother, maker of the Lamp-Horse (approved 25 December) |
 | The near isles | Solveig, Ketil, Gaffer Brine, Nell Brine, Brother Osk | — | — |
-| The road and sea | Hob, Ronja Greywake, Mother Ruth (her ruin in the Dead Forest) | Fenwick, Ivar, the Hollow Man, Edda Mor, Sander | The 24 written bands’ leaders and members (the road ledger) |
+| The road and sea | Hob, Ronja Greywake, Mother Ruth (her ruin in the Dead Forest) | Fenwick, Ivar, the Hollow Man, Edda Mor, Sander | The 25 written bands’ leaders and members (the road ledger) |
 | The road, town to town (the Sweetwater Mariachi) | Ramiro Sol, Jacinto Mora, Paloma Aranda, Chayo Rubio, Luz Sol, Benito Cruz (29 December) | — | Written at Stefan's request, 29 December |
 
 ## 5. Approved by Stefan (22 December)
@@ -100,7 +104,7 @@ The overhaul plan says Stefan approves canon before a phase builds on it. These 
 | Phase 2 | The bark library and its tags | Voices and barks |
 | Phase 2 | The week’s day names and the market days | The calendar |
 | Phase 3 | The Road Wardens as the “Order’s patrols” | Peoples and factions |
-| Phase 3 | The 24 written bands, their arcs and endings | The road ledger |
+| Phase 3 | The 25 written bands, their arcs and endings | The road ledger |
 | Phase 3 | The hail’s five answers and the band moods (hostile, wary, owed) | Peoples and factions |
 | Phase 4 | The nine feasts, the Blink and the town holy days | The calendar |
 | Any | The traitor who stopped the ninth beacon’s oil: Brother Halloran, Archivist of the ninth | The chronicle |
@@ -130,6 +134,10 @@ The overhaul plan says Stefan approves canon before a phase builds on it. These 
 **The Sweetwater Mariachi (29 December).** Stefan asked for a travelling band that plays songs at town campfires in the evening and travels between towns, a mariachi band whose songs are made by code. Written that day: band 25 of the road ledger, its entry in the Gameplay bible after the Guild Post, and its lines (Road lines, section 13). New canon in it: *mariachi* is the Reach-folk word for the bands who play after water is shared, said to mean “after the water”; Sweetwater Spring, a cliff spring under the Hanging Town’s canyon, dry for twenty years; the six players (Ramiro Sol, Jacinto Mora, Paloma Aranda, Chayo Rubio, Luz Sol, Benito Cruz); their rule of no song twice; their coming north with Orla’s Long Line the autumn before the Kindling; and that they played Asha Redwater’s twelve-bell caravan on its last night. The game built it as written. The details wait for Stefan’s look, and the band’s turn and end (Luz’s kept song, Ramiro’s forgetting) are open. Later that evening Stefan asked for them to do more than stand silent while they wait, and for the townsfolk to clap when a song ends: written into the Gameplay bible's entry (waiting sat about the fire, tuning before the first song and between songs, the clapping) and six new lines in Road lines, section 13 (at the fire, before the evening). No new canon beyond the lines.
 
 **The foes' spread and the armoured forms (29 December, approved).** Stefan asked for the foes to be split into their lands and isles, for the bestiary not to fill in the first hours, and for a danger curve that rises, is hardest on the isles, and is watched so that it never becomes impossible. Written that day: the Foes tab's "Where the forms walk" (six commons, then a home land for every other form), six armoured forms (the Wagon-Back, the Salt-Crusted Hauler, the Scalded Penitent, the Stone-Carrier, the Muster Sergeant and the Unlit Stoker) with their stories, anatomy and sounds, and the Gameplay bible's section 17 (the fires set which kinds the mainland sends; no plated form before two fires; the isles' plate and harm from three; the measured curve and its limits). New canon in it: the caravan drivers who hid under their wagons, the salt carters crusted over, the clerics scalded in Hrafnsey's springs, the fen-folk still carrying their gravestones, Kalaja's sergeant still calling the Muster Roll, and the Unlit who tried to bank Cogwright's furnaces. The game built it as written, it shipped in 0.51.0, and Stefan approved it that evening.
+
+**The Penitents (1 January).** Stefan approved building the Penitents (road ledger, band 13), shown only after Corvin’s bargain in Act III, and asked for the bible to be filled in where the game went past it. Written that day: the band’s “In the game” note in the road ledger and its lines (Road lines, section 14). New canon in it: Aldo reads the inside of Ebba’s bowl at the Kiln and reads it to Hal; Hal has not decided what the bell will be, so the bell’s fate stays open. With the Penitents on the lip, Gallowmere’s rifles shoot every 4 seconds instead of 6. Gallowmere has a rumour for each of the three ends.
+
+**The lore review (1 January).** Stefan asked for the bible’s lore gaps and faults to be fixed. This pass brought the Doc and docs/bible/ back in step (Gameplay, Day books, Road lines, this tab and the Crossing’s day book), then fixed: the chronicle’s dates for Maud, Elsbeth, Tam and the Unmaking, with Jory’s death added; Lives’ quest names, matched to the game; Maud taking in Wren; Orla’s sixty years; Corvin at nineteen; the beacon table’s keepers; the schism’s teacher of Agna; the Lamp Fleet (most never came home); the Silent Clerics’ nine sentences; ice iron and sunglass in the Wider world and Peoples; thirteen named people in the city; the Sand Choir’s fifty years; the Blink and the Night of the Swallowing now in the game; Brelm’s journal at 30 pages; the lost souls’ twelve names; and the day books’ ages for Thessaly, Brother Quill and Orla. Stefan’s choices (1 January): the two High Clerics who stayed and became wardens were High Warden Ottokar and Sister Maelis; and Hal’s bell is one bowl. Ebba Kross scratched the bargain inside the Beacon of Restraint’s bowl in 60 bK, the fire burned on until 55 bK, and Hal carried the bowl down the ridge that winter without looking inside. Lives, the chronicle, Deep lore and the game all stand.
 
 ## 6. Rules for anyone writing next
 
