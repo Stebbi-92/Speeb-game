@@ -545,9 +545,15 @@ func take(by: int, k: String, n: int) -> void:
 ## fellowship, the name goes into the record, and the next notice goes up after a day.
 func claim(by: int, k: String, n: int) -> void:
 	var c := cur(k)
-	if c.is_empty() or int(c.n) != n or not c.slain:
+	if c.is_empty() or int(c.n) != n:
 		Net.call_peer(by, "_w_give", [[[token_of(k, n), 1]]])   # not this town's to pay: the mark goes back
 		return
+	# (0.53 playtest) the mark brought in is the proof, even where this world does not have it slain: a kill made
+	# in a save from before, or one "walking again" after LOST_DAYS while a friend still carried its mark (who
+	# then had to take up the notice again, the mark in their pack all the while). It stands no more.
+	var up = _foe.get(k)
+	if up != null and is_instance_valid(up) and up.is_alive():
+		up.queue_free()
 	var r := rec(k)
 	var lk := land_key(k)
 	lands[lk] = int(lands.get(lk, 0)) + 1
@@ -615,7 +621,9 @@ func talk_options(k: String) -> Array:
 	var c := cur(k)
 	if c.is_empty():
 		return out
-	if c.slain and w.inv.count(token_of(k, int(c.n))) > 0:
+	if w.inv.count(token_of(k, int(c.n))) > 0:
+		# (0.53 playtest) the mark is the proof, slain or not as this world has it: a kill in an older save or
+		# another world, or one word says "walks again" over, is still paid for
 		out.append(["I bring the mark of %s." % c.name, say_claim.bind(k, int(c.n))])
 	elif not c.taken and not c.slain:
 		out.append(["The notice on %s. I will hunt them." % c.name, say_take.bind(k, int(c.n))])
@@ -715,7 +723,7 @@ func goal(me: Vector3) -> Dictionary:
 		var tn: String = WPlaces.SETTLEMENTS[k].name
 		var home: Vector3 = w.gpos(WPlaces.spos(k))
 		var g := {}
-		if c.slain and w.inv.count(token_of(k, int(c.n))) > 0:
+		if w.inv.count(token_of(k, int(c.n))) > 0:
 			g = {"kind": "near", "title": "The price on %s" % c.name, "text": "Bring the mark to %s: %d coin, and its folk's thanks." % [tn, int(c.coin)], "at": home}
 		elif c.taken and not c.slain:
 			var ww := way_word(c)
@@ -738,7 +746,7 @@ func marks() -> Array:
 		var c := cur(k)
 		if c.is_empty():
 			continue
-		if c.slain and w.inv.count(token_of(k, int(c.n))) > 0:
+		if w.inv.count(token_of(k, int(c.n))) > 0:
 			out.append([w.gpos(WPlaces.spos(k)), "Price: %s" % c.name])
 		elif c.taken and not c.slain:
 			out.append([shown_at(c), "Wanted: %s" % c.name])
