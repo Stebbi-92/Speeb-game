@@ -48,6 +48,9 @@ const CV_ROAD := 40.0       ## a caravan set upon is on an old road when one run
 const CV_BY := {"caravan": "forms", "convoy": "Unlit gunmen", "dustwall": "things out of the dust"}
 ## A fight whose foes could not rise at all (the waste already full) is won by a pilgrim coming this near it.
 const EMPTY_NEAR := 25.0
+const CV_SAVED_WAIT := 300.0   ## a caravan saved waits this long for a word before it goes on alone
+const CV_LEAVE_S := 28.0       ## and takes this long to roll out of sight once it goes
+const CV_LEAVE_SPEED := 1.5    ## metres a second, at a carter's walk
 
 ## What is said as an event starts, by kind and by land ("waste" for the home lands, "any" for anywhere).
 const SAYS := {
@@ -162,10 +165,12 @@ func host_tick(delta: float) -> void:
 		var e: Dictionary = active[id]
 		e.left -= delta
 		if e.left <= 0.0:
-			w.shared("_w_event_end", [id, false, -1])
+			w.shared("_w_event_end", [id, bool(e.get("saved", false)), -1])
 			if e.kind in ["caravan", "swarm", "convoy", "dustwall"] and _alive(e) > 0:
 				_left_to_them(e)
 			continue
+		if e.get("saved", false):
+			continue   # (0.53 playtest) the fight is over: it waits for a word from the pilgrim, then goes on its way
 		if e.kind in CV_KINDS and not e.get("foes", []).is_empty():
 			# The wagon is worn down while they live; at nothing they have it, and it is lost
 			var n0 := maxi(1, int(e.get("n0", e.foes.size())))
@@ -179,11 +184,18 @@ func host_tick(delta: float) -> void:
 				w.shared("_w_event_step", [id, "cond", [e.cond]])
 		if e.kind in ["caravan", "swarm", "camp", "convoy", "geysers", "lightsout", "hatches", "herd", "dustwall", "thieves"] and e.has("foes"):
 			if e.foes.size() > 0 and _alive(e) == 0:
-				w.shared("_w_event_end", [id, true, -1])
+				if e.kind in CV_KINDS:
+					# (0.53 playtest: it vanished the moment the last fell) saved: it waits to be spoken to
+					w.shared("_w_event_step", [id, "saved", []])
+				else:
+					w.shared("_w_event_end", [id, true, -1])
 				continue
 			# None of its foes could rise (the waste was full): it is won by coming to it, not lost to the clock
 			if e.foes.is_empty() and (e.kind != "thieves" or e.get("caught", false)) and w.targets().any(func(t): return (t as Node3D).global_position.distance_to(e.pos) < EMPTY_NEAR):
-				w.shared("_w_event_end", [id, true, -1])
+				if e.kind in CV_KINDS:
+					w.shared("_w_event_step", [id, "saved", []])
+				else:
+					w.shared("_w_event_end", [id, true, -1])
 				continue
 		match str(e.kind):
 			"crew":
@@ -630,6 +642,8 @@ func land_key(p: Vector3) -> String:
 func _process(delta: float) -> void:
 	if w == null or not w.ready_world:
 		return
+	if not _leaving.is_empty():
+		_leave_tick(delta)
 	for id in active:
 		var e: Dictionary = active[id]
 		e.t = float(e.get("t", 0.0)) + delta
@@ -679,7 +693,7 @@ func _crew_walk(e: Dictionary, delta: float) -> void:
 		f.rotation.y = atan2(to.x, to.z)
 		if fig:
 			fig.stride = 1.0
-			fig.walk += step * 1.4
+			fig.walk += step * Figure.WALK_PER_M
 	var f0 = crew[0] if not crew.is_empty() else null
 	if is_instance_valid(f0):
 		e.pos = f0.global_position
@@ -713,6 +727,8 @@ func step(id: int, what: String, a: Array) -> void:
 					w.hud.notify("%s's wagon is half broken. The carters are shouting for help." % e.cv.master)
 				elif was > 25.0 and e.cond <= 25.0:
 					w.hud.notify("%s's wagon will not hold much longer!" % e.cv.master)
+		"saved":
+			_cv_saved(id, e, near)
 		"follow":
 			e.follow = true
 			if near:
@@ -788,7 +804,10 @@ func end(id: int, won: bool, by: int) -> void:
 		var a = e.node.get_meta("area") if e.node.has_meta("area") else null
 		if a != null and is_instance_valid(a):
 			a.queue_free()
-		e.node.queue_free()
+		if won and e.has("cv") and by != -2 and not Net.dedicated:
+			_cv_leave(e)   # it rolls on toward where it was bound, and is gone round the bend
+		else:
+			e.node.queue_free()
 	# (Standing is the fellowship's, kept in the host's world: every machine adds it, wherever its pilgrim stands.
 	# It used to be added only where the pilgrim was near, so the host's saved standing missed a friend's rescue.)
 	var here: bool = not Net.dedicated and w.player != null and w.player.global_position.distance_to(e.pos) < 120.0
@@ -917,12 +936,82 @@ func _carters(n: Node3D, id: int, p: Vector3, town: String) -> Array:
 		var at2 := p + Vector3(-1.7 - c2 * 0.9, 0, -0.6 + c2 * 1.5)
 		at2.y = w.terrain.height_at(at2.x, at2.z)
 		var dressed := Figure.new().setup(Figure.townsman(id * 11 + c2, town))
-		dressed.arms_forward = c2 == 0   # one with a gun up over the wagon, one keeping down
+		dressed.arms_forward = false   # (held out with nothing in the hands, they looked like sleepwalkers: 0.53 playtest)
 		n.add_child(dressed)
 		dressed.global_position = at2
 		dressed.rotation.y = randf() * TAU
 		out.append(dressed)
 	return out
+
+
+## Everyone: the caravan's foes are down. It stays where it stood, its carters come round, and a word with them at
+## the wagon (or, left long enough, the host) sends it on its way; a convoy can no longer be robbed.
+func _cv_saved(id: int, e: Dictionary, near: bool) -> void:
+	if e.get("saved", false):
+		return
+	e.saved = true
+	e.left = CV_SAVED_WAIT
+	if not is_instance_valid(e.node):
+		return
+	var old = e.node.get_meta("area") if e.node.has_meta("area") else null
+	if old != null and is_instance_valid(old):
+		old.queue_free()
+	var eid := id
+	var a: Area3D = w.interact_area(e.pos + Vector3(0, 1.0, 0), 2.6, "Speak with %s, and see the wagon on its way" % e.cv.master, func():
+		w.shared("_w_event_end", [eid, true, Net.me()]), 0.0, false)
+	e.node.set_meta("area", a)
+	for f in e.get("carters", []):
+		if is_instance_valid(f) and not Net.dedicated and w.player:
+			var to: Vector3 = w.player.global_position - (f as Node3D).global_position
+			(f as Node3D).rotation.y = atan2(to.x, to.z)
+	_cv_label(e)
+	if near:
+		w.hud.notify("The last of them is down. %s waves you over to the wagon." % e.cv.master)
+
+
+## The caravan goes on (won): the wagon and its carters roll away toward the town it was bound for, over
+## CV_LEAVE_S, then are gone. Each machine its own.
+var _leaving: Array = []
+
+func _cv_leave(e: Dictionary) -> void:
+	var n: Node3D = e.node
+	var lbl = e.get("label")
+	if is_instance_valid(lbl):
+		lbl.queue_free()
+	for ch in n.get_children():
+		if ch is Node3D and (ch as Node3D).position.y > 40.0:
+			ch.queue_free()   # (the smoke over it: the trouble is over)
+		elif ch is Node3D and absf((ch as Node3D).rotation.z - 0.25) < 0.01:
+			(ch as Node3D).rotation.z = 0.0   # (the wagon set back on its wheels)
+	var to := WPlaces.spos(str(e.cv.to))
+	var d := Vector2(to.x - n.global_position.x, to.y - n.global_position.z).normalized()
+	if d == Vector2.ZERO:
+		d = Vector2(0, 1)
+	_leaving.append({"node": n, "dir": d, "t": 0.0, "carters": e.get("carters", [])})
+
+
+func _leave_tick(delta: float) -> void:
+	for l in _leaving.duplicate():
+		var n = l.node
+		l.t = float(l.t) + delta
+		if not is_instance_valid(n) or float(l.t) >= CV_LEAVE_S:
+			if is_instance_valid(n):
+				n.queue_free()
+			_leaving.erase(l)
+			continue
+		var d: Vector2 = l.dir
+		var step := CV_LEAVE_SPEED * minf(1.0, float(l.t) / 2.0) * delta   # (it takes a moment to get going)
+		var np: Vector3 = (n as Node3D).global_position + Vector3(d.x, 0, d.y) * step
+		np.y = w.terrain.height_at(np.x, np.z)
+		(n as Node3D).global_position = np
+		(n as Node3D).rotation.y = lerp_angle((n as Node3D).rotation.y, atan2(d.x, d.y), minf(1.0, delta * 1.5))   # (the wagon's length is along its z)
+		for f in l.carters:
+			if is_instance_valid(f):
+				var fp: Vector3 = (f as Node3D).global_position
+				(f as Node3D).global_position = Vector3(fp.x, w.terrain.height_at(fp.x, fp.z), fp.z)
+				(f as Node3D).global_rotation.y = atan2(d.x, d.y)
+				f.stride = 1.0
+				f.walk += step * Figure.WALK_PER_M
 
 
 ## The words over the wagon: whose it is, where it is bound, and what is left of it.
@@ -932,6 +1021,10 @@ func _cv_label(e: Dictionary) -> void:
 		return
 	var c := float(e.get("cond", 100.0))
 	(lbl as Label3D).text = "%s's caravan, for %s\nWagon %d%%" % [e.cv.master, WPlaces.place_name(e.cv.to), int(ceil(c))]
+	if e.get("saved", false):
+		(lbl as Label3D).text = "%s's caravan, for %s\nSafe: speak with them" % [e.cv.master, WPlaces.place_name(e.cv.to)]
+		(lbl as Label3D).modulate = Color(0.75, 0.95, 0.7)
+		return
 	(lbl as Label3D).modulate = Color(0.95, 0.85, 0.6) if c > 50.0 else (Color(1.0, 0.6, 0.3) if c > 25.0 else Color(1.0, 0.35, 0.25))
 
 
@@ -944,6 +1037,8 @@ func title_of(e: Dictionary) -> String:
 
 ## What What now says of it: for a caravan, where it was bound and how long its wagon will hold.
 func goal_text(e: Dictionary) -> String:
+	if e.has("cv") and e.get("saved", false):
+		return "%s's wagon is safe. Speak with them at the wagon to see it on its way to %s." % [e.cv.master, WPlaces.place_name(e.cv.to)]
 	if e.has("cv"):
 		return "%s for %s, set upon by %s. The wagon holds at %d%%: kill them before they take it." % [
 			WTowns.carts_of(e.cv.cargo).capitalize(), WPlaces.place_name(e.cv.to), CV_BY.get(e.kind, "raiders"), int(ceil(float(e.get("cond", 100.0))))]
