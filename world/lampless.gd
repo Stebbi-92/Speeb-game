@@ -121,7 +121,7 @@ func where() -> Vector3:
 	var night_len := 24.0 - float(w.weather.dusk()) + float(w.weather.dawn())
 	var t := hs / OUT_H if hs < OUT_H else 1.0 - (hs - OUT_H) / maxf(1.0, night_len - OUT_H)
 	var ln := float(rd[1]) * 0.85
-	return w.gpos(WWardens.at_along(rd[0], clampf(t, 0.0, 1.0) * ln + 30.0))
+	return w.gpos(WRoadKeep.round(w, WWardens.at_along(rd[0], clampf(t, 0.0, 1.0) * ln + 30.0)))
 
 
 ## Who is about: all four; Mattie alone once he stays at the Well.
@@ -278,7 +278,7 @@ func _draw(at: Vector3) -> void:
 			p.y -= Figure.SIT_DROP
 		f.global_position = p
 		f.stride = 1.0 if night and mv.length() > 0.0005 and mv.length() < 3.0 else 0.0
-		f.walk += clampf(mv.length(), 0.0, 1.0) * 1.4
+		f.walk += clampf(mv.length(), 0.0, 1.0) * Figure.WALK_PER_M
 	(_nodes.well as Node3D).visible = ended() == ""
 
 

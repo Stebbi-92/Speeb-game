@@ -297,8 +297,28 @@ static func loss(foe) -> void:
 	if up.is_empty() or (n - up.size()) * 2 < n:
 		return
 	for e in up:
+		if not _way_out(e):
+			continue   # (0.53 playtest) a gun on him across open ground: running is death, so he fights on
 		if randf() < BREAKS[FoeTactics.rule()]:
 			of(e).leave(e, "broke")
+
+
+## Whether one who has lost heart can get away: no pilgrim within WAY_OUT, or none who can see him (he has cover
+## at his back to go by). In the open under a pilgrim's gun he fights for his life instead; asked again at the next
+## loss, so a band pressed hard still breaks once it can.
+const WAY_OUT := 35.0
+static func _way_out(foe) -> bool:
+	var lvl = foe.get("level")
+	if lvl == null or not lvl.has_method("nearest_target"):
+		return true
+	var p: Node3D = lvl.nearest_target(foe.global_position)
+	if p == null or not is_instance_valid(p):
+		return true
+	if foe.global_position.distance_to(p.global_position) > WAY_OUT:
+		return true
+	var q := PhysicsRayQueryParameters3D.create(foe.global_position + Vector3(0, 1.2, 0), p.global_position + Vector3(0, 1.2, 0), 1)
+	q.exclude = [foe.get_rid()] + ([p.get_rid()] if p is CollisionObject3D else [])
+	return not foe.get_world_3d().direct_space_state.intersect_ray(q).is_empty()   # something stands between
 
 
 func leave(foe, how: String) -> void:

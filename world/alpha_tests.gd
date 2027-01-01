@@ -735,7 +735,9 @@ func alpha_ears() -> void:
 	_check("balanced_clears", span >= 20.0 and span < 40.0 and ears.ring <= 0.0 and ears.dulling() < 1.5, "span=%.0f left=%.1f" % [span, ears.dulling()])
 	Game.hearing = was_mode
 	# What is worn shapes the lines as the real thing does: muffs take the highs off far more than the lows; the
-	# electronic pair hears the world through a narrow, raised band that each shot cuts out for a moment
+	# electronic pair hears the world through its microphones, open and a little raised, until a sound over its limit
+	# squeezes them (a far shot under it leaves them be); then each band is what leaks through the cups, and the
+	# microphones come back within a moment
 	ears.ring = 0.0
 	ears.dose = 0.0
 	var fx := func(bus: String, cls: String):
@@ -757,18 +759,27 @@ func alpha_ears() -> void:
 	var hp: Array = fx.call("World", "AudioEffectHighPassFilter")
 	var lp: Array = fx.call("World", "AudioEffectLowPassFilter")
 	var am: Array = fx.call("Voices", "AudioEffectAmplify")
-	_check("mic_band", hp[1] and lp[1] and is_equal_approx(hp[0].cutoff_hz, 150.0) and is_equal_approx(lp[0].cutoff_hz, 6000.0) and not fx.call("World", "AudioEffectEQ10")[1])
-	_check("mic_gain", am[1] and am[0].volume_db > 3.0)
-	_check("shot_through_cups", fx.call("Guns", "AudioEffectEQ10")[1] and not fx.call("Guns", "AudioEffectHighPassFilter")[1])
-	# A shot shuts the microphones down at once (a far one does not), and they come back up a moment later
-	WEars.shot(w, "carbine", false, w.player.global_position + Vector3(400, 0, 0))
-	var far_left: bool = ears.duck == 0.0
+	_check("mic_open", hp[1] and hp[0].cutoff_hz <= 60.0 and lp[1] and lp[0].cutoff_hz >= 10000.0 and not fx.call("World", "AudioEffectEQ10")[1] and not fx.call("Guns", "AudioEffectEQ10")[1])
+	_check("mic_gain", am[1] and am[0].volume_db > 1.0)
+	# a pistol a kilometre and a half off is under the limit: nothing changes (real muffs do not dull what is quiet)
+	var far := w.player.global_position + Vector3(1500, 0, 0)
+	var l_far: float = ears._level_of("pistol", false, far)
+	WEars.shot(w, "pistol", false, far)
+	_check("far_left_be", l_far + 3.0 < WEars.LIMIT and ears.comp == 0.0 and not fx.call("Guns", "AudioEffectEQ10")[1], "far %.0f dB comp=%.1f" % [l_far, ears.comp])
+	# one at 200 m is over it: held down, and still clean (the microphones' copy is over the leak)
+	WEars.shot(w, "carbine", false, w.player.global_position + Vector3(200, 0, 0))
+	var g1: Array = fx.call("Guns", "AudioEffectEQ10")
+	var mid_hi: float = g1[0].get_band_gain_db(8) if g1[0] else 0.0
+	var mid_lo: float = g1[0].get_band_gain_db(2) if g1[0] else 0.0
+	_check("mid_squeezed_clean", ears.comp > 10.0 and g1[1] and mid_hi < -5.0 and mid_hi > mid_lo - 8.0, "comp=%.1f 125 Hz %.1f 8 kHz %.1f" % [ears.comp, mid_lo, mid_hi])
+	# one's own pistol: squeezed hard, and what is heard is mostly the cups' leak (the highs well down)
 	WEars.shot(w, "pistol", false, null)
-	await _frames(2)
-	var cut_db: float = am[0].volume_db
-	_check("shot_cuts_mic", far_left and ears.duck > 0.8 and cut_db < -12.0, "duck=%.2f amp=%.1f dB" % [ears.duck, cut_db])
-	await w.get_tree().create_timer(0.6).timeout
-	_check("mic_comes_back", ears.duck == 0.0 and am[0].volume_db > 3.0, "duck=%.2f amp=%.1f dB" % [ears.duck, am[0].volume_db])
+	var g2: Array = fx.call("Guns", "AudioEffectEQ10")
+	var own_hi: float = g2[0].get_band_gain_db(8) if g2[0] else 0.0
+	var own_lo: float = g2[0].get_band_gain_db(2) if g2[0] else 0.0
+	_check("own_through_cups", ears.comp > 40.0 and own_hi < own_lo - 9.0, "comp=%.1f 125 Hz %.1f 8 kHz %.1f" % [ears.comp, own_lo, own_hi])
+	await w.get_tree().create_timer(0.8).timeout
+	_check("mic_comes_back", ears.comp == 0.0 and am[0].volume_db > 1.0 and not fx.call("World", "AudioEffectEQ10")[1], "comp=%.2f amp=%.1f dB" % [ears.comp, am[0].volume_db])
 	_check("mic_hiss", ears._hiss_p != null and ears._hiss_p.playing)
 	a.wear.erase("ears")
 	await _frames(3)
@@ -840,6 +851,34 @@ func alpha_cache() -> void:
 		await _frames(10)
 		var t = w.player.target
 		_check("opens_from_%.1f_m" % back, t != null and str(t.get_meta("prompt", "")) == "Open the cache", "target=%s" % (str(t.get_meta("prompt", "")) if t else "none"))
+	_done()
+
+
+## A vault's stair keeps its prompt all the way up to it (0.53 playtest: it vanished once you were near), and
+## even looking away while standing on it.
+func alpha_vaultstair() -> void:
+	_name = "vaultstair"
+	await _ready_world()
+	var a: Area3D = null
+	for c in w.get_children():
+		if c is Area3D and str(c.get_meta("prompt", "")) == "Go down into the vault":
+			a = c
+			break
+	_check("stair_found", a != null, "")
+	if a == null:
+		_done()
+		return
+	var p := a.global_position
+	for back in [5.0, 3.0, 1.5, 0.5]:
+		w.player.place(Vector3(p.x, p.y - 1.4, p.z + back), 0.0)   # facing -z, toward the stair
+		w.player.velocity = Vector3.ZERO
+		w.player.pitch = 0.0
+		await _frames(6)
+		var t = w.player.target
+		_check("prompt_at_%.1f_m" % back, t == a, "target=%s" % (str(t.get_meta("prompt", "")) if t else "none"))
+	w.player.place(Vector3(p.x, p.y - 1.4, p.z + 1.0), PI)   # on it, looking away
+	await _frames(6)
+	_check("prompt_looking_away", w.player.target == a, "")
 	_done()
 
 

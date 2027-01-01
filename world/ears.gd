@@ -45,13 +45,17 @@ var _pull := 0.0
 var _swell := 0.0          ## the tone coming in, 0 to 1
 var _tone: AudioStreamPlayer
 var _hiss_p: AudioStreamPlayer
-var duck := 0.0            ## how far the electronic pair's microphones are shut down now, 1 fully, 0 not
-var _duck_hold := 0.0
-const CUT_NEAR := 30.0     ## a shot this close shuts the microphones fully ...
-const CUT_FAR := 300.0     ## ... and from this far not at all (a suppressed one from a third as far)
-const CUT_DB := -24.0      ## shut down, the world comes through the cups alone
-const CUT_HOLD := 0.06     ## held shut this long after the shot ...
-const CUT_BACK := 0.3      ## ... then back up over this long
+## The electronic pair (docs/gunshot_acoustics.md, "Electronic muffs"): level-dependent muffs such as Peltor's and
+## Howard Leight's pass the world through their microphones as it is (a little raised by the knob), and a fast
+## compressor holds what they put out to LIMIT dB SPL. A sound under it is not touched, however far off it is; a shot
+## over it is squeezed down to it within a millisecond or so, and the gain comes back over RELEASE. The cups keep
+## their own passive damping all the while, so at the ear each band is the sum of the two (_through): a shot close
+## by is mostly what leaks through the cups, a far one mostly the microphones' clean copy, held down.
+const LIMIT := 82.0        ## the microphones' output is held to this (dB SPL), as all Peltor level-dependent pairs
+const HOLD := 0.02         ## the compressor holds its squeeze this long after the loud sound ...
+const RELEASE := 0.09      ## ... then lets go with this time constant (good muffs recover in 50 to 150 ms)
+var comp := 0.0            ## dB the microphones' compressor is squeezing now (0: it passes the world as it is)
+var _comp_hold := 0.0
 
 
 ## Whether the ears are kept here: in the waste, and at the shooting range (which sets `ears_kept`).
@@ -79,9 +83,9 @@ static func shot(lvl: Node, g: String, quiet: bool, at, l_ear := -1.0) -> void:
 	if not kept() or lvl == null or not is_instance_valid(lvl):
 		return
 	var e := of(lvl)
-	e.cut_out(quiet, at)
 	var l := l_ear if l_ear > 0.0 else e._level_of(g, quiet, at)
 	if l > 0.0:
+		e.squeeze(l)
 		e.heard_db(g, l, at == null)
 
 
@@ -159,23 +163,20 @@ func clear() -> void:
 	_swell = 0.0
 
 
-## The electronic pair's microphones shut down at any shot loud enough at the ear (real ones clamp anything over
-## about 82 dB, which even a far or suppressed shot is), and come back up a moment later (_mix).
-func cut_out(quiet: bool, at) -> void:
-	if not worn().has("mic"):
+## A loud sound of l dB SPL reaches the electronic pair's microphones: the compressor squeezes by as much as it is
+## over LIMIT (their gain counted), at once; quieter sounds leave it be. The buses follow now, not next frame, so
+## the shot played this frame is already held down (a real pair's attack is a millisecond or two).
+func squeeze(l: float) -> void:
+	var mic: Dictionary = worn().get("mic", {})
+	if mic.is_empty():
 		return
-	var depth := 1.0
-	if at != null:
-		var p = level.get("player")
-		if p == null or not is_instance_valid(p):
-			return
-		var far := (CUT_FAR * (0.3 if quiet else 1.0))
-		depth = 1.0 - smoothstep(CUT_NEAR, far, (p as Node3D).global_position.distance_to(at))
-	elif quiet:
-		depth = 0.7
-	if depth > duck:
-		duck = depth
-		_duck_hold = CUT_HOLD
+	var over := l + float(mic.get("gain_db", 0.0)) - LIMIT
+	if over > comp:
+		comp = over
+		_comp_hold = HOLD
+		_mix(worn(), dulling())
+	elif over > 0.0:
+		_comp_hold = HOLD
 
 
 ## Whether the ears ring now, and for how long. add: what the last sound gave; one great bang is heard to ring at
@@ -271,12 +272,14 @@ func _process(delta: float) -> void:
 		_swell = minf(1.0, _swell + delta / 2.5)
 	var k := ringing()
 	var w := worn()
-	if _duck_hold > 0.0:
-		_duck_hold -= delta
+	if _comp_hold > 0.0:
+		_comp_hold -= delta
 	else:
-		duck = maxf(0.0, duck - delta / CUT_BACK)
+		comp *= exp(-delta / RELEASE)
+		if comp < 0.1:
+			comp = 0.0
 	if not w.has("mic"):
-		duck = 0.0
+		comp = 0.0
 	_mix(w, dulling())
 	_hiss(w.has("mic"))
 	_ring_tone(k)
@@ -288,9 +291,10 @@ const DULL := [0.0, 0.0, 0.15, 0.35, 0.65, 1.0, 1.0]
 ## The buses as the ears hear them: what is worn, and how dull the ears are over it (dull: dB off the highs).
 ## Passive protection (plugs and muffs) takes off each band as its makers measured it: little at the lows, most at
 ## the highs, so the world goes dull and boomy (ATT_HZ, the piece's "att"). The electronic pair hears the world
-## through its own microphones instead: a narrow band (about 150 Hz to 6 kHz), brought up by its gain, and shut
-## down for a moment by each shot (cut_out); the shot itself comes through the cups, as with plain muffs. Music is not heard through the ears, but plugs and muffs
-## dull it a little so it sits with the rest.
+## through its own microphones, wide open (their band, about 50 Hz to 12 kHz) and raised by their gain; only while
+## its compressor squeezes (squeeze) does what leaks through the cups show, band by band (_through). The shots come
+## the same way: through the microphones, held down, with the cups' leak under them. Music is not heard through the
+## ears, but plugs and muffs dull it a little so it sits with the rest; the microphones do not hear it.
 func _mix(w: Dictionary, dull: float) -> void:
 	var mic: Dictionary = w.get("mic", {})
 	var att: Array = w.get("att", [])
@@ -301,12 +305,15 @@ func _mix(w: Dictionary, dull: float) -> void:
 		var db := -0.15 * dull if dull >= 0.2 else 0.0
 		if not att.is_empty():
 			var depth := DEPTH * (MUSIC_DEPTH if b == "Music" else 1.0)
-			if not mic.is_empty() and b in MIC_BUSES:
-				# Through the microphones: the band they pass, their gain, and the duck after a shot
+			if not mic.is_empty() and b != "Music":
 				lo = float(mic.lo)
 				hi = minf(hi, float(mic.hi))
-				db += float(mic.gain_db) + CUT_DB * self.duck
-			elif not mic.is_empty() and b == "Music":
+				var m := float(mic.gain_db) - comp
+				if comp > 0.0:
+					eq = _through(m, att, DEPTH)
+				else:
+					db += m * DEPTH
+			elif not mic.is_empty():
 				pass   # the microphones do not hear the music, and the cups do not shut it out
 			else:
 				eq = att.map(func(x): return -float(x) * depth)
@@ -318,6 +325,13 @@ func _mix(w: Dictionary, dull: float) -> void:
 		set_bus(b, hi, db, eq, lo)
 
 
+## Each band at the ear through an electronic pair, as dB on the bare sound: the microphones' copy (m dB: their gain
+## less the squeeze) and what leaks through the cups (the band's passive attenuation) add as powers. Played at the
+## share `depth` of it, as the passive damping is.
+static func _through(m: float, att: Array, depth: float) -> Array:
+	return att.map(func(x): return depth * 10.0 * log(pow(10.0, m / 10.0) + pow(10.0, -float(x) / 10.0)) / log(10.0))
+
+
 ## The octave bands the protection's attenuation is given at, and the EQ10 band each lands on (31 Hz to 16 kHz).
 const ATT_HZ := [125, 250, 500, 1000, 2000, 4000, 8000]
 const EQ_BAND := [2, 3, 4, 5, 6, 7, 8]
@@ -325,7 +339,6 @@ const EQ_BAND := [2, 3, 4, 5, 6, 7, 8]
 ## so the measured attenuation is applied at this share of its dB: the shape is as measured, the depth playable.
 const DEPTH := 0.5
 const MUSIC_DEPTH := 0.3
-const MIC_BUSES := ["World", "Creatures", "Voices"]
 
 
 ## Puts the ears' effects on a bus, adding them the first time; each is off when it would do nothing.
@@ -378,7 +391,7 @@ func _hiss(on: bool) -> void:
 	if _hiss_p == null:
 		_hiss_p = AudioStreamPlayer.new()
 		_hiss_p.stream = hiss()
-		_hiss_p.bus = "World"   # on the microphones' line, so it ducks with them after a shot
+		_hiss_p.bus = "World"   # on the microphones' line, so it is squeezed with them by a shot
 		_hiss_p.volume_db = HISS_DB
 		add_child(_hiss_p)
 	if not _hiss_p.playing:

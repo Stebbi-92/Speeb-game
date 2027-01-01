@@ -257,7 +257,7 @@ func _now() -> float:
 ## WDayBook.block, which it follows, with the hour the block began so a walk there can be timed; and home
 ## outside their own hours (out_hours).
 func _block(p: Dictionary, h: float, kind: String) -> Array:
-	var out := block_of(w, str(p.book), h, kind, p.out)
+	var out := block_of(w, str(p.book), h, kind, p.out, str(p.who))
 	return out
 
 
@@ -283,9 +283,11 @@ static func out_hours(trade: String, rr: RandomNumberGenerator) -> Vector2:
 	return Vector2(up, down)
 
 
+const HEARTH_ONE_IN := 6   ## of the drawn crowd whose trade's day has them at the fire, one in this many goes
+
 ## A drawn person's block at hour h: their trade's (WDayBook.block), or home outside their hours. [place, act,
 ## the hour it began]. The same for the crowd far off and the full figure near (WTownsfolk.hours).
-static func block_of(w, book: String, h: float, kind: String, hours: Vector2) -> Array:
+static func block_of(w, book: String, h: float, kind: String, hours: Vector2, who := "") -> Array:
 	var up := hours.x
 	var down := hours.y
 	var own := up >= 0.0   # (the written residents keep their trade's own hours: (-1, -1))
@@ -294,6 +296,11 @@ static func block_of(w, book: String, h: float, kind: String, hours: Vector2) ->
 	if not in_day and not past:
 		return ["home", "", down - 24.0 if h < up else down]
 	var out: Array = w.day_book.block(book, h, kind)
+	if own and out[0] == "fire" and posmod(hash(who + "hearth"), HEARTH_ONE_IN) != 0:
+		# (0.53 playtest) The village trades' days send nearly everyone to the fire at noon and at dusk, and the city's
+		# one hearth, in the inner ward's market, drew the whole crowd into a ring. A city is not a village: a few
+		# stand at the hearth, the rest keep to the streets.
+		out = ["about", ""]
 	var day: Array = WDayBook.TRADES.get(book, [])
 	var best_h := -INF
 	var last_h := -INF
@@ -887,7 +894,7 @@ func _ring_pts(r: float) -> Array:
 func out_at(h: float, kind := "clear") -> int:
 	var n := 0
 	for p in roll:
-		var b: Array = block_of(w, str(p.book), h, kind, p.out)
+		var b: Array = block_of(w, str(p.book), h, kind, p.out, str(p.who))
 		if not b[0] in ["home", "inn"]:
 			n += 1
 	return n

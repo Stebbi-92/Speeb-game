@@ -2742,6 +2742,19 @@ func debug_undercare() -> void:
 	a[0].die(true)
 	var n1 := [a[1], a[2], a[3]].filter(func(e): return e.gives_up()).size()
 	a[1].die(true)
+	# (0.53) with the pilgrim close by and in sight, running is death: they fight on
+	var near_at := player.global_position
+	player.global_position = a[2].global_position + Vector3(12, 0, 0)
+	player.global_position.y = gpos(Vector2(player.global_position.x, player.global_position.z)).y + 1.0
+	await get_tree().physics_frame
+	var in_sight: bool = not FoeCare._way_out(a[2]) and not FoeCare._way_out(a[3])
+	for i in 30:
+		FoeCare.loss(a[2 + i % 2])
+	var held: bool = not in_sight or not (a[2].gives_up() or a[3].gives_up())
+	# further off, they can get away, and do
+	player.global_position = near_at + (near_at - a[2].global_position).normalized() * 40.0
+	player.global_position.y = gpos(Vector2(player.global_position.x, player.global_position.z)).y + 1.0
+	await get_tree().physics_frame
 	for i in 30:
 		FoeCare.loss(a[2 + i % 2])
 	var ran: bool = a[2].gives_up() and a[3].gives_up()
@@ -2757,7 +2770,7 @@ func debug_undercare() -> void:
 	var gone: bool = not is_instance_valid(a[3]) or (not a[3].is_alive() and a[3].has_meta("beaten"))
 	if not gone:
 		print("(still there: %s, %.0f m off)" % ["%s, mind %s, stagger %.1f, alive %s, down %s, busy %.1f, spent %.1f, prowl %s, y %.0f, target %s, physics %s, vel %s" % [a[3]._care.state, a[3].mind, a[3]._stagger, a[3].is_alive(), a[3].is_down(), a[3]._busy, a[3]._spent, a[3]._prowl, a[3].global_position.y - player.global_position.y, nearest_target(a[3].global_position), a[3].is_physics_processing(), a[3].velocity], a[3].global_position.distance_to(player.global_position)])
-	print("UNDERCARE nerve before=%d early=%d ran=%s off=%s gone=%s" % [n0, n1, ran, off, gone])
+	print("UNDERCARE nerve before=%d early=%d held=%s(%s) ran=%s off=%s gone=%s" % [n0, n1, held, in_sight, ran, off, gone])
 	# with the pilgrim gone in to a town's watch, and he far off, he goes all the same
 	a = band.call(["hl_rifle", "hl_knife"])
 	await get_tree().create_timer(0.3).timeout
@@ -2793,6 +2806,37 @@ func _care_ground(far := 26.0) -> Vector3:
 			if settlement_at(q, TOWN_SAFE + 4.0) == "" and base_at(q, 6.0) < 0 and absf(gpos(Vector2(q.x, q.z)).y - player.global_position.y) < 3.0:
 				return q
 	return player.global_position + Vector3(far, 0, 0)
+
+
+## (0.53 playtest) A badly hurt gunman in the open, nothing near to hide behind, fights on where he is: he does not turn
+## and run off across the waste. Prints STANDFAST mind=.. off=.. (metres he put between himself and the pilgrim).
+func debug_standfast() -> void:
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	clock = 12.0
+	player.max_health = 1000000.0
+	player.health = 1000000.0
+	var at := _care_ground(22.0)
+	var e := spawn_at("hl_rifle", Vector3(at.x, gpos(Vector2(at.x, at.z)).y + 1.0, at.z))
+	await get_tree().create_timer(0.5).timeout
+	e.max_hp = 4000.0
+	e.hp = 4000.0 * 0.12   # past his nerve: bleeding out, as good as down
+	e.mind = "hunt"
+	e.aware = 1.0
+	var d0: float = e.global_position.distance_to(player.global_position)
+	var fled := false
+	var most := d0
+	for i in 40:
+		await get_tree().create_timer(0.2).timeout
+		if not is_instance_valid(e) or not e.is_alive():
+			break
+		e.hp = minf(e.hp, 4000.0 * 0.12)
+		fled = fled or (e.mind == "flee" and e.get("_flee_to") in [null, Vector3.INF])
+		most = maxf(most, e.global_position.distance_to(player.global_position))
+	var keep := float(e.spec.get("keep", 16.0)) if is_instance_valid(e) else 16.0
+	var ok := not fled and most < maxf(d0, keep) + 12.0   # (moving across at its range drifts it out a little)
+	print("STANDFAST hurt=%.2f from=%.0f most=%.0f keep=%.0f fled=%s ok=%s" % [e.hurt_k() if is_instance_valid(e) else -1.0, d0, most, keep, fled, ok])
+	get_tree().quit()
 
 
 ## Testing aid: a downed Hearthless can be bound by a pilgrim. He asks for it; the same key does it; he says his thanks,
@@ -11566,10 +11610,13 @@ func debug_lastpack() -> void:
 	var dry := false
 	if is_instance_valid(e):
 		e.hp = 99999.0
-		e.global_position = pieces[sp].pos + Vector3(0, 0.3, 15)
+		var ep: Vector3 = pieces[sp].pos + Vector3(0, 0, 15)
+		e.global_position = gpos(Vector2(ep.x, ep.z)) + Vector3(0, 0.1, 0)
+		await get_tree().physics_frame
 		var hp0: float = e.hp
 		builder._sentry_t.clear()
 		builder.sentry_work(sp, pieces[sp], 2.0)
+		await get_tree().create_timer(0.4).timeout   # (0.53: its round flies, as every gun's does)
 		shot = float(e.hp) < hp0
 		spent = _cont_count("p%d" % chest, "rounds") < 5
 		settlers._put(["p%d" % chest], "rounds", 0)
@@ -22433,6 +22480,10 @@ func debug_caravanwalk() -> void:
 ## Testing aid (call=debug_caravans): the caravan overhaul. A caravan set upon is somebody's (a master, a load, a town
 ## it is bound for); its wagon is worn down while its attackers live, and lost when it is gone, and the town it was
 ## bound for pays more for a week. Saved, the load is shared and comes in cheaper. The day's cart can be lost too.
+func w_near_str(at: Vector3) -> String:
+	return str(targets().map(func(t): return int(t.global_position.distance_to(at))))
+
+
 func debug_caravans() -> void:
 	while not ready_world:
 		await get_tree().create_timer(1.0).timeout
@@ -22483,7 +22534,18 @@ func debug_caravans() -> void:
 	await get_tree().create_timer(0.3).timeout
 	events.host_tick(0.1)
 	await get_tree().create_timer(0.3).timeout
-	var saved: bool = not events.active.has(9803) and inv.count(it) > have0 and towns.caravan_price(str(cv2.get("to", "")), it) < 1.0
+	# (0.53 playtest) It waits to be spoken to, the word over it says so, and a word sends it on its way, rolling off
+	var waits: bool = events.active.has(9803) and bool(events.active[9803].get("saved", false)) and "speak" in str((e2.label as Label3D).text)
+	var node2: Node3D = e2.node
+	var at0 := node2.global_position
+	var area2: Area3D = node2.get_meta("area") if node2.has_meta("area") else null
+	if area2 != null and area2.has_meta("on_interact"):
+		(area2.get_meta("on_interact") as Callable).call()
+	await get_tree().create_timer(4.0).timeout
+	var rolls: bool = is_instance_valid(node2) and node2.global_position.distance_to(at0) > 1.0
+	var saved: bool = waits and rolls and not events.active.has(9803) and inv.count(it) > have0 and towns.caravan_price(str(cv2.get("to", "")), it) < 1.0
+	if not saved:
+		print("CARAVANS saved waits=%s rolls=%s ended=%s have=%d->%d price=%.2f" % [waits, rolls, not events.active.has(9803), have0, inv.count(it), towns.caravan_price(str(cv2.get("to", "")), it)])
 	# The day's cart: set upon past halfway, its attackers at the wagon, and taken
 	var c := towns.caravan_today()
 	var cart := "none"
@@ -22495,6 +22557,9 @@ func debug_caravans() -> void:
 		await get_tree().create_timer(1.0).timeout
 		towns.host_caravan(1.0)
 		var hit := not towns._ambush.is_empty()
+		if not hit:
+			var al := towns.caravan_along(c)
+			print("CARAVANS nohit along=%.0f/%.0f ambushed=%d day=%d arrived=%d lost=%s near=%s" % [al, float(c.len), towns._ambushed, day, towns._arrived, towns.is_lost(c), w_near_str(towns.caravan_pos(c, al))])
 		for i in 6:
 			at = towns.caravan_pos(c, towns.caravan_along(c))   # (held this long with the clock stood still, it reads as further back)
 			for f in towns._ambush:
@@ -24033,6 +24098,59 @@ func debug_heskcrowd() -> void:
 	print("HESKCROWD cost per_us=%.1f promote_ms=%.1f bake_ms=%.1f baked=%d evening=%d asleep=%s left=%d" % [
 		per_us, promote_ms, bake_ms, cr.baked_n, eve, cr.asleep, left])
 	_quit()
+
+
+## Saint Hesk's crowd does not all go to the hearth at noon and dusk (0.53 playtest: the whole crowd stood in a ring
+## at the inner ward's fire): a few do, the rest keep to the streets.
+func debug_heskhearth() -> void:
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	var cr: WCityCrowd = city.crowd
+	var parts: Array = []
+	var ok := true
+	for h in [8.0, 12.5, 18.5]:
+		var fire := 0
+		var out := 0
+		for p in cr.roll:
+			var b: Array = WCityCrowd.block_of(self, str(p.book), h, "clear", p.out, str(p.who))
+			if b[0] == "fire":
+				fire += 1
+			if not b[0] in ["home", "inn"]:
+				out += 1
+		parts.append("%.1f:%d/%d" % [h, fire, out])
+		if fire * 4 > out:
+			ok = false
+	print("HESKHEARTH %s ok=%s" % [" ".join(parts), ok])
+	get_tree().quit()
+
+
+## The Sluice (0.53 playtest): its race can be stood on (it was not solid, and a pilgrim fell through it), its water
+## is one smooth ribbon down its length, and the ride's prompt is there standing right at the stair door.
+func debug_sluicebits() -> void:
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	var sl: WSluice = city.sluice
+	var mid: Vector3 = sl.path[int(sl.path.size() / 2)]
+	var space := get_world_3d().direct_space_state
+	var q := PhysicsRayQueryParameters3D.create(mid + Vector3(0, 2.0, 0), mid + Vector3(0, -1.0, 0), 1)
+	var hit := space.intersect_ray(q)
+	var solid: bool = not hit.is_empty() and (hit.position as Vector3).y > mid.y - 0.6
+	var ribbon := false
+	for ch in sl.get_children():
+		if ch is MeshInstance3D and (ch as MeshInstance3D).material_override is ShaderMaterial and (ch as MeshInstance3D).mesh != null:
+			ribbon = (ch as MeshInstance3D).mesh.get_faces().size() >= (sl.path.size() - 1) * 6
+	# at the stair door, looking at it
+	var d := Vector3(WSluice.axis_u().x, 0, WSluice.axis_u().y)
+	var stand: Vector3 = sl.top - d * 0.6
+	stand.y = terrain.height_at(stand.x, stand.z) + 0.1
+	player.place(stand, atan2(d.x, d.z))
+	player.pitch = 0.0
+	for i in 8:
+		await get_tree().physics_frame
+	var t = player.target
+	var prompt: bool = t != null and str(t.get_meta("prompt", "")).begins_with("Ride the Sluice")
+	print("SLUICEBITS solid=%s ribbon=%s prompt=%s target=%s" % [solid, ribbon, prompt, str(t.get_meta("prompt", "")) if t else "none"])
+	get_tree().quit()
 
 
 ## Testing aid: pictures of Saint Hesk's crowd (SHOT_OUT=<path prefix>): a townsperson's full figure beside the
@@ -35722,7 +35840,7 @@ func debug_drawnprops() -> void:
 ## funeral change a day as the Calendar says.
 func _gate_plan(f) -> Array:
 	var kind := str(weather.kind)
-	var b: Array = day_book.block(f.book, float(clock), kind) if f.hours.x < 0.0 else WCityCrowd.block_of(self, f.book, float(clock), kind, f.hours)
+	var b: Array = day_book.block(f.book, float(clock), kind) if f.hours.x < 0.0 else WCityCrowd.block_of(self, f.book, float(clock), kind, f.hours, f.who)
 	var pl: String = b[0]
 	var act: String = b[1]
 	if WTownsfolk.at_wall(self, f.town):
@@ -36067,7 +36185,7 @@ func _gate_digest() -> String:
 	var rows: Array = []
 	for f in get_tree().get_nodes_in_group("townsfolk"):
 		if is_instance_valid(f) and f.town != "" and f.book != "":
-			var b: Array = day_book.block(f.book, 10.0, str(weather.kind)) if f.hours.x < 0.0 else WCityCrowd.block_of(self, f.book, 10.0, str(weather.kind), f.hours)
+			var b: Array = day_book.block(f.book, 10.0, str(weather.kind)) if f.hours.x < 0.0 else WCityCrowd.block_of(self, f.book, 10.0, str(weather.kind), f.hours, f.who)
 			rows.append("%s|%s|%s|%s|%s" % [f.town, f.who, f.book, b[0], b[1]])
 	rows.sort()
 	return "day=%d kind=%s folk=%d folk_hash=%d" % [day, str(weather.kind), rows.size(), hash("\n".join(rows))]

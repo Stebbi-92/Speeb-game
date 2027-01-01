@@ -607,12 +607,29 @@ func reset_max_health() -> void:
 	ward_ready = true
 
 
+## An interact area the eye stands inside (a ray cast from within a shape does not hit it, so a wide one, the
+## vault stair's, lost its prompt as you came up to it). Only when the ray finds nothing to take.
+func _area_around_eye() -> Node:
+	var q := PhysicsPointQueryParameters3D.new()
+	q.position = ray.global_position
+	q.collide_with_areas = true
+	q.collide_with_bodies = false
+	q.collision_mask = ray.collision_mask
+	for h in get_world_3d().direct_space_state.intersect_point(q, 8):
+		var c: Object = h.collider
+		if c is Area3D and c.has_meta("prompt") and c.has_meta("on_interact") and str(c.get_meta("prompt")) != "":
+			return c
+	return null
+
+
 func _update_target(delta: float) -> void:
 	var t: Node = null
 	if not input_locked and ray.is_colliding():
 		var c := ray.get_collider()
 		if c and c.has_meta("prompt") and c.get_meta("prompt") != "":
 			t = c
+	if t == null and not input_locked:
+		t = _area_around_eye()
 	# In the saddle nothing is taken, opened, gathered or spoken with: the key gets you down first
 	var afoot := ""
 	if t != null and mount != null and not t.get_meta("saddle", false):
