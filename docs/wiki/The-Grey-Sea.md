@@ -144,6 +144,8 @@ Make a raft at a workbench, then use it from your pack at the shore to launch it
 
 The sloop and the longboat are built on the shore. Their books teach a keel, made at a workbench. Use the keel from your pack on dry ground near deep water to lay it down, then walk up to the frame and use it to add the next stage from your own pack. Anyone in the fellowship can bring a stage, so the cost can be shared. Once every stage is on, use it once more to launch it: it slides off its cradle into the water.
 
+Both are planked clinker-fashion, each plank lapped over the one below. The sloop is decked, painted blue with a yellow rubbing strake, with a rudder and tiller at its square stern and a grey gaff sail. The longboat is pointed at both ends, with scrolled stem and stern posts, a red top strake, a steering oar on its right-hand quarter, five oars a side and a striped square sail. On the shore you see each stage go on: the keel, the bare ribs, the planked hull, then the mast and its gear, then the sail.
+
 **Sloop**
 
 | Stage | Where | Cost |

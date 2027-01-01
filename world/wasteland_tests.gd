@@ -10343,7 +10343,7 @@ func debug_boatyard() -> void:
 	for i in 2:
 		boat_used(b)
 		await get_tree().create_timer(0.3).timeout
-	print("BOATYARD built=%d whole=%s sail_shown=%s cradle=%s light=%s" % [b.built, b.ready_to_launch(), b._sail_n != null and b._sail_n.visible, b._cradle.visible, b.shows_light()])
+	print("BOATYARD built=%d whole=%s sail_shown=%s cradle=%s light=%s" % [b.built, b.ready_to_launch(), b._sail_n != null and b._sail_n.is_visible_in_tree(), b._cradle.visible, b.shows_light()])
 	# Launch it, and it slides down into the water and can be boarded
 	boat_used(b)
 	await get_tree().create_timer(WBoat.SLIDE_S + 1.0).timeout

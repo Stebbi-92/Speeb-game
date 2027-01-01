@@ -84,6 +84,7 @@ var sail := 0             ## 0 furled, 1 half, 2 full
 var riders := {}          ## peer -> seat
 var _deck: Node3D
 var _sail_n: Node3D
+var _cloth_n: Node3D      ## the sail's cloth, drawn up to its boom or yard as it is furled
 var _body: StaticBody3D
 var _net_to := Vector3.ZERO
 var _net_yaw := 0.0
@@ -182,123 +183,42 @@ static func raft_mesh() -> ArrayMesh:
 	return _raft
 
 
-## The sloop or the longboat, drawn in its stages (STAGES): the keel with its stem and stern posts, the ribs,
-## the planking (hull, deck, rails, strakes, a coil and a bucket), the mast with its stays and the stern lantern
-## (and the longboat's oars), then the sail. On the stocks only the stages on so far are shown, over a cradle.
+## The sloop or the longboat, drawn in its stages (STAGES) from WBoatMesh: the keel with its stem and stern posts,
+## the ribs, the planking (the lapped hull, gunwales, deck, rudder or steering oar, and what lies on deck), the mast
+## with its shrouds and stays, the stern lantern (and the longboat's oars), then the sail on its boom or yard. On the
+## stocks only the stages on so far are shown, over a cradle.
 func _draw_boat() -> void:
-	var k := 1.6 if kind == "longboat" else 1.0   # the longboat is the sloop drawn out
 	_stage_n.clear()
-	for i in 5:
+	for part in ["keel", "ribs", "planks", "mast", ""]:
 		var sn := Node3D.new()
 		_deck.add_child(sn)
 		_stage_n.append(sn)
-	var keel_n: Node3D = _stage_n[0]
-	var ribs_n: Node3D = _stage_n[1]
-	var plank_n: Node3D = _stage_n[2]
-	var mast_n: Node3D = _stage_n[3]
-	var dark := WVessels.mat("planks", Color(0.48, 0.43, 0.4))
-	# The keel, and the stem and stern posts that rise from it
-	var keel = w.box(Vector3.ZERO, Vector3(0.18, 0.16, 5.6 * k), dark, false)
-	keel.reparent(keel_n, false)
-	keel.position = Vector3(0, -0.42, 0.2)
-	var stem = w.box(Vector3.ZERO, Vector3(0.16, 1.5, 0.16), dark, false)
-	stem.reparent(keel_n, false)
-	stem.position = Vector3(0, 0.25, 2.8 * k + 0.35)
-	stem.rotation.x = 0.45
-	var stern = w.box(Vector3.ZERO, Vector3(0.16, 1.3, 0.16), dark, false)
-	stern.reparent(keel_n, false)
-	stern.position = Vector3(0, 0.2, -2.6 * k)
-	stern.rotation.x = -0.15
-	# The ribs: a frame of bent timbers along the keel, as the boat's bones
-	var ribs := 5 if kind == "sloop" else 8
-	for i in ribs:
-		var z := lerpf(-2.2 * k, 2.4 * k, float(i) / float(ribs - 1))
-		var wide := 1.0 - 0.35 * pow(absf(z - 0.1) / (2.6 * k), 2.0)   # narrower toward bow and stern
-		var floor_t = w.box(Vector3.ZERO, Vector3(2.2 * wide, 0.1, 0.12), WVessels.mat("planks", WVessels.DARKWOOD), false)
-		floor_t.reparent(ribs_n, false)
-		floor_t.position = Vector3(0, -0.34, z)
-		for side in [-1.0, 1.0]:
-			var post = w.box(Vector3.ZERO, Vector3(0.1, 1.25, 0.12), WVessels.mat("planks", WVessels.DARKWOOD), false)
-			post.reparent(ribs_n, false)
-			post.position = Vector3(side * 1.08 * wide, 0.22, z)
-			post.rotation.z = -side * 0.12
-	# The planking: the hull and its deck
-	var hull = w.box(Vector3.ZERO, Vector3(2.4, 1.0, 5.4 * k), WVessels.mat("planks", WVessels.DARKWOOD), false)
-	hull.reparent(plank_n, false)
-	hull.position = Vector3(0, 0.1, 0)
-	var bow := MeshInstance3D.new()
-	var pm := PrismMesh.new()
-	pm.size = Vector3(2.4, 1.6, 1.0)
-	bow.mesh = pm
-	bow.material_override = WVessels.mat("planks", WVessels.DARKWOOD)
-	plank_n.add_child(bow)
-	bow.position = Vector3(0, 0.1, 2.7 * k + 0.5)
-	bow.rotation = Vector3(PI * 0.5, 0, 0)
-	var deck = w.box(Vector3.ZERO, Vector3(2.2, 0.1, 5.2 * k), WVessels.mat("planks"), false)
-	deck.reparent(plank_n, false)
-	deck.position = Vector3(0, 0.62, 0)
-	for side in [-1.0, 1.0]:
-		var rail = w.box(Vector3.ZERO, Vector3(0.12, 0.35, 5.2 * k), WVessels.mat("planks"), false)
-		rail.reparent(plank_n, false)
-		rail.position = Vector3(side * 1.15, 0.85, 0)
-		if kind == "longboat":
-			for i in 4:
-				var oar = w.box(Vector3.ZERO, Vector3(2.2, 0.08, 0.1), WVessels.mat("planks", WVessels.DARKWOOD), false)
-				oar.reparent(mast_n, false)
-				oar.position = Vector3(side * 2.0, 0.55, -2.6 + i * 1.6)
-				oar.rotation.z = side * 0.35
-		# Detail (vessel kit): rub strakes, a coil of line and a bucket on deck
-		for y in [-0.05, 0.38]:
-			var strake = w.box(Vector3.ZERO, Vector3(0.06, 0.1, 5.3 * k), dark, false)
-			strake.reparent(plank_n, false)
-			strake.position = Vector3(side * 1.22, y, 0)
-	WVessels.coil(w, plank_n, Vector3(-0.6, 0.68, 1.8 * k))
-	WVessels.bucket(w, plank_n, Vector3(0.6, 0.67, -1.6 * k))
-	# The mast, its stays and shrouds from the masthead, and the stern lantern's iron cage
-	var mast = w.cyl(Vector3.ZERO, 0.12, 6.5, WVessels.mat("planks", WVessels.DARKWOOD), false, 0.09, 8)
-	mast.reparent(mast_n, false)
-	mast.position = Vector3(0, 3.8, 0.6)
-	for side in [-1.0, 1.0]:
-		WVessels.rope(w, mast_n, Vector3(side * 1.15, 0.9, 0.6), Vector3(side * 0.08, 6.9, 0.6), 0.02)
-	WVessels.rope(w, mast_n, Vector3(0, 0.9, 2.7 * k + 0.6), Vector3(0, 6.9, 0.65), 0.02)
-	WVessels.rope(w, mast_n, Vector3(0, 0.9, -2.5 * k), Vector3(0, 6.9, 0.55), 0.02)
-	var cage: MeshInstance3D = w.cyl(Vector3.ZERO, 0.13, 0.3, WVessels.mat("iron"), false, 0.1, 6)
-	cage.reparent(mast_n, false)
-	cage.position = Vector3(0, 2.0, -2.6 * k)
-	var cap: MeshInstance3D = w.cyl(Vector3.ZERO, 0.16, 0.12, WVessels.mat("iron"), false, 0.03, 6)
-	cap.reparent(mast_n, false)
-	cap.position = Vector3(0, 2.21, -2.6 * k)
-	var lpost: MeshInstance3D = w.cyl(Vector3.ZERO, 0.04, 1.0, WVessels.mat("planks", WVessels.DARKWOOD), false, 0.04, 6)
-	lpost.reparent(mast_n, false)
-	lpost.position = Vector3(0, 1.35, -2.6 * k)
+		if part != "":
+			var mi := MeshInstance3D.new()
+			mi.mesh = WBoatMesh.mesh(kind, part)
+			sn.add_child(mi)
+	# The stern lantern's light
 	_lamp = OmniLight3D.new()
 	_lamp.light_color = Color(1.0, 0.75, 0.45)
 	_lamp.light_energy = 1.2
 	_lamp.omni_range = 8.0
-	_lamp.position = Vector3(0, 2.0, -2.6 * k)
-	mast_n.add_child(_lamp)
-	# The sail and its boom
-	_sail_n = _stage_n[4]
-	_sail_n.position = Vector3(0, 0, 0.6)
-	var cloth = w.box(Vector3.ZERO, Vector3(0.04, 4.6, 2.8), WVessels.mat("sailcloth"), false)
-	cloth.reparent(_sail_n, false)
-	cloth.position = Vector3(0, 4.0, -1.4)
-	var boom = w.cyl(Vector3.ZERO, 0.07, 3.0, WVessels.mat("planks", WVessels.DARKWOOD), false, -1.0, 6)
-	boom.reparent(_sail_n, false)
-	boom.position = Vector3(0, 1.6, -1.4)
-	boom.rotation.x = PI * 0.5
-	# The cradle it is built on: two trestles under the keel, left on the shore when it is launched
-	_cradle = Node3D.new()
+	_lamp.position = WBoatMesh.LAMP_AT[kind]
+	(_stage_n[3] as Node3D).add_child(_lamp)
+	# The sail: its node swings about the mast to take the wind; the boom or yard swings with it, and the cloth
+	# is drawn up to it when furled
+	_sail_n = Node3D.new()
+	_sail_n.position = WBoatMesh.SAIL_AT[kind]
+	(_stage_n[4] as Node3D).add_child(_sail_n)
+	var spar := MeshInstance3D.new()
+	spar.mesh = WBoatMesh.mesh(kind, "spar")
+	_sail_n.add_child(spar)
+	_cloth_n = MeshInstance3D.new()
+	_cloth_n.mesh = WBoatMesh.mesh(kind, "sail")
+	_sail_n.add_child(_cloth_n)
+	# The cradle it is built on, left on the shore when it is launched
+	_cradle = MeshInstance3D.new()
+	(_cradle as MeshInstance3D).mesh = WBoatMesh.mesh(kind, "cradle")
 	add_child(_cradle)
-	for z in [-1.8 * k, 1.8 * k]:
-		var beam = w.box(Vector3.ZERO, Vector3(1.8, 0.14, 0.3), WVessels.mat("planks", WVessels.DARKWOOD), false)
-		beam.reparent(_cradle, false)
-		beam.position = Vector3(0, -0.57, z)
-		for side in [-1.0, 1.0]:
-			var chock = w.box(Vector3.ZERO, Vector3(0.22, 0.4, 0.3), dark, false)
-			chock.reparent(_cradle, false)
-			chock.position = Vector3(side * 0.55, -0.35, z)
-			chock.rotation.z = side * 0.5
 	_show_stages()
 
 
@@ -458,7 +378,7 @@ func _physics_process(delta: float) -> void:
 		# The sail swings to take the wind, and is drawn up when furled
 		var rel := wrapf(sea.wind_ang - (PI * 0.5 - yaw), -PI, PI)
 		_sail_n.rotation.y = lerp_angle(_sail_n.rotation.y, clampf(-rel * 0.5, -1.2, 1.2), minf(1.0, delta * 2.0))
-		_sail_n.scale.y = lerpf(_sail_n.scale.y, [0.15, 0.6, 1.0][sail], minf(1.0, delta * 3.0))
+		_cloth_n.scale.y = lerpf(_cloth_n.scale.y, [0.12, 0.6, 1.0][sail], minf(1.0, delta * 3.0))
 
 
 ## The helm: forward and back paddle (or raise and lower the sail), left and right turn.

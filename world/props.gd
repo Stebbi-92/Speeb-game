@@ -78,6 +78,7 @@ static func release() -> void:
 	WFurniture._meshes.clear()
 	WFurniture._rug_m.clear()
 	WBoat._raft = null
+	WBoatMesh.release()
 	WBuilder._shrine = null
 	WSmoke._baked.clear()
 
