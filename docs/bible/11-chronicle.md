@@ -63,7 +63,7 @@ The chronicle counts **years before the Kindling** (bK): the year the cast-out s
 | 61 | The same night: Hrafnsey’s people sail north and become Hearthholm’s; Ragna walks into the steam after them. The olive ship strikes Kalaja when a lamp is lit at Brine Cove. Solveig’s father drowns rowing out. Ottilie Brand locks the Engine Vault on Cogwright with the boy Tibbe inside. | The Saga Stones; Keeper’s Croft; the Engine Vault |
 | 61 | **The Lamp Fleet sails** for the Still Star and loses it. The *Corisande* comes home with half her crew; the flagship, the Lamp-Mother, runs aground on Quietglass. The shrine-bowls go cold, and their keepers stay, held past death. | The lighthouse logs; the Drowned Fleet |
 | 61 | Quietglass’s people go up into the Sleepers’ Towers to wait for the light. | The Sleepers’ Towers |
-| 60 | **The bargain.** The warden Ebba Kross writes the Mouth’s terms on the inside of a beacon bowl: every fire put out buys Gallowmere a generation of being passed over. | The bowl in Hal’s bell |
+| 60 | **The bargain.** The warden Ebba Kross scratches the Mouth’s terms on the inside of the Beacon of Restraint’s bowl, which burns on five more years: every fire put out buys Gallowmere a generation of being passed over. | The bowl in Hal’s bell |
 | 60 to 41 | **The Putting-Out.** Eight fires go out by living hands. | Keepers’ day-books |
 
 **The Putting-Out, fire by fire.**

@@ -140,7 +140,7 @@ Born at the Crossing to a butcher. Hunts the bounties, the named forms that roam
 
 **Born** at the Kiln when it was an Order foundry casting beacon bowls.
 
-**Life.** Has fed the kiln for forty years; it has never gone out. Made half the guns in the waste. Is forging a bell from the bowl of the Beacon of Restraint, which he carried down the ridge on his back the winter it went out.
+**Life.** Has fed the kiln for forty years; it has never gone out. Made half the guns in the waste. Is forging a bell from the bowl of the Beacon of Restraint, which he carried down the ridge on his back the winter it went out. He never looked inside it, where Ebba Kross scratched the bargain.
 
 **Wants** to ring the bell once before he dies. **Fears** the kiln going out: "When it goes out I will go with it." **Hides** that two of the Unlit Breakers were his apprentices.
 

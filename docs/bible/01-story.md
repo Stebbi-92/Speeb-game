@@ -308,7 +308,7 @@ Each beacon carries the character of its vision. When lit, it gives a lasting ef
 - *The Rite of the Open Eye:* the unseen cannot freeze unseen behind you; you feel them.
 - *The Rite of Ash:* mark your brow; you return from death with what you carried, once.
 
-**The schism.** When the Tenth Page was found blank, the High Clerics split. Four said the blank page was Brelm's last teaching and must be left alone. Five said it was a door. The five went down. Of the four who stayed, two became wardens and were unmade, one walled herself into the Vault of the Inward Seal, and one taught Sister Agna the rites in the vaults and told her before dying: "We were told to keep, and we wanted to know. That is the whole of our sin."
+**The schism.** When the Tenth Page was found blank, the High Clerics split. Four said the blank page was Brelm's last teaching and must be left alone. Five said it was a door. The five went down. Of the four who stayed, two, High Warden Ottokar and Sister Maelis, became wardens and were unmade, one walled herself into the Vault of the Inward Seal, and one taught Sister Agna the rites in the vaults and told her before dying: "We were told to keep, and we wanted to know. That is the whole of our sin."
 
 **What is left.** Sister Agna. Brother Quill. The road-hermits, who reject the Order and follow Brelm directly. Ledgers, plaques, seals, and a great many graves.
 
