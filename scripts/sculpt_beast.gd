@@ -104,6 +104,10 @@ static func cat(k: String) -> Dictionary:
 	cap.call("spine", Vector3(0, .8, .0), Vector3(0, .82, -.3), .14 * lean, .12 * lean)   # the belly, drawn up
 	var hn: float = L.get("haunch", 1.0)
 	cap.call("pelvis", Vector3(0, .91, -.36), Vector3(0, .9, -.64), .2 * lean * hn, .19 * lean * hn)
+	if L.get("bound", false):
+		# a hare is one round hunch from shoulders to haunches: no waist (drawn in, it read as an ant's three parts)
+		cap.call("spine", Vector3(0, .93, .3), Vector3(0, .95, -.42), .22 * lean, .21 * lean * hn)
+		cap.call("spine", Vector3(0, .84, .16), Vector3(0, .84, -.38), .17 * lean, .18 * lean * hn)
 	if L.get("shield", 0.0) > 0.0:
 		# the tusker's shield: gristle grown thick over the shoulders, the forequarters humped and deep under it
 		cap.call("chest", Vector3(0, 1.08, .42), Vector3(0, 1.04, .12), .25, .2)
@@ -198,9 +202,11 @@ static func cat(k: String) -> Dictionary:
 	for s in [-1.0, 1.0]:
 		match L.ears:
 			"tuft":
-				hcap.call("head", Vector3(s * .09, 1.27, .86), Vector3(s * .12, 1.47, .84), .06, .012)
-				hcap.call("head", Vector3(s * .088, 1.27, .875), Vector3(s * .115, 1.42, .86), .04, .008, 11, true)   # inside, bare
-				hcap.call("head", Vector3(s * .117, 1.42, .842), Vector3(s * .13, 1.58, .83), .014, .004, 10, true)   # the black tuft
+				# broad at the root and tapering to a point, as a lynx's are (thin, they read as horns), the tuft short
+				# (the melt rounds a tip away, so the ear is drawn past where it shows and the tuft starts inside it)
+				hcap.call("head", Vector3(s * .09, 1.25, .86), Vector3(s * .13, 1.5, .845), .095, .024)
+				hcap.call("head", Vector3(s * .092, 1.28, .895), Vector3(s * .122, 1.43, .878), .06, .014, 11, true)   # inside, bare
+				hcap.call("head", Vector3(s * .126, 1.45, .845), Vector3(s * .134, 1.55, .838), .02, .004, 10, true)   # the black tuft
 			"big":
 				hcap.call("head", Vector3(s * .1, 1.25, .86), Vector3(s * .2, 1.55, .82), .1, .016)
 				hcap.call("head", Vector3(s * .1, 1.26, .885), Vector3(s * .18, 1.5, .85), .07, .012, 11, true)
