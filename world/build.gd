@@ -1785,14 +1785,32 @@ func _make_piece(k: String, is_ghost: bool, tier := 0, footing := true, sty := "
 				n.add_child(e)
 				n.set_meta("fire", [e, l])
 		"grill":
-			# A low stone hearth, waist high, a bed of coals in it and an iron grate laid over them
-			_part(n, body, Vector3(1.6, 0.8, 1.0), Vector3(0, 0.4, 0), m.stone, is_ghost)
+			# A low hearth of dressed stone blocks in two courses, a bed of coals in it and an iron grate laid over
+			# them, a board shelf on a bracket at the side and the tongs on it
+			var st := paint("stone")
+			_part(n, body, Vector3(1.6, 0.8, 1.0), Vector3(0, 0.4, 0), m.darkstone, is_ghost)
+			for c in 2:
+				var off := 0.0 if c == 0 else 0.27
+				for i in 3:
+					var x := -0.54 + i * 0.54 + off
+					var wdt := 0.52
+					if c == 1 and i == 2:
+						x = 0.67
+						wdt = 0.26
+					_part(n, null, Vector3(wdt, 0.37, 1.04), Vector3(x, 0.2 + c * 0.39, 0), st, is_ghost)
+				if c == 1:
+					_part(n, null, Vector3(0.24, 0.37, 1.04), Vector3(-0.68, 0.59, 0), st, is_ghost)
+			_part(n, null, Vector3(1.66, 0.06, 1.08), Vector3(0, 0.8, 0), st, is_ghost)
 			_part(n, null, Vector3(1.3, 0.06, 0.7), Vector3(0, 0.83, 0), m.ember, is_ghost)
 			for gi in 7:
 				_part(n, null, Vector3(0.04, 0.04, 0.8), Vector3(-0.6 + gi * 0.2, 0.98, 0), m.iron, is_ghost)
 			_part(n, null, Vector3(1.4, 0.05, 0.05), Vector3(0, 0.98, 0.4), m.iron, is_ghost)
 			_part(n, null, Vector3(1.4, 0.05, 0.05), Vector3(0, 0.98, -0.4), m.iron, is_ghost)
-			_part(n, null, Vector3(0.3, 0.05, 0.05), Vector3(0.95, 0.98, 0), m.darkwood, is_ghost)
+			_part(n, null, Vector3(0.3, 0.05, 0.05), Vector3(0.95, 0.98, 0), paint("plank_dk"), is_ghost)
+			_part(n, null, Vector3(0.42, 0.05, 0.7), Vector3(1.01, 0.78, 0), paint("plank"), is_ghost)
+			_beam(n, Vector3(0.82, 0.45, 0), Vector3(1.16, 0.76, 0), 0.05, 0.06, paint("plank_dk"), is_ghost)
+			for dz in [-0.03, 0.03]:
+				_part(n, null, Vector3(0.36, 0.02, 0.02), Vector3(1.02, 0.815, 0.15 + dz), m.iron, is_ghost)
 			if not is_ghost:
 				var gl := OmniLight3D.new()
 				gl.light_color = Color(1.0, 0.55, 0.25)
@@ -1834,13 +1852,28 @@ func _make_piece(k: String, is_ghost: bool, tier := 0, footing := true, sty := "
 				n.add_child(oe)
 				n.set_meta("fire", [oe, ol])
 		"cookpot":
-			_part(n, body, Vector3(1.4, 0.3, 1.4), Vector3(0, 0.15, 0), m.stone, is_ghost)
+			# A ring of stones about a bed of ash and crossed logs; over it a tripod of poles lashed at the head,
+			# and the iron pot hung from it on a chain, round-bellied with a lip and a bail
+			_part(n, body, Vector3(1.4, 0.3, 1.4), Vector3(0, 0.15, 0), null, false)
+			_cyl(n, 0.58, 0.04, Vector3(0, 0.02, 0), m.cold, is_ghost)
+			_stone_ring(n, 0.64, 9, 0.28, is_ghost)
+			for li in 3:
+				var a := li * TAU / 3.0 + 0.4
+				_pole(n, Vector3(cos(a) * 0.45, 0.07, sin(a) * 0.45), Vector3(-cos(a) * 0.12, 0.14, -sin(a) * 0.12), 0.06, paint("plank_dk"), is_ghost)
+			var apex := Vector3(0, 1.95, 0)
 			for li in 3:
 				var a := li * TAU / 3.0
-				var leg := _part(n, null, Vector3(0.08, 1.7, 0.08), Vector3(cos(a) * 0.55, 0.85, sin(a) * 0.55), m.darkwood, is_ghost)
-				leg.rotation = Vector3(sin(a) * 0.3, 0, -cos(a) * 0.3)
-			_part(n, null, Vector3(0.7, 0.5, 0.7), Vector3(0, 0.85, 0), m.iron, is_ghost)
-			_part(n, null, Vector3(0.75, 0.06, 0.75), Vector3(0, 1.12, 0), m.iron, is_ghost)
+				_pole(n, Vector3(cos(a) * 0.8, 0.0, sin(a) * 0.8), apex + Vector3(-cos(a), 0.4, -sin(a)) * 0.12, 0.04, paint("plank_dk"), is_ghost)
+			_cyl(n, 0.07, 0.12, apex, paint("cloth"), is_ghost)
+			_part(n, null, Vector3(0.025, 0.7, 0.025), Vector3(0, 1.55, 0), m.iron, is_ghost)
+			var pot := _cyl(n, 0.34, 0.42, Vector3(0, 0.93, 0), m.iron, is_ghost)
+			(pot.mesh as CylinderMesh).bottom_radius = 0.27
+			(pot.mesh as CylinderMesh).radial_segments = 14
+			var lip := _cyl(n, 0.37, 0.05, Vector3(0, 1.15, 0), m.iron, is_ghost)
+			(lip.mesh as CylinderMesh).radial_segments = 14
+			_cyl(n, 0.31, 0.02, Vector3(0, 1.12, 0), m.soil, is_ghost)
+			for sx in [-1.0, 1.0]:
+				_beam(n, Vector3(sx * 0.36, 1.15, 0), Vector3(0, 1.22, 0), 0.02, 0.02, m.iron, is_ghost)
 			if not is_ghost:
 				var l := OmniLight3D.new()
 				l.light_color = Color(1.0, 0.6, 0.3)
@@ -1906,8 +1939,17 @@ func _make_piece(k: String, is_ghost: bool, tier := 0, footing := true, sty := "
 				if rail:
 					rail.rotation.x = atan2(3.0, 3.6)
 		"torch":
-			_part(n, body, Vector3(0.12, 1.7, 0.12), Vector3(0, 0.85, 0), m.darkwood, is_ghost)
-			_part(n, null, Vector3(0.2, 0.25, 0.2), Vector3(0, 1.75, 0), m.cloth, is_ghost)
+			# A stake of dark wood set in a cairn of stones, bound with iron, an iron cup at its head holding a
+			# wrap of pitch-soaked cloth
+			_part(n, body, Vector3(0.12, 1.7, 0.12), Vector3(0, 0.85, 0), null, false)
+			var stake := _cyl(n, 0.055, 1.72, Vector3(0, 0.86, 0), paint("plank_dk"), is_ghost)
+			(stake.mesh as CylinderMesh).bottom_radius = 0.075
+			_stone_ring(n, 0.16, 5, 0.2, is_ghost)
+			for y in [0.55, 1.35]:
+				_cyl(n, 0.068, 0.04, Vector3(0, y, 0), m.iron, is_ghost)
+			var cup := _cyl(n, 0.13, 0.14, Vector3(0, 1.67, 0), m.iron, is_ghost)
+			(cup.mesh as CylinderMesh).bottom_radius = 0.07
+			_cyl(n, 0.1, 0.16, Vector3(0, 1.79, 0), m.cold, is_ghost)
 			if not is_ghost:
 				var l := OmniLight3D.new()
 				l.light_color = Color(1.0, 0.62, 0.32)
@@ -1935,58 +1977,144 @@ func _make_piece(k: String, is_ghost: bool, tier := 0, footing := true, sty := "
 				n.add_child(crop)
 				n.set_meta("crop", crop)
 		"coop":
-			# A little hen-house on legs: a slatted box, a pitched roof, a ramp, a trough and a nest box
-			for x in [-0.8, 0.8]:
-				for z in [-0.5, 0.5]:
-					_part(n, null, Vector3(0.1, 0.5, 0.1), Vector3(x, 0.25, z), m.darkwood, is_ghost)
-			_part(n, body, Vector3(1.8, 1.0, 1.2), Vector3(0, 1.0, 0), m.wood, is_ghost)
-			var gable := MeshInstance3D.new()   # the roof's ends closed in
-			var pm := PrismMesh.new()
-			pm.size = Vector3(1.8, 0.5, 1.2)
-			gable.mesh = pm
-			gable.material_override = _ok_m if is_ghost else m.wood
-			gable.position.y = 1.75
-			n.add_child(gable)
-			for sx in [-1, 1]:
-				var r := _part(n, null, Vector3(1.0, 0.07, 1.4), Vector3(sx * 0.45, 1.72, 0), m.darkwood, is_ghost)
-				r.rotation.z = -sx * 0.55
-			_part(n, null, Vector3(0.4, 0.05, 0.9), Vector3(0.4, 0.3, 0.95), m.darkwood, is_ghost).rotation.x = 0.55
-			_part(n, null, Vector3(1.0, 0.18, 0.3), Vector3(-0.4, 0.09, 1.05), m.darkwood, is_ghost)
-			_part(n, null, Vector3(0.5, 0.4, 0.5), Vector3(1.15, 0.95, 0), m.darkwood, is_ghost)
+			# A little hen-house on braced legs: a boarded box framed at its corners, a pitched board roof, a pop
+			# hole with its slide and a ramp of cleats down to the ground, a barred window, a nest box with a
+			# lid on the side, and a trough at the front
+			var pl := paint("plank")
+			var dk := paint("plank_dk")
+			_part(n, body, Vector3(1.8, 1.0, 1.2), Vector3(0, 1.0, 0), null, false)
+			for x in [-0.78, 0.78]:
+				for z in [-0.48, 0.48]:
+					_part(n, null, Vector3(0.12, 0.56, 0.12), Vector3(x, 0.28, z), dk, is_ghost)
+				_beam(n, Vector3(x, 0.06, -0.48), Vector3(x, 0.5, 0.48), 0.05, 0.04, dk, is_ghost)
+			_part(n, null, Vector3(1.84, 0.08, 1.24), Vector3(0, 0.56, 0), dk, is_ghost)
+			_part(n, null, Vector3(1.7, 0.92, 1.1), Vector3(0, 1.05, 0), pl, is_ghost)
+			for x in [-0.86, 0.86]:
+				for z in [-0.56, 0.56]:
+					_part(n, null, Vector3(0.1, 0.98, 0.1), Vector3(x, 1.06, z), dk, is_ghost)
+			for z in [-0.57, 0.57]:
+				_part(n, null, Vector3(1.78, 0.07, 0.05), Vector3(0, 1.49, z), dk, is_ghost)
+				_part(n, null, Vector3(1.78, 0.07, 0.05), Vector3(0, 0.64, z), dk, is_ghost)
+			_gable(n, 1.7, 0.5, 1.1, 1.51, pl, is_ghost)
+			_pitch(n, 2.03, 0.95, 0.52, 1.44, paint("plank_old"), is_ghost)
+			# the pop hole, its slide drawn up in two runners
+			_part(n, null, Vector3(0.3, 0.34, 0.02), Vector3(0.45, 0.86, 0.556), m.cold, is_ghost)
+			_part(n, null, Vector3(0.34, 0.3, 0.03), Vector3(0.45, 1.2, 0.57), dk, is_ghost)
+			for x in [0.26, 0.64]:
+				_part(n, null, Vector3(0.04, 0.78, 0.04), Vector3(x, 1.06, 0.58), dk, is_ghost)
+			# the window, barred with iron
+			_part(n, null, Vector3(0.46, 0.3, 0.02), Vector3(-0.38, 1.14, 0.556), m.cold, is_ghost)
+			for y in [0.97, 1.31]:
+				_part(n, null, Vector3(0.56, 0.05, 0.05), Vector3(-0.38, y, 0.575), dk, is_ghost)
+			for x in [-0.63, -0.13]:
+				_part(n, null, Vector3(0.05, 0.39, 0.05), Vector3(x, 1.14, 0.575), dk, is_ghost)
+			for i in 4:
+				_part(n, null, Vector3(0.02, 0.3, 0.02), Vector3(-0.53 + i * 0.1, 1.14, 0.566), m.iron, is_ghost)
+			# the nest box on its bracket, its lid sloping off the wall, straw under it
+			_part(n, null, Vector3(0.42, 0.38, 0.62), Vector3(1.1, 0.96, 0), pl, is_ghost)
+			_part(n, null, Vector3(0.36, 0.05, 0.56), Vector3(1.1, 1.13, 0), m.thatch, is_ghost)
+			var lid := _part(n, null, Vector3(0.52, 0.05, 0.7), Vector3(1.12, 1.2, 0), dk, is_ghost)
+			if lid:
+				lid.rotation.z = -0.32
+			for z in [-0.22, 0.22]:
+				_beam(n, Vector3(0.9, 0.6, z), Vector3(1.24, 0.78, z), 0.05, 0.05, dk, is_ghost)
+			# the ramp, cleated, from the pop hole to the ground
+			var top_ := Vector3(0.45, 0.6, 0.6)
+			var foot := Vector3(0.45, 0.03, 1.42)
+			_beam(n, top_, foot, 0.34, 0.04, dk, is_ghost)
+			for i in 4:
+				var q := top_.lerp(foot, 0.15 + i * 0.22)
+				_part(n, null, Vector3(0.34, 0.03, 0.04), q + Vector3(0, 0.035, 0), pl, is_ghost)
+			# the trough of boards, with ends
+			_part(n, null, Vector3(0.9, 0.04, 0.26), Vector3(-0.42, 0.03, 1.02), dk, is_ghost)
+			for z in [0.9, 1.14]:
+				_part(n, null, Vector3(0.9, 0.16, 0.04), Vector3(-0.42, 0.1, z), pl, is_ghost)
+			for x in [-0.86, 0.02]:
+				_part(n, null, Vector3(0.04, 0.2, 0.32), Vector3(x, 0.1, 1.02), dk, is_ghost)
 		"featherbed":
-			_part(n, body, Vector3(1.0, 0.26, 2.0), Vector3(0, 0.13, 0), m.cloth, is_ghost)
-			_part(n, null, Vector3(0.7, 0.22, 0.4), Vector3(0, 0.3, -0.72), m.cloth, is_ghost)
-			_part(n, null, Vector3(1.04, 0.08, 1.2), Vector3(0, 0.27, 0.35), m.darkwood if not m.has("wool") else m.wool, is_ghost)
+			# A low bedstead of boards, head and foot, a deep tick of feathers, a bolster and a folded wool blanket
+			var dk := paint("plank_dk")
+			_part(n, body, Vector3(1.0, 0.26, 2.0), Vector3(0, 0.13, 0), null, false)
+			for x in [-0.55, 0.55]:
+				_part(n, null, Vector3(0.08, 0.18, 2.12), Vector3(x, 0.1, 0), dk, is_ghost)
+			_part(n, null, Vector3(1.18, 0.62, 0.08), Vector3(0, 0.31, -1.06), dk, is_ghost)
+			_part(n, null, Vector3(1.0, 0.07, 0.1), Vector3(0, 0.63, -1.06), paint("plank"), is_ghost)
+			_part(n, null, Vector3(1.18, 0.34, 0.08), Vector3(0, 0.17, 1.06), dk, is_ghost)
+			_part(n, null, Vector3(1.0, 0.24, 2.0), Vector3(0, 0.17, 0), paint("cloth"), is_ghost)
+			_part(n, null, Vector3(0.82, 0.16, 0.36), Vector3(0, 0.36, -0.76), paint("cloth"), is_ghost)
+			_part(n, null, Vector3(1.06, 0.08, 1.15), Vector3(0, 0.32, 0.38), paint("canvas"), is_ghost)
+			_part(n, null, Vector3(1.08, 0.12, 0.22), Vector3(0, 0.34, -0.2), paint("canvas"), is_ghost)
 		"rack":
+			# A drying frame: an A of poles at each end on flat stones, a ridge pole, two hanging bars with their
+			# ties, stretchers low down
+			var dk := paint("plank_dk")
 			for x in [-0.9, 0.9]:
-				_part(n, body, Vector3(0.12, 1.8, 0.12), Vector3(x, 0.9, 0), m.wood, is_ghost)
+				_part(n, body, Vector3(0.12, 1.8, 0.12), Vector3(x, 0.9, 0), null, false)
+				for z in [-0.38, 0.38]:
+					_pole(n, Vector3(x, 0.0, z), Vector3(x, 1.9, 0.0), 0.05, dk, is_ghost)
+					_part(n, null, Vector3(0.24, 0.08, 0.22), Vector3(x, 0.03, z), paint("stone"), is_ghost)
+				_part(n, null, Vector3(0.14, 0.1, 0.14), Vector3(x, 1.86, 0), paint("cloth"), is_ghost)
+			_pole(n, Vector3(-1.0, 1.86, 0), Vector3(1.0, 1.86, 0), 0.04, dk, is_ghost)
 			for y in [1.1, 1.65]:
-				_part(n, null, Vector3(1.9, 0.06, 0.06), Vector3(0, y, 0), m.darkwood, is_ghost)
+				_pole(n, Vector3(-0.96, y, 0), Vector3(0.96, y, 0), 0.03, paint("plank"), is_ghost)
+				for i in 4:
+					_part(n, null, Vector3(0.03, 0.07, 0.03), Vector3(-0.7 + i * 0.46, y - 0.05, 0), paint("cloth"), is_ghost)
+			for z in [-0.3, 0.3]:
+				_pole(n, Vector3(-0.92, 0.38, z), Vector3(0.92, 0.38, z), 0.03, dk, is_ghost)
 			if not is_ghost:
 				var crop := Node3D.new()
 				n.add_child(crop)
 				n.set_meta("crop", crop)
 		"smokehouse":
-			# a plank shed on a stone footing, a pitched roof, a stub of chimney; meat hung inside the open front
-			_part(n, null, Vector3(2.0, 0.3, 1.6), Vector3(0, 0.15, 0), m.stone, is_ghost)
+			# A plank shed on a stone footing, framed at its corners, its doors swung open on iron straps to show the
+			# meat on its hooks; a board roof, a stone chimney at the back with its cap, embers in a stone firebed,
+			# a stack of split wood by the side
+			var pl := paint("plank")
+			var dk := paint("plank_dk")
+			var st := paint("stone")
+			_part(n, null, Vector3(2.1, 0.3, 1.7), Vector3(0, 0.15, 0), st, is_ghost)
+			_part(n, null, Vector3(2.16, 0.06, 1.76), Vector3(0, 0.29, 0), st, is_ghost)
 			for x in [-0.95, 0.95]:
-				_part(n, body, Vector3(0.1, 2.0, 1.5), Vector3(x, 1.3, 0), m.wood, is_ghost)
-			_part(n, null, Vector3(2.0, 2.0, 0.1), Vector3(0, 1.3, -0.72), m.darkwood, is_ghost)
-			var r1 := _part(n, null, Vector3(1.25, 0.08, 1.8), Vector3(-0.52, 2.55, 0), m.darkwood, is_ghost)
-			var r2 := _part(n, null, Vector3(1.25, 0.08, 1.8), Vector3(0.52, 2.55, 0), m.darkwood, is_ghost)
-			if r1:
-				r1.rotation.z = 0.5
-			if r2:
-				r2.rotation.z = -0.5
-			_part(n, null, Vector3(0.3, 0.6, 0.3), Vector3(0.55, 2.9, -0.4), m.stone, is_ghost)
-			_part(n, null, Vector3(1.8, 0.06, 0.06), Vector3(0, 2.0, 0), m.darkwood, is_ghost)
-			_part(n, null, Vector3(0.5, 0.15, 0.5), Vector3(0, 0.38, -0.2), m.cold, is_ghost)
+				_part(n, body, Vector3(0.1, 2.0, 1.5), Vector3(x, 1.3, 0), pl, is_ghost)
+			_part(n, null, Vector3(2.0, 2.0, 0.1), Vector3(0, 1.3, -0.72), pl, is_ghost)
+			for x in [-0.99, 0.99]:
+				for z in [-0.76, 0.76]:
+					_part(n, null, Vector3(0.14, 2.06, 0.14), Vector3(x, 1.33, z), dk, is_ghost)
+			_part(n, null, Vector3(2.12, 0.14, 0.14), Vector3(0, 2.3, 0.76), dk, is_ghost)
+			_part(n, null, Vector3(2.12, 0.14, 0.14), Vector3(0, 2.3, -0.76), dk, is_ghost)
+			_gable(n, 2.0, 0.55, 1.46, 2.37, pl, is_ghost)
+			_pitch(n, 2.93, 1.05, 0.56, 1.9, paint("plank_old"), is_ghost)
+			# the doors, open
+			for sx in [-1.0, 1.0]:
+				var hinge := Node3D.new()
+				hinge.position = Vector3(sx * 0.92, 0, 0.8)
+				hinge.rotation.y = sx * 1.9
+				n.add_child(hinge)
+				_part(hinge, null, Vector3(0.9, 1.86, 0.06), Vector3(-sx * 0.45, 1.27, 0), dk, is_ghost)
+				for y in [0.6, 1.9]:
+					_part(hinge, null, Vector3(0.6, 0.06, 0.02), Vector3(-sx * 0.3, y, 0.04), m.iron, is_ghost)
+			# the chimney, up the back wall and past the eave
+			_part(n, null, Vector3(0.44, 3.5, 0.42), Vector3(0.55, 1.75, -0.99), st, is_ghost)
+			_part(n, null, Vector3(0.54, 0.08, 0.52), Vector3(0.55, 3.54, -0.99), st, is_ghost)
+			_part(n, null, Vector3(0.3, 0.02, 0.3), Vector3(0.55, 3.585, -0.99), m.cold, is_ghost)
+			# the firebed, banked low
+			_part(n, null, Vector3(0.6, 0.14, 0.5), Vector3(-0.1, 0.39, -0.2), st, is_ghost)
+			_part(n, null, Vector3(0.46, 0.02, 0.36), Vector3(-0.1, 0.465, -0.2), m.ember, is_ghost)
+			# the hanging bar and its hooks
+			_pole(n, Vector3(-0.92, 2.0, 0), Vector3(0.92, 2.0, 0), 0.035, dk, is_ghost)
+			for i in 4:
+				_part(n, null, Vector3(0.02, 0.1, 0.02), Vector3(-0.6 + i * 0.4, 1.94, 0), m.iron, is_ghost)
+			# split wood by the wall
+			for i in 5:
+				var lx := 1.22 + (i % 3) * 0.17 if i < 3 else 1.3 + (i - 3) * 0.17
+				var ly := 0.09 if i < 3 else 0.25
+				_pole(n, Vector3(lx, ly, -0.45), Vector3(lx, ly, 0.35), 0.085, dk, is_ghost)
 			if not is_ghost:
 				var crop := Node3D.new()
 				n.add_child(crop)
 				n.set_meta("crop", crop)
 				var sm := WFire._smoke(0.5)
-				sm.position = Vector3(0.55, 3.25, -0.4)
+				sm.position = Vector3(0.55, 3.75, -0.99)
 				n.add_child(sm)
 		"watch_fire":
 			# a stone column, an iron bowl of burning oil at its head, an iron band about it
@@ -2170,25 +2298,53 @@ func _make_piece(k: String, is_ghost: bool, tier := 0, footing := true, sty := "
 				n.add_child(l)
 				n.set_meta("light", l)
 		"lamp":
-			_part(n, body, Vector3(0.2, 3.0, 0.2), Vector3(0, 1.5, 0), m.iron, is_ghost)
-			_part(n, null, Vector3(0.35, 0.4, 0.35), Vector3(0, 3.1, 0), m.ember, is_ghost)
+			# An iron post on a stone foot, an arm braced out from its head, and a lantern hung from the arm: a cap,
+			# a frame of four bars about the glowing glass, and a base
+			var ir: Material = m.iron
+			_part(n, body, Vector3(0.2, 3.0, 0.2), Vector3(0, 1.5, 0), null, false)
+			_part(n, null, Vector3(0.5, 0.22, 0.5), Vector3(0, 0.11, 0), paint("stone"), is_ghost)
+			_cyl(n, 0.055, 3.0, Vector3(0, 1.6, 0), ir, is_ghost)
+			for y in [0.3, 3.08]:
+				_cyl(n, 0.09, 0.07, Vector3(0, y, 0), ir, is_ghost)
+			_part(n, null, Vector3(0.66, 0.05, 0.05), Vector3(0.3, 3.0, 0), ir, is_ghost)
+			_beam(n, Vector3(0.0, 2.65, 0), Vector3(0.45, 2.99, 0), 0.03, 0.03, ir, is_ghost)
+			_part(n, null, Vector3(0.02, 0.12, 0.02), Vector3(0.52, 2.92, 0), ir, is_ghost)
+			_cone(n, 0.17, 0.14, Vector3(0.52, 2.82, 0), ir, is_ghost)
+			_part(n, null, Vector3(0.2, 0.28, 0.2), Vector3(0.52, 2.6, 0), m.ember, is_ghost)
+			for c in [Vector2(-1, -1), Vector2(-1, 1), Vector2(1, -1), Vector2(1, 1)]:
+				_part(n, null, Vector3(0.025, 0.32, 0.025), Vector3(0.52 + c.x * 0.11, 2.6, c.y * 0.11), ir, is_ghost)
+			_part(n, null, Vector3(0.27, 0.04, 0.27), Vector3(0.52, 2.44, 0), ir, is_ghost)
 			if not is_ghost:
 				var l := OmniLight3D.new()
 				l.light_color = Color(1.0, 0.75, 0.45)
 				l.light_energy = 2.0
 				l.omni_range = 16.0
-				l.position.y = 3.0
+				l.position = Vector3(0.52, 2.6, 0)
 				n.add_child(l)
 		"trophy_hall":
-			# A timber back wall under a little roof, with five plaques; the hung trophies glow on them
-			_part(n, body, Vector3(4.2, 3.0, 0.4), Vector3(0, 1.5, -0.6), m.wood if not is_ghost else null, is_ghost)
-			_part(n, null, Vector3(4.6, 0.2, 1.4), Vector3(0, 3.1, -0.2), m.wood if not is_ghost else null, is_ghost)
-			_part(n, null, Vector3(4.4, 0.3, 1.2), Vector3(0, 0.15, -0.2), m.stone if not is_ghost else null, is_ghost)
+			# A boarded back wall between two posts on a stone plinth, under a pent roof of boards on brackets, a
+			# name board along its head and five shield plaques; the hung trophies glow on them
+			var pl := paint("plank")
+			var dk := paint("plank_dk")
+			_part(n, body, Vector3(4.2, 3.0, 0.4), Vector3(0, 1.5, -0.6), null, false)
+			_part(n, null, Vector3(4.4, 0.3, 1.2), Vector3(0, 0.15, -0.2), paint("stone"), is_ghost)
+			_part(n, null, Vector3(4.0, 2.8, 0.25), Vector3(0, 1.6, -0.62), pl, is_ghost)
+			for x in [-2.05, 2.05]:
+				_part(n, null, Vector3(0.24, 3.0, 0.3), Vector3(x, 1.65, -0.6), dk, is_ghost)
+				_beam(n, Vector3(x, 2.5, -0.45), Vector3(x, 3.0, 0.3), 0.1, 0.1, dk, is_ghost)
+			_part(n, null, Vector3(4.3, 0.14, 0.32), Vector3(0, 3.05, -0.6), dk, is_ghost)
+			var roof := _part(n, null, Vector3(4.7, 0.1, 1.5), Vector3(0, 3.18, -0.12), paint("plank_old"), is_ghost)
+			if roof:
+				roof.rotation.x = 0.22
+			_part(n, null, Vector3(3.7, 0.3, 0.06), Vector3(0, 2.62, -0.47), dk, is_ghost)
 			if not is_ghost:
 				var marks: Array = []
 				for i in 5:
 					var x := -1.6 + i * 0.8
-					_part(n, null, Vector3(0.6, 0.7, 0.08), Vector3(x, 1.8, -0.38), m.stone, false)
+					_part(n, null, Vector3(0.6, 0.55, 0.08), Vector3(x, 1.88, -0.45), dk, false)
+					var tip := _part(n, null, Vector3(0.42, 0.42, 0.08), Vector3(x, 1.6, -0.45), dk, false)
+					tip.rotation.z = PI * 0.25
+					_part(n, null, Vector3(0.5, 0.45, 0.02), Vector3(x, 1.88, -0.4), pl, false)
 					var gem := MeshInstance3D.new()
 					var sm := SphereMesh.new()
 					sm.radius = 0.16
@@ -2859,6 +3015,93 @@ func _part(n: Node3D, body: StaticBody3D, size: Vector3, pos: Vector3, m: Materi
 		cs.position = pos
 		body.add_child(cs)
 	return mi
+
+
+## The camp's own painted looks (art bible 4: no flat colour on anything bigger than a hand), laid on by the
+## build kit's paint (kit_paint): grained planks fresh, dark and weathered, woven cloth, a warm
+## canvas and worn stone. One of each for every piece, so the pieces of a camp still join into a few meshes (WBatch).
+static var _paints := {}
+static func paint(which: String) -> Material:
+	if not _paints.has(which):
+		var c := StandardMaterial3D.new()
+		var mode := 0
+		match which:
+			"plank":
+				c.albedo_color = Color(0.56, 0.38, 0.25)
+			"plank_dk":
+				c.albedo_color = Color(0.38, 0.25, 0.17)
+			"plank_old":   # sun and rain have greyed it: roofs
+				c.albedo_color = Color(0.4, 0.31, 0.26)
+			"cloth":
+				c.albedo_color = Color(0.8, 0.76, 0.68)
+			"canvas":   # a warm undyed wool
+				c.albedo_color = Color(0.62, 0.34, 0.26)
+				mode = 1
+			"stone":
+				c.albedo_color = Color(0.3, 0.29, 0.28)
+				mode = 2
+		_paints[which] = kit_paint(c, 1.0, mode)
+	return _paints[which]
+
+
+## A board or beam of the given cross-section (w across, t through) laid from a to b.
+func _beam(n: Node3D, a: Vector3, b: Vector3, w_: float, t: float, m: Material, is_ghost: bool) -> MeshInstance3D:
+	var d := b - a
+	var mi := _part(n, null, Vector3(w_, d.length(), t), (a + b) * 0.5, m, is_ghost)
+	if mi:
+		var y := d.normalized()
+		var x := y.cross(Vector3.FORWARD if absf(y.z) < 0.9 else Vector3.RIGHT).normalized()
+		mi.basis = Basis(x, y, x.cross(y))
+	return mi
+
+
+## A round pole or log of radius r from a to b.
+func _pole(n: Node3D, a: Vector3, b: Vector3, r: float, m: Material, is_ghost: bool) -> MeshInstance3D:
+	var d := b - a
+	var mi := _cyl(n, r, d.length(), (a + b) * 0.5, m, is_ghost)
+	var y := d.normalized()
+	var x := y.cross(Vector3.FORWARD if absf(y.z) < 0.9 else Vector3.RIGHT).normalized()
+	mi.basis = Basis(x, y, x.cross(y))
+	return mi
+
+
+## A pitched roof of boards over a ridge running along z: each side a slab from the ridge (at height top) down
+## past the eave at half-width hw by the overhang, in courses (battens) so it reads as laid boards, a ridge cap on it.
+func _pitch(n: Node3D, top: float, hw: float, rise: float, depth: float, m: Material, is_ghost: bool) -> void:
+	var a := atan2(rise, hw)
+	var run := sqrt(hw * hw + rise * rise) + 0.18
+	for sx in [-1.0, 1.0]:
+		var c := Vector3(sx * cos(a) * run * 0.5 + sx * sin(a) * 0.04, top - sin(a) * run * 0.5 + cos(a) * 0.04, 0)
+		var s := _part(n, null, Vector3(run, 0.07, depth), c, m, is_ghost)
+		if s:
+			s.rotation.z = -sx * a
+		for i in 3:
+			var d := run * (0.3 + i * 0.25)
+			var b := _part(n, null, Vector3(0.06, 0.035, depth + 0.02), Vector3(sx * (cos(a) * d + sin(a) * 0.09), top - sin(a) * d + cos(a) * 0.09, 0), m, is_ghost)
+			if b:
+				b.rotation.z = -sx * a
+	_part(n, null, Vector3(0.16, 0.1, depth + 0.06), Vector3(0, top + 0.07, 0), paint("plank_dk"), is_ghost)
+
+
+## A gable end closing a pitched roof: a triangle of boards across x, rising from y0 by rise, d deep along z.
+func _gable(n: Node3D, w_: float, rise: float, d: float, y0: float, m: Material, is_ghost: bool) -> void:
+	var g := MeshInstance3D.new()
+	var pm := PrismMesh.new()
+	pm.size = Vector3(w_, rise, d)
+	g.mesh = pm
+	g.material_override = _ok_m if is_ghost else m
+	g.position.y = y0 + rise * 0.5
+	n.add_child(g)
+
+
+## A ring of rough stones about a point on the ground.
+func _stone_ring(n: Node3D, r: float, count: int, size: float, is_ghost: bool) -> void:
+	for i in count:
+		var a := i * TAU / count
+		var k := 0.8 + 0.4 * absf(sin(i * 2.3))
+		var s := _part(n, null, Vector3(size * k, size * 0.7 * k, size * 0.8), Vector3(cos(a) * r, size * 0.3 * k, sin(a) * r), paint("stone"), is_ghost)
+		if s:
+			s.rotation = Vector3(0.15 * sin(i * 1.7), -a + 0.3 * sin(i), 0.12 * cos(i * 2.1))
 
 
 # ------------------------------------------------------------------ testing aid
