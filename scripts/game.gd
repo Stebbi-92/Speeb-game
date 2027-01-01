@@ -335,6 +335,9 @@ func key_text(action: String, all := false) -> String:
 	if using_pad and not pad_of(action).is_empty():
 		var ps := pad_of(action)
 		return " or ".join(ps.map(func(p): return pad_name(p))) if all else pad_name(ps[0])
+	# What has no button of its own on a pad is on the quick wheel: say so, never name a key the pad lacks
+	if using_pad and PadWheel.ENTRIES.any(func(en): return en[0] == action):
+		return "%s wheel" % pad_name(PAD_WHEEL)
 	var ks := keys_of(action)
 	if ks.is_empty():
 		return "unset"

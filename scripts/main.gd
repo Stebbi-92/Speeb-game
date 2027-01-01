@@ -121,6 +121,9 @@ func _ready() -> void:
 	if "browse" in args:
 		_debug_browse()
 	for a in args:
+		if a.begins_with("tour") and ResourceLoader.exists("res://tools/first_hour.gd"):   # testing aid: tools/first_hour.sh
+			add_child(load("res://tools/first_hour.gd").new())
+	for a in args:
 		if a.begins_with("begin="):
 			_debug_begin(int(a.substr(6)))
 	if lvl >= 0:
