@@ -875,15 +875,17 @@ func map_image(px := 512) -> Image:
 	return img
 
 
-## Draws rows j0..j1 of the map picture into img.
-func map_rows(img: Image, j0: int, j1: int) -> void:
+## Draws rows j0..j1 of the map picture into img (of each, the pixels i0..i1; all of it, if i1 < 0).
+func map_rows(img: Image, j0: int, j1: int, i0 := 0, i1 := -1) -> void:
 	var px := img.get_width()
 	var half := WIsles.MAP_HALF
 	var step := half * 2.0 / px
 	var inner := N * CELL * 0.5
 	var light := Vector3(-0.6, 0.7, -0.4).normalized()
+	if i1 < 0:
+		i1 = px
 	for j in range(j0, j1):
-		for i in px:
+		for i in range(i0, i1):
 			var x := -half + (i + 0.5) * step
 			var z := -half + (j + 0.5) * step
 			var y := height_at(x, z)

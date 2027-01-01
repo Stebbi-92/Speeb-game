@@ -174,7 +174,8 @@ func _person(n: int, b: Dictionary, row: int, rr: RandomNumberGenerator, r := {}
 		"house": {"stand": door, "face": float(b.yaw) + PI}, "phase": pr.randf() * TAU, "seg": pr.randf_range(30.0, 45.0),
 		"mi": null, "node": null, "state": "", "place": "", "act": "", "spot": {}, "path": PackedVector3Array(),
 		"lens": PackedFloat32Array(), "t0": 0.0, "check": pr.randf() * 2.0, "off_a": 0.0, "off_l": 0.0,
-		"mem": {}, "d": INF, "pos": door, "yaw": 0.0, "moving": false, "pose": Vector4(-1, -1, -1, -1)}
+		"mem": {}, "d": INF, "pos": door, "yaw": 0.0, "moving": false, "pose": Vector4(-1, -1, -1, -1),
+		"ends": Vector4.ZERO, "ends_k": -999999999, "ends_night": false, "sep": Vector3.ZERO, "put": Vector4.INF}
 
 
 ## The terrace row a written resident's household lives in, by their trade (bible: Day books, Saint Hesk's
@@ -563,11 +564,20 @@ func _about_pos(p: Dictionary, now: float, night: bool) -> Array:
 	var kk := floori(u)
 	var f := u - kk
 	var r: float = p.ring
-	var span := (6.0 if night else 15.0) / r
-	var a0 := float(p.home_a) + _wob(p, kk - 1) * span
-	var a1 := float(p.home_a) + _wob(p, kk) * span
-	var l0 := _wob(p, kk * 7 + 3 - 7) * float(p.slack)
-	var l1 := _wob(p, kk * 7 + 3) * float(p.slack)
+	# (0.53) The step's two ends are the same all through it: worked out once a step (four hashes of a new array
+	# each, for most of the crowd every frame), not every frame
+	var ends: Vector4 = p.ends
+	if int(p.ends_k) != kk or bool(p.ends_night) != night:
+		var span := (6.0 if night else 15.0) / r
+		ends = Vector4(float(p.home_a) + _wob(p, kk - 1) * span, float(p.home_a) + _wob(p, kk) * span,
+			_wob(p, kk * 7 + 3 - 7) * float(p.slack), _wob(p, kk * 7 + 3) * float(p.slack))
+		p.ends = ends
+		p.ends_k = kk
+		p.ends_night = night
+	var a0 := ends.x
+	var a1 := ends.y
+	var l0 := ends.z
+	var l1 := ends.w
 	var dist := absf(a1 - a0) * r + absf(l1 - l0)
 	var go := minf(0.85, dist / float(p.speed) / seg)
 	var t := clampf(f / maxf(go, 0.001), 0.0, 1.0)
@@ -685,16 +695,23 @@ var _folk_by: Array = []   ## (_apart) the townsfolk about the city, looked out 
 var _folk_by_at := 0
 
 func _apart() -> void:
+	# (0.53) Cells keyed by a whole number and the points kept in one packed list, where each entry was a new
+	# two-item array in a cell keyed by a vector, and each miss of the nine cells about a person made an empty array:
+	# the same pushes, a good part cheaper (the towns bench had it at 0.8 ms every other frame)
 	var cells := {}
+	var pts := PackedVector3Array()
 	var shown: Array = []
 	for p in roll:
 		if p.state == "hidden" or p.node != null or p.mi == null or not (p.mi as Node3D).visible:
 			continue
-		var at: Vector3 = (p.pos as Vector3) + (p.get("sep", Vector3.ZERO) as Vector3)
-		var key := Vector2i(floori(at.x), floori(at.z))
-		if not cells.has(key):
-			cells[key] = []
-		cells[key].append([p, at])
+		var at: Vector3 = (p.pos as Vector3) + (p.sep as Vector3)
+		var key := _cell_of(at)
+		var l = cells.get(key)
+		if l == null:
+			cells[key] = [pts.size()]
+		else:
+			(l as Array).append(pts.size())
+		pts.append(at)
 		shown.append(p)
 	# and the townspeople drawn near (the crowd's, the written residents, the folk), who stand where they stand:
 	# those about the city looked out of every town's folk once a second, not every other frame (the whole
@@ -711,31 +728,38 @@ func _apart() -> void:
 			continue
 		var fp: Vector3 = (f as Node3D).global_position
 		if (f as Node3D).visible and absf(fp.x - c.x) < MID and absf(fp.z - c.z) < MID:
-			var key := Vector2i(floori(fp.x), floori(fp.z))
-			if not cells.has(key):
-				cells[key] = []
-			cells[key].append([f, fp])
+			var key := _cell_of(fp)
+			var l = cells.get(key)
+			if l == null:
+				cells[key] = [pts.size()]
+			else:
+				(l as Array).append(pts.size())
+			pts.append(fp)
 	var g: Dictionary = WWalkGrid.of(w, k) if WPlaces.SETTLEMENTS.has(k) else {}
-	for p in shown:
-		var at: Vector3 = (p.pos as Vector3) + (p.get("sep", Vector3.ZERO) as Vector3)
-		var key := Vector2i(floori(at.x), floori(at.z))
+	for si in shown.size():
+		var p: Dictionary = shown[si]
+		var at: Vector3 = pts[si]
+		var key := _cell_of(at)
 		var push := Vector3.ZERO
-		for dx in [-1, 0, 1]:
-			for dz in [-1, 0, 1]:
-				for oe in cells.get(key + Vector2i(dx, dz), []):
-					if oe[0] is Dictionary and is_same(oe[0], p):
-						continue
-					var op: Vector3 = oe[1]
-					var v := Vector3(at.x - op.x, 0, at.z - op.z)
-					var l := v.length()
-					if l < APART:
-						if l < 0.01:
-							# (on the very same spot: apart by who they are, the same way on every machine)
-							v = Vector3(1, 0, 0).rotated(Vector3.UP, float(posmod(int(p.seed), 628)) / 100.0)
-							l = 0.01
-						push += v / l * (APART - l)
+		for off in CELL_NEAR:
+			var l = cells.get(key + off)
+			if l == null:
+				continue
+			for oi in l:
+				if oi == si:
+					continue
+				var op: Vector3 = pts[oi]
+				var v := Vector3(at.x - op.x, 0, at.z - op.z)
+				var d := v.length()
+				if d < APART:
+					if d < 0.01:
+						# (on the very same spot: apart by who they are, the same way on every machine)
+						v = Vector3(1, 0, 0).rotated(Vector3.UP, float(posmod(int(p.seed), 628)) / 100.0)
+						d = 0.01
+					push += v / d * (APART - d)
 		var base: Vector3 = p.pos
-		var want := ((p.get("sep", Vector3.ZERO) as Vector3) + push * 0.8).limit_length(0.9)
+		var sep: Vector3 = p.sep
+		var want := (sep + push * 0.8).limit_length(0.9)
 		at = base
 		if not g.is_empty() and WWalkGrid.known(g, at) and not WWalkGrid.open_at(g, at):
 			# (their day has them where something stands, chosen before the grid knew the ground: drawn beside it)
@@ -745,7 +769,15 @@ func _apart() -> void:
 			want = Vector3.ZERO
 		elif push == Vector3.ZERO:
 			want *= 0.9   # (no one near: back toward where the day has them)
-		p.sep = (p.get("sep", Vector3.ZERO) as Vector3).lerp(want, 0.35)
+		p.sep = sep.lerp(want, 0.35)
+
+
+## A metre's cell of the ground, as one whole number (the world is well within ±40 km), and the nine about one.
+const CELL_ROW := 100000
+const CELL_NEAR := [-CELL_ROW - 1, -CELL_ROW, -CELL_ROW + 1, -1, 0, 1, CELL_ROW - 1, CELL_ROW, CELL_ROW + 1]
+
+static func _cell_of(at: Vector3) -> int:
+	return (floori(at.x) + 40000) * CELL_ROW + floori(at.z) + 40000
 
 
 # ------------------------------------------------------------------ near: a full townsperson
