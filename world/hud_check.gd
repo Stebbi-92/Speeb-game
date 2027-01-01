@@ -26,7 +26,7 @@ func run(world) -> void:
 	var shot: String = OS.get_environment("SHOT_OUT")
 	if shot != "":
 		await _shoot(shot)
-		w.get_tree().quit()
+		w._quit()
 		return
 	var win: Window = w.get_window()
 	var all_ok := true
@@ -60,7 +60,7 @@ func run(world) -> void:
 	print("HUDFIT layouts=%d all=%s" % [n, all_ok])
 	print("HUDFIT search=%s" % picked)
 	w.get_tree().paused = false
-	w.get_tree().quit()
+	w._quit()
 
 
 ## The longest step of any quest, as the quest card writes it (its first sentence).

@@ -163,6 +163,9 @@ func _debug_call(method: String) -> void:
 	if method.begins_with("alpha_"):   # the alpha hardening tests (world/alpha_tests.gd, tools/alpha_tests.sh)
 		WAlphaTests.run(level, method)
 		return
+	if ";" in method:   # a list run in one world: call="debug_a;debug_sculptform foe=brute" (tools/test.sh groups)
+		level.run_list(method.split(";", false))
+		return
 	if "." in method:
 		# A method of one of the level's parts: call=builder.debug_tiers
 		level.get(method.get_slice(".", 0)).call(method.get_slice(".", 1))
