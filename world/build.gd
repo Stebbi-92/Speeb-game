@@ -399,6 +399,8 @@ const SENTRY_REACH := 30.0
 const SENTRY_CHESTS := 12.0    ## the chests it draws its rounds from
 const SENTRY_SHOT := 14.0      ## harm a shot: weak, it will not hold a raid alone
 const SENTRY_EVERY := 1.2      ## seconds between shots
+const SENTRY_GUN := "pistol9"  ## the round it fires, and flies as (Calibres)
+const SENTRY_SCATTER := 0.004  ## its scatter (radians, one sigma): a wound spring is no match rifle
 const TRENCH_SECS := 30.0
 const TRENCH_NEAR := 1.3       ## how near the ditch's line a foe burns
 const TRENCH_BITE := 18.0      ## harm a second while it burns
@@ -429,10 +431,19 @@ func sentry_work(pid: int, pc: Dictionary, dt: float) -> void:
 	var head: Vector3 = pc.pos + Vector3(0, 1.6, 0)
 	var best = null
 	var bd := SENTRY_REACH
+	var space: PhysicsDirectSpaceState3D = w.get_world_3d().direct_space_state
+	var own: Array[RID] = []
+	if pc.get("node") != null and is_instance_valid(pc.node) and pc.node.has_meta("body"):
+		own.append((pc.node.get_meta("body") as CollisionObject3D).get_rid())
 	for e in w.enemies:
 		if is_instance_valid(e) and e.is_alive():
 			var d: float = e.global_position.distance_to(head)
 			if d < bd:
+				# (0.53) only one it can see: its rounds fly now, and one fired into a bank of earth is wasted
+				var q := PhysicsRayQueryParameters3D.create(head, e.global_position + Vector3(0, 0.9 * float(e.spec.get("size", 1.0)), 0), 1)
+				q.exclude = own
+				if not space.intersect_ray(q).is_empty():
+					continue
 				bd = d
 				best = e
 	if best == null:
@@ -448,8 +459,34 @@ func sentry_work(pid: int, pc: Dictionary, dt: float) -> void:
 		return
 	_sentry_t[pid] = SENTRY_EVERY
 	w._rq_spend(Net.me(), cids, "rounds", 1)
-	best.hurt(SENTRY_SHOT, (best.global_position - head).normalized())
-	w.shared("_w_sentry_shot", [pid, best.global_position])
+	# (0.53 playtest) A real round, as every gun's is (Calibres: its speed, drag and drop), not a sure hit: aimed
+	# at the foe's middle, led for how it moves and held over for the drop, with the spring gun's own small scatter;
+	# it flies, goes through thin cover, and may miss or strike a wall in the way
+	var at: Vector3 = best.global_position + Vector3(0, 0.9 * float(best.spec.get("size", 1.0)), 0)
+	var v0 := Calibres.speed(SENTRY_GUN, [])
+	var d := head.distance_to(at)
+	var f: Array = Calibres.flight(SENTRY_GUN, v0, d)
+	var mv: Vector3 = best.velocity if best is CharacterBody3D else Vector3.ZERO
+	at += Vector3(mv.x, 0, mv.z) * float(f[1]) + Vector3(0, float(f[0]), 0)
+	var dir := (at - head).normalized()
+	var side := dir.cross(Vector3.UP).normalized()
+	dir = (dir + side * randfn(0.0, SENTRY_SCATTER) + Vector3.UP * randfn(0.0, SENTRY_SCATTER)).normalized()
+	var b := LesserSpeeb.Bolt.new()
+	b.level = w
+	b.look = "round"
+	b.gun = SENTRY_GUN
+	b.at_foes = true
+	b.damage = SENTRY_SHOT
+	b.life = 2.0
+	b.velocity = dir * v0
+	for t in w.targets():
+		if t is CollisionObject3D:
+			b.skip.append((t as CollisionObject3D).get_rid())
+	if pc.get("node") != null and is_instance_valid(pc.node) and pc.node.has_meta("body"):
+		b.skip.append((pc.node.get_meta("body") as CollisionObject3D).get_rid())
+	w.add_child(b)
+	b.global_position = head + dir * 0.6
+	w.shared("_w_sentry_shot", [pid, at])
 
 
 ## Everyone's own: the sentry's head turns on its foe, a flash and a crack.
@@ -2085,16 +2122,7 @@ func _make_piece(k: String, is_ghost: bool, tier := 0, footing := true, sty := "
 					sp.rotation.x = a
 			_cyl(drum, 0.16, 0.12, Vector3(0.74, 0, 0), m.iron, is_ghost).rotation.z = PI / 2.0
 		"sentry":
-			# an iron post on a stone foot; a turning head of iron with a short barrel and a wound spring-drum
-			_part(n, body, Vector3(0.9, 0.3, 0.9), Vector3(0, 0.15, 0), m.stone, is_ghost)
-			_part(n, body, Vector3(0.16, 1.3, 0.16), Vector3(0, 0.9, 0), m.iron, is_ghost)
-			var head := Node3D.new()
-			head.position = Vector3(0, 1.6, 0)
-			n.add_child(head)
-			n.set_meta("head", head)
-			_part(head, null, Vector3(0.42, 0.3, 0.5), Vector3.ZERO, m.iron, is_ghost)
-			_part(head, null, Vector3(0.07, 0.07, 0.7), Vector3(0, 0.02, -0.55), m.rust, is_ghost)
-			_cyl(head, 0.16, 0.2, Vector3(0.28, 0.05, 0.05), m.rust, is_ghost)
+			_sentry_model(n, body, m, is_ghost)
 		"long_table":
 			# a long board on trestles, a bench either side; plates show when a meal is laid
 			_part(n, body, Vector3(3.4, 0.1, 1.0), Vector3(0, 0.82, 0), m.wood, is_ghost)
@@ -2817,6 +2845,87 @@ func _local_aabb(inst: Node3D) -> AABB:
 		out = b if first else out.merge(b)
 		first = false
 	return out
+
+
+## The Clockwork Sentry (0.53 playtest: "needs more detail"): a dressed stone foot, an iron post braced by three
+## legs, a brass collar it turns on; the head a yoke holding the receiver, a finned barrel with a brass muzzle, the
+## wound spring-drum at its side with its teeth and winding key, a hopper for the rounds and a little amber eye that
+## watches. The head (meta "head") faces -z, where the barrel points.
+static var _sentry_mats := {}
+
+func _sentry_model(n: Node3D, body: StaticBody3D, m, is_ghost: bool) -> void:
+	if _sentry_mats.is_empty():
+		var brass := StandardMaterial3D.new()
+		brass.albedo_color = Color(0.66, 0.48, 0.22)
+		brass.metallic = 0.85
+		brass.roughness = 0.35
+		var blued := StandardMaterial3D.new()
+		blued.albedo_color = Color(0.13, 0.14, 0.16)
+		blued.metallic = 0.7
+		blued.roughness = 0.45
+		var eye := StandardMaterial3D.new()
+		eye.albedo_color = Color(1.0, 0.62, 0.2)
+		eye.emission_enabled = true
+		eye.emission = Color(1.0, 0.5, 0.15)
+		eye.emission_energy_multiplier = 1.6
+		_sentry_mats = {"brass": brass, "blued": blued, "eye": eye}
+	var brass: Material = _sentry_mats.brass
+	var blued: Material = _sentry_mats.blued
+	# the foot: a dressed stone, a smaller cap on it
+	var foot := _cyl(n, 0.5, 0.24, Vector3(0, 0.12, 0), m.stone, is_ghost)
+	(foot.mesh as CylinderMesh).top_radius = 0.42
+	if not is_ghost:
+		_part(n, body, Vector3(0.8, 0.3, 0.8), Vector3(0, 0.15, 0), null, false)   # (its body: the foot and the post)
+		_part(n, body, Vector3(0.16, 1.2, 0.16), Vector3(0, 0.88, 0), null, false)
+	_cyl(n, 0.3, 0.08, Vector3(0, 0.28, 0), m.stone, is_ghost)
+	# the post, and three legs bracing it to the foot
+	_cyl(n, 0.075, 1.2, Vector3(0, 0.88, 0), m.iron, is_ghost)
+	for i in 3:
+		var a := TAU * i / 3.0 + 0.5
+		var lo := Vector3(sin(a) * 0.33, 0.3, cos(a) * 0.33)
+		var hi := Vector3(sin(a) * 0.07, 1.0, cos(a) * 0.07)
+		var leg := _part(n, null, Vector3(0.05, lo.distance_to(hi), 0.05), (lo + hi) * 0.5, m.iron, is_ghost)
+		leg.basis = Basis(Quaternion(Vector3.UP, (hi - lo).normalized()))
+		_cyl(n, 0.04, 0.04, Vector3(sin(a) * 0.33, 0.3, cos(a) * 0.33), brass, is_ghost)   # (its bolt into the stone)
+	# the collar it turns on
+	_cyl(n, 0.14, 0.08, Vector3(0, 1.44, 0), brass, is_ghost)
+	_cyl(n, 0.11, 0.06, Vector3(0, 1.51, 0), m.iron, is_ghost)
+	var head := Node3D.new()
+	head.position = Vector3(0, 1.66, 0)
+	n.add_child(head)
+	n.set_meta("head", head)
+	# the yoke's two cheeks, and the receiver between them
+	for sx in [-1.0, 1.0]:
+		_part(head, null, Vector3(0.04, 0.3, 0.3), Vector3(sx * 0.2, -0.04, 0.02), m.iron, is_ghost)
+	_part(head, null, Vector3(0.3, 0.24, 0.5), Vector3(0, 0.0, 0.02), blued, is_ghost)
+	_part(head, null, Vector3(0.24, 0.05, 0.42), Vector3(0, 0.145, 0.04), m.rust, is_ghost)   # its top cover
+	# the barrel: a finned jacket and a brass muzzle
+	var bar := _cyl(head, 0.03, 0.78, Vector3(0, 0.02, -0.58), blued, is_ghost)
+	bar.rotation.x = PI * 0.5
+	for k in 4:
+		var fin := _cyl(head, 0.065, 0.018, Vector3(0, 0.02, -0.3 - k * 0.07), m.iron, is_ghost)
+		fin.rotation.x = PI * 0.5
+	var muz := _cyl(head, 0.045, 0.06, Vector3(0, 0.02, -0.98), brass, is_ghost)
+	muz.rotation.x = PI * 0.5
+	# the wound spring-drum at its right side: its rim's teeth and the winding key
+	var drum := _cyl(head, 0.17, 0.12, Vector3(0.28, 0.0, 0.08), brass, is_ghost)
+	drum.rotation.z = PI * 0.5
+	var drum_face := _cyl(head, 0.12, 0.02, Vector3(0.345, 0.0, 0.08), m.iron, is_ghost)
+	drum_face.rotation.z = PI * 0.5
+	for k in 10:
+		var a := TAU * k / 10.0
+		var tooth := _part(head, null, Vector3(0.1, 0.035, 0.035), Vector3(0.28, sin(a) * 0.185, 0.08 + cos(a) * 0.185), brass, is_ghost)
+		tooth.rotation.x = -a
+	_part(head, null, Vector3(0.05, 0.03, 0.03), Vector3(0.38, 0.0, 0.08), m.iron, is_ghost)
+	_part(head, null, Vector3(0.02, 0.14, 0.03), Vector3(0.405, 0.0, 0.08), m.iron, is_ghost)
+	# the hopper the rounds feed from, behind and above
+	_part(head, null, Vector3(0.16, 0.16, 0.14), Vector3(-0.02, 0.24, 0.16), m.iron, is_ghost)
+	_part(head, null, Vector3(0.18, 0.03, 0.16), Vector3(-0.02, 0.33, 0.16), brass, is_ghost)
+	# its sights, and the amber eye that watches
+	_part(head, null, Vector3(0.015, 0.06, 0.015), Vector3(0, 0.08, -0.9), brass, is_ghost)
+	_part(head, null, Vector3(0.06, 0.04, 0.015), Vector3(0, 0.19, -0.1), brass, is_ghost)
+	var eye := _cyl(head, 0.045, 0.03, Vector3(-0.1, 0.07, -0.23), _sentry_mats.eye if not is_ghost else null, is_ghost)
+	eye.rotation.x = PI * 0.5
 
 
 func _cyl(n: Node3D, r: float, h: float, pos: Vector3, m: Material, is_ghost: bool) -> MeshInstance3D:
