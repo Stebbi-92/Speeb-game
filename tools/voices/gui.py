@@ -35,6 +35,7 @@ JOBS = {   # what the page can start: the renderer's own commands
     "go": ["go"], "go-no-review": ["go", "--no-review"], "samples": ["samples"], "samples-again": ["samples", "again"],
     "ab": ["ab"], "retry-failed": ["retry-failed"], "recheck": ["recheck"],
     **{f"focus-{k}": ["go", "--focus", k] for k in rv.FOCUS},   # a group of lines ahead of the rest
+    "trailer": ["go", "--trailer"],   # the trailer's narrator and lines (trailer.json): designs, waits for the pick, records, stops
 }
 
 
@@ -250,6 +251,38 @@ class App:
         s["review_waiting"] = max(s["review_waiting"], sum(f["voices"].get("designed", 0) for f in s["focus"]))
         return s
 
+    def tr(self):
+        """A renderer for the trailer's voice and lines (trailer.json), for reading and for picks."""
+        if not (HERE / "trailer.json").exists():
+            return None
+        ns = argparse.Namespace(manifest=str(self.manifest), work=str(self.work), stage=0, device="cpu",
+                                no_review=False, no_wait=False, trailer=True)
+        return rv.Renderer(ns)
+
+    def trailer(self) -> dict:
+        """The Trailer tab: the narrator (as on Approve) and each line with its takes, the one in use first."""
+        t = self.tr()
+        if not t:
+            return {"error": "", "none": True}
+        voices = [self.voices(0, only=v, r=t) for v in t.voices.values()]
+        d = t.trailer_dir()
+        lines = []
+        for l in t.lines:
+            key = l.get("key") or l["id"]
+            cur = d / f"{key}.wav"
+            takes = sorted((d / "takes").glob(f"{key}_*.wav"), reverse=True) if (d / "takes").exists() else []
+            use = cur.read_bytes() if cur.exists() else b""
+            c = t.state.clip(l["id"])
+            lines.append({"id": l["id"], "key": key, "voice": l["voice"], "text": l["text"], "style": l.get("style", ""),
+                          "at": l.get("at", ""), "status": c["status"] if c else "",
+                          "file": f"trailer/{key}.wav" if cur.exists() else "",
+                          "takes": [{"name": p.name, "file": f"trailer/takes/{p.name}",
+                                     "in_use": bool(use) and p.stat().st_size == len(use) and p.read_bytes() == use}
+                                    for p in takes]})
+        live = self.live()
+        return {"error": "", "voices": voices, "lines": lines, "folder": str(d),
+                "running": self.job.running() and self.job.name == "trailer", "live": live}
+
     def voice(self, vid: str) -> dict:
         """One voice, as voices() gives it: what the Approve tab shows, without loading the whole stage."""
         r = self.r()
@@ -258,8 +291,8 @@ class App:
             return {"error": f"no voice {vid}"}
         return self.voices(0, only=v)
 
-    def voices(self, stage: int, only=None) -> list:
-        r = self.r()
+    def voices(self, stage: int, only=None, r=None) -> list:
+        r = r or self.r()
         out = []
         done = {}
         for vid, n in r.state.db.execute("select voice, count(*) from clips where status in ('done','check') "
@@ -421,6 +454,27 @@ class App:
         # A pick, an undo or a listen only touches the database, which is read live: no need to load the whole
         # manifest again for it (that took a second or more each time, and picks come quickly)
         r = self.r(fresh=what not in ("approve", "unapprove", "heard", "send-back", "skip"))
+        if str(d.get("id", "")).startswith("trailer.") or what.startswith("trailer-"):
+            r = self.tr()   # the trailer's narrator: the same database and folders, its own list of lines
+            if what == "trailer-retake":   # another take of one line; the rest stay as they are
+                l = next((x for x in r.lines if x.get("key") == d.get("key")), None)
+                if not l:
+                    return {"error": f"no trailer line {d.get('key')}"}
+                r.state.db.execute("delete from clips where id=?", (l["id"],))
+                r.state.db.commit()
+                r.clip_path(l).unlink(missing_ok=True)
+                if self.job.running():
+                    return {"error": "", "note": "Another take is recorded " + ("in a moment." if self.job.name == "trailer"
+                            else "when you next press Record the trailer voice (another job is running now).")}
+                err = "The renderer is running from run_renderer.bat: stop it first." if self.live()["alive"] else self.job.start("trailer")
+                return {"error": err, "note": "" if err else "Recording another take (the model loads first, about a minute)."}
+            if what == "trailer-keep":   # an earlier take back in use
+                src = r.trailer_dir() / "takes" / Path(str(d.get("take", ""))).name
+                key = Path(str(d.get("key", ""))).name
+                if not src.is_file() or not src.name.startswith(key + "_"):
+                    return {"error": "That take isn't there."}
+                shutil.copyfile(src, r.trailer_dir() / f"{key}.wav")
+                return {"error": "", "note": f"{key}: that take is in use."}
         busy_outside = self.live()["alive"] and not self.job.running()
         if what == "start":
             if busy_outside:
@@ -666,7 +720,7 @@ class App:
                    "lines_gone": len(ol - nl), "descriptions_changed": facts}
         # The renderer's own files on main, when they differ from these: worth updating once nothing runs
         code = []
-        for f in ("render_voices.py", "gui.py", "gui.html", "ab.py", "samples.py"):
+        for f in ("render_voices.py", "gui.py", "gui.html", "ab.py", "samples.py", "trailer.json"):
             q = run("show", f"origin/main:tools/voices/{f}")
             if q.returncode == 0 and (HERE / f).exists() and \
                     q.stdout.replace("\r\n", "\n") != (HERE / f).read_text(encoding="utf-8").replace("\r\n", "\n"):
@@ -739,7 +793,7 @@ def make_handler(app: App):
                 api = {"/api/status": app.status, "/api/queue": app.queue, "/api/checks": app.checks,
                        "/api/samples": app.samples, "/api/ab": app.ab, "/api/upload": app.upload_info,
                        "/api/voices": lambda: app.voices(int(q.get("stage", ["1"])[0])),
-                       "/api/voice": lambda: app.voice(q.get("id", [""])[0])}
+                       "/api/voice": lambda: app.voice(q.get("id", [""])[0]), "/api/trailer": app.trailer}
                 if u.path in api:
                     with app.lock:   # one request at a time uses the shared renderer and its database
                         return self._json(api[u.path]())

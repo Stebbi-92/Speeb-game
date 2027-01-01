@@ -500,6 +500,8 @@ var _look_t := 0.0
 var _wander := Vector3.ZERO
 var _fled := false
 var _flee_t := 0.0
+var _flee_to := Vector3.INF   ## the cover a hurt man falls back to
+var _flee_look := 0.0          ## seconds until he looks again for cover to fall back to
 var _mark: Label3D
 var _mark_t := 0.0
 var _flank := 0.0         ## which side it swings out to as it closes
@@ -6046,6 +6048,8 @@ class Bolt extends Area3D:
 	const TAR_HOLD := 3.0    ## seconds a gob of tar holds the feet
 	var look := ""   ## "" a spat bolt; "round" a gunman's round: a quick bright streak you can step out of
 	var gun := ""    ## (a round) whose gun it left, for the weave it may meet (Level.round_gun)
+	var at_foes := false   ## (a round) a pilgrims' built gun's (the Clockwork Sentry): it strikes foes, and passes the fellowship by
+	var skip: Array = []   ## (at_foes) the bodies it flies through: the fellowship's
 	static var _round_mesh: CapsuleMesh
 	static var _goo := {}   ## look -> [mesh, material], for tar and bile
 	static var _round_mat: StandardMaterial3D
@@ -6202,13 +6206,40 @@ class Bolt extends Area3D:
 			velocity = Calibres.step(gun, velocity, dt)
 		var step := (was + velocity) * 0.5 * dt
 		var from := global_position
-		var q := PhysicsRayQueryParameters3D.create(from, from + step, 1)
+		var q := PhysicsRayQueryParameters3D.create(from, from + step, 1 if not at_foes else (1 | 2 | SculptForm.HIT_LAYER))
+		if at_foes:
+			q.collide_with_areas = false
+			q.exclude = skip
 		var r := get_world_3d().direct_space_state.intersect_ray(q)
+		if at_foes:
+			# (a foe out past every pilgrim's reach sleeps, its shapes left where it last moved: its post is looked
+			# at too, the line from its feet to its crown, as thick as it is)
+			var end: Vector3 = r.position if not r.is_empty() else from + step
+			for e in level.enemies:
+				if not is_instance_valid(e) or not e.is_alive() or e.hidden:
+					continue
+				var f: Vector3 = e.global_position
+				if f.distance_to(from) > step.length() + 4.0:
+					continue
+				var k := float(e.spec.get("size", 1.0))
+				var pts := Geometry3D.get_closest_points_between_segments(from, end, f, f + Vector3(0, 1.8 * k, 0))
+				if pts[0].distance_to(pts[1]) < float(e.spec.get("radius", 0.4)) * k:
+					r = {"position": pts[0], "collider": e}
+					break
 		if not r.is_empty():
 			global_position = r.position
-			if r.collider is Player:
+			if r.collider is Player and not at_foes:
 				_hit(r.collider)
 				return
+			if at_foes:
+				var foe = SculptForm.foe_of(r.collider)
+				if foe is LesserSpeeb and foe.is_alive():
+					_spent = true
+					if Calibres.has(gun):
+						damage *= clampf(Calibres.energy_k(gun, velocity.length()), 0.2, 1.0)
+					foe.hurt(damage, velocity.normalized())
+					queue_free()
+					return
 			if Game.sim_shots and level.has_method("sim_hit"):
 				level.sim_hit(Calibres.mat_of(r.collider), gun, velocity.length(), r.position)
 			if level.has_method("puff"):
@@ -6234,7 +6265,7 @@ class Bolt extends Area3D:
 			queue_free()
 			return
 		global_position = from + step
-		if look == "round" and not _cracked and level.player and is_instance_valid(level.player):
+		if look == "round" and not at_foes and not _cracked and level.player and is_instance_valid(level.player):
 			# (W5) it cracks past the pilgrim within a couple of metres
 			var c: Vector3 = level.player.global_position + Vector3.UP
 			var k := clampf((c - from).dot(step) / maxf(step.length_squared(), 0.0001), 0.0, 1.0)
@@ -6671,20 +6702,37 @@ func _think(delta: float, p: Node3D, fd: float, speed: float):
 			aware = maxf(0.0, aware - 0.3 * AWARE_FADE)
 	if mind == "hunt" and fd < 5.0:
 		_lost_t = 0.0   # close enough to hear its breathing
-	# Badly hurt, a person breaks off and runs, once, then comes back at you (one who can only crawl does not try)
-	if mind == "hunt" and not _fled and human() and float(_carry[1]) <= 0.0 and hurt_k() > nerve_at(NERVE):
-		_fled = true
-		mind = "flee"
-		_flee_t = 5.0
+	# Badly hurt, a person falls back, once, to something that will hide him, and fights on from there (one who can
+	# only crawl does not try). (0.53 playtest: he used to turn and run straight off across the open waste, his
+	# back to the gun, which nobody under fire does: with no cover near he stands and fights for his life.)
+	_flee_look -= delta
+	if mind == "hunt" and not _fled and _flee_look <= 0.0 and human() and float(_carry[1]) <= 0.0 and hurt_k() > nerve_at(NERVE):
+		_flee_look = 2.0
+		var spot := FoeTactics.of(self)._find_cover(self, p, fd, float(spec.get("keep", 16.0)))
+		if spot != Vector3.INF and fd > 5.0:
+			_fled = true
+			_flee_to = spot
+			mind = "flee"
+			_flee_t = 6.0
 	match mind:
 		"flee":
 			_flee_t -= delta
 			if _flee_t <= 0.0:
 				mind = "hunt"
+				_flee_to = Vector3.INF
 				return null
-			var away := global_position - p.global_position
-			away.y = 0.0
-			return away.normalized() * speed * 1.15
+			if _flee_to == Vector3.INF:
+				# (a thief off with what it took, and the like: simply away)
+				var away := global_position - p.global_position
+				away.y = 0.0
+				return away.normalized() * speed * 1.15
+			var to_c := _flee_to - global_position
+			to_c.y = 0.0
+			if to_c.length() < 0.8:
+				mind = "hunt"   # there: it fights from behind it
+				_flee_to = Vector3.INF
+				return null
+			return FoeTactics.of(self).go_round(self, to_c.normalized() * speed * 1.15, delta)
 		"hunt":
 			if _lost_t > 7.0:
 				mind = "search"

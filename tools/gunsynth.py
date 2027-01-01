@@ -219,7 +219,7 @@ def blast_at(row, device, phi_deg, rng, first_round=False):
 			dev_db += 4.0   # the can's first shot: the air in it burns too
 	L += dev_db
 	P = pa(L)
-	td = g["td_ms"] / 1000.0 * (1 + 3.0 * can) * (1 + 0.2 * cosr)
+	td = g["td_ms"] / 1000.0 * (1 + 1.0 * can) * (1 + 0.2 * cosr)   # (0.53: was 3x can, far too dull)
 	n = int(SR * 0.4)
 	y = np.zeros(n)
 	place(y, friedlander(td, P), 0.0)
@@ -243,17 +243,17 @@ def blast_at(row, device, phi_deg, rng, first_round=False):
 	hi_band = hp(lp(raw, 6000), 1400)         # the shear layer's hiss
 	jet = (lo_band * 1.0 + hi_band * 0.45) * np.exp(-tj / jet_t) * (1 - np.exp(-tj / 0.0004))
 	if can:
-		jet = lp(jet, 1800)
+		jet = lp(jet, 3000)   # (0.53) the can holds the roar back, not all its hiss
 	jet *= P * (0.30 + 0.12 * ports) * (0.5 if can else 1) / max(np.max(np.abs(jet)), 1e-9)
 	place(y, jet, 0.0002)
 	# The gas cloud's slow push: what gives a heavy load its thump
 	# (the expanding cloud's push is a slower, rounder pulse: a few hundred Hz for a pistol, lower for a heavy load)
-	body_td = 0.0006 * row["charge"] ** (1 / 3) * (1.6 if can else 1)
-	place(y, lp(friedlander(body_td, P * 0.38 * (1.6 if can else 1)), 1500), 0.0002)
+	body_td = 0.0006 * row["charge"] ** (1 / 3) * (1.25 if can else 1)
+	place(y, lp(friedlander(body_td, P * 0.38 * (1.2 if can else 1)), 1500), 0.0002)
 	# and the slower swell under it, felt in the chest more than heard (a heavy load's concussion)
-	place(y, lp(friedlander(body_td * 3.2, P * (0.10 + 0.05 * row["charge"])), 400), 0.0004)
+	place(y, lp(friedlander(body_td * 3.2, P * (0.10 + 0.05 * row["charge"]) * (0.6 if can else 1)), 400), 0.0004)
 	if can:
-		y = lp(y, 2800, 1) + 0.15 * y
+		y = lp(y, 4200, 1) + 0.3 * y   # (0.53) a can dulls the blast, but a supersonic rifle's is still a hard crack
 	# The revolver's cylinder gap sprays sideways and back: no can stops it
 	if g.get("gap") and phi_deg > 60:
 		gap_db = float(g["spl_1m"]) - 9.0 - 4.0 * cosr
@@ -689,6 +689,17 @@ def render(gun, barrel=None, device="bare", place_kind="open", listener=(-0.6, 0
 				c2 = spatial(cw, az_c, rng_s, direct_ms=2.0)
 				place2(out2, c2, t0 + t_arr)
 				place2(crack2, c2, t0 + t_arr)
+		# (0.53 playtest) Through a can the shooter still hears the bullet: its Mach cone sweeps the ground ahead, and
+		# the rough ground, scrub and stones throw the snap back, a ragged crackle in the first tenth of a second
+		# after the shot. With the blast 25 dB down it is a good part of what a suppressed supersonic rifle sounds
+		# like from behind it (bare, the blast buries it, so only the can's takes carry it).
+		if shooter and DEVICES[device].get("can") and not is_room and gun in SOUND and not row.get("pellets"):
+			bs = back_scatter(row, floor, rng_s)
+			if bs is not None:
+				place(out, bs[0] + bs[1], t0)
+				c2 = np.stack([bs[0], bs[1]])
+				place2(out2, c2, t0)
+				place2(crack2, c2, t0)
 		# The action, heard by the shooter right by the cheek (and faintly by anyone near)
 		if row["action"]:
 			edb = max(e for _, _, e in row["action"])
@@ -811,6 +822,43 @@ def calibrate(gun):
 		_, info, row = render(gun, place_kind="open", dur=0.3, _cal=True)
 		_CAL[gun] = float(row["spl_ear"]) - info["peak_db"]
 	return _CAL[gun]
+
+
+def back_scatter(row, floor, rng, h_b=1.5, x_max=80.0, n_pts=70):
+	"""The bullet's crack as the shooter hears it thrown back off the ground ahead (two ears, pascals, from the shot's
+	start), or None for a subsonic round. Every patch of ground the cone sweeps, x metres out, is struck by the
+	N-wave for a miss of h_b, doubled by the ground; a patch's rough face sends a little of it back, falling as
+	1/x (SIGMA: how much, by the ground). It reaches the shooter when the cone got there plus x/C back."""
+	d = row["dia_mm"] / 1000.0
+	l = row["len_mm"] / 1000.0
+	sigma = {"grass": 0.12, "dirt": 0.2, "gravel": 0.25, "rock": 0.35, "stone": 0.35, "concrete": 0.3,
+		"sand": 0.15, "snow": 0.08}.get(floor, 0.18)
+	n = int(SR * 0.4)
+	out = np.zeros((2, n))
+	hit = False
+	for k in range(n_pts):
+		x = 2.0 + (x_max - 2.0) * (k + rng.uniform(0, 1)) / n_pts
+		v, _ = flight(row, x)
+		M = v / C
+		if M <= 1.05:
+			break
+		x_e = max(x - h_b / np.sqrt(M * M - 1), 0.3)
+		v_e, t_e = flight(row, x_e)
+		M_e = v_e / C
+		cw = crack_wave(M_e, d, l, h_b)
+		if cw is None:
+			continue
+		w, dp, T = cw
+		R = h_b * M_e / np.sqrt(M_e * M_e - 1)
+		t = t_e + R / C + np.hypot(x, 1.6) / C
+		g = 2.0 * sigma * rng.uniform(0.4, 1.0) / np.hypot(x, 1.6) * rng.choice([1, 1, -1])
+		wk = lp(w, 7000 - 40 * x, 1) * g   # the far patches' snaps come back softer
+		# off to one side or the other of the line: a little louder in the nearer ear
+		side = rng.uniform(-1, 1)
+		place(out[0], wk * (1 + 0.3 * side), t)
+		place(out[1], wk * (1 - 0.3 * side), t + 0.0002 * side)
+		hit = True
+	return out if hit else None
 
 
 def crack_for(row, ear, rng):

@@ -205,7 +205,7 @@ func _draw(c: Vector3, moving: bool, pp: Vector3) -> void:
 			f.global_position.y -= Figure.SIT_DROP
 		var mv := Vector2(at.x - was.x, at.z - was.z).length()
 		f.stride = 1.0 if moving and not night and mv > 0.0005 and mv < 2.0 else 0.0
-		f.walk += clampf(mv, 0.0, 1.0) * 1.4
+		f.walk += clampf(mv, 0.0, 1.0) * Figure.WALK_PER_M
 
 
 func _small_lamp(root: Node3D) -> Node3D:

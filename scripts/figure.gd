@@ -37,6 +37,7 @@ const DEFAULT := {"build": 1, "skin": 1, "face": 1, "hair": 1, "head": 1, "coat"
 
 var look := DEFAULT.duplicate()
 var walk := 0.0            ## the stride's phase; the owner advances it
+const WALK_PER_M := 5.5      ## the stride's phase per metre walked, a step of about 0.57 m (the townsfolk's; 1.4 was a slow-motion glide)
 var stride := 0.0          ## 0 standing, 1 walking
 var seated := false        ## astride a riding cat, legs either side of it
 var sit := 0.0             ## 0 standing, 1 sat on the ground (a smoke break): the owner lowers the body by SIT_DROP

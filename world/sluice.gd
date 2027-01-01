@@ -170,12 +170,12 @@ func build() -> void:
 		var b: Vector3 = path[i + 1]
 		var X := span(a, b)
 		var L := a.distance_to(b) + 0.08
-		blk.box(X * Transform3D(Basis(), Vector3(0, -0.32, 0)), Vector3(HALF * 2.0 + 0.5, 0.22, L), stone)
+		# (its bed and sides are solid: a pilgrim walking on or against it fell through it, 0.53 playtest)
+		blk.box(X * Transform3D(Basis(), Vector3(0, -0.32, 0)), Vector3(HALF * 2.0 + 0.5, 0.22, L), stone, true)
 		blk.box(X * Transform3D(Basis(), Vector3(0, -0.2, 0)), Vector3(HALF * 2.0, 0.04, L), tile)
 		for sx in [-1.0, 1.0]:
-			blk.box(X * Transform3D(Basis(), Vector3(sx * (HALF + 0.13), 0.02, 0)), Vector3(0.24, 0.62, L), stone)
+			blk.box(X * Transform3D(Basis(), Vector3(sx * (HALF + 0.13), 0.02, 0)), Vector3(0.24, 0.62, L), stone, true)
 			blk.box(X * Transform3D(Basis(), Vector3(sx * (HALF + 0.13), 0.38, 0)), Vector3(0.08, 0.06, L), brass)
-		water.box(X * Transform3D(Basis(), Vector3(0, -0.12, 0)), Vector3(HALF * 2.0, 0.04, L), Color(0.3, 0.5, 0.58))
 		# A pier under it, where it is not over a street
 		if i % 3 == 1:
 			var mid := (a + b) * 0.5
@@ -266,11 +266,66 @@ func build() -> void:
 	wm.roughness = 0.08
 	wm.metallic_specular = 0.8
 	water.commit(self, wm, wm, 0.0)
+	_race_water()
 	# The stair, and the slate: what the clerk says
 	w.interact_area(top + Vector3(0, 1.0, 0), 1.6, "Ride the Sluice (%d salt)" % PRICE, ride, 0.0, false)
 	w.interact_area(top + Vector3(0, 1.4, 0) + Vector3(axis_v().x, 0, axis_v().y) * 1.4, 1.0, "Read the clerk's slate", func(): w.hud.notify(slate()), 0.0, false)
 	var lab: Label3D = w.label3d("The Sluice", top + Vector3(0, 3.4, 0), 0.5, Color(0.9, 0.84, 0.7), 0.0, true)
 	lab.visibility_range_end = 45.0
+
+
+## The water running down the race: one smooth ribbon along its whole length, joined at every bend, where it was a
+## flat box for each stretch that stepped and overlapped at the joins (0.53 playtest: "very blocky"). It streams
+## down the race, quicker where it falls steeper, with white at its edges where it rubs the sides.
+func _race_water() -> void:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var n := path.size()
+	var rows: Array = []
+	for i in n:
+		var a: Vector3 = path[maxi(i - 1, 0)]
+		var b: Vector3 = path[mini(i + 1, n - 1)]
+		var f := b - a
+		f.y = 0.0
+		var right := f.normalized().cross(Vector3.UP)
+		var mid: Vector3 = (path[i] as Vector3) + Vector3(0, -0.1, 0)
+		rows.append([mid - right * HALF, mid + right * HALF, float(cum[i])])
+	for i in n - 1:
+		var r0: Array = rows[i]
+		var r1: Array = rows[i + 1]
+		var q := [[r0[0], Vector2(0, r0[2])], [r0[1], Vector2(1, r0[2])], [r1[1], Vector2(1, r1[2])], [r1[0], Vector2(0, r1[2])]]
+		for k in [0, 2, 1, 0, 3, 2]:
+			st.set_uv(q[k][1])
+			st.set_normal(Vector3.UP)
+			st.add_vertex(q[k][0])
+	var mi := MeshInstance3D.new()
+	mi.mesh = st.commit()
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	mi.visibility_range_end = 160.0
+	var sh := Shader.new()
+	sh.code = """
+shader_type spatial;
+render_mode blend_mix, cull_disabled, depth_draw_opaque;
+void fragment() {
+	// UV.x across the race (0 to 1), UV.y paces down it; the water runs downhill, toward larger UV.y
+	float t = TIME * 3.2;
+	float a = sin(UV.y * 2.1 - t * 2.0 + sin(UV.x * 9.0) * 0.6);
+	float b = sin(UV.y * 5.3 - t * 3.1 + UV.x * 4.0);
+	float w = a * 0.55 + b * 0.45;
+	float edge = 1.0 - smoothstep(0.0, 0.18, min(UV.x, 1.0 - UV.x));
+	float foam = clamp(edge * (0.55 + 0.45 * b) + smoothstep(0.7, 1.0, w) * 0.35, 0.0, 1.0);
+	ALBEDO = mix(vec3(0.16, 0.36, 0.44), vec3(0.82, 0.9, 0.92), foam);
+	ALPHA = mix(0.8, 0.95, foam);
+	ROUGHNESS = mix(0.06, 0.5, foam);
+	SPECULAR = 0.8;
+	vec3 nrm = normalize(vec3(cos(UV.x * 9.0) * 0.15, 1.0, w * 0.35));
+	NORMAL = normalize(mix(NORMAL, (VIEW_MATRIX * vec4(nrm, 0.0)).xyz, 0.4));
+}
+"""
+	var m := ShaderMaterial.new()
+	m.shader = sh
+	mi.material_override = m
+	add_child(mi)
 
 
 ## Outside the wall: the river bends round the city at RIVER_R, under the toll bridge on the north road, then out

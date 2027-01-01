@@ -366,8 +366,14 @@ class Engines:
 # ---------------------------------------------------------------------------------------------- the work
 class Renderer:
     def __init__(self, args):
-        self.manifest_path = Path(args.manifest)
+        # --trailer: the trailer's own voice and lines (trailer.json), never the game's: recorded into the same
+        # work folder, but never packed, never counted in a stage, and each kept take also written as
+        # work/trailer/<key>.wav (48 kHz mono, dry) for the trailer's film script
+        self.trailer = bool(getattr(args, "trailer", False))
+        self.manifest_path = Path(args.manifest) if not self.trailer else HERE / "trailer.json"
         self.m = json.loads(self.manifest_path.read_text(encoding="utf-8"))
+        if self.trailer:
+            self._trailer_fill(Path(args.manifest))
         self._m_mtime = self.manifest_path.stat().st_mtime
         self.work = Path(args.work)
         load_settings(self.work)
@@ -382,6 +388,31 @@ class Renderer:
         if self.focus and self.focus not in FOCUS:
             sys.exit(f"Unknown focus '{self.focus}' (there is: {', '.join(FOCUS)})")
 
+    def _trailer_fill(self, game_manifest: Path):
+        """trailer.json has only voices and lines: the rest comes from the game's manifest."""
+        try:
+            g = json.loads(game_manifest.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            g = {}
+        self.m.setdefault("clip_id", g.get("clip_id", "md5(voice + newline + text)[:16]"))
+        self.m.setdefault("voice_of_person", {})
+        self.m["stages"] = {str(s): "The trailer" for s in {int(v["stage"]) for v in self.m["voices"]}}
+
+    def trailer_dir(self) -> Path:
+        return self.work / "trailer"
+
+    def trailer_keep(self, l, x, sr):
+        """A new take of a trailer line: kept in work/trailer/takes/, and made the one in use
+        (work/trailer/<key>.wav, 48 kHz mono)."""
+        import numpy as np
+        if sr != 48000:
+            n = int(round(len(x) * 48000 / sr))
+            x = np.interp(np.linspace(0, len(x) - 1, n), np.arange(len(x)), x).astype(np.float32)
+        key = l.get("key") or l["id"]
+        take = self.trailer_dir() / "takes" / f"{key}_{time.strftime('%Y%m%d_%H%M%S')}.wav"
+        write_wav(take, x, 48000)
+        shutil.copyfile(take, self.trailer_dir() / f"{key}.wav")
+
     def load_descriptions(self):
         """The manifest's voices, with the descriptions changed on the control page (work/descriptions.json) in
         place of theirs. Read again between rounds of work, so a change made while it runs is designed that run.
@@ -389,7 +420,7 @@ class Renderer:
         voices are designed and its new lines recorded in the same run, without a restart."""
         try:
             mt = self.manifest_path.stat().st_mtime
-            if mt != getattr(self, "_m_mtime", mt):
+            if mt != getattr(self, "_m_mtime", mt) and not self.trailer:
                 m = json.loads(self.manifest_path.read_text(encoding="utf-8"))
                 self.m, self.lines, self._m_mtime = m, m["lines"], mt
                 print(f"New lines: the manifest now has {len(m['voices'])} voices and {len(m['lines'])} lines.", flush=True)
@@ -880,6 +911,8 @@ class Renderer:
             score, x, secs, heard, takes = best
             path = self.clip_path(l)
             write_ogg(path, x, self.eng.sr)
+            if self.trailer:
+                self.trailer_keep(l, x, self.eng.sr)
             status = "done" if score >= PASS else "check"
             self.state.set_clip(l["id"], l["voice"], st, status, round(score, 3), takes, round(secs, 2),
                                 round(time.time() - t0, 2), str(path.relative_to(self.work)), heard)
@@ -1032,7 +1065,7 @@ class Renderer:
     # -- the whole loop
     def go(self):
         st = self.stage_now()
-        if self.state.get(f"uploaded_{st}") and not self.needs_work(st) and not self.forced_stage:
+        if self.state.get(f"uploaded_{st}") and not self.needs_work(st) and not self.forced_stage and not self.trailer:
             print("Every stage is uploaded. Nothing left to do. (A newer manifest adds work; run again then.)")
             return
         while True:
@@ -1061,6 +1094,9 @@ class Renderer:
         cl, nc = self.check_list()
         if nc:
             print(f"{nc} clip(s) never matched their words perfectly; they are listed in {cl}.")
+        if self.trailer:   # never packed: each take is in work/trailer already
+            print(f"\nTrailer lines: {len(lines) - len(left)} of {len(lines)} recorded, in {self.trailer_dir()}.", flush=True)
+            return
         if self.focus:
             print(f"\n{FOCUS[self.focus][0]}: {len(lines) - len(left)} of {len(lines)} recorded"
                   + (f", {len(left)} held by voices not approved yet" if left else "")
@@ -1109,6 +1145,7 @@ def main(argv=None):
     ap.add_argument("--stage", type=int, default=0)
     ap.add_argument("--device", default=None)
     ap.add_argument("--no-review", action="store_true", help="keep each voice's automatic pick without asking")
+    ap.add_argument("--trailer", action="store_true", help="the trailer's own voice and lines (trailer.json) instead")
     ap.add_argument("--focus", default="", help="record one group of lines first: " + ", ".join(FOCUS))
     ap.add_argument("--no-wait", action="store_true", help="end when only voices waiting for approval are left, instead of waiting for them")
     a = ap.parse_args(argv)

@@ -251,7 +251,7 @@ func on_road(pts: PackedVector2Array, along: float) -> Vector3:
 	for i in pts.size() - 1:
 		var seg := pts[i].distance_to(pts[i + 1])
 		if left <= seg:
-			return w.gpos(pts[i].lerp(pts[i + 1], left / maxf(seg, 0.01)))
+			return w.gpos(WRoadKeep.round(w, pts[i].lerp(pts[i + 1], left / maxf(seg, 0.01))))   # (round a base or a ruin on the road)
 		left -= seg
 	return w.gpos(pts[pts.size() - 1])
 

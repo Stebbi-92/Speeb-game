@@ -253,7 +253,7 @@ func _draw(at: Vector3, delta: float) -> void:
 		f.global_position = p
 		f.sit = 1.0 if night else 0.0
 		f.stride = 1.0 if not night and mv.length() > 0.0005 and mv.length() < 3.0 else 0.0
-		f.walk += clampf(mv.length(), 0.0, 1.0) * 1.4
+		f.walk += clampf(mv.length(), 0.0, 1.0) * Figure.WALK_PER_M
 	var dogs: Array = _nodes.dogs
 	for i in dogs.size():
 		var dg: Node3D = dogs[i]

@@ -90,7 +90,7 @@ const WEAR := {
 		"text": "Waxed cloth rolled tight and pushed deep. Shots become thuds, and so does everything else: steps and voices are hard to hear."},
 	"earmuffs": {"name": "Earmuffs", "slot": "ears", "look": {"ears": 3}, "ears": {"protect": 0.85, "att": [18, 23, 35, 41, 35, 42, 40]}, "cost": {"scrap": 4, "hide": 2, "cloth": 2},
 		"text": "Padded cups on an iron band. They keep the guns from your ears, and dull the world with them: the highs go first, and low sounds still come through."},
-	"electronic_earmuffs": {"name": "Electronic Earmuffs", "slot": "ears", "look": {"ears": 4}, "ears": {"protect": 0.85, "att": [13, 16, 23, 29, 32, 36, 37], "mic": {"lo": 150.0, "hi": 6000.0, "gain_db": 4.0}},
+	"electronic_earmuffs": {"name": "Electronic Earmuffs", "slot": "ears", "look": {"ears": 4}, "ears": {"protect": 0.85, "att": [13, 16, 23, 29, 32, 36, 37], "mic": {"lo": 50.0, "hi": 12000.0, "gain_db": 3.0}},
 		"cost": {"scrap": 6, "hide": 2, "fittings_fine": 1, "oil": 1},
 		"text": "Muffs with a listening piece from before the fall. You hear the world through it, a little louder than bare ears and thin at the top. A shot shuts it off for a moment, and the cups take the rest."},
 	"boots": {"name": "Hobnail Boots", "slot": "feet", "warm": 0.5, "guard": 0.04, "speed": 1.05, "cost": {"cloth": 2, "bone": 2, "scrap": 3}, "text": "Sure footing. You walk faster."},

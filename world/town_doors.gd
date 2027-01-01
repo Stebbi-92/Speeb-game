@@ -240,7 +240,9 @@ func _process(delta: float) -> void:
 					continue
 				var was_hold: bool = float(d.hold) > 0.0
 				d.hold = maxf(0.0, float(d.hold) - step)
-				if d.locked == "" and _folk_through(d):
+				# (a closed home's door opens only for its own household going in or out, WCityCrowd by pass_near:
+				# a stall-keeper stands by the door all day and held it open, 0.53 playtest)
+				if d.locked == "" and not d.knock and _folk_through(d):
 					d.hold = HOLD
 				var amb_was: bool = d.get("amb", false)
 				d.amb = ambient(d)

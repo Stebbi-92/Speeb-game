@@ -208,7 +208,7 @@ func _road_pos(t: float, side := 0.0) -> Vector3:
 		var q := WWardens.at_along(road.pts, minf(float(road.len), float(road.len) * t + 3.0))
 		var d := (q - p).normalized()
 		p += Vector2(-d.y, d.x) * side
-	return w.gpos(p)
+	return w.gpos(WRoadKeep.round(w, p))
 
 
 func camp() -> Vector3:
@@ -297,7 +297,7 @@ func _walk_to(f: Figure, at: Vector3) -> void:
 		f.global_position = at
 	f.sit = 0.0
 	f.stride = 1.0 if mv.length() > 0.0005 and mv.length() < 3.0 else 0.0
-	f.walk += clampf(mv.length(), 0.0, 1.0) * 1.4
+	f.walk += clampf(mv.length(), 0.0, 1.0) * Figure.WALK_PER_M
 
 
 func _sit_at(f: Figure, at: Vector3, face: Vector3) -> void:
