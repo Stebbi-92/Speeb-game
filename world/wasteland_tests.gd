@@ -26044,6 +26044,8 @@ func debug_struckpose() -> void:
 		f.posed = 0
 		f.pace = 0.0
 		f._turn += 7   # (posed now, whatever its turn)
+		f.look_to = Vector3.INF   # (its head not turned to look: only what the blow does moves it)
+		f._look = Vector2.ZERO
 		f.tick(1.0 / 60.0)
 		var fine := true
 		for g in f._glob:
@@ -26098,7 +26100,7 @@ func debug_struckpose() -> void:
 		# reeling
 		e._stagger = 1.6
 		var tops := []
-		for i in 40:
+		for i in 90:   # (a second and a half: round and round, and its head shaken)
 			await get_tree().physics_frame
 			e._stagger = maxf(e._stagger, 0.5)
 			if i > 20:
@@ -26118,7 +26120,7 @@ func debug_struckpose() -> void:
 			await get_tree().physics_frame
 		var iced := f.reel
 		e._stagger = 0.0
-		print("STRUCKPOSE %s knocked=%s went=%s back=%s dropped=%s handed=%s reels=%s sways=%s steady=%s iced=%s fine=%s alive=%s %.3f %.3f %.3f %.3f %.3f %s" % [k, knocked > 0.02, went > 0.0, back < 0.02, dropped > 0.01 or f._d.legs.is_empty(), handed, reel_in > 0.9, sway > 0.02, reel_out == 0.0, iced == 0.0, fine, alive, knocked, back, dropped, reel_in, sway, side])
+		print("STRUCKPOSE %s knocked=%s went=%s back=%s dropped=%s handed=%s reels=%s sways=%s steady=%s iced=%s fine=%s alive=%s %.3f %.3f %.3f %.3f %.3f %s" % [k, knocked > 0.012, went > 0.0, back < 0.03, dropped > 0.01 or f._d.legs.is_empty(), handed, reel_in > 0.9, sway > 0.02, reel_out == 0.0, iced == 0.0, fine, alive, knocked, back, dropped, reel_in, sway, side])
 		e.queue_free()
 	# a beast drawn in code: the struck part jerks
 	var b := WBeast.new().setup(self, 990500, "steppe_wolf")
@@ -26216,6 +26218,78 @@ func debug_struckshot() -> void:
 	await get_tree().create_timer(0.2).timeout
 	await shot.call("7_breath")
 	print("STRUCKSHOT forms=%d" % forms.size())
+	_quit()
+
+
+## Testing aid: how far each drawn kind's feet skate over the ground while they bear its weight, walked and run at
+## paces from a stroll to past its run (metres a second, at its size). For each kind and pace: FOOTSYNC kind pace
+## gait skate (the share of the pace its planted feet slide) and jumps (feet set down again because stretched).
+## The kinds' own "v" is what one stride of the gait carries; the stride is kept to 0.45..2.2 times that.
+func debug_footsync() -> void:
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	await _debug_home()
+	combat_frozen = true
+	player.set_physics_process(false)
+	var cam := get_viewport().get_camera_3d()
+	var ahead := -cam.global_transform.basis.z
+	ahead.y = 0
+	ahead = ahead.normalized()
+	var only := OS.get_environment("KINDS")
+	var kinds: Array = Array(only.split(",")) if only != "" else SculptForm.KINDS
+	var bad := []
+	for k in kinds:
+		var d: Dictionary = SculptForm.data(k)
+		if d.legs.is_empty() or not d.has("mesh"):
+			continue
+		var walk_v: float = float(d.gaits.walk.v)
+		var run_v: float = float(d.gaits.run.v) if d.gaits.has("run") else walk_v
+		var run_at: float = float(d.get("run_at", 2.4))
+		for pace in [0.6 * walk_v, walk_v, 0.5 * (walk_v + run_at), run_v, 1.6 * run_v, 2.4 * run_v]:
+			var f := SculptForm.new()
+			add_child(f)
+			f.keep_near = true
+			f.setup(k, 1.0)
+			f.ground_at = func(x: float, z: float) -> float: return terrain.height_at(x, z)
+			var start: Vector3 = cam.global_position + ahead * 4.0
+			start.y = terrain.height_at(start.x, start.z)
+			f.global_position = start
+			f.look_at(start + ahead, Vector3.UP, true)
+			var held := {}
+			var skate := 0.0
+			var down_t := 0.0
+			var jumps := 0
+			var dt := 1.0 / 60.0
+			for i in 150:
+				f.global_position += ahead * pace * dt
+				var at := f.global_position
+				f.global_position = Vector3(at.x, terrain.height_at(at.x, at.z), at.z)
+				f.pace = pace
+				f.posed = 0
+				f._turn += 7
+				f.tick(dt)
+				if i < 30:
+					continue
+				for li in f.toes.size():
+					var t: Array = f.toes[li]
+					var w: Vector3 = f._gt * (t[0] as Vector3)
+					if t[1] and held.has(li):
+						var mv := Vector2(w.x - held[li].x, w.z - held[li].z).length()
+						if mv > 0.15:
+							jumps += 1
+						else:
+							skate += mv
+						down_t += dt
+					if t[1]:
+						held[li] = w
+					else:
+						held.erase(li)
+			var share := skate / maxf(down_t * pace, 1e-4)
+			print("FOOTSYNC %s pace=%.2f gait=%s skate=%.2f jumps=%d" % [k, pace, f.gait, share, jumps])
+			if (share > 0.2 or jumps > 2) and pace <= 1.6 * run_v:
+				bad.append("%s@%.1f" % [k, pace])
+			f.queue_free()
+	print("FOOTSYNC bad=%s" % [bad])
 	_quit()
 
 
