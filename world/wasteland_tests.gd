@@ -14880,6 +14880,46 @@ func debug_ammo() -> void:
 
 
 ## Testing aid: a pack of box cats comes at the pilgrim, screaming, and dies to a few pellets.
+## Testing aid: a Box Cat's hops keep time with its pace (hops a second rise with it, about a hop to so much ground),
+## it stands still breathing when it does not go, it crouches over a bite's wind-up, and it springs as the bite comes.
+func debug_boxanim() -> void:
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	_debug_open()
+	await get_tree().create_timer(0.5).timeout
+	var c = _spawn_near("box_cat", player.global_position + Vector3(0, 0, -20), 1.0, 4.0, true)
+	await get_tree().physics_frame
+	combat_frozen = true
+	c.set_physics_process(false)
+	var rates := []
+	for pace in [2.0, 4.0, 7.0]:
+		var hops := 0
+		var was: float = c._box_ph
+		for i in 120:
+			c._box_tick(1.0 / 60.0, pace)
+			if c._box_ph < was:
+				hops += 1
+			was = c._box_ph
+		rates.append(hops / 2.0)
+	var still_y: float = c._box.position.y
+	for i in 60:
+		c._box_tick(1.0 / 60.0, 0.0)
+	var still := absf(c._box.position.y - still_y) < 0.2 and absf(c._box.position.y + float(c.spec.radius)) < 0.01
+	c._wind_total = 0.4
+	c._wind = 0.04
+	c._box_tick(1.0 / 60.0, 0.0)
+	var crouched: bool = c._box.rotation.x > 0.15 and c._box.get_child(0).transform.basis.get_scale().y < (c._box_base.basis.get_scale().y * 0.9)
+	c._wind = 0.0
+	c._box_lunge = 1.0
+	var went := 0.0
+	for i in 12:
+		c._box_tick(1.0 / 60.0, 0.0)
+		went = maxf(went, c._box.position.z)
+	var in_time: bool = rates[0] < rates[1] and rates[1] < rates[2] and absf(rates[2] / rates[0] - 3.5) < 1.0
+	print("BOXANIM hops=%s in_time=%s still=%s crouched=%s sprang=%s" % [rates, in_time, still, crouched, went > 0.15])
+	_quit()
+
+
 func debug_boxcat() -> void:
 	while not ready_world:
 		await get_tree().create_timer(1.0).timeout
@@ -16468,6 +16508,91 @@ func debug_greattown() -> void:
 	var kept_ok: bool = kept.is_alive()
 	print("GREATTOWN town=%s inside_spot=%s town_spots=%d spawned_in=%d in_town=%d" % [tk, spot_in == Vector3.INF, town_spots, spawned_in, in_town])
 	print("GREATTOWN out spot=%s spawned_out=%d near_out=%d stray_gone=%s kept=%s" % [spot_out != Vector3.INF, spawned_out, near_out, stray_gone, kept_ok])
+	_quit()
+
+
+## Testing aid: the riding cat's feet keep time with the ground at every pace it is ridden or walks at: for each pace,
+## its gait, the clip's speed (never held at the end of its range, where it could not keep up), and how far its lowest
+## bones slid while down for the ground it covered (skate, for looking at: the clips' own feet roll); and how often the gait changed back and forth when the pace wavers a little about a gait's edge (flips).
+func debug_catgait() -> void:
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	clock = 12.0
+	Engine.time_scale = 0.4
+	var holder := Node3D.new()
+	add_child(holder)
+	var c := WCat.new().setup(self, "floofspeeb", false)
+	c.ridden = true
+	c.puppet = true
+	holder.add_child(c)
+	var cam3 := get_viewport().get_camera_3d()
+	var ahead3 := -cam3.global_transform.basis.z
+	ahead3.y = 0.0
+	var at := cam3.global_position + ahead3.normalized() * 7.0
+	holder.global_position = gpos(Vector2(at.x, at.z))
+	await get_tree().process_frame
+	var out := []
+	var bad := []
+	var walk := player.walk_speed
+	for pace in [1.0, 2.5, 4.0, walk * WCat.WALK, 7.5, walk * WCat.SPRINT, walk * WCat.SPRINT * WSkills.TORC_PACE]:
+		var ft := Footfall.feet(c._skel)
+		var lo := {}
+		var prev := {}
+		var slide := {}
+		var down_t := {}
+		var t := 0.0
+		c._last = c.global_position
+		c._speed = pace
+		while t < 2.2:
+			await get_tree().process_frame
+			var dt := get_process_delta_time()
+			t += dt
+			var fwd := Vector3(sin(holder.rotation.y), 0, cos(holder.rotation.y))
+			var p: Vector3 = holder.global_position + fwd * pace * dt
+			holder.global_position = gpos(Vector2(p.x, p.z))
+			if t < 0.8:
+				continue
+			for l in ft:
+				var low := Vector3(0, 1e9, 0)
+				for b in l[1]:
+					var wp: Vector3 = c._skel.global_transform * c._skel.get_bone_global_pose(b).origin
+					if wp.y - holder.global_position.y < low.y:
+						low = Vector3(wp.x, wp.y - holder.global_position.y, wp.z)
+				lo[l[0]] = minf(lo.get(l[0], 1e9), low.y)
+				var is_down: bool = low.y < lo[l[0]] + 0.012
+				if is_down and prev.has(l[0]):
+					var mv := Vector2(low.x - prev[l[0]].x, low.z - prev[l[0]].z).length()
+					slide[l[0]] = slide.get(l[0], 0.0) + mv
+					down_t[l[0]] = down_t.get(l[0], 0.0) + dt
+				if is_down:
+					prev[l[0]] = low
+				else:
+					prev.erase(l[0])
+		var worst := 0.0
+		for k in slide:
+			worst = maxf(worst, slide[k] / maxf(down_t[k] * pace, 1e-3))
+		var per := []
+		for k in slide:
+			per.append("%d:%.2f/%.2fs" % [k, slide[k] / maxf(down_t[k] * pace, 1e-3), down_t[k]])
+		out.append("%.1f:%s:x%.2f:skate=%.2f(%s)" % [pace, c._gait.trim_prefix("Cat_"), c._anim.speed_scale, worst, ",".join(per)])
+		# (a clip held at the end of its range plays too slow or too fast for the ground: its feet slide)
+		var lim: Vector2 = WCat.GAIT_SCALE.get(c._gait, Vector2(0, 99))
+		if c._anim.speed_scale <= lim.x + 0.005 or c._anim.speed_scale >= lim.y - 0.005:
+			bad.append("%.1f" % pace)
+	# the pace wavering about each gait's edge: the gait should hold, not flicker
+	var flips := 0
+	for edge in [c._gait_edge("Cat_Trot"), c._gait_edge("Cat_Gallop_Run")]:
+		var g0 := ""
+		for i in 40:
+			c._speed = edge + (0.15 if i % 2 == 0 else -0.15)
+			await get_tree().process_frame
+			if g0 != "" and c._gait != g0:
+				flips += 1
+			g0 = c._gait
+	Engine.time_scale = 1.0
+	print("CATGAIT " + " ".join(out))
+	print("CATGAIT bad=%s flips=%d" % [bad, flips])
+	holder.queue_free()
 	_quit()
 
 
