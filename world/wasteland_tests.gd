@@ -37486,6 +37486,14 @@ func debug_foecost() -> void:
 	var ph := 0.0
 	var pr := 0.0
 	var steps := 0
+	var pf: WPerf = null
+	if OS.get_environment("PARTS") == "1":
+		pf = WPerf.new()
+		pf._driving = true
+		WPerf._inst = pf
+		WPerf._cost_us.clear()
+		WPerf._cost_n.clear()
+		WPerf.on = true
 	var t0 := Time.get_ticks_usec()
 	for i in 600:
 		await get_tree().physics_frame
@@ -37498,5 +37506,13 @@ func debug_foecost() -> void:
 			if is_instance_valid(e) and e._alive:
 				e.hurt(0.01, (e.global_position - player.global_position).normalized())
 	var alive := es.filter(func(e): return is_instance_valid(e) and e._alive).size()
+	if pf:
+		WPerf.on = false
+		var rows := []
+		for k in WPerf._cost_us:
+			rows.append([k, WPerf._cost_us[k] / 600.0, WPerf._cost_n[k] / 600.0])
+		rows.sort_custom(func(a, b): return a[1] > b[1])
+		for r in rows.slice(0, 30):
+			print("FOEPART %-22s us_a_step=%7.1f calls_a_step=%5.1f us_a_call=%6.1f" % [r[0], r[1], r[2], r[1] / maxf(r[2], 0.001)])
 	print("FOECOST kinds=%s alive=%d phys_ms=%.2f proc_ms=%.2f wall_ms=%.2f" % [",".join(kinds), alive, ph * 1000.0 / steps, pr * 1000.0 / steps, (Time.get_ticks_usec() - t0) / 1000.0 / steps])
 	_quit()
