@@ -37146,3 +37146,103 @@ func debug_figsum() -> void:
 			f.free()
 	print("FIGSUM us_each=%.0f sum=%d" % [us / 60.0, str(sums).hash()])
 	_quit()
+
+
+## Testing aid: WRoadKeep.round against the whole-list answer, over many places on and off the roads, and timed.
+func debug_roadkeep() -> void:
+	while not ready_world:
+		await get_tree().create_timer(0.5).timeout
+	var rr := RandomNumberGenerator.new()
+	rr.seed = 77
+	var pts: Array = []
+	for r in ruins:
+		if r.has("isle") or r.has("far"):
+			continue
+		for k in 20:
+			pts.append(Vector2(r.pos.x, r.pos.z) + Vector2(rr.randf_range(-40, 40), rr.randf_range(-40, 40)))
+	for k in 4000:
+		pts.append(Vector2(rr.randf_range(-3000, 3000), rr.randf_range(-3000, 3000)))
+	var bad := 0
+	var moved := 0
+	for q in pts:
+		var a := WRoadKeep.round(self, q)
+		var b := WRoadKeep._round_all(q)
+		if not a.is_equal_approx(b):
+			bad += 1
+		if a != q:
+			moved += 1
+	var t0 := Time.get_ticks_usec()
+	for q in pts:
+		WRoadKeep.round(self, q)
+	var fast := (Time.get_ticks_usec() - t0) / float(pts.size())
+	t0 = Time.get_ticks_usec()
+	for q in pts:
+		WRoadKeep._round_all(q)
+	var slow := (Time.get_ticks_usec() - t0) / float(pts.size())
+	print("ROADKEEP n=%d moved=%d bad=%d rings=%d us=%.2f was_us=%.2f" % [pts.size(), moved, bad, WRoadKeep._rings.size(), fast, slow])
+	get_tree().quit()
+
+
+## Testing aid: the pictures the world's materials use, biggest first (their size in memory, reckoned), where a
+## raid stands: what the bench's picture memory is made of.
+func debug_texmem() -> void:
+	while not ready_world:
+		await get_tree().create_timer(0.5).timeout
+	var at := WPlaces.spos("cinderwick") + Vector2(300, 0)
+	player.place(gpos(at) + Vector3(0, 1.0, 0), 0.0)
+	for i in 200:
+		await get_tree().process_frame
+	var seen := {}
+	var mats := {}
+	var add_mat := func(m):
+		if m != null:
+			mats[m] = true
+	for n in find_children("*", "", true, false):
+		if n is GeometryInstance3D:
+			add_mat.call((n as GeometryInstance3D).material_override)
+			add_mat.call((n as GeometryInstance3D).material_overlay)
+		if n is MeshInstance3D and (n as MeshInstance3D).mesh:
+			var mm: Mesh = (n as MeshInstance3D).mesh
+			for s in mm.get_surface_count():
+				add_mat.call(mm.surface_get_material(s))
+				add_mat.call((n as MeshInstance3D).get_surface_override_material(s))
+		if n is MultiMeshInstance3D and (n as MultiMeshInstance3D).multimesh and (n as MultiMeshInstance3D).multimesh.mesh:
+			var mm2: Mesh = (n as MultiMeshInstance3D).multimesh.mesh
+			for s in mm2.get_surface_count():
+				add_mat.call(mm2.surface_get_material(s))
+	for m in mats:
+		var texs := []
+		if m is BaseMaterial3D:
+			for p in ["albedo_texture", "normal_texture", "roughness_texture", "metallic_texture", "emission_texture", "ao_texture", "detail_albedo", "detail_normal", "heightmap_texture", "orm_texture"]:
+				var t = m.get(p)
+				if t is Texture2D:
+					texs.append(t)
+		elif m is ShaderMaterial and (m as ShaderMaterial).shader:
+			for u in (m as ShaderMaterial).shader.get_shader_uniform_list():
+				var t = (m as ShaderMaterial).get_shader_parameter(u.name)
+				if t is Texture2D:
+					texs.append(t)
+				elif t is Texture2DArray or t is Texture3D:
+					texs.append(t)
+		for t in texs:
+			seen[t] = true
+	var rows := []
+	var total := 0.0
+	for t in seen:
+		var mb := 0.0
+		var nm: String = t.resource_path if t.resource_path != "" else t.get_class() + ":" + str(t.resource_name)
+		if t is Texture2D:
+			var im: Image = (t as Texture2D).get_image() if not (t is ViewportTexture) else null
+			if im:
+				mb = float(im.get_data_size()) / 1048576.0
+				nm += " %dx%d %s mip=%s" % [im.get_width(), im.get_height(), im.get_format(), im.has_mipmaps()]
+		elif t is Texture2DArray:
+			mb = float((t as Texture2DArray).get_layer_data(0).get_data_size()) * (t as Texture2DArray).get_layers() / 1048576.0
+			nm += " layers=%d" % (t as Texture2DArray).get_layers()
+		total += mb
+		rows.append([mb, nm])
+	rows.sort_custom(func(a, b): return a[0] > b[0])
+	print("TEXMEM n=%d total_mb=%.1f" % [rows.size(), total])
+	for r in rows.slice(0, 40):
+		print("TEXMEM %.1f %s" % [r[0], r[1]])
+	get_tree().quit()
