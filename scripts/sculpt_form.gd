@@ -56,6 +56,7 @@ var jolt_k := 0.0            ## and how hard, 0..1
 var posed := 0               ## (testing aid) how many times it has been posed
 var _turn := 0
 var stride_of := 1           ## how many physics steps this call of tick stands for (its owner thinks only so often)
+var fall_t := -1.0           ## (a great one's own fall, its "fall" gait) how far through it, 0..1; -1 when not falling
 var unseen_yet := false      ## its last pose is not drawn yet (more than one physics step to a frame): it is posed no further until it is
 var _due := false            ## a pose that fell due meanwhile
 var aiming := false          ## (people) its weapon raised to fire, standing
@@ -1620,6 +1621,9 @@ func setup(k: String, size: float) -> SculptForm:
 
 ## Its gait by its pace (or a pounce), posed near; hidden and handed to the crowd far.
 func tick(delta: float) -> void:
+	if dead and fall_t >= 0.0 and not limp and _d.gaits.has("fall"):
+		_fall_tick(delta)
+		return
 	if dead or limp:
 		far = false
 		visible = true
@@ -1717,6 +1721,31 @@ func tick(delta: float) -> void:
 		if gi >= 0:
 			skel.set_bone_pose_scale(gi, Vector3.ONE * 0.001)
 	_follow_hits(dist)
+
+
+## Its own fall, played once through and held at its end (the great ones keep their own falls): posed whole each
+## frame while it goes, near or far, since it is seen as it goes down.
+func _fall_tick(delta: float) -> void:
+	far = false
+	visible = true
+	_skin_of(false)
+	if fall_t >= 1.0 and posed > 0:
+		return
+	var gt: Dictionary = _d.gaits["fall"]
+	fall_t = minf(1.0, fall_t + delta * float(gt.f))
+	gait = "fall"
+	posed += 1
+	_gt = global_transform if is_inside_tree() else transform
+	_gi = _gt.affine_inverse()
+	toes.clear()
+	if _feet.size() != _d.legs.size():
+		_feet.clear()
+		for l in _d.legs:
+			_feet.append([null, null])
+	pose_into(_d, fall_t, "fall", _loc, _glob, toes, _fix, Vector2(0, 1), stowed)
+	for i in _loc.size():
+		skel.set_bone_pose_position(i, _loc[i].origin)
+		skel.set_bone_pose_rotation(i, Quaternion((_loc[i] as Transform3D).basis))
 
 
 ## Turns its head toward look_to, eased, over the gait's own pose (not while it strikes, lies limp or is held), and
@@ -1840,6 +1869,9 @@ func _ground(toe: Vector3) -> float:
 
 ## Far, it hands itself to its kind's crowd each frame (the crowd draws after every form has).
 func _process(_delta: float) -> void:
+	if dead and fall_t >= 0.0 and fall_t < 1.0:
+		tick(_delta)   # (its own fall goes on with no owner to tick it)
+		return
 	if far and not dead and is_visible_in_tree() == false and get_parent() and get_parent().is_visible_in_tree():
 		FormCrowd.add(kind, global_transform, fposmod(ph + _off, 1.0) if gait in GAITS else 0.0, maxi(0, GAITS.find(gait)), own)
 

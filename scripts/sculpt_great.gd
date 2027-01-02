@@ -1601,7 +1601,7 @@ static func matron() -> Dictionary:
 		"run_at": 4.0, "gaits": {"stand": {"v": 0.0, "f": 1.0 / 4.0, "duty": .6, "off": [0, .5, .25, .75]},
 			"walk": {"v": 1.6, "f": .7, "duty": .68, "off": [0, .25, .5, .75]},
 			"run": {"v": 4.5, "f": 1.4, "duty": .45, "off": [0, .5, .1, .6]},
-			"strike": {"v": 0.0, "f": 1.0 / 1.6, "duty": 1.0, "off": [0, 0, 0, 0]}}}
+			"strike": {"v": 0.0, "f": 1.0 / 1.6, "duty": 1.0, "off": [0, 0, 0, 0]}, "fall": {"v": 0.0, "f": 1.0 / 2.4, "duty": 1.0, "off": [0, 0, 0, 0]}}}
 
 
 ## Her gait: heavy in front, rolling from fist to fist, the pot swaying on her back; standing, she breathes
@@ -1648,6 +1648,18 @@ static func matron_pose(ph_: float, g: String, rot: Dictionary, add: Dictionary)
 			rot["pot"] = Vector3(.15 * rear - .1 * down, 0, 0)
 			var lift := Vector2(-.1 * rear + .08 * down, 1.05 * rear)   # the fists, raised and brought down ahead
 			feet = [[0.0, 0.0], [lift.x, lift.y], [0.0, 0.0], [lift.x, lift.y]]
+		"fall":
+			# her own fall: down onto her belly, then over on her side, the pot tipping, one hand reaching on ahead
+			# ("Has everyone eaten?")
+			var e: float = sm.call(0.0, .5, ph_)
+			var over: float = sm.call(.4, 1.0, ph_)
+			add["body"] = Vector3(0, -.42 * e - .1 * over, .08 * e)
+			rot["body"] = Vector3(.1 * e, 0, .32 * over)
+			rot["neck"] = Vector3(.4 * e, .22 * over, 0)
+			rot["head"] = Vector3(.2 * e, 0, .25 * over)
+			rot["jaw"] = Vector3(.1 + .3 * e, 0, 0)
+			rot["pot"] = Vector3(.1 * e, 0, .3 * over)
+			feet = [[-.1 * e, 0.0], [.35 * over, 0.0], [.1 * e, 0.0], [-.05 * e, 0.0]]
 	return feet
 
 
@@ -1731,7 +1743,7 @@ static func sand_choir() -> Dictionary:
 	return {"key": "gchoir", "warn": Color("f2c230"), "pupil": 0.0, "hide": Color(2.2, 1.55, 1.1), "cloth": Color(.8, .7, .58), "flesh": Color(1.0, .86, .72),
 		"grain": .7, "cell": .03, "k": .055, "sigma": .04, "bones": B, "caps": C, "legs": [], "run_at": 3.0,
 		"gaits": {"stand": {"v": 0.0, "f": .3, "duty": 1.0, "off": []}, "walk": {"v": 2.0, "f": .5, "duty": 1.0, "off": []},
-			"run": {"v": 5.0, "f": .8, "duty": 1.0, "off": []}, "strike": {"v": 0.0, "f": 1.0 / 1.5, "duty": 1.0, "off": []}}}
+			"run": {"v": 5.0, "f": .8, "duty": 1.0, "off": []}, "strike": {"v": 0.0, "f": 1.0 / 1.5, "duty": 1.0, "off": []}, "fall": {"v": 0.0, "f": 1.0 / 2.6, "duty": 1.0, "off": []}}}
 
 
 ## It sways as it sings, the lips opening on each beat of the verse; going, a wave runs back along the tail over
@@ -1746,6 +1758,21 @@ static func sand_choir_pose(ph_: float, g: String, rot: Dictionary, add: Diction
 	if g == "strike":
 		back = sm.call(0.0, .45, ph_) * (1.0 - sm.call(.5, .62, ph_))
 		wide = sm.call(.35, .55, ph_) * (1.0 - sm.call(.85, 1.0, ph_))
+	if g == "fall":
+		# its own fall: the verse stops; the reared front sways, then comes down along the sand, the mouth shutting
+		var e: float = sm.call(.1, .75, ph_)
+		var sway: float = sin(minf(ph_ / .3, 1.0) * PI)
+		rot["n0"] = Vector3(.55 * e, .12 * sway, 0)
+		rot["n1"] = Vector3(.5 * e, .1 * sway, .1 * e)
+		rot["n2"] = Vector3(.35 * e, 0, 0)
+		rot["head"] = Vector3(.25 * e, 0, .2 * e)
+		for i in 5:
+			rot[CHOIR_BONES[i]] = Vector3(0, .12 * (1.0 - e) * sin(PI * ph_ * 2.0 - i), 0)
+		for i in 3:
+			var an := PI / 2.0 + TAU * i / 3.0
+			var tan := -Vector3.RIGHT * sin(an) + Vector3(0, .87, -.5) * cos(an)
+			rot["lip%d" % i] = Basis(tan.normalized(), -.3 * (1.0 - e)).get_euler(EULER_ORDER_XYZ)
+		return []
 	for i in 5:   # the tail: a wave going back along it, side to side
 		rot[CHOIR_BONES[i]] = Vector3(0, (.08 + .14 * mv) * sin(a * (1.0 + mv * .5) - (5 - i) * .9), 0)
 	rot["body"] = Vector3(0, .06 * sin(a), 0)
@@ -1823,7 +1850,7 @@ static func basalt_idol() -> Dictionary:
 		"gaits": {"stand": {"v": 0.0, "f": 1.0 / 5.0, "duty": .6, "off": [0, .5]},
 			"walk": {"v": 1.6, "f": .62, "duty": .7, "off": [0, .5]},
 			"run": {"v": 3.4, "f": 1.1, "duty": .45, "off": [0, .5]},
-			"strike": {"v": 0.0, "f": 1.0 / 1.2, "duty": 1.0, "off": [0, 0]}}}
+			"strike": {"v": 0.0, "f": 1.0 / 1.2, "duty": 1.0, "off": [0, 0]}, "fall": {"v": 0.0, "f": 1.0 / 2.4, "duty": 1.0, "off": [0, 0]}}}
 
 
 ## He goes slowly, rolling, his face kept turned aside over his left shoulder and his left hand before it. His slam:
@@ -1868,6 +1895,18 @@ static func basalt_idol_pose(ph_: float, g: String, rot: Dictionary, add: Dictio
 				var rest := Vector3(s * .58, .92, .22)
 				var at := rest.lerp(over + Vector3(s * .22, 0, 0), up).lerp(ground + Vector3(s * .25, 0, 0), down)
 				hands.append([i, at, Vector3(s, 0, -.5)])
+		"fall":
+			# his own fall: to his knees, then forward onto his right hand; the left stays before his face, and the
+			# face stays turned to the wall ("Do not look at me like that")
+			var kneel: float = sm.call(0.0, .45, ph_)
+			var fwd: float = sm.call(.4, .9, ph_)
+			add["body"] = Vector3(0, -.5 * kneel - .08 * fwd, .12 * kneel + .1 * fwd)
+			rot["body"] = Vector3(.15 * kneel + .35 * fwd, 0, 0)
+			rot["spine"] = Vector3(.12 + .2 * fwd, -.12, 0)
+			rot["neck"] = Vector3(.2 * fwd, -.2, 0)
+			rot["head"] = away + Vector3(.2 * fwd, 0, 0)
+			hands.append([0, Vector3(-.36, 1.7 - .6 * kneel - .25 * fwd, .42 + .2 * kneel + .25 * fwd), Vector3(-1, -.3, -.5)])
+			hands.append([1, Vector3(.58, .92, .22).lerp(Vector3(.45, .12 + .35 * (1.0 - fwd), .9), kneel), Vector3(1, 0, -.5)])
 	return []
 
 
@@ -1964,7 +2003,7 @@ static func watcher() -> Dictionary:
 		"gaits": {"stand": {"v": 0.0, "f": 1.0 / 6.0, "duty": .6, "off": [0, .5]},
 			"walk": {"v": 1.5, "f": .55, "duty": .62, "off": [0, .5]},
 			"run": {"v": 5.5, "f": 1.05, "duty": .4, "off": [0, .5]},
-			"strike": {"v": 0.0, "f": 1.0 / 1.1, "duty": 1.0, "off": [0, 0]}}}
+			"strike": {"v": 0.0, "f": 1.0 / 1.1, "duty": 1.0, "off": [0, 0]}, "fall": {"v": 0.0, "f": 1.0 / 2.4, "duty": 1.0, "off": [0, 0]}}}
 
 
 ## Idle she stands bowed as at the foot of a grave, the candle held up before her. She walks in long slow strides,
@@ -2004,6 +2043,18 @@ static func watcher_pose(ph_: float, g: String, rot: Dictionary, add: Dictionary
 			rot["armL"] = Vector3(-2.2 * up + .9 * go, 0, -.06 - .25 * up)
 			rot["foreL"] = Vector3(-.15 - .4 * up + .2 * go, 0, 0)
 			rot["handL"] = Vector3(.15 + .9 * go, 0, 0)
+		"fall":
+			# her own fall: she sinks to her knees as at a graveside and bows over the candle, still held
+			# ("I only looked away once")
+			var kneel: float = sm.call(0.0, .5, ph_)
+			var bow: float = sm.call(.35, 1.0, ph_)
+			add["body"] = Vector3(0, -.62 * kneel, .1 * kneel)
+			rot["body"] = Vector3(.1 * kneel + .25 * bow, 0, 0)
+			rot["chest"] = Vector3(.2 * bow, 0, 0)
+			rot["neck"] = Vector3(.3 * bow, 0, 0)
+			rot["head"] = Vector3(.3 + .4 * bow, 0, .12 + .2 * bow)
+			rot["armL"] = Vector3(.1 * bow, 0, -.1)
+			rot["foreR"] = Vector3(-1.65 + .35 * bow, 0, .4)
 	return []
 
 
@@ -2133,7 +2184,8 @@ static func tar_mother() -> Dictionary:
 		"gaits": {"stand": {"v": 0.0, "f": 1.0 / 3.5, "duty": .75, "off": walk_off},
 			"walk": {"v": 1.6, "f": 1.0, "duty": .75, "off": walk_off},
 			"run": {"v": 6.0, "f": 2.2, "duty": .5, "off": run_off},
-			"strike": {"v": 0.0, "f": 1.0 / 1.3, "duty": 1.0, "off": still}}}
+			"strike": {"v": 0.0, "f": 1.0 / 1.3, "duty": 1.0, "off": still},
+			"fall": {"v": 0.0, "f": 1.0 / 2.6, "duty": 1.0, "off": still}}}
 
 
 ## Idle she turns to look back over the brood on her back, one by one (she is counting them). She goes in a spider's
@@ -2178,4 +2230,18 @@ static func tar_mother_pose(ph_: float, g: String, rot: Dictionary, add: Diction
 					feet.append([.1 * rear, .3 * rear * (1.0 - drive)])
 				else:
 					feet.append([0, 0])
+		"fall":
+			# her own fall: her legs give and fold in under her, the mound settles in the mud, and she curls over the
+			# child she holds; she never lets it go ("I counted them. I counted them all.")
+			var give: float = sm.call(0.0, .45, ph_)
+			var curl: float = sm.call(.35, 1.0, ph_)
+			add["body"] = Vector3(0, -.62 * give, 0)
+			rot["abdomen"] = Vector3(-.12 * give, 0, 0)
+			rot["body"] = Vector3(.06 * give, 0, .08 * curl)
+			rot["spine"] = Vector3(.45 * curl, 0, 0)
+			rot["neck"] = Vector3(.3 * curl, 0, 0)
+			rot["head"] = Vector3(.35 * curl, 0, .15 * curl)
+			var ang := [.75, .28, -.22, -.7]
+			for i in 8:
+				feet.append([-sin(ang[i / 2]) * .35 * curl, .28 * curl])
 	return feet
