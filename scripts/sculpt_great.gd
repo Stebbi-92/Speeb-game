@@ -33,8 +33,10 @@ class_name SculptGreat
 ##   gbasalt  The Basalt Idol, the Basalt Heights': a colossus of stacked columns, his gilded face turned away (see basalt_idol()).
 ##   gwatch   The Long Watcher, the Dead Forest's: the first of the Unseen, in a sister's rags, a vigil candle in her hand
 ##            and her graveside stool on her back, her eyes never shut (see watcher()).
+##   gtar     The Tar Mother, the Tar Marsh's: Agathe risen from a spider's body of tar, a child held to her breast
+##            and the rest of her brood sunk in the mound on her back, their heads and hands up out of it (see tar_mother()).
 
-const KEYS := ["gmatron", "gchoir", "gbasalt", "gwatch", "aweaver", "gharrow", "uunseen", "ggaunt", "ddraugr", "hnykur", "hwild", "kkulsh", "esack", "swyrm", "seel", "slamp", "sbell"]
+const KEYS := ["gmatron", "gchoir", "gbasalt", "gwatch", "gtar", "aweaver", "gharrow", "uunseen", "ggaunt", "ddraugr", "hnykur", "hwild", "kkulsh", "esack", "swyrm", "seel", "slamp", "sbell"]
 
 
 static func has(k: String) -> bool:
@@ -55,6 +57,7 @@ static func data(k: String) -> Dictionary:
 		"gchoir": return sand_choir()
 		"gbasalt": return basalt_idol()
 		"gwatch": return watcher()
+		"gtar": return tar_mother()
 		"swyrm", "seel", "slamp", "sbell": return sea(k)
 	return {}
 
@@ -73,6 +76,7 @@ static func pose(d: Dictionary, ph_: float, g: String, rot: Dictionary, add: Dic
 		"gchoir": return sand_choir_pose(ph_, g, rot, add)
 		"gbasalt": return basalt_idol_pose(ph_, g, rot, add, hands)
 		"gwatch": return watcher_pose(ph_, g, rot, add)
+		"gtar": return tar_mother_pose(ph_, g, rot, add)
 		"swyrm", "seel", "slamp", "sbell": return sea_pose(d, ph_, g, rot, add)
 	return []
 
@@ -2001,3 +2005,177 @@ static func watcher_pose(ph_: float, g: String, rot: Dictionary, add: Dictionary
 			rot["foreL"] = Vector3(-.15 - .4 * up + .2 * go, 0, 0)
 			rot["handL"] = Vector3(.15 + .9 * go, 0, 0)
 	return []
+
+
+## The Tar Mother: Agathe, who led the last children out of the marsh, counted them, found three short, and went back.
+## She found them. She is carrying them still. A spider's body of wet tar on eight long legs, and out of its front a
+## woman's body risen to the waist, thin, grey with the tar, her hair run together into it, her mouth open (she sang,
+## and counts). She holds one child to her breast in both arms; the rest of her brood are sunk in the mound of tar on
+## her back, their small heads and hands up out of it, held, never dropped. Its eyes are the marsh's warning green.
+static func tar_mother() -> Dictionary:
+	var B := [["body", "", Vector3(0, 1.0, .15)], ["abdomen", "body", Vector3(0, 1.08, -.3)], ["spine", "body", Vector3(0, 1.15, .42)],
+		["chest", "spine", Vector3(0, 1.45, .56)], ["neck", "chest", Vector3(0, 1.68, .62)], ["head", "neck", Vector3(0, 1.78, .66)]]
+	var C := []
+	var cap := func(b: String, a: Vector3, e: Vector3, r1: float, r2: float, m := 2, rigid := false) -> void:
+		C.append([b, a, e, r1, r2, m, rigid])
+	# the fore body: a low hump of tar she rises from
+	cap.call("body", Vector3(0, 1.0, .4), Vector3(0, 1.02, -.05), .27, .29)
+	cap.call("body", Vector3(0, .86, .3), Vector3(0, .86, 0), .17, .18)
+	# the mound on her back, wet and heaped, hung low behind; tar drips from under it
+	cap.call("abdomen", Vector3(0, 1.02, -.12), Vector3(0, 1.05, -.24), .12, .16)
+	cap.call("abdomen", Vector3(0, 1.15, -.38), Vector3(0, 1.1, -1.0), .5, .38)
+	cap.call("abdomen", Vector3(0, 1.05, -1.05), Vector3(0, .95, -1.2), .28, .1)
+	for sd in [-1.0, 1.0]:
+		cap.call("abdomen", Vector3(sd * .2, 1.25, -.5), Vector3(sd * .15, 1.2, -.9), .22, .15)
+	for i in 9:
+		var an := i * 2.39996
+		var p := Vector3(cos(an) * .28, .72, -.4 - .07 * i)
+		cap.call("abdomen", p + Vector3(0, .06, 0), p + Vector3(0, -.08 - .06 * absf(sin(an * 3.0)), 0), .03, .008)
+	# her brood, sunk in the mound: a small head here, a hand up there, all still held
+	var kids := [[-.18, -.5, 1.0, true], [.2, -.62, .95, false], [0.0, -.8, 1.0, true], [-.24, -.92, .8, true], [.22, -.98, .85, false], [.05, -.42, .9, false]]
+	for kd in kids:
+		var x: float = kd[0]
+		var z: float = kd[1]
+		var up := Vector3(x * .9, .9, z * .25 + .1).normalized()
+		var on := Vector3(x, 1.12 + .42 * sqrt(maxf(0.0, 1.0 - pow(x / .55, 2.0) - pow((z + .7) / .6, 2.0))), z)
+		var hk: float = .1 * float(kd[2])
+		cap.call("abdomen", on - up * .02, on + up * hk * .9, hk, hk * 1.05, 11)   # a head, half under
+		for sd in [-1.0, 1.0]:
+			cap.call("abdomen", on + up * hk + Vector3(sd * hk * .4, 0, hk * .8), on + up * hk + Vector3(sd * hk * .4, 0, hk * .8), hk * .2, hk * .2, 2, true)
+			cap.call("abdomen", on + up * hk + Vector3(sd * hk * .4, 0, hk * .93), on + up * hk + Vector3(sd * hk * .4, 0, hk * .93), hk * .07, hk * .07, 3, true)
+		if kd[3]:   # a small arm up out of the tar, the hand open
+			var side := Vector3(1.0 if x >= 0.0 else -1.0, 0, 0)
+			var sh := on + side * hk * 1.4
+			var hand := sh + up * .22 + side * .05 + Vector3(0, 0, .04)
+			cap.call("abdomen", sh, hand, .025, .018, 11)
+			cap.call("abdomen", hand, hand + up * .05, .026, .02, 11)
+	# Agathe: thin and grey, risen to the waist, a dark dress gone to tar on her, her hair run down into her back
+	cap.call("spine", Vector3(0, 1.1, .4), Vector3(0, 1.36, .52), .15, .12, 11)
+	cap.call("spine", Vector3(0, 1.06, .38), Vector3(0, 1.3, .5), .18, .14)   # where the tar takes her
+	cap.call("chest", Vector3(0, 1.38, .54), Vector3(0, 1.58, .6), .14, .15, 9)
+	for sd in [-1.0, 1.0]:
+		cap.call("chest", Vector3(sd * .05, 1.62, .62), Vector3(sd * .17, 1.6, .58), .04, .05, 11)   # the collarbones
+	cap.call("neck", Vector3(0, 1.6, .6), Vector3(0, 1.74, .65), .05, .045, 11)
+	var HC := Vector3(0, 1.82, .68)
+	cap.call("head", HC + Vector3(0, .04, -.02), HC + Vector3(0, -.05, .02), .095, .08, 11)
+	cap.call("head", HC + Vector3(0, -.08, .04), HC + Vector3(0, -.1, .05), .05, .04, 11)   # the chin, the jaw hung open
+	for sd in [-1.0, 1.0]:
+		cap.call("head", HC + Vector3(sd * .036, .005, .075), HC + Vector3(sd * .036, .005, .075), .024, .022, 2, true)   # the sockets
+		cap.call("head", HC + Vector3(sd * .036, .005, .09), HC + Vector3(sd * .036, .005, .09), .007, .007, 3, true)
+		cap.call("head", HC + Vector3(sd * .06, -.04, .06), HC + Vector3(sd * .05, -.08, .06), .02, .016, 11)   # cheekbones
+	cap.call("head", HC + Vector3(0, -.06, .085), HC + Vector3(0, -.075, .08), .022, .018, 2, true)   # the mouth, open: she sang
+	cap.call("head", HC + Vector3(0, .06, -.04), HC + Vector3(0, .02, -.1), .1, .09)   # the hair, tar
+	for i in 5:
+		var x := (i - 2.0) * .045
+		cap.call("head", HC + Vector3(x, .02, -.08), HC + Vector3(x * 1.6, -.2, -.14), .04, .03)
+		cap.call("chest", Vector3(x * 1.6, 1.62, .46), Vector3(x * 2.2, 1.2, .2), .035, .06)   # run down her back into the mound
+	# her arms round the child at her breast
+	var held := Vector3(0, 1.44, .78)
+	for sd in [-1.0, 1.0]:
+		var Sd := "L" if sd < 0 else "R"
+		var sh := Vector3(sd * .18, 1.6, .57)
+		var el := Vector3(sd * .22, 1.36, .7)
+		var wr := Vector3(-sd * .08, 1.42, .88)
+		B.append(["arm" + Sd, "chest", sh])
+		B.append(["fore" + Sd, "arm" + Sd, el])
+		B.append(["hand" + Sd, "fore" + Sd, wr])
+		cap.call("arm" + Sd, sh, el, .045, .035, 11)
+		cap.call("fore" + Sd, el, wr, .034, .027, 11)
+		cap.call("hand" + Sd, wr, wr + Vector3(-sd * .07, .01, -.02), .03, .022, 11)
+	cap.call("chest", held + Vector3(0, -.06, -.02), held + Vector3(0, .06, .0), .09, .085, 2)   # the child, wrapped in tar
+	cap.call("chest", held + Vector3(.02, .13, -.01), held + Vector3(.02, .13, -.01), .06, .06, 11)   # its head, on her shoulder
+	# eight legs of tar, long and high-kneed, bone showing at the knees where the tar has run off
+	var legs := []
+	var walk_off := []
+	var run_off := []
+	var reach := [1.2, 1.0, .95, 1.1]
+	var ang := [.75, .28, -.22, -.7]
+	for i in 4:
+		for sd in [-1.0, 1.0]:
+			var S := ("L" if sd < 0 else "R") + str(i)
+			var dir := Vector3(sd * cos(ang[i]), 0, sin(ang[i]))
+			var hip := Vector3(sd * .22, .98, .32 - i * .12)
+			var knee: Vector3 = hip + dir * (.6 * reach[i]) + Vector3(0, .42, 0)
+			var tip: Vector3 = hip + dir * (1.45 * reach[i])
+			tip.y = 0.0
+			B.append(["fem" + S, "body", hip])
+			B.append(["tib" + S, "fem" + S, knee])
+			B.append(["tip" + S, "tib" + S, tip])
+			cap.call("fem" + S, hip, hip, .09, .09)
+			cap.call("fem" + S, hip, knee, .09, .06)
+			cap.call("tib" + S, knee, knee, .06, .06)   # the knee
+			cap.call("tib" + S, knee + Vector3(0, .04, 0), knee + Vector3(0, .04, 0), .025, .025, 1)   # bone, where the tar has run off
+			var mid: Vector3 = knee.lerp(tip, .5)
+			cap.call("tib" + S, knee, mid, .058, .042)
+			cap.call("tib" + S, mid, tip, .036, .012)
+			cap.call("tib" + S, mid + Vector3(0, -.01, 0), mid + Vector3(0, -.09, 0), .018, .004)   # a drip hanging
+			legs.append({"chain": ["fem" + S, "tib" + S, "tip" + S], "home": Vector2(tip.x, tip.z), "up": Vector3.ZERO,
+				"pole": Vector3(0, 1, 0) + dir * .3, "lift": .34, "end": tip, "nofoot": true})
+			walk_off.append(fposmod((3 - i) * .25 + (0.5 if sd > 0 else 0.0), 1.0))
+			run_off.append(((i + (1 if sd > 0 else 0)) % 2) * .5)
+	# she is the great one's heart, not a rider on it: her body risen half as large again over the tar
+	var O := Vector3(0, 1.05, .38)
+	var hers := ["spine", "chest", "neck", "head", "armL", "foreL", "handL", "armR", "foreR", "handR"]
+	for bn in B:
+		if hers.has(bn[0]):
+			bn[2] = O + (bn[2] - O) * 1.45
+	for c in C:
+		if hers.has(c[0]):
+			c[1] = O + (c[1] - O) * 1.45
+			c[2] = O + (c[2] - O) * 1.45
+			c[3] *= 1.45
+			c[4] *= 1.45
+	var still := []
+	for o in walk_off:
+		still.append(0)
+	return {"key": "gtar", "warn": Color("8fcb3a"), "flesh": Color(.55, .6, .62), "cloth": Color(.3, .28, .26), "pupil": 0.0, "grain": .7,
+		"cell": .026, "k": .05, "sigma": .034, "bones": B, "caps": C, "legs": legs, "tall": 2.4, "run_at": 3.2,
+		"gaits": {"stand": {"v": 0.0, "f": 1.0 / 3.5, "duty": .75, "off": walk_off},
+			"walk": {"v": 1.6, "f": 1.0, "duty": .75, "off": walk_off},
+			"run": {"v": 6.0, "f": 2.2, "duty": .5, "off": run_off},
+			"strike": {"v": 0.0, "f": 1.0 / 1.3, "duty": 1.0, "off": still}}}
+
+
+## Idle she turns to look back over the brood on her back, one by one (she is counting them). She goes in a spider's
+## wave, her own body kept upright over it, swaying. Her strike: she rears on her hind legs over the first 40%, the
+## fore legs raised, curling over the child she holds, and drives them down at the half-way mark.
+static func tar_mother_pose(ph_: float, g: String, rot: Dictionary, add: Dictionary) -> Array:
+	var a := ph_ * TAU
+	var feet := []
+	var sm := SculptForm._sm
+	rot["abdomen"] = Vector3(.04 * sin(a * 2.0), 0, 0)
+	match g:
+		"stand":
+			add["body"] = Vector3(0, .02 * sin(a * 2.0), 0)
+			# counting: her head goes back over her shoulder, child by child, and round again
+			var look := sin(a) * .9
+			rot["spine"] = Vector3(-.05, look * .35, 0)
+			rot["neck"] = Vector3(.1, look * .4, 0)
+			rot["head"] = Vector3(.2 + .1 * absf(sin(a)), look * .4, 0)
+		"walk":
+			add["body"] = Vector3(0, .02 * cos(a * 8.0), 0)
+			rot["abdomen"] = Vector3(.04 * sin(a * 2.0), .06 * sin(a), 0)
+			rot["spine"] = Vector3(0, .05 * sin(a * 2.0), .06 * sin(a))
+			rot["head"] = Vector3(.05, -.05 * sin(a * 2.0), -.06 * sin(a))
+		"run":
+			add["body"] = Vector3(0, .05 * cos(a * 4.0) - .08, 0)
+			rot["body"] = Vector3(.05, 0, .04 * sin(a * 2.0))
+			rot["abdomen"] = Vector3(.1 + .06 * sin(a * 2.0), .1 * sin(a), 0)
+			rot["spine"] = Vector3(.25, 0, 0)   # bent over the child as she runs
+			rot["head"] = Vector3(.1, 0, 0)
+		"strike":
+			var rear: float = sm.call(0.0, .4, ph_) * (1.0 - sm.call(.8, 1.0, ph_))
+			var drive: float = sm.call(.45, .55, ph_) * (1.0 - sm.call(.65, .9, ph_))
+			rot["body"] = Vector3(-.5 * rear + .3 * drive, 0, 0)
+			add["body"] = Vector3(0, .25 * rear - .1 * drive, -.15 * rear + .35 * drive)
+			rot["abdomen"] = Vector3(.45 * rear, 0, 0)
+			rot["spine"] = Vector3(.35 * rear + .15 * drive, 0, 0)   # curled over the child
+			rot["head"] = Vector3(-.3 * rear, 0, 0)
+			for i in 8:
+				if i < 2:
+					feet.append([.2 * rear + .7 * drive, 1.3 * rear - 1.25 * drive])
+				elif i < 4:
+					feet.append([.1 * rear, .3 * rear * (1.0 - drive)])
+				else:
+					feet.append([0, 0])
+	return feet
