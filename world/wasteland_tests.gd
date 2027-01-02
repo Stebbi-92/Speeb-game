@@ -37463,3 +37463,56 @@ func debug_texmem() -> void:
 	for r in rows.slice(0, 40):
 		print("TEXMEM %.1f %s" % [r[0], r[1]])
 	get_tree().quit()
+
+
+## Testing aid: what a fixed company of foes costs a step, with rounds going home now and then (their jolts and
+## reels), for setting one build beside another. FOES=kind,kind,... (5 of each), HITS=0 for none.
+func debug_foecost() -> void:
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	await _debug_home()
+	var kinds: PackedStringArray = (OS.get_environment("FOES") if OS.get_environment("FOES") != "" else "rusher,spider,hollow,howler,saltbone,elite,swarm").split(",")
+	var es := []
+	var n := 0
+	for k in kinds:
+		for i in 5:
+			var a := TAU * n / (kinds.size() * 5.0)
+			es.append(spawn_at(k, player.global_position + Vector3(cos(a), 0.05, sin(a)) * (18.0 + 4.0 * (i % 3))))
+			n += 1
+	var hits := OS.get_environment("HITS") != "0"
+	for i in 120:
+		await get_tree().physics_frame
+		player.health = 1e9
+	var ph := 0.0
+	var pr := 0.0
+	var steps := 0
+	var pf: WPerf = null
+	if OS.get_environment("PARTS") == "1":
+		pf = WPerf.new()
+		pf._driving = true
+		WPerf._inst = pf
+		WPerf._cost_us.clear()
+		WPerf._cost_n.clear()
+		WPerf.on = true
+	var t0 := Time.get_ticks_usec()
+	for i in 600:
+		await get_tree().physics_frame
+		player.health = 1e9
+		ph += Performance.get_monitor(Performance.TIME_PHYSICS_PROCESS)
+		pr += Performance.get_monitor(Performance.TIME_PROCESS)
+		steps += 1
+		if hits and i % 6 == 0:
+			var e = es[(i / 6) % es.size()]
+			if is_instance_valid(e) and e._alive:
+				e.hurt(0.01, (e.global_position - player.global_position).normalized())
+	var alive := es.filter(func(e): return is_instance_valid(e) and e._alive).size()
+	if pf:
+		WPerf.on = false
+		var rows := []
+		for k in WPerf._cost_us:
+			rows.append([k, WPerf._cost_us[k] / 600.0, WPerf._cost_n[k] / 600.0])
+		rows.sort_custom(func(a, b): return a[1] > b[1])
+		for r in rows.slice(0, 30):
+			print("FOEPART %-22s us_a_step=%7.1f calls_a_step=%5.1f us_a_call=%6.1f" % [r[0], r[1], r[2], r[1] / maxf(r[2], 0.001)])
+	print("FOECOST kinds=%s alive=%d phys_ms=%.2f proc_ms=%.2f wall_ms=%.2f" % [",".join(kinds), alive, ph * 1000.0 / steps, pr * 1000.0 / steps, (Time.get_ticks_usec() - t0) / 1000.0 / steps])
+	_quit()

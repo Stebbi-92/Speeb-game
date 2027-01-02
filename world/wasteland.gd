@@ -7134,6 +7134,13 @@ func _great_raid() -> void:
 	if spots.is_empty():
 		shared("_w_great", [Vector3.INF, host])
 	var per := WCrowd.scale(self, 8 + mini(nights / 2, 8))
+	# Each coming's moment and kind drawn from its own dice, the same odds as ever: for a bench run the same dice each
+	# time (the raid bench's numbers swung with how many rushers one night happened to bring, 0.53)
+	var dice := RandomNumberGenerator.new()
+	if WPerf.on:
+		dice.seed = hash("great raid") + nights
+	else:
+		dice.randomize()
 	for wave in 3:
 		get_tree().create_timer(wave * 100.0 + 1.0, false).timeout.connect(func():
 			if not is_instance_valid(self) or not night:
@@ -7158,9 +7165,10 @@ func _great_raid() -> void:
 							le.set_meta("great", true)
 							great.spawned = int(great.get("spawned", 0)) + 1
 				for k in per + wave * 2:
-					get_tree().create_timer(randf_range(0.0, 25.0), false).timeout.connect(func():
+					var roll := [dice.randf(), dice.randi(), dice.randf(), dice.randi()]
+					get_tree().create_timer(dice.randf_range(0.0, 25.0), false).timeout.connect(func():
 						if is_instance_valid(self) and night:
-							var kind: String = "elite" if randf() < 0.06 + wave * 0.04 else (band[randi() % band.size()] if randf() < 0.5 else roster[randi() % roster.size()])
+							var kind: String = "elite" if roll[0] < 0.06 + wave * 0.04 else (band[roll[1] % band.size()] if roll[2] < 0.5 else roster[roll[3] % roster.size()])
 							var e = _spawn_near(kind, c, rise_at("raid").x, rise_at("raid").y, true, true)
 							if e:
 								e.set_meta("raid", true)
