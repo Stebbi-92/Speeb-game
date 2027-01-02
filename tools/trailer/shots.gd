@@ -55,8 +55,7 @@ func sky(hour: float, kind := "clear", k := 1.0) -> void:
 ## The names that float over people, places and foes are for a player, not for a film.
 func untag(n: Node) -> void:
 	for l in n.find_children("*", "Label3D", true, false):
-		if (l as Label3D).billboard != BaseMaterial3D.BILLBOARD_DISABLED:
-			l.layers = 0
+		d.untag(l)
 
 
 ## The hour the sun goes down, by the season, and hours from it: the dusk is the hour before, the blue hour the quarter

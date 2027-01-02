@@ -47,6 +47,9 @@ var _title_from := -1.0
 
 
 func _ready() -> void:
+	get_tree().node_added.connect(func(n):
+		if n is Label3D:
+			untag.call_deferred(n))
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	process_priority = -100
 	process_physics_priority = -100
@@ -211,6 +214,13 @@ func _fresh(path: String) -> GDScript:
 	g.source_code = FileAccess.get_file_as_string(path)
 	g.reload()
 	return g
+
+
+## A name that floats and turns to the eye is made too small to draw (on a graphics card it is drawn even on no layer).
+func untag(l) -> void:
+	if is_instance_valid(l) and (l as Label3D).billboard != BaseMaterial3D.BILLBOARD_DISABLED:
+		l.layers = 0
+		l.pixel_size = 0.000001
 
 
 func say(t: String) -> void:

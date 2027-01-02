@@ -271,7 +271,7 @@ def splice(args):
         # A close, dry voice set a little into the land: the low rumble out, evened, and the faintest air behind it
         # (the quiet before its first word is taken off, so "at" is when it is heard)
         chain.append(f"[{n}:a]{fmt},silenceremove=start_periods=1:start_threshold=-42dB:start_silence=0.03,highpass=f=75,acompressor=threshold=-22dB:ratio=3:attack=8:release=140,loudnorm=I=-17:TP=-2:LRA=7,"
-                     f"aresample={RATE},aecho=0.9:0.5:38|71|113:0.10|0.07|0.045,volume={v.get('gain', 0)}dB,adelay={round(v['at'] * 1000)}:all=1[a{n}]")
+                     f"aresample={RATE},aecho=0.9:0.5:38|71|113:0.10|0.07|0.045,volume={v.get('gain', 0) + 4}dB,alimiter=limit=0.8:level=false,adelay={round(v['at'] * 1000)}:all=1[a{n}]")
         voices.append(f"[a{n}]")
         n += 1
     silence = f"anullsrc=r={RATE}:cl=stereo,atrim=0:{total}"
