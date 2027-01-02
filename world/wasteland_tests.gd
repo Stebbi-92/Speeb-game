@@ -26339,6 +26339,11 @@ func debug_warnshot() -> void:
 			await get_tree().process_frame
 		await RenderingServer.frame_post_draw
 		get_viewport().get_texture().get_image().save_png("%s_%s.png" % [out, pair[1]])
+		var fills := []
+		for m in get_children():
+			if m is WarnMark:
+				fills.append("%.2f" % (m as WarnMark)._fill.size.z)
+		print("WARNSHOT %s t=%.2f fills=%s" % [pair[1], (Time.get_ticks_msec() - t0) * 0.001, fills])
 	print("WARNSHOT decals=%s" % Stain.has_decals())
 	_quit()
 

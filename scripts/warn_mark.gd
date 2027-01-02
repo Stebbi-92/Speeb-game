@@ -53,7 +53,7 @@ static func tex(what: String) -> ImageTexture:
 				"lane_fill":
 					# even, with a bright front at each end (the end that runs out ahead of the foe is its front)
 					var end := minf(v, 1.0 - v) * h
-					a = 0.34 + 0.66 * _line(end, 3.0, 14.0)
+					a = 0.6 + 0.4 * _line(end, 3.0, 14.0)
 				"ring_edge":
 					var r := Vector2(u - 0.5, v - 0.5).length() * 2.0
 					if r <= 1.0:
@@ -64,7 +64,7 @@ static func tex(what: String) -> ImageTexture:
 				"ring_fill":
 					var r := Vector2(u - 0.5, v - 0.5).length() * 2.0
 					if r <= 1.0:
-						a = 0.18 + 0.2 * r + 0.62 * _line(absf(r - 0.96) * w * 0.5, 2.0, 8.0)
+						a = 0.45 + 0.2 * r + 0.35 * _line(absf(r - 0.96) * w * 0.5, 2.0, 8.0)
 			img.set_pixel(x, y, Color(1, 1, 1, clampf(a, 0.0, 1.0)))
 	var t := ImageTexture.create_from_image(img)
 	_tex[what] = t
@@ -168,7 +168,7 @@ func _step(delta: float) -> void:
 	var beat := 0.5 + 0.5 * sin(_t * lerpf(6.0, 16.0, k))
 	_edge.modulate = Color(_color, (0.55 + 0.25 * beat * k) * show * fade)
 	_edge.emission_energy = 1.2 + 1.2 * k + 3.0 * flash
-	_fill.modulate = Color(_color.lightened(0.15 * k), (0.5 + 0.4 * k) * show * fade)
+	_fill.modulate = Color(_color.lightened(0.1 * k), (0.85 + 0.15 * k) * show * fade)
 	_fill.emission_energy = 1.0 + 1.5 * k + 4.0 * flash
 	if _kind == LANE:
 		var l := maxf(_len * grow, 0.01)
