@@ -4747,6 +4747,43 @@ func debug_prayergreat() -> void:
 
 ## Test (0.52): every great one with a scanned body is struck on its body: rays from all round at its middle height
 ## strike its hit parts (not its post), and a ray through the air beside its post, where no body is, strikes nothing.
+## Testing aid: each great one drawn in code is knocked by a round (WoundPose.struck shows on it), then slain, and goes
+## down its own way (its "fall" gait, played through and held), not by the common topple.
+func debug_greatfall() -> void:
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	await _debug_home()
+	clock = 12.0
+	player.health = 999999.0
+	player.max_health = 999999.0
+	var out := []
+	var all_ok := true
+	for k in LesserSpeeb.BOSSES:
+		if not LesserSpeeb.SCANS.has(k) or not (LesserSpeeb.SCANS[k][5] as Dictionary).has("sculpt"):
+			continue
+		var e := spawn_at(k, player.global_position + Vector3(0, 2, -14))
+		for i in 30:
+			await get_tree().physics_frame
+		var f: SculptForm = e._scan_form
+		if f == null:
+			out.append("%s=noform" % k)
+			all_ok = false
+			e.die(false)
+			continue
+		var j0 := LesserSpeeb.jolts
+		e.hurt(40.0, (e.global_position - player.global_position).normalized())
+		var knocked := LesserSpeeb.jolts > j0
+		e.die(true)
+		await get_tree().create_timer(3.2).timeout
+		var fell := is_instance_valid(f) and f.gait == "fall" and f.fall_t >= 1.0
+		var ok := knocked and fell
+		all_ok = all_ok and ok
+		out.append("%s knocked=%s fell=%s" % [k, knocked, fell])
+		await get_tree().create_timer(4.0).timeout
+	print("GREATFALL %s ok=%s" % [" ".join(out), all_ok])
+	_quit()
+
+
 func debug_greathits() -> void:
 	while not ready_world:
 		await get_tree().create_timer(1.0).timeout

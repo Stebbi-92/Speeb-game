@@ -3487,7 +3487,7 @@ func flinch(amount: float, from_dir: Vector3) -> void:
 ## load or a burst at the same moment is one knock, the hardest. A blow with no way through the body (a blade, a
 ## bite, a blast) knocks the trunk from the side it came from.
 func _jolt(amount: float, from_dir: Vector3) -> void:
-	var f: SculptForm = _sculpt if _sculpt else (_fb.form if _fb else null)
+	var f: SculptForm = _sculpt if _sculpt else (_fb.form if _fb else _scan_form)
 	if f == null or f.far or _limp or amount <= 0.0 or kind in ["saucer"]:
 		return
 	var k := clampf(amount / (25.0 + max_hp * 0.12), 0.06, 0.32) / 0.32
@@ -3509,7 +3509,7 @@ var _iced_ms := 0       ## frozen by ice till then (a stagger that is a freeze, 
 ## Reeling shows on a drawn body (WoundPose.react): eased in while it staggers, out as it finds its feet. Not while it
 ## clutches a wound (that is its pose), nor while it is held in ice.
 func _reel_tick(delta: float) -> void:
-	var f: SculptForm = _sculpt if _sculpt else (_fb.form if _fb else null)
+	var f: SculptForm = _sculpt if _sculpt else (_fb.form if _fb else _scan_form)
 	if f == null:
 		return
 	var want := _stagger > 0.0 and _care_pose == 0 and not _fainted and Time.get_ticks_msec() > _iced_ms
@@ -4707,6 +4707,14 @@ func die(slain: bool) -> void:
 		level.sfx("fall", -4, global_position)
 	# A body made with its own fall plays it (a head shot or a heavy blow throws it back by its bones instead),
 	# lies a while, and sinks into the ash
+	if slain and _scan_form and _scan_form._d.gaits.has("fall"):
+		# a great one drawn in code goes down its own way (bible: "the great ones keep their own falls"), lies a
+		# while where it fell, and sinks
+		_go_slack()
+		_scan_form.fall_t = 0.0
+		level.sfx("fall_heavy", -2, global_position)
+		_sink_away(6.0)
+		return
 	var own_die := ""
 	if _fb and _fb.clips.has("die") and not _scan:
 		own_die = "fb"

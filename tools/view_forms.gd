@@ -77,6 +77,10 @@ func _init() -> void:
 		f.aloft = OS.has_environment("ALOFT")   # (a winged one, all gliding)
 		if OS.has_environment("STRIKE"):
 			f.strike = float(OS.get_environment("STRIKE")) * (i + 1) / 5.0   # (each further through its strike)
+		if OS.has_environment("FALL"):   # (a great one's own fall: each further through it, held there)
+			f.dead = true
+			f.set_meta("fall_at", (i + 1) / 5.0 - .001)
+			f.fall_t = f.get_meta("fall_at")
 		forms.append(f)
 		if kind == "hauler" and f.pace > 0.0 and f.pace < 2.0:
 			var ld := MeshInstance3D.new()
@@ -97,6 +101,9 @@ func _init() -> void:
 
 func _process(delta: float) -> bool:
 	t += delta
+	for f in forms:
+		if f.has_meta("fall_at"):
+			f.fall_t = f.get_meta("fall_at") - .004
 	if step == 0:
 		cam.look_at_from_position(Vector3(4.2, 1.9, 4.6) * H, Vector3(0, 0.45, -1.4) * H)
 	for f in forms:
