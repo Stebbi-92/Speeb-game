@@ -29,8 +29,9 @@ class_name SculptGreat
 ##   esack    The Ember Sack: an oil-taster swollen to a bag of fire, on three stubby legs (see sack()).
 ##   swyrm, seel, slamp, sbell  The sea's things, legless, each swimming its own way (see sea()).
 ##   gmatron  The Cinder Matron, the Ash Plains' great one: a cauldron grown into her back (see matron()).
+##   gchoir   The Sand Choir, the Rust Dunes': a reared worm whose mouth is ringed by three singing faces (see sand_choir()).
 
-const KEYS := ["gmatron", "aweaver", "gharrow", "uunseen", "ggaunt", "ddraugr", "hnykur", "hwild", "kkulsh", "esack", "swyrm", "seel", "slamp", "sbell"]
+const KEYS := ["gmatron", "gchoir", "aweaver", "gharrow", "uunseen", "ggaunt", "ddraugr", "hnykur", "hwild", "kkulsh", "esack", "swyrm", "seel", "slamp", "sbell"]
 
 
 static func has(k: String) -> bool:
@@ -48,6 +49,7 @@ static func data(k: String) -> Dictionary:
 		"kkulsh": return kulshedra()
 		"esack": return sack()
 		"gmatron": return matron()
+		"gchoir": return sand_choir()
 		"swyrm", "seel", "slamp", "sbell": return sea(k)
 	return {}
 
@@ -63,6 +65,7 @@ static func pose(d: Dictionary, ph_: float, g: String, rot: Dictionary, add: Dic
 		"kkulsh": return kulsh_pose(ph_, g, rot, add)
 		"esack": return sack_pose(ph_, g, rot, add)
 		"gmatron": return matron_pose(ph_, g, rot, add)
+		"gchoir": return sand_choir_pose(ph_, g, rot, add)
 		"swyrm", "seel", "slamp", "sbell": return sea_pose(d, ph_, g, rot, add)
 	return []
 
@@ -1635,3 +1638,115 @@ static func matron_pose(ph_: float, g: String, rot: Dictionary, add: Dictionary)
 			var lift := Vector2(-.1 * rear + .08 * down, 1.05 * rear)   # the fists, raised and brought down ahead
 			feet = [[0.0, 0.0], [lift.x, lift.y], [0.0, 0.0], [lift.x, lift.y]]
 	return feet
+
+
+## The Sand Choir: the cantors Ivo, Osk and Sunniva of the Beacon of the Swift Cast, who finished the verse in the
+## dark when the beacon was thrown down, and started it again, and have sung it for forty years (bible, Foes: the
+## great ones in full). A great worm of sand-scoured plate, its fore third reared up tall as a singer stands, the
+## rest laid along the dunes. Its one idea is the mouth: round, always open, singing, and about its rim the three
+## cantors' faces, hooded, their own mouths open on the same note. The faces open outward with the verse; the
+## throat behind them burns with the Rust Dunes' warning hue (the gap: shoot into the mouth). Its rings are plate.
+const CHOIR_SPINE := [Vector3(0, .14, -3.3), Vector3(0, .18, -2.7), Vector3(0, .22, -2.1), Vector3(0, .28, -1.5), Vector3(0, .34, -.9),
+	Vector3(0, .42, -.4), Vector3(0, .7, 0), Vector3(0, 1.25, .22), Vector3(0, 1.8, .34), Vector3(0, 2.22, .42)]
+const CHOIR_R := [.12, .2, .27, .33, .38, .42, .44, .44, .43, .44]
+const CHOIR_BONES := ["t4", "t3", "t2", "t1", "t0", "body", "n0", "n1", "n2", "head"]
+
+
+static func sand_choir() -> Dictionary:
+	var B := [["body", "", CHOIR_SPINE[5]]]
+	for i in range(6, 10):   # up the reared neck to the head
+		B.append([CHOIR_BONES[i], CHOIR_BONES[i - 1], CHOIR_SPINE[i]])
+	for i in range(4, -1, -1):   # back along the tail
+		B.append([CHOIR_BONES[i], CHOIR_BONES[i + 1], CHOIR_SPINE[i]])
+	var C := []
+	var cap := func(b: String, a: Vector3, e: Vector3, r1: float, r2: float, m := 0, rigid := false) -> void:
+		C.append([b, a, e, r1, r2, m, rigid])
+	# the body, joint to joint, and a ring of plate at each
+	for i in 9:   # (each stretch hangs from the bone at its end nearer the body: the tail's from the tail, the neck's from the neck)
+		var hb: String = CHOIR_BONES[i] if i < 5 else CHOIR_BONES[i + 1]
+		cap.call(hb, CHOIR_SPINE[i], CHOIR_SPINE[i + 1], CHOIR_R[i], CHOIR_R[i + 1])
+	cap.call("t4", CHOIR_SPINE[0], CHOIR_SPINE[0] + Vector3(0, -.03, -.4), CHOIR_R[0], .02)   # the tail's end
+	for i in 10:
+		var c: Vector3 = CHOIR_SPINE[i]
+		var d: Vector3 = ((CHOIR_SPINE[mini(i + 1, 9)] as Vector3) - (CHOIR_SPINE[maxi(i - 1, 0)] as Vector3)).normalized()
+		var side := Vector3.RIGHT
+		var up := d.cross(side).normalized()
+		var r: float = CHOIR_R[i] * 1.02
+		var nseg := 12
+		for q in nseg:
+			var a0 := TAU * q / nseg
+			var a1 := TAU * (q + 1) / nseg
+			var p0 := c + (side * cos(a0) + up * sin(a0)) * r
+			var p1 := c + (side * cos(a1) + up * sin(a1)) * r
+			if p0.y < .04 and p1.y < .04:
+				continue
+			cap.call(CHOIR_BONES[i], p0, p1, .05 * (r / .44) + .02, .05 * (r / .44) + .02, 1)
+	# the mouth: round, open, facing ahead and a little up
+	var H: Vector3 = CHOIR_SPINE[9]
+	var fw := Vector3(0, .5, .87)
+	var upm := Vector3(0, .87, -.5)
+	var M := H + fw * .4
+	# (a ring of parts, not one round head: melted into a solid, the mouth was shut)
+	cap.call("head", H - fw * .32, H - fw * .32, .34, .34)   # the back of the head, where the neck meets it
+	for q in 14:   # the lip of the mouth all round, thick, the throat's fire behind it
+		var a0 := TAU * q / 14.0
+		var a1 := TAU * (q + 1) / 14.0
+		var r0 := Vector3.RIGHT * cos(a0) + upm * sin(a0)
+		var r1 := Vector3.RIGHT * cos(a1) + upm * sin(a1)
+		cap.call("head", H - fw * .2 + r0 * .3, M + r0 * .3, .14, .12)
+		cap.call("head", M + r0 * .3, M + r1 * .3, .11, .11)
+	cap.call("head", M - fw * .1, M - fw * .1, .2, .2, 3, true)   # the throat, burning, filling the ring
+	for q in 16:   # teeth round the rim, pointing in
+		var a := TAU * q / 16.0
+		var rad := Vector3.RIGHT * cos(a) + upm * sin(a)
+		cap.call("head", M + rad * .24 + fw * .02, M + rad * .13 + fw * .06, .028, .005, 7, true)
+	for i in 3:
+		var a := PI / 2.0 + TAU * i / 3.0
+		var rad := Vector3.RIGHT * cos(a) + upm * sin(a)
+		var tan := -Vector3.RIGHT * sin(a) + upm * cos(a)
+		var L := "lip%d" % i
+		B.append([L, "head", M + rad * .32 - fw * .05])
+		# a lip of the mouth, and on it a cantor's face looking out ahead, hooded, singing
+		var F := M + rad * .5 - fw * .06
+		cap.call(L, M + rad * .34 - fw * .12, F - fw * .04, .14, .12)
+		cap.call(L, F - fw * .02, F + fw * .14, .11, .1, 11)   # the face, standing out of its hood
+		cap.call(L, F + rad * .1 - fw * .16, F + rad * .1 - fw * .05, .1, .09, 9)   # the hood, over and behind it
+		for e in [-1.0, 1.0]:
+			var E: Vector3 = F + fw * .22 + tan * float(e) * .045 + rad * .025
+			cap.call(L, E, E, .026, .026, 2, true)
+			cap.call(L, E + fw * .018, E + fw * .018, .014, .014, 3, true)
+		var Mo := F + fw * .22 - rad * .05
+		cap.call(L, Mo, Mo - rad * .02, .032, .028, 2, true)   # its mouth, open on the note
+	return {"key": "gchoir", "warn": Color("f2c230"), "pupil": 0.0, "hide": Color(2.2, 1.55, 1.1), "cloth": Color(.8, .7, .58), "flesh": Color(1.0, .86, .72),
+		"grain": .7, "cell": .03, "k": .055, "sigma": .04, "bones": B, "caps": C, "legs": [], "run_at": 3.0,
+		"gaits": {"stand": {"v": 0.0, "f": .3, "duty": 1.0, "off": []}, "walk": {"v": 2.0, "f": .5, "duty": 1.0, "off": []},
+			"run": {"v": 5.0, "f": .8, "duty": 1.0, "off": []}, "strike": {"v": 0.0, "f": 1.0 / 1.5, "duty": 1.0, "off": []}}}
+
+
+## It sways as it sings, the lips opening on each beat of the verse; going, a wave runs back along the tail over
+## the sand; to loose its bolts it draws back and throws its mouth forward, wide.
+static func sand_choir_pose(ph_: float, g: String, rot: Dictionary, add: Dictionary) -> Array:
+	var sm := SculptForm._sm
+	var a := ph_ * TAU
+	var mv := 0.0 if g == "stand" or g == "strike" else (1.0 if g == "walk" else 1.6)
+	var sing := .5 + .5 * sin(a * 3.0)   # three beats to the cycle: the verse
+	var wide := 0.0
+	var back := 0.0
+	if g == "strike":
+		back = sm.call(0.0, .45, ph_) * (1.0 - sm.call(.5, .62, ph_))
+		wide = sm.call(.35, .55, ph_) * (1.0 - sm.call(.85, 1.0, ph_))
+	for i in 5:   # the tail: a wave going back along it, side to side
+		rot[CHOIR_BONES[i]] = Vector3(0, (.08 + .14 * mv) * sin(a * (1.0 + mv * .5) - (5 - i) * .9), 0)
+	rot["body"] = Vector3(0, .06 * sin(a), 0)
+	rot["n0"] = Vector3(.1 * back, .08 * sin(a + .5) + .05 * mv * sin(a * 1.5), .04 * sin(a))
+	rot["n1"] = Vector3(.15 * back - .1 * wide, .06 * sin(a + 1.0), 0)
+	rot["n2"] = Vector3(.2 * back - .25 * wide, .05 * sin(a + 1.5), 0)
+	rot["head"] = Vector3(-.1 * back + .15 * wide, 0, .05 * sin(a + 2.0))
+	var fw := Vector3(0, .5, .87)
+	var upm := Vector3(0, .87, -.5)
+	for i in 3:
+		var an := PI / 2.0 + TAU * i / 3.0
+		var tan := -Vector3.RIGHT * sin(an) + upm * cos(an)
+		var open := .12 + .2 * sing + .45 * wide
+		rot["lip%d" % i] = Basis(tan.normalized(), -open).get_euler(EULER_ORDER_XYZ)
+	return []
