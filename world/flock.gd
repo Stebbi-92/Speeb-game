@@ -313,7 +313,7 @@ func _walk(b: Dictionary, home: Vector3, delta: float, out: bool, roam := ROAM) 
 			b.to = home + Vector3(cos(a) * r, 0, sin(a) * r)
 			b.wait = randf_range(1.0, 4.0)
 		# Pecking while it waits
-		n.get_child(0).rotation.x = -0.6 if fmod(Time.get_ticks_msec() * 0.004 + float(n.get_instance_id() % 7), 2.0) < 0.5 else 0.0
+		n.get_child(0).rotation.x = -0.6 if fmod(Game.ms() * 0.004 + float(n.get_instance_id() % 7), 2.0) < 0.5 else 0.0
 	else:
 		var step := minf(flat.length(), (1.2 if b.s == "chick" else 0.9) * delta)
 		p += flat.normalized() * step

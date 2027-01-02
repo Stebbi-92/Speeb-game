@@ -586,7 +586,7 @@ func _draw(n: Dictionary, delta: float) -> void:
 	if not is_instance_valid(_node):
 		_make()
 	var day := int(w.day)
-	var wall := Time.get_ticks_msec() / 1000.0
+	var wall := Game.ms() / 1000.0
 	var ph := phase(n)
 	var mode: String = ph.mode
 	var t := float(ph.get("t", 0.0))

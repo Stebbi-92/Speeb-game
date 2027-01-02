@@ -366,7 +366,7 @@ func _physics_tick(delta: float) -> void:
 	var dir := (transform.basis * Vector3(input.x, 0, input.y))
 	if drunk > 0.0 and mount == null and dir.length() > 0.1:
 		# Drunk, the feet will not go quite where they are sent: the way wanders off to one side and back
-		var tw := Time.get_ticks_msec() * 0.001
+		var tw := Game.ms() * 0.001
 		dir = dir.rotated(Vector3.UP, (sin(tw * 0.9) + 0.5 * sin(tw * 2.3 + 1.0)) * 0.45 * drunk)
 	if dir.length() > 1.0:
 		dir = dir.normalized()
@@ -424,10 +424,10 @@ func _physics_tick(delta: float) -> void:
 	cam.position.x = cos(_bob_t * 0.5) * 0.025 * bob + lean * LEAN_OUT * _lean_room
 	cam.position.z = 0.35 * sat
 	# Sat, one breathes slow and deep: the view rises and settles with it
-	cam.position.y += sin(Time.get_ticks_msec() * 0.0012) * 0.018 * sat
+	cam.position.y += sin(Game.ms() * 0.0012) * 0.018 * sat
 	_trauma = maxf(0.0, _trauma - delta * 1.8)
 	var tr := _trauma * _trauma
-	var tt := Time.get_ticks_msec() * 0.001
+	var tt := Game.ms() * 0.001
 	cam.h_offset = sin(tt * 37.0) * 0.06 * tr
 	cam.v_offset = sin(tt * 41.0 + 1.3) * 0.06 * tr
 	cam.rotation.z = sin(tt * 29.0 + 0.7) * 0.03 * tr - lean * LEAN_TILT * _lean_room
@@ -525,12 +525,12 @@ var calm_until := 0   ## steady nerves (a smoke, or one shared) last until this 
 ## Steady nerves, 0..1: full while a smoke is lit or shared, fading over its last eight seconds.
 ## Steadier hands and a quicker settle after each shot, but the breath comes back slower.
 func calm_k() -> float:
-	return clampf(float(calm_until - Time.get_ticks_msec()) / 8000.0, 0.0, 1.0)
+	return clampf(float(calm_until - Game.ms()) / 8000.0, 0.0, 1.0)
 
 
 ## Steady nerves for this many seconds (never shortens what is left).
 func calm_for(sec: float) -> void:
-	calm_until = maxi(calm_until, Time.get_ticks_msec() + int(sec * 1000.0))
+	calm_until = maxi(calm_until, Game.ms() + int(sec * 1000.0))
 
 
 func _blessings(delta: float, dir: Vector3) -> void:
@@ -569,8 +569,8 @@ func spend(n: float) -> bool:
 		return true
 	n *= 1.0 - 0.5 * _power_k("white")
 	if winded or stamina < n * 0.5:
-		if Game.main and Game.main.hud and Time.get_ticks_msec() - _breath_note > 3000:
-			_breath_note = Time.get_ticks_msec()
+		if Game.main and Game.main.hud and Game.ms() - _breath_note > 3000:
+			_breath_note = Game.ms()
 			Game.main.hud.notify("You are out of breath.")
 		return false
 	stamina = maxf(0.0, stamina - n)

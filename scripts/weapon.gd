@@ -858,7 +858,7 @@ var _fire_at: Array = []      ## (W5) when rounds last came past or struck near 
 
 ## A foe's round came by within a couple of metres, or struck beside the pilgrim.
 func shot_at_me() -> void:
-	_fire_at.append(Time.get_ticks_msec())
+	_fire_at.append(Game.ms())
 	if _fire_at.size() > 6:
 		_fire_at.pop_front()
 var _nerve_t := 0.0
@@ -909,7 +909,7 @@ func _nerve_tick(delta: float) -> void:
 		want += 0.5
 	# (0.52, the systems review W5) Rounds coming back: each crack past or strike beside in the last few seconds
 	# adds half a step, up to Marksman's L of 3, a real gunfight's
-	_fire_at = _fire_at.filter(func(t): return Time.get_ticks_msec() - int(t) < 3000)
+	_fire_at = _fire_at.filter(func(t): return Game.ms() - int(t) < 3000)
 	want += 0.5 * _fire_at.size()
 	nerves = clampf(want, 0.0, 3.0)
 
@@ -1028,7 +1028,7 @@ func _process(delta: float) -> void:
 		var cy: Node3D = _model.get_meta("cyl")
 		cy.rotation.z = move_toward(cy.rotation.z, _cyl_turn, delta * 14.0)
 	_last_quiet = _quiet
-	var bob := sin(Time.get_ticks_msec() * 0.008) * 0.006 * clampf(player.cur_speed / 3.0, 0.0, 1.5)
+	var bob := sin(Game.ms() * 0.008) * 0.006 * clampf(player.cur_speed / 3.0, 0.0, 1.5)
 	_sway = _sway.lerp(Vector2.ZERO, delta * 8.0)
 	# In a town the weapon is on safe, carried low and pointed at the ground: no sights, no shot, no blow
 	_town_t -= delta
@@ -2550,7 +2550,7 @@ func _hand_error(r: int) -> Vector2:
 		player.yaw += fl.x * 0.6
 		player.pitch += fl.y * 0.6
 		_rec += fl * 0.6
-		var now := Time.get_ticks_msec() / 1000.0
+		var now := Game.ms() / 1000.0
 		if r < 6 and now - _flinch_note > 120.0 and Game.main and Game.main.hud:
 			_flinch_note = now
 			Game.main.hud.notify("Flinched: you braced for the bang and the shot went low. Practice steadies it.")
@@ -4756,7 +4756,7 @@ func _anim_sync() -> void:
 		fr = float(mv.fire[0]) + _quiet * 30.0
 	else:
 		var n := float(mv.idle[1]) - float(mv.idle[0])
-		fr = float(mv.idle[0]) + (fmod(Time.get_ticks_msec() / 1000.0 * 30.0, n) if n > 0.0 else 0.0)
+		fr = float(mv.idle[0]) + (fmod(Game.ms() / 1000.0 * 30.0, n) if n > 0.0 else 0.0)
 	ap.seek(fr / 30.0, true)
 
 

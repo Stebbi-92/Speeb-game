@@ -585,7 +585,7 @@ func kill_line_due(now: float) -> bool:
 
 ## A kill: Brelm speaks over it when one is due.
 func kill_spoken() -> void:
-	if kill_line_due(Time.get_ticks_msec() / 1000.0):
+	if kill_line_due(Game.ms() / 1000.0):
 		kill_line()
 
 
@@ -1029,6 +1029,9 @@ func damage_player(amount: float, from: Vector3, _how := "") -> void:
 
 ## A small cloud of dust where a pellet strikes stone.
 func puff(pos: Vector3, normal: Vector3) -> void:
+	if Game.film_ms > 0.0:
+		_film_puff(pos, normal)
+		return
 	var mi := MeshInstance3D.new()
 	var sm := SphereMesh.new()
 	sm.radius = 0.08
@@ -1045,6 +1048,31 @@ func puff(pos: Vector3, normal: Vector3) -> void:
 	var tw := create_tween().set_parallel()
 	tw.tween_property(mi, "scale", Vector3.ONE * 3.0, 0.5)
 	tw.tween_property(m, "albedo_color:a", 0.0, 0.5)
+	tw.chain().tween_callback(mi.queue_free)
+
+
+## The same cloud while the trailer is filmed: soft, and lit like the ground (the plain one glows in the dark).
+func _film_puff(pos: Vector3, normal: Vector3) -> void:
+	var mi := MeshInstance3D.new()
+	var q := QuadMesh.new()
+	q.size = Vector2(0.3, 0.3)
+	mi.mesh = q
+	var m := StandardMaterial3D.new()
+	m.albedo_texture = LesserSpeeb.smoke_tex()
+	m.albedo_color = Color(0.62, 0.54, 0.44, 0.6)
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	m.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+	m.billboard_keep_scale = true
+	m.metallic_specular = 0.0
+	m.cull_mode = BaseMaterial3D.CULL_DISABLED
+	mi.material_override = m
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(mi)
+	mi.global_position = pos + normal * 0.1
+	var tw := create_tween().set_parallel()
+	tw.tween_property(mi, "scale", Vector3.ONE * 3.2, 0.7).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_QUAD)
+	tw.tween_property(mi, "global_position", mi.global_position + normal * 0.25, 0.7)
+	tw.tween_property(m, "albedo_color:a", 0.0, 0.7)
 	tw.chain().tween_callback(mi.queue_free)
 
 
@@ -2732,7 +2760,7 @@ func _net_tick(delta: float) -> void:
 			_send_foes_near(live)
 	else:
 		# A form the host has not spoken of for a while is gone
-		var now := Time.get_ticks_msec()
+		var now := Game.ms()
 		for id in foes.keys():
 			var e = foes[id]
 			if not is_instance_valid(e):
@@ -3004,7 +3032,7 @@ func sim_hit(surface: String, g: String, v: float, at: Vector3) -> void:
 	var cam := get_viewport().get_camera_3d()
 	if cam == null or not HIT_SURFACES.has(surface):
 		return
-	var now := Time.get_ticks_msec()
+	var now := Game.ms()
 	if HitSim.klass(g) == "b" and now - int(_last_hit_ms.get(g, -1000)) < 40:
 		return
 	_last_hit_ms[g] = now
@@ -3194,9 +3222,9 @@ func net_fx(id: int, kind: String, a: Vector3, b: Vector3) -> void:
 					av.add_child(fs)
 				if not fs.playing:
 					fs.play()
-				fs.set_meta("until", Time.get_ticks_msec() + 350)
+				fs.set_meta("until", Game.ms() + 350)
 				get_tree().create_timer(0.4, false).timeout.connect(func():
-					if is_instance_valid(fs) and Time.get_ticks_msec() >= int(fs.get_meta("until", 0)):
+					if is_instance_valid(fs) and Game.ms() >= int(fs.get_meta("until", 0)):
 						fs.stop())
 			return
 		if Game.sim_shots and GunSim.GUNS.has(parts[1]):
@@ -3406,7 +3434,7 @@ var guard_up := {}   ## (host) peer -> when a friend last raised their guard, in
 
 func _w_guard_up(id: int) -> void:
 	if Net.authority():
-		guard_up[id] = Time.get_ticks_msec()
+		guard_up[id] = Game.ms()
 
 
 ## (all) A friend's guard turned a foe's blow on the host's side: the ring of it there, and the one who
@@ -3425,7 +3453,7 @@ func friend_guarded(c: Node3D, foe: Vector3) -> bool:
 	if not c is Companion:
 		return false
 	var at: int = int(guard_up.get(c.peer_id, -100000))
-	if Time.get_ticks_msec() - at > int((Arms.PERFECT_GUARD + 0.15) * 1000.0):
+	if Game.ms() - at > int((Arms.PERFECT_GUARD + 0.15) * 1000.0):
 		return false
 	var yaw: float = float(c.get("_yaw"))
 	var cf := Vector3(-sin(yaw), 0.0, -cos(yaw))   # the way the friend looks (their model is turned about)
@@ -3464,7 +3492,7 @@ func net_run_event(id: int) -> void:
 
 
 func net_foes(batch: Array) -> void:
-	var now := Time.get_ticks_msec()
+	var now := Game.ms()
 	for st in batch:
 		var id: int = st[0]
 		if _gone.has(id):
@@ -3592,7 +3620,7 @@ func debug_censer() -> void:
 
 
 func debug_gather() -> void:
-	var t0 := Time.get_ticks_msec()
+	var t0 := Game.ms()
 	var killer := func():
 		while true:
 			await get_tree().create_timer(1.5, false).timeout
@@ -3603,7 +3631,7 @@ func debug_gather() -> void:
 	killer.call()
 	player.health = 99999.0
 	await survive("speebchef", player.global_position + Vector3(0, 3, -8), "pulse")
-	print("GATHERING DONE kills=%d secs=%.1f" % [kills, (Time.get_ticks_msec() - t0) / 1000.0])
+	print("GATHERING DONE kills=%d secs=%.1f" % [kills, (Game.ms() - t0) / 1000.0])
 	get_tree().quit()
 
 
@@ -4611,6 +4639,8 @@ func _w_tell(what: String, at: Vector3) -> void:
 
 func _w_warn(at: Vector3, r: float, t: float, kind: int, angle := 0.0, half := 1.0) -> void:
 	marks_seen[kind] = int(marks_seen.get(kind, 0)) + 1
+	if Game.film_ms > 0.0:
+		return   # (the trailer shows the blow, not its mark on the ground)
 	var y := at.y
 	var hit := get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(at + Vector3(0, 6, 0), at - Vector3(0, 12, 0), 1))
 	if not hit.is_empty():

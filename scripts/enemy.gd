@@ -667,7 +667,7 @@ func _ready() -> void:
 	collision_layer = 2
 	collision_mask = 0 if puppet else (1 | 2 | WCat.SOLID_LAYER)
 	_net_to = position
-	heard_at = Time.get_ticks_msec()
+	heard_at = Game.ms()
 	motion_mode = CharacterBody3D.MOTION_MODE_GROUNDED if walks() else CharacterBody3D.MOTION_MODE_FLOATING
 	var cs := CollisionShape3D.new()
 	if kind == "saucer":
@@ -1794,7 +1794,7 @@ func _seat_measure(delta: float) -> void:
 		_seat = float(_seats[_seat_key()])
 		_seat_t = SEAT_TIME
 		return
-	if _buried > 0.0 or Time.get_ticks_msec() < _scan_busy or is_on_wall() or absf(velocity.y) > 1.0:
+	if _buried > 0.0 or Game.ms() < _scan_busy or is_on_wall() or absf(velocity.y) > 1.0:
 		return   # under the sand, in a swing, climbing or leaping: not how it stands
 	# Stood on the ground (not every way of walking keeps the floor flag, so look down for it)
 	var base := global_position.y - float(spec.radius)
@@ -2517,8 +2517,8 @@ var _great_reel_ms := -100000
 func _great_wounds() -> void:
 	if body.out_t > 0.0:
 		# (not again for a while: a stream of head shots does not hold it reeling)
-		if Time.get_ticks_msec() - _great_reel_ms > 6000:
-			_great_reel_ms = Time.get_ticks_msec()
+		if Game.ms() - _great_reel_ms > 6000:
+			_great_reel_ms = Game.ms()
 			_stagger = maxf(_stagger, minf(body.out_t, GREAT_REEL_MOST))
 		body.out_t = 0.0
 	if body.dead or body.nerve or body.cut:
@@ -2750,7 +2750,7 @@ func _scan_strike(wind: float) -> void:
 	if _scan_form:
 		# its own strike gait, timed so the blow comes down (a little past the middle of it) as the wind-up ends
 		_scan_strike_ms = 1000.0 * maxf(wind, 0.3) / 0.56
-		_scan_busy = Time.get_ticks_msec() + int(_scan_strike_ms)
+		_scan_busy = Game.ms() + int(_scan_strike_ms)
 		return
 	if not _scan_anim or SCANS[_sk].size() < 6 or not (SCANS[_sk][5] as Dictionary).has("strike"):
 		return
@@ -2761,7 +2761,7 @@ func _scan_strike(wind: float) -> void:
 	_scan_gait = str(st[0])
 	_scan_anim.play(str(st[0]), 0.1)
 	_scan_anim.speed_scale = sp
-	_scan_busy = Time.get_ticks_msec() + int(1000.0 * _scan_anim.get_animation(str(st[0])).length / sp)
+	_scan_busy = Game.ms() + int(1000.0 * _scan_anim.get_animation(str(st[0])).length / sp)
 
 
 var _pose_every := 1   ## how often a scanned body is posed: every frame near and in sight, less far off or unseen
@@ -2821,12 +2821,12 @@ func _scan_tick(pace: float) -> void:
 		_scan_walked += pace * _tick_dt
 		WoundPose.carry(_scan, get_meta("scan_stood"), _wound, -1.0 if net_id % 2 == 0 else 1.0, 1.5 * float(spec.get("size", 1.0)), _scan_walked)
 	if _scan_form:
-		var now := Time.get_ticks_msec()
+		var now := Game.ms()
 		_scan_form.pace = pace
 		_scan_form.strike = clampf(1.0 - float(_scan_busy - now) / _scan_strike_ms, 0.0, 0.999) if now < _scan_busy else -1.0
 		_scan_form.look_to = _prey.global_position + Vector3(0, 1.4, 0) if is_instance_valid(_prey) and _alive and not hidden else Vector3.INF
 		_scan_form.tick(_tick_dt)
-	elif _scan_anim and Time.get_ticks_msec() < _scan_busy:
+	elif _scan_anim and Game.ms() < _scan_busy:
 		pass   # its swing plays through
 	elif _scan_anim:
 		var walk: float = SCANS[_sk][3]
@@ -3403,6 +3403,9 @@ static var body_flashes := 0   ## (for the tests)
 
 
 func _show_flash() -> void:
+	if Game.film_ms > 0.0:
+		head.set_flash(0.0)   # (in the trailer's dark even a faint one turns it into a flat grey shape)
+		return
 	head.set_flash(_flash)
 	if head.visible:
 		return
@@ -3421,7 +3424,7 @@ func _show_flash() -> void:
 		_body_glow.albedo_color = Color(1.0, 0.92, 0.8, 0.0)
 	if _body_glow.albedo_color.a <= 0.0:
 		body_flashes += 1
-		_body_meshes = find_children("*", "MeshInstance3D", true, false).filter(func(m): return not head.is_ancestor_of(m))
+		_body_meshes = find_children("*", "MeshInstance3D", true, false).filter(func(m): return not head.is_ancestor_of(m) and not (_fb and m == _fb.head_node))   # (the head box is for shots, and never seen)
 		_body_was.clear()
 		for m in _body_meshes:
 			_body_was[m] = m.material_overlay
@@ -3487,9 +3490,9 @@ static var pains_heard := 0   ## (for the check)
 
 func _pain(amount: float) -> void:
 	var c: String = PAIN_CRY.get(kind, "")
-	if c == "" or amount < 3.0 or boss != "" or Time.get_ticks_msec() < _pain_at or randf() > 0.75:
+	if c == "" or amount < 3.0 or boss != "" or Game.ms() < _pain_at or randf() > 0.75:
 		return
-	_pain_at = Time.get_ticks_msec() + randi_range(600, 1100)
+	_pain_at = Game.ms() + randi_range(600, 1100)
 	pains_heard += 1
 	_cry(c, -3.0 if c != "pain_human" else -1.0, c in HUMAN_CRIES)
 
@@ -3620,8 +3623,8 @@ func hurt(amount: float, from_dir: Vector3) -> bool:
 			amount *= minf(1.0, float(sh.k) * maxf(harm_pierce, 0.5))
 			plated = true
 			shell_rang += 1
-			if Time.get_ticks_msec() - _shell_ring_ms > 120:
-				_shell_ring_ms = Time.get_ticks_msec()
+			if Game.ms() - _shell_ring_ms > 120:
+				_shell_ring_ms = Game.ms()
 				level.sfx("hit_metal", -8, global_position + Vector3(0, 0.6, 0), 0.8)
 				if not ways.is_empty():
 					_sparks(ways[0][0], from_dir)
@@ -4456,7 +4459,7 @@ const SPRAY_MAX := 10       ## at most this many sprays a second
 func exit_spray(at: Vector3, d: Vector3, v: float) -> void:
 	if Net.dedicated or not is_inside_tree() or v < SPRAY_FAST or kind == "saucer":
 		return
-	var now := Time.get_ticks_msec()
+	var now := Game.ms()
 	while not _spray_ms.is_empty() and now - _spray_ms[0] > 1000:
 		_spray_ms.pop_front()
 	if _spray_ms.size() >= SPRAY_MAX:
@@ -5653,7 +5656,7 @@ func _puppet_tick(delta: float) -> void:
 		_fb.pace_play(pv)
 		if _wind > 0.0 and _fb._once <= 0.0:
 			_fb.act("attack-melee-right")
-			if Time.get_ticks_msec() >= _scan_busy:
+			if Game.ms() >= _scan_busy:
 				_scan_strike(0.6)
 	if _wind > 0.0:
 		_wind -= delta
@@ -6979,7 +6982,7 @@ var _climb_ok := true
 func may_climb() -> bool:
 	if not _at_what_stands():
 		return false
-	var now := Time.get_ticks_msec()
+	var now := Game.ms()
 	if now < _climb_t:
 		return _climb_ok
 	_climb_t = now + 250

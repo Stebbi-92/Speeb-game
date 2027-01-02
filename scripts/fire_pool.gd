@@ -96,7 +96,7 @@ static func claim(lvl: Node, at: Vector3) -> void:
 	if best:
 		best.queue_free()
 		return
-	_claims.append([at, Time.get_ticks_msec()])
+	_claims.append([at, Game.ms()])
 
 
 ## A fellow's bottle has burst on this screen. If their own word of where it broke has come (or comes
@@ -105,7 +105,7 @@ static func shown_burst(lvl: Node, at: Vector3) -> void:
 	await lvl.get_tree().create_timer(0.6, false).timeout
 	if not is_instance_valid(lvl):
 		return
-	var now := Time.get_ticks_msec()
+	var now := Game.ms()
 	for i in range(_claims.size() - 1, -1, -1):
 		if now - int(_claims[i][1]) > 4000:
 			_claims.remove_at(i)
@@ -138,7 +138,7 @@ static func touch(foot: Vector3, r: float, tall: float, ball := false) -> void:
 
 ## One's own pilgrim is in the fire: a hiss and a blow (at most twice a second), and burning after.
 static func scorch(lv: Node, from: Vector3) -> void:
-	var now := Time.get_ticks_msec()
+	var now := Game.ms()
 	if now < _scorch_next:
 		return
 	_scorch_next = now + 500

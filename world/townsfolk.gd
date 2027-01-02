@@ -744,7 +744,7 @@ func clap(delay: float, secs: float) -> bool:
 	if away or _hidden or not is_inside_tree() or fig == null or not fig.hands_at.is_empty() or _follow_t > 0.0 \
 			or (town != "" and frightened(town)):
 		return false
-	var now := Time.get_ticks_msec()
+	var now := Game.ms()
 	_clap_from = now + int(delay * 1000.0)
 	_clap_to = _clap_from + int(secs * 1000.0)
 	_clap_rate = _rng.randf_range(3.4, 4.6)
@@ -754,12 +754,12 @@ func clap(delay: float, secs: float) -> bool:
 
 
 func clapping() -> bool:
-	var now := Time.get_ticks_msec()
+	var now := Game.ms()
 	return _clap_to > 0 and now >= _clap_from and now < _clap_to
 
 
 func _clapping(delta: float) -> bool:
-	var now := Time.get_ticks_msec()
+	var now := Game.ms()
 	if now < _clap_from:
 		return false
 	if now >= _clap_to:
@@ -792,7 +792,7 @@ func _follow(delta: float) -> bool:
 	if frightened(town) or not _out_by_day():
 		return false
 	if anyone:
-		if Time.get_ticks_msec() < _follow_again_ms:
+		if Game.ms() < _follow_again_ms:
 			return false
 	elif _followed_day == int(w.get("day")) or not WKnown.trusted_in(w, town):
 		return false
@@ -852,7 +852,7 @@ func _follow_on(delta: float) -> bool:
 
 func _stop_following(near: bool) -> void:
 	_follow_t = 0.0
-	_follow_again_ms = Time.get_ticks_msec() + 120000   # (one who follows anyone picks them up again after a while)
+	_follow_again_ms = Game.ms() + 120000   # (one who follows anyone picks them up again after a while)
 	following = maxi(0, following - 1)
 	_book_t = 0.0   # (their day, from where they are now)
 	if near and _rng.randf() < 0.6:
@@ -893,13 +893,13 @@ static var shots_heard := 0      ## (for the checks)
 
 
 static func frightened(k: String) -> bool:
-	return k != "" and fright.has(k) and Time.get_ticks_msec() < int(fright[k])
+	return k != "" and fright.has(k) and Game.ms() < int(fright[k])
 
 
 ## (Every machine, WWasteland._w_town_shot) A shot was fired in town k at `at`; mine: by this machine's pilgrim.
 static func shot_in(w, k: String, at: Vector3, mine: bool) -> void:
 	var was := frightened(k)
-	fright[k] = Time.get_ticks_msec() + int(FRIGHT_SECS * 1000.0)
+	fright[k] = Game.ms() + int(FRIGHT_SECS * 1000.0)
 	shots_heard += 1
 	if was:
 		return

@@ -5,3 +5,6 @@
 /dist/
 /parts.json
 __pycache__/
+/tools/trailer/music/
+/tools/trailer/voices/
+/override.cfg
