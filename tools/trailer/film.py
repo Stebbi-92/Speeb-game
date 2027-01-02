@@ -11,10 +11,10 @@ What it does, in order:
   3. keeps each finished shot as its own clip (clips/<shot>.mkv) and throws its thousands of pictures away;
   4. cuts the clips together by timeline.json, lays in the voices and the music, and writes Brelm-trailer.mp4.
 
-A shot already filmed is kept until --again, or until it is named in --shots. Voices and music not there yet are
+A shot already filmed is kept until what makes it changes, or --again, or until it is named in --shots. Voices and music not there yet are
 left out and named at the end, so a cut can be made at any time.
 """
-import argparse, json, os, re, shutil, subprocess, sys, threading, time, urllib.request, wave, zipfile
+import argparse, hashlib, json, os, re, shutil, subprocess, sys, threading, time, urllib.request, wave, zipfile
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -82,12 +82,38 @@ def game_env(args, tag):
 
 
 def import_game(args):
-    mark = GAME / ".godot" / "imported"
-    if mark.exists():
+    """The editor's own pass over the files: the first time, and again whenever any was added or changed."""
+    seen = hashlib.sha1()
+    for d, dirs, files in os.walk(GAME):
+        dirs[:] = sorted(x for x in dirs if not x.startswith(".") and x not in ("tools", "docs", "dist"))
+        for f in sorted(files):
+            if not f.endswith((".uid", ".import", ".md")) and f != "override.cfg":
+                seen.update(f"{Path(d, f).relative_to(GAME).as_posix()} {os.path.getsize(os.path.join(d, f))}\n".encode())
+    mark = GAME / ".godot" / "trailer_import.txt"
+    if mark.exists() and mark.read_text() == seen.hexdigest():
         return
-    say("importing the game's files (the first time only, a few minutes)")
+    say("importing the game's files (the first time a few minutes, later only what is new)")
     subprocess.run([str(args.godot), "--headless", "--path", str(GAME), "--import"], env=game_env(args, "import"),
                    stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    if (GAME / ".godot" / "imported").exists():
+        mark.write_text(seen.hexdigest())
+
+
+def recipe(args, shot):
+    """What a shot was made from, as a few letters: when they differ from the clip's, it is filmed again."""
+    parts = re.split(r"(?m)^(?=func )", (HERE / "shots.gd").read_text(encoding="utf-8"))
+    ids = {s["id"] for s in args.tl["shots"]}
+    name = lambda t: (re.match(r"func (\w+)", t) or [0, ""])[1]
+    code = [re.sub(r"(?m)^##.*$", "", t).strip() for t in parts if name(t) not in ids or name(t) == shot["id"]]
+    code += [(HERE / f).read_text(encoding="utf-8") for f in ("hand.gd", "director.gd")]
+    return hashlib.sha1("\n".join(code + [str(shot["len"]), str(args.tl["seed"]), str(args.size), str(args.skip)]).replace("\r", "").encode()).hexdigest()[:12]
+
+
+def stale(args, shot):
+    try:
+        return json.loads((args.clips / f"{shot['id']}.json").read_text()).get("recipe") != recipe(args, shot)
+    except (OSError, ValueError):
+        return True
 
 
 def film(args, shots, tag):
@@ -159,6 +185,7 @@ def picture(args, run, s):
     ff(args, "-framerate", 60, "-start_number", s["from"], "-i", run / "f%08d.png", "-frames:v", n,
        "-c:v", "libx264", "-preset", "veryfast", "-crf", 10 if not args.draft else 20, "-pix_fmt", "yuv444p" if not args.draft else "yuv420p",
        args.clips / f"{s['id']}.mkv")
+    s = dict(s, recipe=recipe(args, next(x for x in args.tl["shots"] if x["id"] == s["id"])))
     (args.clips / f"{s['id']}.json").write_text(json.dumps(s, indent=1))
 
 
@@ -242,7 +269,8 @@ def splice(args):
             continue
         inp += ["-i", f]
         # A close, dry voice set a little into the land: the low rumble out, evened, and the faintest air behind it
-        chain.append(f"[{n}:a]{fmt},highpass=f=75,acompressor=threshold=-22dB:ratio=3:attack=8:release=140,loudnorm=I=-17:TP=-2:LRA=7,"
+        # (the quiet before its first word is taken off, so "at" is when it is heard)
+        chain.append(f"[{n}:a]{fmt},silenceremove=start_periods=1:start_threshold=-42dB:start_silence=0.03,highpass=f=75,acompressor=threshold=-22dB:ratio=3:attack=8:release=140,loudnorm=I=-17:TP=-2:LRA=7,"
                      f"aresample={RATE},aecho=0.9:0.5:38|71|113:0.10|0.07|0.045,volume={v.get('gain', 0)}dB,adelay={round(v['at'] * 1000)}:all=1[a{n}]")
         voices.append(f"[a{n}]")
         n += 1
@@ -325,7 +353,7 @@ def main():
         if args.shots:
             want = [s for s in args.shots.split(",") if s]
         elif not args.again:
-            want = [s for s in want if not (args.clips / f"{s}.wav").exists()]
+            want = [s["id"] for s in args.tl["shots"] if stale(args, s) or not (args.clips / f"{s['id']}.wav").exists()]
         runs = [want[i:i + args.per_run] for i in range(0, len(want), args.per_run)]
         gate = threading.Semaphore(args.jobs)
         bad = []

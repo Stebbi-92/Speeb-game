@@ -31,6 +31,7 @@ var _noise := Vector2.ZERO
 
 var path: PackedVector3Array = []
 var run := false
+var keys := Vector2.ZERO     ## keys held by themselves, right and forward, when there is no way to walk
 var _leg := 0
 var _keys := {}
 
@@ -141,6 +142,7 @@ func _send(turn: Vector2) -> void:
 # ------------------------------------------------------------------ the feet
 
 func walk(points: PackedVector3Array, fast := false) -> void:
+	keys = Vector2.ZERO
 	path = points
 	run = fast
 	_leg = 0
@@ -148,6 +150,7 @@ func walk(points: PackedVector3Array, fast := false) -> void:
 
 func stop() -> void:
 	path = PackedVector3Array()
+	keys = Vector2.ZERO
 
 
 ## The point on the way ahead that a walker's eyes rest on.
@@ -166,7 +169,7 @@ func ahead(far := 11.0) -> Vector3:
 
 
 func _feet() -> void:
-	var want := Vector2.ZERO
+	var want := Vector2(keys.x, -keys.y)
 	if _leg < path.size():
 		var to: Vector3 = path[_leg] - p.global_position
 		to.y = 0.0

@@ -37,6 +37,7 @@ var _still_due := 0.0
 var _warming := false
 var res := Vector2i.ZERO   ## the picture's size, in pixels
 var _fight = null       ## the foe being shot at, and how
+var _dodge := {}
 var _log: Array = []
 var _name := ""
 var _still_n := 0
@@ -163,7 +164,7 @@ func _dress(long: String, other: String, ears := true) -> void:
 	a.primary = long
 	a.primary2 = other
 	a.secondary = "pistol"
-	a.mounts = {"machine_gun": ["foregrip", "gun_light"], "shotgun": ["red_dot", "gun_light"], "sniper": ["scope"], "rocket": [], "pistol": []}   # (Stefan: a red dot on the shotgun, and nothing suppressed)
+	a.mounts = {"machine_gun": ["red_dot", "foregrip", "gun_light"], "shotgun": ["red_dot", "gun_light"], "sniper": ["scope"], "rocket": [], "pistol": []}   # (Stefan: a red dot on the shotgun and the machine gun, and nothing suppressed)
 	if ears:
 		a.wear["ears"] = "electronic_earmuffs"
 	else:
@@ -258,6 +259,7 @@ func _shoot(id: String) -> void:
 		p.cam.current = true
 	# The ground, the town's folk, the haze and the light come to rest before the film rolls
 	await wait(float(set_it.get("settle", 3.0)))
+	p.weapon.shells = int(set_it.get("shells", p.weapon.capacity()))      # (the shot before may have left it empty)
 	# Drawn in full for a moment: the sky's light on things follows the sky over some frames
 	_warming = true
 	await wait(0.25 if light or every > 0.0 else 1.0)
@@ -282,6 +284,7 @@ func _shoot(id: String) -> void:
 	_write_marks(false)
 	hand.let_go()
 	_fight = null
+	_dodge = {}
 	shots.strike()
 
 
@@ -312,6 +315,10 @@ func _hud(on: bool) -> void:
 	var h = Game.main.hud
 	h.visible = true
 	h.root.visible = on
+	# The glass of a scope is drawn on the HUD, and is no part of it: it stays when the rest is hidden
+	if h.scope_view.get_parent() == h.root:
+		h.scope_view.reparent(h, false)
+		h.move_child(h.scope_view, 0)
 	h.reset_fx()
 	h.overlay.visible = true
 	h.fade.color.a = 0.0
@@ -340,6 +347,8 @@ func _physics_process(dt: float) -> void:
 		_do(b)
 	if _fight != null:
 		_fight_tick(dt)
+	if not _dodge.is_empty():
+		_dodge_tick(dt)
 	hand.tick(dt)
 	if not _rail.is_empty():
 		_rail_to(_t)
@@ -432,7 +441,12 @@ func _do(b: Array) -> void:
 			(b[2] as Callable).call()
 		"fight":      # foes in the order they are to be shot: {foes, rounds, aim, gap}
 			_fight = {"foes": b[2].foes, "i": 0, "n": 0, "rest": 0.0, "rounds": int(b[2].get("rounds", 3)), "aim": bool(b[2].get("aim", true)),
-				"gap": float(b[2].get("gap", 0.25)), "near": float(b[2].get("near", 0.016)), "held": 0.0, "on": null}
+				"gap": float(b[2].get("gap", 0.25)), "near": float(b[2].get("near", 0.016)), "held": 0.0, "on": null,
+				"pace": float(b[2].get("pace", 1.0)), "steady": bool(b[2].get("steady", false)), "spot": {}, "loose": 1.0, "dwell": 0.0, "burst": 1}
+			_fight.foes = (b[2].foes as Array).duplicate()
+		"dodge":      # the feet look after themselves from here on; {side: which way first, rolls: whether to roll}
+			var o: Dictionary = b[2] if b.size() > 2 else {}
+			_dodge = {"t": 0.0, "side": -float(o.get("side", 1)), "roll": 0.0, "rolls": bool(o.get("rolls", true))}
 		"ceasefire":
 			_fight = null
 			hand.press("fire", false)
@@ -449,27 +463,41 @@ func _eye_on(at) -> Callable:
 	return func(): return (at as Node3D).global_position + Vector3(0, 1.3, 0) if is_instance_valid(at) else null
 
 
-## Where a person aims on a foe: the chest as it is drawn just now.
-static func chest(e) -> Vector3:
+## Where a person aims on a foe this time. Nobody puts every round through the middle of the chest: the sights
+## come up on whatever is nearest or biggest, so it is the chest, the belly, a shoulder, the hips or the head,
+## and a little beside it. {up: along the back from hips (0) to neck (1), side and lift: metres}
+func _spot() -> Dictionary:
+	var r: RandomNumberGenerator = hand.rng
+	var at: Array = [[0.62, 0.0], [0.3, 0.0], [0.85, 0.17], [0.85, -0.17], [0.05, 0.08], [1.3, 0.0]][r.rand_weighted(PackedFloat32Array([0.28, 0.22, 0.15, 0.15, 0.1, 0.1]))]
+	return {"up": float(at[0]) + r.randfn(0.0, 0.1), "side": float(at[1]) + r.randfn(0.0, 0.06)}
+
+
+## That place on the foe as it is drawn just now.
+func _place(e, spot: Dictionary) -> Vector3:
+	var size := float(e.spec.get("size", 1.0))
+	var right: Vector3 = p.cam.global_transform.basis.x * float(spot.side) * size
 	var fr := Anatomy.frame_of(e)
 	if fr.has("hips") and fr.has("neck"):
-		return (fr.hips as Vector3).lerp(fr.neck as Vector3, 0.62)
-	return e.global_position + Vector3(0, 1.1 * float(e.spec.get("size", 1.0)), 0)
+		return (fr.hips as Vector3).lerp(fr.neck as Vector3, float(spot.up)) + right
+	return e.global_position + Vector3(0, (0.7 + 0.6 * float(spot.up)) * size, 0) + right
 
 
 func _up(e) -> bool:
 	return is_instance_valid(e) and e.is_alive() and not (e.has_method("is_down") and e.is_down())
 
 
-## One foe after another: onto it, sights up, a burst once the sights are there, a breath, the next.
+## One foe after another, as a person does it: see it, get onto it, sights up, fire once it looks near enough (and
+## it is not always), a breath, a look at whether it fell, the next. The place aimed at changes from burst to burst.
 func _fight_tick(dt: float) -> void:
 	var f: Dictionary = _fight
 	var wpn = p.weapon
+	var r: RandomNumberGenerator = hand.rng
 	f.rest = float(f.rest) - dt
 	while int(f.i) < f.foes.size() and not _up(_foe(f)):
 		f.i = int(f.i) + 1
 		f.n = 0
-		f.rest = hand.rng.randf_range(0.08, 0.2)
+		if f.on != null:
+			f.rest = r.randf_range(0.18, 0.42) * float(f.pace)     # seeing it fall
 		f.on = null
 		hand.press("fire", false)
 	if int(f.i) >= f.foes.size():
@@ -477,28 +505,121 @@ func _fight_tick(dt: float) -> void:
 		hand.press("fire", false)
 		return
 	var e = _foe(f)
+	# Whatever has got within arm's reach comes first, whoever was next
+	if not hand._keys.get("fire", false):
+		for k in range(int(f.i) + 1, f.foes.size()):
+			var o = f.foes[k]
+			if _up(o) and p.global_position.distance_to(o.global_position) < minf(4.0, p.global_position.distance_to(e.global_position) - 2.0):
+				f.foes[k] = e
+				f.foes[int(f.i)] = o
+				e = o
+				break
 	if f.on != e:
+		if f.on != null or int(f.i) > 0:
+			f.rest = maxf(float(f.rest), r.randf_range(0.1, 0.26) * float(f.pace))     # the eye finds it before the hand does
 		f.on = e
-		hand.look(func(): return chest(e) if is_instance_valid(e) else null, 0.72, float(f.near) * 0.6, 0.0)
+		_aim_at(f, e)
 	hand.press("aim", bool(f.aim) and not wpn._reloading)
 	var auto: bool = not wpn.spec().mode in ["semi", "bolt", "pump"] and wpn.fire_mode() != "semi"
 	if hand._keys.get("fire", false):
 		f.held = float(f.held) + dt
-		if not auto or int(f.n) + int(f.shells0) - wpn.shells >= int(f.rounds):
+		if not auto or int(f.n) + int(f.shells0) - wpn.shells >= int(f.burst):
 			if auto or float(f.held) > 0.06:
 				hand.press("fire", false)
-				f.rest = float(f.gap) * hand.rng.randf_range(0.8, 1.35)
+				f.rest = float(f.gap) * r.randf_range(0.7, 1.7)
+				_aim_at(f, e)
 		return
 	if float(f.rest) > 0.0 or wpn._reloading or wpn._cool > 0.0 or wpn._switch > 0.0:
 		return
-	var to: Vector3 = chest(e) - p.cam.global_position
+	var to: Vector3 = _place(e, f.spot) - p.cam.global_position
 	var off: float = (-p.cam.global_transform.basis.z).angle_to(to.normalized())
-	# As near as it needs to be at this distance: a hand's breadth on the chest
-	if off < maxf(0.2 / maxf(to.length(), 1.0), 0.004) + float(f.near) * 0.3 and (not bool(f.aim) or wpn._aim > 0.85):
+	# As near as it looks to need at this distance, by how hurried this shot is, and the longer it takes the less it waits
+	f.wait = float(f.wait) + dt
+	var hurry: float = 1.0 if bool(f.steady) else 1.0 + clampf(float(f.wait) - 0.3, 0.0, 0.6) * 1.6
+	if off < hurry * (maxf(0.2 / maxf(to.length(), 1.0), 0.004) + float(f.near) * 0.3) * float(f.loose) and (not bool(f.aim) or wpn._aim > 0.85):
+		f.dwell = float(f.dwell) - dt
+		if float(f.dwell) > 0.0:
+			return
 		f.shells0 = wpn.shells
 		f.n = 0
 		f.held = 0.0
+		f.burst = maxi(1, roundi(float(f.rounds) * r.randf_range(0.6, 1.5)))
 		hand.press("fire", true)
+
+
+## A new place on a foe to aim at, and how careful this shot is.
+func _aim_at(f: Dictionary, e) -> void:
+	var r: RandomNumberGenerator = hand.rng
+	var spot := _spot()
+	f.spot = spot
+	f.loose = r.randf_range(0.7, 1.3) if r.randf() > 0.25 else r.randf_range(1.6, 2.6)     # (one in four is let off too soon)
+	f.dwell = r.randf_range(0.02, 0.16) * float(f.pace)
+	f.wait = 0.0
+	var turn: float = 0.9 * r.randf_range(0.85, 1.25) * float(f.pace)
+	hand.look(func(): return _place(e, spot) if is_instance_valid(e) else null, turn, maxf(float(f.near) * 0.8, 0.012 if bool(f.steady) else 0.02), 0.0 if bool(f.steady) else 0.012)
+	if bool(f.steady):             # (a long shot is taken with care: high on the chest)
+		hand.fine = float(f.near) * 0.6
+		f.spot.up = 0.7
+		f.spot.side = 0.0
+		f.loose = 1.0
+
+
+## The feet in a fight. Nobody stands still with something coming at them: a few steps to one side and then the
+## other, back when it is near, a roll away when it is nearly on them, and now and then a moment's stand to shoot.
+func _dodge_tick(dt: float) -> void:
+	var r: RandomNumberGenerator = hand.rng
+	var near := INF
+	var at := Vector3.ZERO
+	for e in shots.foes:
+		if _up(e) and p.global_position.distance_to(e.global_position) < near:
+			near = p.global_position.distance_to(e.global_position)
+			at = e.global_position
+	_dodge.t = float(_dodge.t) - dt
+	_dodge.roll = float(_dodge.roll) - dt
+	hand.press("dash", false)
+	if near < 2.7 and float(_dodge.roll) <= 0.0 and bool(_dodge.rolls) and p.is_on_floor() and not p.weapon._switch > 0.0:
+		_dodge.roll = r.randf_range(2.4, 3.4)
+		_go(-float(_dodge.side), -1.0, 0.5)
+		hand.press("dash", true)
+		return
+	if float(_dodge.t) > 0.0:
+		return
+	if r.randf() < 0.7:
+		_dodge.side = -float(_dodge.side)
+	var side := float(_dodge.side)
+	if near < 6.0:
+		_go(side if r.randf() < 0.8 else 0.0, -1.0, r.randf_range(0.45, 0.9))
+	elif near < 15.0:
+		_go(side, -1.0 if r.randf() < 0.25 else 0.0, r.randf_range(0.5, 1.0))
+	elif r.randf() < 0.3:
+		_go(0.0, 0.0, r.randf_range(0.25, 0.5))
+	else:
+		_go(side, 1.0 if r.randf() < 0.25 else 0.0, r.randf_range(0.5, 1.1))
+
+
+## Steps that way for so long, or, if that leads into a tree's boughs, whichever other way keeps clear of them.
+func _go(side: float, ahead: float, secs: float) -> void:
+	_dodge.t = secs
+	for k in [Vector2(side, ahead), Vector2(-side, ahead), Vector2(side, 0), Vector2(-side, 0), Vector2(side, 1), Vector2(-side, 1)]:
+		if _room(k, secs):
+			if k.x != 0.0:
+				_dodge.side = signf(k.x)
+			hand.keys = k
+			return
+	hand.keys = Vector2.ZERO
+
+
+func _room(k: Vector2, secs: float) -> bool:
+	if k == Vector2.ZERO:
+		return true
+	var b: Basis = p.cam.global_transform.basis
+	var way: Vector3 = b.x * k.x - b.z * k.y
+	var here := Vector2(p.global_position.x, p.global_position.z)
+	var there := here + Vector2(way.x, way.z).normalized() * (4.0 * secs + 0.5)
+	for t in shots.trees:
+		if t.distance_to(there) < 5.5 and t.distance_to(there) < t.distance_to(here):
+			return false
+	return true
 
 
 func _foe(f: Dictionary):

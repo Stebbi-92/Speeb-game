@@ -3,7 +3,8 @@ extends RefCounted
 ## sight and gives back what the director plays (director.gd):
 ##   settle   seconds for the ground, the folk and the haze to come to rest before it rolls
 ##   beats    [time, what, ...], played by the hand on the mouse and keys: look (at what, how unhurried, how near is
-##            near enough, how far the gaze strays), ahead, walk (points, run), stop, down/up/tap (a key), draw (a gun), do, fight
+##            near enough, how far the gaze strays), ahead, walk (points, run), stop, down/up/tap (a key), draw (a gun), do, fight, dodge (the feet
+##            keep the player moving while foes close in)
 ##   rail     {path, look, fov, shake}: a camera on its own way, for the shots nobody is standing in
 ##   hud      whether the game's own screen shows
 ## What is in the first person is played in the game by its own rules: the mouse is counts, the feet are keys, the guns
@@ -116,6 +117,7 @@ func beacon(lit: bool, i := 0) -> Dictionary:
 ## The thick of the Dead Forest: where the most stands of trees crowd together (WTrees.woods plants them by the same
 ## chances, so its trees are known here too), and in it the clearest way between them: [from, heading].
 var _wood: Array = []
+var trees: Array = []     ## (the trees round about there, as Vector2: whoever fights there keeps out of their boughs)
 func wood() -> Array:
 	if not _wood.is_empty():
 		return _wood
@@ -123,7 +125,7 @@ func wood() -> Array:
 	rr.seed = w.world_seed + 7731
 	var half := 950.0 * WPlaces.K
 	var at: Array = []
-	var trees: Array = []
+	var all: Array = []
 	var tries := 0
 	while at.size() < int(WTrees.STANDS * WPlaces.K * WPlaces.K) and tries < 8000:
 		tries += 1
@@ -132,7 +134,7 @@ func wood() -> Array:
 			continue
 		at.append(c)
 		for i in rr.randi_range(WTrees.STAND_MIN, WTrees.STAND_MAX):
-			trees.append(c + Vector2(rr.randf_range(-1, 1), rr.randf_range(-1, 1)).limit_length(1.0) * 36.0 * sqrt(rr.randf()))
+			all.append(c + Vector2(rr.randf_range(-1, 1), rr.randf_range(-1, 1)).limit_length(1.0) * 36.0 * sqrt(rr.randf()))
 	var best := Vector2.ZERO
 	var most := -1.0
 	for c in at:
@@ -142,7 +144,8 @@ func wood() -> Array:
 		if n > most and w._clear_of_places(c, 70.0, 30.0) and w.settlement_at(g(c.x, c.y), 60.0) == "":
 			most = n
 			best = c
-	var near := trees.filter(func(t): return t.distance_to(best) < 95.0)
+	var near := all.filter(func(t): return t.distance_to(best) < 95.0)
+	trees = near
 	var top := -INF
 	for x in range(-40, 41, 5):
 		for z in range(-40, 41, 5):
@@ -332,7 +335,8 @@ func machine_gun(_ln: float) -> Dictionary:
 	return {"settle": 3.5, "ready": func(): loose(0, 6), "beats": [
 		[-0.5, "look", foes[0], 0.6, 0.01], [-0.5, "down", "aim"],
 		[-0.04, "down", "fire"], [0.3, "up", "fire"],      # (the first round is the song's own blow, to the frame)
-		[0.32, "fight", {"foes": foes.duplicate(), "rounds": 7, "gap": 0.14}]]}
+		[0.32, "fight", {"foes": foes.duplicate(), "rounds": 5, "gap": 0.2}],
+		[0.35, "dodge", {"side": -1}]]}
 
 
 func shotgun(_ln: float) -> Dictionary:
@@ -343,10 +347,11 @@ func shotgun(_ln: float) -> Dictionary:
 	var h: float = wood()[1]
 	stand(a.x, a.z, off(a, h, 20))
 	for q in [["unlit_blade", 9, 0.5], ["unlit_blade", 14, 4], ["unlit_blade", 17, -4], ["unlit_brute", 21, 1]]:
-		foe(q[0], off(a, h, q[1], q[2]))
+		foe(q[0], off(a, h, q[1], q[2]), 0.35)
 	return {"settle": 3.5, "ready": func(): loose(), "beats": [
 		[-0.5, "look", foes[0], 0.7, 0.02], [-0.4, "down", "aim"],
-		[-0.22, "fight", {"foes": foes.duplicate(), "rounds": 1, "gap": 0.1, "near": 0.03}]]}
+		[-0.22, "fight", {"foes": foes.duplicate(), "rounds": 1, "gap": 0.16, "near": 0.05}],
+		[0.3, "dodge"]]}
 
 
 func sniper(_ln: float) -> Dictionary:
@@ -357,10 +362,10 @@ func sniper(_ln: float) -> Dictionary:
 	var h := 1.3
 	stand(a.x, a.z, off(a, h, 20))
 	for q in [[60, 0], [66, 5]]:
-		foe("hl_rifle", off(a, h, q[0], q[1]))
+		foe("hl_rifle", off(a, h, q[0], q[1]), 0.25)
 	return {"settle": 3.5, "ready": func(): loose(), "beats": [
 		[-0.5, "look", foes[0], 0.8, 0.006], [-0.5, "down", "aim"],
-		[0.55, "fight", {"foes": foes.duplicate(), "rounds": 1, "gap": 0.1, "near": 0.004}]]}
+		[0.55, "fight", {"foes": foes.duplicate(), "rounds": 1, "gap": 0.1, "near": 0.004, "steady": true}]]}
 
 
 func pistol(_ln: float) -> Dictionary:
@@ -368,16 +373,16 @@ func pistol(_ln: float) -> Dictionary:
 	d._dress("machine_gun", "shotgun")
 	p.weapon.draw_named("shotgun")
 	p.weapon.light_on = true
-	p.weapon.shells = 1
 	var a := g(-800, -620)
 	var h := 4.0
 	stand(a.x, a.z, off(a, h, 20))
 	for q in [["hollow", 7, -0.5], ["hollow", 10, 2.5], ["hollow", 11, -3], ["hollow", 14, 1]]:
 		foe(q[0], off(a, h, q[1], q[2]))
-	return {"settle": 3.5, "ready": func(): loose(), "beats": [
+	return {"settle": 3.5, "shells": 1, "ready": func(): loose(), "beats": [
 		[-0.5, "look", foes[0], 0.7, 0.02], [0.0, "fight", {"foes": foes.slice(0, 1), "rounds": 1, "aim": false, "near": 0.05}],
 		[0.75, "ceasefire"], [0.75, "draw", "pistol"], [0.9, "look", foes[1], 0.7, 0.02],
-		[1.15, "fight", {"foes": foes.slice(1), "rounds": 1, "gap": 0.1}]]}
+		[1.15, "fight", {"foes": foes.slice(1), "rounds": 1, "gap": 0.16, "near": 0.03}],
+		[-0.2, "dodge"]]}
 
 
 func stand_(hour: float, near: float) -> void:
@@ -396,7 +401,8 @@ func last_stand(_ln: float) -> Dictionary:
 	p.weapon.draw_named("machine_gun")
 	p.weapon.light_on = true
 	return {"settle": 3.5, "ready": func(): loose(), "beats": [
-		[-0.5, "look", foes[0], 0.6, 0.03], [0.0, "fight", {"foes": foes.duplicate(), "rounds": 8, "gap": 0.06, "aim": false, "near": 0.16}]]}
+		[-0.5, "look", foes[0], 0.6, 0.03], [0.0, "fight", {"foes": foes.duplicate(), "rounds": 8, "gap": 0.06, "aim": false, "near": 0.16}],
+		[-0.3, "dodge", {"rolls": false}]]}
 
 
 # ------------------------------------------------------------------ IV. light one
@@ -458,9 +464,10 @@ func gun_a(_ln: float) -> Dictionary:
 	var h: float = wood()[1] + 0.25
 	stand(a.x, a.z, off(a, h, 20))
 	for q in [[5.5, 0.3], [8.5, -1.8]]:
-		foe("unlit_blade", off(a, h, q[0], q[1]))
+		foe("unlit_blade", off(a, h, q[0], q[1]), 0.3)
 	return {"settle": 3.5, "ready": func(): loose(), "beats": [[-0.5, "look", foes[0], 0.6, 0.03], [-0.5, "down", "aim"],
-		[-0.05, "fight", {"foes": foes.duplicate(), "rounds": 1, "gap": 0.05, "near": 0.05}]]}
+		[-0.05, "fight", {"foes": foes.duplicate(), "rounds": 1, "gap": 0.08, "near": 0.06, "pace": 0.8}],
+		[-0.4, "dodge", {"rolls": false}]]}
 
 
 func gun_b(_ln: float) -> Dictionary:
@@ -469,7 +476,8 @@ func gun_b(_ln: float) -> Dictionary:
 	p.weapon.draw_named("machine_gun")
 	p.weapon.light_on = true
 	return {"settle": 3.5, "ready": func(): loose(), "beats": [[-0.5, "look", foes[2], 0.6, 0.04], [-0.08, "down", "fire"],
-		[0.55, "look", foes[4], 0.6, 0.04], [1.1, "look", foes[5], 0.6, 0.04], [1.9, "up", "fire"]]}
+		[0.55, "look", foes[4], 0.6, 0.04], [1.1, "look", foes[5], 0.6, 0.04], [1.9, "up", "fire"],
+		[-0.4, "dodge", {"side": -1, "rolls": false}]]}
 
 
 func gun_c(_ln: float) -> Dictionary:
@@ -481,7 +489,8 @@ func gun_c(_ln: float) -> Dictionary:
 	for q in [["hl_spear", 6, 0], ["hl_knife", 8, 2.2], ["hl_pistol", 11, -2]]:
 		foe(q[0], off(a, 2.6, q[1], q[2]), 0.3)
 	return {"settle": 3.5, "ready": func(): loose(), "beats": [[-0.5, "look", foes[0], 0.6, 0.03], [-0.5, "down", "aim"],
-		[-0.05, "fight", {"foes": foes.duplicate(), "rounds": 1, "gap": 0.04, "near": 0.1}]]}
+		[-0.05, "fight", {"foes": foes.duplicate(), "rounds": 1, "gap": 0.09, "near": 0.06, "pace": 0.8}],
+		[-0.4, "dodge", {"side": -1, "rolls": false}]]}
 
 
 ## The fire from a long way off, over the town it belongs to, and the name.

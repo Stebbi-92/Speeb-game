@@ -1027,6 +1027,9 @@ func damage_player(amount: float, from: Vector3, _how := "") -> void:
 
 ## A small cloud of dust where a pellet strikes stone.
 func puff(pos: Vector3, normal: Vector3) -> void:
+	if Game.film_ms > 0.0:
+		_film_puff(pos, normal)
+		return
 	var mi := MeshInstance3D.new()
 	var sm := SphereMesh.new()
 	sm.radius = 0.08
@@ -1043,6 +1046,31 @@ func puff(pos: Vector3, normal: Vector3) -> void:
 	var tw := create_tween().set_parallel()
 	tw.tween_property(mi, "scale", Vector3.ONE * 3.0, 0.5)
 	tw.tween_property(m, "albedo_color:a", 0.0, 0.5)
+	tw.chain().tween_callback(mi.queue_free)
+
+
+## The same cloud while the trailer is filmed: soft, and lit like the ground (the plain one glows in the dark).
+func _film_puff(pos: Vector3, normal: Vector3) -> void:
+	var mi := MeshInstance3D.new()
+	var q := QuadMesh.new()
+	q.size = Vector2(0.3, 0.3)
+	mi.mesh = q
+	var m := StandardMaterial3D.new()
+	m.albedo_texture = LesserSpeeb.smoke_tex()
+	m.albedo_color = Color(0.62, 0.54, 0.44, 0.6)
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	m.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+	m.billboard_keep_scale = true
+	m.metallic_specular = 0.0
+	m.cull_mode = BaseMaterial3D.CULL_DISABLED
+	mi.material_override = m
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(mi)
+	mi.global_position = pos + normal * 0.1
+	var tw := create_tween().set_parallel()
+	tw.tween_property(mi, "scale", Vector3.ONE * 3.2, 0.7).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_QUAD)
+	tw.tween_property(mi, "global_position", mi.global_position + normal * 0.25, 0.7)
+	tw.tween_property(m, "albedo_color:a", 0.0, 0.7)
 	tw.chain().tween_callback(mi.queue_free)
 
 

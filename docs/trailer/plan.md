@@ -18,7 +18,7 @@ are out, the road still holds people worth walking for, the dark comes, and one 
 | 0:27.1 | 7. `hesk_street` | First person, walking | A lane in the city at dusk, shop signs overhead, windows lighting up. | *Speeb does not count the houses. Speeb counts the lamps that are lit in them.* |
 | 0:33.1 | 8. `lamps` | Camera on a slow rail | Cinderwick in the blue hour: a handful of lit windows and a great deal of dark. |  |
 | 0:36.1 | 9. `ears` | First person, standing still | The music falls away. The electronic earmuffs go on, and the wind and the footsteps come up in them. Something moves out there. The sights come up. | *Turn your back to the dark, never to the fire.* |
-| 0:41.7 | 10. `machine_gun` | First person, machine gun | The first shot lands on the song's first heavy hit. Cinder Hounds come in off the plain, in bursts, one after another. |  |
+| 0:41.7 | 10. `machine_gun` | First person, machine gun with red dot | The first shot lands on the song's first heavy hit. Cinder Hounds come in off the plain, in bursts, one after another. |  |
 | 0:47.3 | 11. `shotgun` | First person, shotgun with red dot | In the forest. Unlit blades step out from between the trees, then a Breaker. |  |
 | 0:53.3 | 12. `sniper` | First person, sniper rifle | Salt flats, broad day. One breath, one Hearthless rifleman, a long way off. |  |
 | 0:56.3 | 13. `pistol` | First person, shotgun to 9 mm pistol | Black night. The shotgun fires its last shell, the pistol comes up, and its flashes are all the light there is. |  |
@@ -27,7 +27,7 @@ are out, the road still holds people worth walking for, the dark comes, and one 
 | 1:11.7 | 16. `catches` | First person, looking up | The bowl catches on the song's second heavy hit, and the pilgrim steps back from it. |  |
 | 1:15.1 | 17. `pillar` | Camera on a slow rail | The lit beacon at first light, its pillar of fire going up as the camera draws off. |  |
 | 1:18.8 | 18. `gun_a` | First person, shotgun with red dot | Two Unlit, two shells. |  |
-| 1:20.3 | 19. `gun_b` | First person, machine gun | One long burst into the dark. |  |
+| 1:20.3 | 19. `gun_b` | First person, machine gun with red dot | One long burst into the dark. |  |
 | 1:21.8 | 20. `gun_c` | First person, 9 mm pistol | Three Hearthless on the salt at sundown, quick shots. |  |
 | 1:23.3 | 21. `title` | Camera on a slow rail, then black | Cinderwick asleep, and over it, far off, one fire burning. The name: BRELM. The picture goes dark as the song ends. | *Speeb sees.* |
 
@@ -47,12 +47,14 @@ the Brelm Voices app (`tools/voices/trailer.json`) and never packed with the gam
 
 ## Rules
 
-- **Guns** (Stefan's choice): the shotgun with a red dot and the 9 mm pistol, both unsuppressed, and the machine gun. The sniper rifle
+- **Guns** (Stefan's choice): the shotgun with a red dot and the 9 mm pistol, both unsuppressed, and the machine gun, also with a red dot. The sniper rifle
   gets one short shot. The rocket launcher was tried, looked forced, and was left out.
 - **Hearing:** the electronic earmuffs go on in `ears` and stay on, so the guns are heard through them as in play, and the quiet is heard louder.
 - **Played, not railed.** In every first-person shot the view is turned by mouse movement sent through the game's own input, and the feet are
   keys (`tools/trailer/hand.gd`): swipes that land a little off and are corrected, a mouse that is lifted on a wide turn, moving foes
   followed a little late. The guns fire, kick, rack and miss by the game's rules, and foes die of where they are hit.
+- **Feet and aim:** in every fight but the sniper's the player keeps moving: steps from side to side, backs away as they close in, rolls
+  when one is nearly on them. Each burst is aimed at a different part of the foe, and some are let off too soon and miss.
 - **Camera on rails** only where nobody is standing: five wide views.
 - **No names float** over people, places and foes, and the game's screen is off.
 
