@@ -26122,6 +26122,27 @@ func debug_struckpose() -> void:
 		e._stagger = 0.0
 		print("STRUCKPOSE %s knocked=%s went=%s back=%s dropped=%s handed=%s reels=%s sways=%s steady=%s iced=%s fine=%s alive=%s %.3f %.3f %.3f %.3f %.3f %s" % [k, knocked > 0.012, went > 0.0, back < 0.03, dropped > 0.01 or f._d.legs.is_empty(), handed, reel_in > 0.9, sway > 0.02, reel_out == 0.0, iced == 0.0, fine, alive, knocked, back, dropped, reel_in, sway, side])
 		e.queue_free()
+	# a melee bite shown by the body: its strike gathered over the wind-up, the blow played as the wind-up is spent
+	var mf := _fall_foe("rusher", spots.flat[1] + Vector3(0, 0, 5.0))
+	var msf := _form_of(mf)
+	var gathered := -1.0
+	var blow := -1.0
+	if msf:
+		for i in 6:
+			await get_tree().physics_frame
+		mf._wind_total = 0.5
+		mf._wind = 0.25   # (half gathered: the world stands still here, so the wind-up does not run down by itself)
+		for i in 18:
+			await get_tree().physics_frame
+			mf._attack_cd = 9.0
+			mf._wind = maxf(mf._wind, 0.2)
+		gathered = msf.strike
+		mf._wind = 0.0
+		for i in 12:
+			await get_tree().physics_frame
+		blow = msf.strike
+		mf.queue_free()
+	print("MELEESTRIKE gathers=%s blows=%s %.2f %.2f" % [gathered > 0.1 and gathered <= LesserSpeeb.STRIKE_BLOW, blow > LesserSpeeb.STRIKE_BLOW, gathered, blow])
 	# a beast drawn in code: the struck part jerks
 	var b := WBeast.new().setup(self, 990500, "steppe_wolf")
 	add_child(b)
@@ -26290,6 +26311,40 @@ func debug_footsync() -> void:
 				bad.append("%s@%.1f" % [k, pace])
 			f.queue_free()
 	print("FOOTSYNC bad=%s" % [bad])
+	_quit()
+
+
+## Testing aid: the warnings on the ground (WarnMark): a charge's lane and a slam's circle before the pilgrim, seen
+## as they are pressed in, half gathered, nearly gathered and as the blow lands. Saves SHOT_OUT_<n>.png.
+func debug_warnshot() -> void:
+	while not ready_world:
+		await get_tree().create_timer(0.5).timeout
+	_debug_open()
+	combat_frozen = true
+	player.set_physics_process(false)
+	player.pitch = -0.35
+	await get_tree().create_timer(1.0).timeout
+	var ahead := -player.global_transform.basis.z
+	ahead.y = 0
+	ahead = ahead.normalized()
+	var across := ahead.cross(Vector3.UP)
+	var out := OS.get_environment("SHOT_OUT")
+	var lane_at: Vector3 = player.global_position + ahead * 9.0 - across * 2.5
+	var dir := (player.global_position + across * 1.0 - (lane_at + ahead * 5.0)).normalized()
+	_w_warn(lane_at, 6.0, 2.0, 1, atan2(dir.x, dir.z), 1.3)
+	_w_warn(player.global_position + ahead * 8.0 + across * 3.5, 3.2, 2.0, 0)
+	var t0 := Time.get_ticks_msec()
+	for pair in [[0.15, "1_pressed"], [0.9, "2_half"], [1.65, "3_near"], [2.03, "4_lands"]]:
+		while (Time.get_ticks_msec() - t0) * 0.001 < float(pair[0]):
+			await get_tree().process_frame
+		await RenderingServer.frame_post_draw
+		get_viewport().get_texture().get_image().save_png("%s_%s.png" % [out, pair[1]])
+		var fills := []
+		for m in get_children():
+			if m is WarnMark:
+				fills.append("%.2f" % (m as WarnMark)._fill.size.z)
+		print("WARNSHOT %s t=%.2f fills=%s" % [pair[1], (Time.get_ticks_msec() - t0) * 0.001, fills])
+	print("WARNSHOT decals=%s" % Stain.has_decals())
 	_quit()
 
 

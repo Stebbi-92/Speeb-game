@@ -610,6 +610,12 @@ static func arms(act: String, t: float, phase := 0.0) -> Array:
 			return [Vector3(0.35, 0, 0.12), Vector3(0.35, 0, -0.12)]
 		"pray":
 			return [Vector3(-1.0, 0, 0.55), Vector3(-1.0, 0, -0.55)]
+		"talk":
+			# Speaking with the hands: now one, now both lifted before them and turned out on a word, then let fall;
+			# still between (the art bible's talk, for the day books)
+			var g1 := smoothstep(0.55, 0.8, sin(u * 1.3)) * (0.7 + 0.3 * sin(u * 5.0))
+			var g2 := smoothstep(0.75, 0.95, sin(u * 0.8 + 1.7))
+			return [Vector3(-0.15 - g2 * 0.75, 0, 0.08 + g2 * 0.25), Vector3(-0.2 - g1 * 0.95, 0, -0.1 - g1 * 0.3)]
 	return []
 
 

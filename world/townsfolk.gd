@@ -705,7 +705,7 @@ func _live(delta: float) -> void:
 	global_position.y = _ground_y(global_position)
 	rotation.y = lerp_angle(rotation.y, atan2(to.x, to.z), minf(1.0, delta * 6.0))
 	fig.stride = move_toward(fig.stride, 1.0, delta * 4.0)
-	fig.walk += delta * _speed * 5.5
+	fig.walk += Vector2(step.x, step.z).length() * Figure.WALK_PER_M   # (by the ground covered: held up, it steps short)
 
 
 ## Towns remember (WKnown): where the town trusts the pilgrim, its children now and then follow them about for a while
@@ -846,7 +846,7 @@ func _follow_on(delta: float) -> bool:
 	global_position.y = _ground_y(global_position)
 	rotation.y = lerp_angle(rotation.y, atan2(step.x, step.z), minf(1.0, delta * 6.0))
 	fig.stride = move_toward(fig.stride, 1.0, delta * 4.0)
-	fig.walk += delta * spd * 5.5
+	fig.walk += Vector2(step.x, step.z).length() * Figure.WALK_PER_M
 	return true
 
 
@@ -1400,7 +1400,7 @@ func _walk_way(delta: float) -> void:
 	global_position.y = _ground_y(global_position)
 	rotation.y = lerp_angle(rotation.y, atan2(step.x, step.z), minf(1.0, delta * 6.0))
 	fig.stride = move_toward(fig.stride, 1.0, delta * 4.0)
-	fig.walk += delta * spd * 5.5
+	fig.walk += Vector2(step.x, step.z).length() * Figure.WALK_PER_M
 
 
 ## The leg to tgt walked round what stands in the town (WWalkGrid): its turns put before it on the way, each an

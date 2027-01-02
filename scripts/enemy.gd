@@ -2989,12 +2989,33 @@ func _ground_fn() -> Callable:
 		return gy if absf(gy - feet) < 20.0 else feet
 
 
+## A bite or a blow in melee shown by the body: its kind's strike gathered over the wind-up (the first part of the
+## strike, to its blow), then the blow and the recovery played as the bite lands. Only the kinds whose strike is a
+## blow (a howler's is its scream, a lion's its fire, an idol's a hand to its face).
+const MELEE_STRIKE := ["stalker", "hauler", "lurker", "crawler", "mite", "aweaver", "gharrow", "uunseen", "ggaunt", "hnykur", "hwild", "ddraugr"]
+const STRIKE_BLOW := 0.45   ## where in a strike the blow falls
+const SWING_S := 0.45       ## how long the blow and its recovery take, at size 1
+var _swing_t := 0.0
+var _winding := false
+
+
 func _sculpt_tick(pace: float) -> void:
 	_sculpt.pace = pace
 	_sculpt.strike = (1.0 - _pounce / maxf(_pounce_total, 0.01)) * 0.42 if _pounce > 0.0 else -1.0
 	if _act_t > 0.0 and _pounce <= 0.0:
 		_act_t -= _tick_dt
 		_sculpt.strike = clampf(1.0 - _act_t / _act_total, 0.0, 0.999) if _act_t > 0.0 else -1.0
+	elif _pounce <= 0.0 and _sculpt.kind in MELEE_STRIKE:
+		var winding := _wind > 0.0 and _stagger <= 0.0
+		if _winding and not winding and _stagger <= 0.0:
+			_swing_t = SWING_S * sqrt(maxf(float(spec.get("size", 1.0)), 0.3))   # (the wind-up is spent: the blow falls)
+		_winding = winding
+		if winding:
+			_sculpt.strike = STRIKE_BLOW * clampf(1.0 - _wind / maxf(_wind_total, 0.05), 0.0, 1.0)
+		elif _swing_t > 0.0:
+			_swing_t -= _tick_dt
+			var sw := SWING_S * sqrt(maxf(float(spec.get("size", 1.0)), 0.3))
+			_sculpt.strike = lerpf(STRIKE_BLOW, 0.999, clampf(1.0 - _swing_t / sw, 0.0, 1.0)) if _swing_t > 0.0 else -1.0
 	_sculpt.aloft = spec.get("wings", false) and _air_t > 0.35   # (the Kulshedra's glide)
 	if kind == "spider":
 		# Up a wall it climbs face first, its legs on the wall before it

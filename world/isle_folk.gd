@@ -511,7 +511,7 @@ func _follow(n, delta: float) -> void:
 		if fig is Figure:
 			# They walk after you, not slide: the legs go with the ground covered
 			fig.stride = move_toward(fig.stride, 1.0, delta * 4.0)
-			fig.walk += step.length() * 2.6
+			fig.walk += step.length() * Figure.WALK_PER_M
 		return
 	var still = n.get_meta("fig", null)
 	if still is Figure:
