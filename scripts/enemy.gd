@@ -195,10 +195,11 @@ const SCANS := {
 		{"bone": "head_0137", "own_head": true, "idle": "Idle", "head_k": 0.55, "head_off": Vector3(0, 0.05, 0.08), "bone_bounds": true,
 		"sculpt": "gmatron", "sculpt_tall": 1.45}],
 	"boss_dunes": ["res://assets/models/foes/sandworm/sandworm.glb", 6.0, "Sandworm|SandwormWiggle", 0.0, Vector2(0.95, 0.2),
-		{"own_head": true, "bone": "Bone.010_010", "idle": "Sandworm|SandwormIdle", "head_k": 0.7, "tint": Color(0.85, 0.72, 0.52), "bone_bounds": true, "by_long": true, "turn": PI / 2}],
+		{"own_head": true, "bone": "Bone.010_010", "idle": "Sandworm|SandwormIdle", "head_k": 0.7, "tint": Color(0.85, 0.72, 0.52), "bone_bounds": true, "by_long": true, "turn": PI / 2,
+		"sculpt": "gchoir", "sculpt_own": true}],
 	"boss_basalt": ["res://assets/models/foes/golem/golem.glb", 1.3, "Walk", 1.2, Vector2(0.9, 0.1),
 		{"own_head": true, "bone": "Head_0", "idle": "Idle", "head_k": 0.6, "tint": Color(0.42, 0.4, 0.42), "bone_bounds": true,
-		"feet": ["Leglow.l_6", "Leglow.r_5"]}],
+		"feet": ["Leglow.l_6", "Leglow.r_5"], "sculpt": "gbasalt", "sculpt_tall": 2.1, "sculpt_own": true}],
 	# (the Long Watcher's clip is a walk; its feet are named for Stride, as its bones' names do not say so. The Tar
 	# Mother's clip only breathes on her rock: her eight legs step by a LegStepper)
 	"boss_forest": ["res://assets/models/foes/criatura/criatura.glb", 2.0, "", 1.5, Vector2(0.62, 1.05), {"own_head": true, "head_k": 0.5, "bone_bounds": true, "lift": -0.36, "turn": PI,
@@ -2239,20 +2240,25 @@ func _build_scan_form(cs: CollisionShape3D, sc: Array, opt: Dictionary) -> void:
 	var g := float(spec.get("grow", 1.0)) if boss != "" else 1.0
 	# its height at size 1 (its body's, not its raised parts': the pot is over it), given or measured
 	var rest_tall := float(opt.get("sculpt_tall", 0.0))
+	var bb := _skinned_bounds(f) if rest_tall <= 0.0 else AABB()
 	if rest_tall <= 0.0:
-		rest_tall = _skinned_bounds(f).size.y
+		rest_tall = bb.size.y
 	var tall := float(sc[1]) * float(spec.size)
 	var k := tall / maxf(rest_tall, 0.001)
+	if opt.get("by_long", false):
+		# a long thing (the worm) is sized by its length; its height is what that leaves
+		k = tall / maxf(maxf(bb.size.x, bb.size.z), 0.001)
+		tall = bb.size.y * k
 	f.scale = Vector3.ONE * k
 	_scan = Node3D.new()
 	_scan.add_child(f)
 	_scan.position.y = -float(spec.radius) / g + float(opt.get("lift", 0.0)) * float(spec.size) / g
 	add_child(_scan)
 	f.ground_at = _ground_fn()
-	if opt.has("tint"):
-		# tinted to its land, as a scan's is: its hide's colour only
+	if opt.has("tint") and not opt.has("sculpt_own"):
+		# tinted to its land, as a scan's is: its hide's colour only (a kind drawn for its land already wears it)
 		var m := (FormCrowd.skin_material(fk).duplicate() as ShaderMaterial)
-		m.set_shader_parameter("hide", opt.tint)
+		m.set_shader_parameter("hide", (SculptForm.data(fk).get("hide", Color(1, 1, 1)) as Color) * (opt.tint as Color))
 		f.mesh.material_override = m
 	_scan_form = f
 	_scan_skel = f.skel

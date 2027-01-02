@@ -446,6 +446,7 @@ static func _biped_limbs(B: Array, cap: Callable, legs: Array, arms: Array, L: D
 		B.append(["shin" + S, "thigh" + S, knee])
 		B.append(["foot" + S, "shin" + S, ankle])
 		var kb: int = L.get("knob", 1)
+		var bm: int = L.get("bone", 1)   # what the feet and fingers are (bone, for most; stone for a statue)
 		cap.call("thigh" + S, hip, knee, L.r[0], L.r[1], L.m[0])
 		# the muscle laid on it: the thigh's front swelling above the knee, the calf behind, a ridge of shin-bone
 		# down the front and the knobs of the ankle, so the leg is a leg and not a pipe
@@ -456,11 +457,11 @@ static func _biped_limbs(B: Array, cap: Callable, legs: Array, arms: Array, L: D
 		cap.call("shin" + S, knee.lerp(ankle, .15) + Vector3(0, 0, L.r[3] * .75), knee.lerp(ankle, .85) + Vector3(0, 0, L.r[4] * .7), L.r[3] * .3, L.r[4] * .25, kb)
 		for sd in [-1.0, 1.0]:
 			cap.call("foot" + S, ankle + Vector3(sd * L.r[4] * .85, .01, 0), ankle + Vector3(sd * L.r[4] * .85, .01, 0), L.r[4] * .38, L.r[4] * .38, kb)
-		cap.call("foot" + S, ankle, toe - Vector3(0, 0, .04), L.r[5], L.r[5] * .8, 1)
+		cap.call("foot" + S, ankle, toe - Vector3(0, 0, .04), L.r[5], L.r[5] * .8, bm)
 		for d in [-1.0, 0.0, 1.0]:   # long toes, each with its hooked nail
 			var t0: Vector3 = toe + Vector3(d * L.r[5] * .6, .005, -.04)
 			var t1: Vector3 = toe + Vector3(d * L.r[5] * .85, 0, .04)
-			cap.call("foot" + S, t0, t1, L.r[5] * .38, L.r[5] * .28, 1)
+			cap.call("foot" + S, t0, t1, L.r[5] * .38, L.r[5] * .28, bm)
 			cap.call("foot" + S, t1, t1 + Vector3(d * .006, -.012, .05), .014, .002, 7, true)
 		legs.append({"chain": ["thigh" + S, "shin" + S, "foot" + S], "home": Vector2(toe.x, toe.z - .02), "up": ankle - toe,
 			"pole": Vector3(0, 0, 1), "lift": L.lift, "end": toe})
@@ -487,9 +488,9 @@ static func _biped_limbs(B: Array, cap: Callable, legs: Array, arms: Array, L: D
 			var f1: Vector3 = tip + Vector3(d * L.a[3] * .6 * s, 0, .01)
 			var fk: Vector3 = f0.lerp(f1, .5) + Vector3(0, 0, .012)
 			cap.call("hand" + S, f0, f0, L.a[3] * .4, L.a[3] * .4, kb)
-			cap.call("hand" + S, f0, fk, L.a[3] * .32, L.a[3] * .26, 1)
+			cap.call("hand" + S, f0, fk, L.a[3] * .32, L.a[3] * .26, bm)
 			cap.call("hand" + S, fk, fk, L.a[3] * .3, L.a[3] * .3, kb)
-			cap.call("hand" + S, fk, f1, L.a[3] * .25, L.a[3] * .17, 1)
+			cap.call("hand" + S, fk, f1, L.a[3] * .25, L.a[3] * .17, bm)
 			cap.call("hand" + S, f1, f1 + (f1 - fk).normalized() * .045 + Vector3(0, -.006, .006), L.a[3] * .17, .002, 7, true)
 		arms.append({"chain": ["arm" + S, "fore" + S, "hand" + S], "end": tip})
 
@@ -1725,7 +1726,7 @@ func _look_pose(dt: float) -> void:
 	if hi < 0 or _glob.size() <= hi:
 		return
 	var want := Vector2.ZERO
-	if look_to != Vector3.INF and gait != "strike" and not held and is_inside_tree():
+	if look_to != Vector3.INF and gait != "strike" and not held and is_inside_tree() and not _d.get("no_look", false):
 		var h: Transform3D = _glob[hi]
 		var to := _gi * look_to - h.origin
 		# (measured in the form's own space: yaw about its up, pitch from level)
