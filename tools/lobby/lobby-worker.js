@@ -24,7 +24,9 @@
 // the sender's IP is used only in memory to stop one machine from flooding the list.
 //
 // /latest reads the newest release of the game's GitHub repository (GITHUB_REPO in wrangler.toml) and
-// keeps it for ten minutes, so thousands of players asking for updates cost GitHub one request.
+// keeps it for ten minutes, so thousands of players asking for updates cost GitHub one request. If GitHub
+// does not answer (its rate limit, most often: without GITHUB_TOKEN the worker shares its address's 60
+// requests an hour with other Cloudflare sites), the last good answer is given instead, marked x-brelm-stale.
 // "news" is the text of NEWS.txt on the repository's main branch, if there is one.
 
 const TTL_MS = 120_000;
@@ -324,6 +326,16 @@ export class Reports {
 
   async fetch(request) {
     const url = new URL(request.url);
+    // Only the worker's own /latest reaches these (the outside world's requests for this path go to the
+    // Lobby object, which knows nothing of it)
+    if (url.pathname === "/latest-copy") {
+      if (request.method === "PUT") {
+        await this.state.storage.put("latest", JSON.parse((await request.text()).slice(0, 200_000)));
+        return json({ ok: true });
+      }
+      const old = await this.state.storage.get("latest");
+      return old ? json(old) : json({ error: "none yet" }, 404);
+    }
     if (url.pathname === "/reports" && request.method === "GET") {
       if (this.env && this.env.REPORTS_KEY && url.searchParams.get("key") !== this.env.REPORTS_KEY) return json({ error: "not found" }, 404);
       const all = await this.state.storage.list({ prefix: "r:" });
@@ -369,6 +381,35 @@ export class Reports {
 }
 
 const LATEST_TTL_S = 600;
+// While GitHub does not answer, the last good answer is given instead, and kept in this place for a
+// minute so each player asking does not knock on GitHub again
+const STALE_TTL_S = 60;
+
+// One look at GitHub's release list, tried again once after a short wait if GitHub itself failed
+// (a 5xx or no connection). A 403 or 429 is GitHub's rate limit: asking again at once would not help.
+async function githubReleases(repo, headers) {
+  let why = "";
+  for (let i = 0; i < 2; i++) {
+    if (i) await new Promise((r) => setTimeout(r, 400));
+    try {
+      const r = await fetch(`https://api.github.com/repos/${repo}/releases?per_page=10`, { headers });
+      if (r.ok) return { list: await r.json() };
+      why = `github ${r.status}`;
+      const left = r.headers.get("x-ratelimit-remaining");
+      if (left !== null) why += ` (rate limit left ${left})`;
+      if (r.status < 500) break;
+    } catch (e) {
+      why = `github unreachable: ${String(e?.message ?? e).slice(0, 120)}`;
+    }
+  }
+  return { why };
+}
+
+// The last good /latest answer, kept in the Reports object's storage: one copy for the whole world,
+// so a place that has never asked GitHub still has something to give while GitHub is out
+function lastGood(env) {
+  return env.REPORTS.get(env.REPORTS.idFromName("reports"));
+}
 
 async function latest(request, env, ctx) {
   const cache = caches.default;
@@ -381,9 +422,22 @@ async function latest(request, env, ctx) {
   if (env.GITHUB_TOKEN) headers.authorization = `Bearer ${env.GITHUB_TOKEN}`;
 
   // /releases/latest skips pre-releases, and every alpha is one, so take the newest non-draft release
-  const r = await fetch(`https://api.github.com/repos/${repo}/releases?per_page=10`, { headers });
-  if (!r.ok) return json({ error: `github ${r.status}` }, 502);
-  const list = await r.json();
+  const got = await githubReleases(repo, headers);
+  if (!got.list) {
+    console.log(`/latest: ${got.why}`);
+    let old = null;
+    try {
+      const r = await lastGood(env).fetch("https://lobby/latest-copy");
+      if (r.ok) old = await r.json();
+    } catch {}
+    if (!old) return json({ error: got.why }, 502);
+    const res = json(old);
+    res.headers.set("cache-control", `public, max-age=${STALE_TTL_S}`);
+    res.headers.set("x-brelm-stale", got.why);
+    ctx.waitUntil(cache.put(key, res.clone()));
+    return res;
+  }
+  const list = got.list;
   const rel = (Array.isArray(list) ? list : []).find((x) => !x.draft);
   const out = { version: "", tag: "", name: "", notes: "", published: "", page: "", assets: {}, news: "" };
   if (rel) {
@@ -403,6 +457,9 @@ async function latest(request, env, ctx) {
   const res = json(out);
   res.headers.set("cache-control", `public, max-age=${LATEST_TTL_S}`);
   ctx.waitUntil(cache.put(key, res.clone()));
+  if (out.version) {
+    ctx.waitUntil(lastGood(env).fetch("https://lobby/latest-copy", { method: "PUT", body: JSON.stringify(out) }).catch(() => {}));
+  }
   return res;
 }
 
