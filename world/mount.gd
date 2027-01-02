@@ -161,6 +161,12 @@ var _skel: Skeleton3D
 var _anim: AnimationPlayer
 var _head_bone := -1
 var _gait := ""
+var _idle_t := 0.0
+var _last_yaw := 0.0
+var _last_speed := 0.0
+const IDLE_WASH := 9.0   ## seconds at rest, left to itself, before it washes a paw
+## each gait's clip quickened or slowed to the ground it covers, within these (past them its feet would slide)
+const GAIT_SCALE := {"Cat_Walk": Vector2(0.6, 1.6), "Cat_Trot": Vector2(0.7, 2.05), "Cat_Gallop_Run": Vector2(0.72, 1.85)}
 
 
 func _build() -> void:
@@ -201,12 +207,20 @@ func _build() -> void:
 	# The saddle, once it is yours
 	_bard = Node3D.new()
 	_body.add_child(_bard)
+	# (each gait's pace and footfalls measured now, while its body stands level: its lean and pitch come later)
+	for g in GAITS:
+		if g != "Cat_Idle":
+			Stride.of(_skel, _anim, g)
+			Footfall.plants(_skel, _anim, g)
+	_set_gait("Cat_Idle")
 
 
 func _set_gait(g: String) -> void:
 	if g != _gait:
+		# (into a gallop quicker than out of it; a wash eased in and out slowly)
+		var blend := 0.4 if g == "Cat_Lick_Paw" or _gait == "Cat_Lick_Paw" else (0.18 if g == "Cat_Gallop_Run" else 0.3)
 		_gait = g
-		_anim.play(g, 0.25)
+		_anim.play(g, blend)
 
 
 ## The Speeb's head sits where the cat's own would be, a little forward of the shrunk one.
@@ -369,22 +383,72 @@ func _process(delta: float) -> void:
 	if puppet or ridden:
 		_head.face_target = null
 		_head.rotation.y = lerp_angle(_head.rotation.y, 0.0, minf(1.0, delta * 3.0))   # eyes on the road
-	# The gait: idle, walk, trot or gallop by the pace, the steps quickened to the ground it covers
-	# (each gait's own pace measured from its clip, see Stride: a walk to half again its pace, then a trot to
-	# 1.6 times its own, then the gallop)
-	var walk := Stride.of(_skel, _anim, "Cat_Walk")
-	var trot := Stride.of(_skel, _anim, "Cat_Trot")
+	# The gait: idle, walk, trot or gallop by the pace, the steps quickened to the ground it covers (each gait's own
+	# pace measured from its clip, see Stride). A gait is taken up at its edge and left only a little under it, so a
+	# pace that wavers about an edge does not flick the clip back and forth; and the gallop is not begun so slow
+	# that it plays in slow motion (the trot carries it to three quarters of the gallop's own pace).
 	var g := "Cat_Idle"
-	if _speed > (trot * 1.6 if trot > 0.0 else 6.5):
+	var hold := 0.88 if _gait in ["Cat_Trot", "Cat_Gallop_Run"] else 1.0
+	if _speed > _gait_edge("Cat_Gallop_Run") * (hold if _gait == "Cat_Gallop_Run" else 1.0):
 		g = "Cat_Gallop_Run"
-	elif _speed > (walk * 1.5 if walk > 0.0 else 3.0):
+	elif _speed > _gait_edge("Cat_Trot") * (hold if _gait != "Cat_Walk" and _gait != "Cat_Idle" else 1.0):
 		g = "Cat_Trot"
-	elif _speed > 0.25:
+	elif _speed > (0.18 if _gait == "Cat_Walk" else 0.3):
 		g = "Cat_Walk"
+	# at rest and left to itself a while, it washes a paw, then stands again
+	if g == "Cat_Idle" and not ridden and not puppet and wheel_pid == -1:
+		_idle_t += delta
+		if _idle_t > IDLE_WASH and _anim.has_animation("Cat_Lick_Paw"):
+			if _idle_t < IDLE_WASH + _anim.get_animation("Cat_Lick_Paw").length:
+				g = "Cat_Lick_Paw"
+			else:
+				_idle_t = randf_range(-6.0, 0.0)
+	else:
+		_idle_t = 0.0
 	_set_gait(g)
-	_anim.speed_scale = Stride.scale_for(_skel, _anim, g, _speed, 0.6, 1.6) if g != "Cat_Idle" else 1.0
+	var lim: Vector2 = GAIT_SCALE.get(g, Vector2(0.6, 1.6))
+	_anim.speed_scale = Stride.scale_for(_skel, _anim, g, _speed, lim.x, lim.y) if g in GAIT_SCALE else 1.0
+	_sway(delta)
 	_paws(delta, g)
 	_place_head()
+
+
+## The pace at which a gait begins (going up): a walk to half again its own pace, then a trot until three quarters
+## of the gallop's own pace (and at least 1.6 times the trot's).
+func _gait_edge(g: String) -> float:
+	var walk := Stride.of(_skel, _anim, "Cat_Walk")
+	var trot := Stride.of(_skel, _anim, "Cat_Trot")
+	var gallop := Stride.of(_skel, _anim, "Cat_Gallop_Run")
+	match g:
+		"Cat_Gallop_Run":
+			return maxf(trot * 1.6, gallop * 0.75) if trot > 0.0 else 6.5
+		"Cat_Trot":
+			return walk * 1.5 if walk > 0.0 else 3.0
+	return 0.25
+
+
+## Its body over its legs: it leans into a turn by how fast it turns and goes, pitches with the ground under it
+## (nose up a rise), and sits back as it slows and reaches forward as it speeds up. Eased, and only its body: the
+## clip moves the legs.
+func _sway(delta: float) -> void:
+	if _body == null:
+		return
+	var yaw_rate := angle_difference(_last_yaw, rotation.y) / maxf(delta, 1e-4)
+	_last_yaw = rotation.y
+	var accel := (_speed - _last_speed) / maxf(delta, 1e-4)
+	_last_speed = _speed
+	var roll := clampf(-yaw_rate * _speed * 0.018, -0.22, 0.22)
+	var pitch := clampf(-accel * 0.012, -0.08, 0.08)
+	if w != null and w.get("terrain") and is_inside_tree():
+		var fwd := global_transform.basis.z
+		fwd.y = 0.0
+		fwd = fwd.normalized()
+		var ahead: Vector3 = global_position + fwd * 0.8
+		var back: Vector3 = global_position - fwd * 0.8
+		pitch += clampf(atan2(w.terrain.height_at(back.x, back.z) - w.terrain.height_at(ahead.x, ahead.z), 1.6), -0.3, 0.3)
+	var k := minf(1.0, delta * 5.0)
+	_body.rotation.z = lerpf(_body.rotation.z, roll, k)
+	_body.rotation.x = lerpf(_body.rotation.x, pitch, k)
 
 
 ## Out of the wheel too long: its trained breath fades, FIT_FADE_H an hour of the world after FIT_KEEP_H, back
@@ -616,7 +680,7 @@ const PAW_DB := -10.0
 ## so they keep time with the legs at every gait and pace. Heard by all, and by the rider most; a friend's cat
 ## under them steps by its own clip here, and so is heard in time too.
 func _paws(_delta: float, g: String) -> void:
-	if g == "Cat_Idle" or not is_inside_tree() or _anim.current_animation == "":
+	if g == "Cat_Idle" or g == "Cat_Lick_Paw" or not is_inside_tree() or _anim.current_animation == "":
 		_paw_clip = ""
 		return
 	var clip := _anim.current_animation

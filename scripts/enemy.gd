@@ -1689,10 +1689,7 @@ func _spider_move(delta: float, p: Node3D, dist: float, frozen: bool) -> void:
 		if _dust:
 			_dust.emitting = _buried > 0.3 and pace > 1.0
 	if _box:
-		var hop := absf(sin(_t * 13.0)) * minf(1.0, pace / 5.0)
-		_box.position.y = -float(spec.radius) + hop * 0.14
-		_box.rotation.z = sin(_t * 13.0) * 0.12 * minf(1.0, pace / 5.0)
-		_box_follow()
+		_box_tick(delta, pace)
 	if _tail:
 		_tail.rotation.x = -0.6 + sin(_t * 2.2) * 0.25
 		_tail.rotation.y = sin(_t * 1.7) * 0.4
@@ -1984,6 +1981,41 @@ func _build_box_cat() -> void:
 					_box_lit[mat] = lit
 				mm.set_surface_override_material(si, _box_lit[mat])
 	_box_hits()
+
+
+## The Box Cat's way of going, all its own (its model has no bones): it hops, a hop to so much ground, so the hops
+## keep time with its pace; it squashes as it lands and stretches at the top; it leans into its run and rocks side to
+## side with each hop; at rest it breathes and now and then cocks its box of a head. Before a bite it crouches low
+## over the wind-up, and it springs forward as the bite lands. Its squash is the model's alone (its hit parts keep
+## their shape).
+var _box_ph := 0.0
+var _box_lunge := 0.0
+var _box_base := Transform3D.IDENTITY
+func _box_tick(delta: float, pace: float) -> void:
+	var m := _box.get_child(0) as Node3D
+	if _box_base == Transform3D.IDENTITY:
+		_box_base = m.transform
+	var run := minf(1.0, pace / 5.0)
+	var hop_len := 0.9 * float(spec.size) / 0.55
+	_box_ph = fposmod(_box_ph + delta * (pace / hop_len if pace > 0.3 else 0.0), 1.0)
+	var arc := sin(_box_ph * PI)   # 0 on the ground, 1 at the top of the hop
+	var crouch := 0.0
+	if _wind > 0.0 and _wind_total > 0.0:
+		crouch = SculptForm._sm(0.0, 1.0, 1.0 - _wind / _wind_total)   # gathering itself to spring
+	_box_lunge = move_toward(_box_lunge, 0.0, delta * 3.0)
+	var lunge := sin(minf(_box_lunge, 1.0) * PI)
+	_box.position.y = -float(spec.radius) + arc * 0.16 * run + lunge * 0.12
+	_box.position.z = lunge * 0.3
+	_box.rotation.x = 0.16 * run + 0.25 * crouch - 0.2 * lunge
+	var breathe := sin(_t * 2.4) * (1.0 - run)
+	var tilt := sin(_t * 0.7) * sin(_t * 0.23) * 0.12 * (1.0 - run)
+	_box.rotation.z = sin(_box_ph * TAU) * 0.1 * run + tilt
+	# squash and stretch: flattened as it lands and in its crouch, drawn up at the top of the hop
+	var land := (1.0 - smoothstep(0.0, 0.18, arc)) * run
+	var sy := 1.0 + 0.07 * arc * run - 0.14 * land - 0.18 * crouch + 0.015 * breathe + 0.1 * lunge
+	var sxz := 1.0 / sqrt(maxf(sy, 0.5))
+	m.transform = Transform3D(Basis.from_scale(Vector3(sxz, sy, sxz)), Vector3.ZERO) * _box_base
+	_box_follow()
 
 
 ## (0.52) The Box Cat's body, in shares of its height from its feet (measured from its model): a great box of a head
@@ -5429,6 +5461,7 @@ func _bite_tick(delta: float, p: Node3D, dist: float, dir: Vector3, reach: float
 				level.sfx("bite", -2, global_position)
 				if variant == "box_cat":
 					_box_scream(4.0)
+					_box_lunge = 1.0
 				elif randf() < 0.5:
 					_cry("growl_%d" % (randi() % 3), 0)
 				level.hurt_target(p, dmg * FoeTraits.bite_mult(self) * _arm_k(), global_position)
@@ -5437,6 +5470,8 @@ func _bite_tick(delta: float, p: Node3D, dist: float, dir: Vector3, reach: float
 				_knock = -dir * 5.0
 			else:
 				level.sfx("swing", -8, global_position, 1.4)
+				if variant == "box_cat":
+					_box_lunge = 1.0   # (it springs all the same, and misses)
 		return
 	if dist < reach + 0.4 and _attack_cd <= 0.0 and _stagger <= 0.0:
 		_wind_total = float(WINDUP.get(kind, 0.35)) / sqrt(Game.difficulty_scale("speed")) * (WRules.windup() if Game.wasteland else 1.0)
