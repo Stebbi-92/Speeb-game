@@ -47,6 +47,12 @@ var care := 0                ## (people) what it does for a wound: 0 nothing, or
 var disarmed := false        ## (people) it has let go of what it carried, for good
 var care_now := 0            ## the last of them, while it straightens up again
 var care_k := 0.0            ## how far it is into it, 0..1
+var reel := 0.0              ## reeling from a heavy blow or a rung skull, 0..1, its owner easing it in and out (WoundPose.react)
+var jolt_ms := 0             ## when a round last went home (WoundPose.struck), or 0: its jolt is done
+var jolt_bone := -1          ## and the bone it met,
+var jolt_at := Vector3.ZERO  ## where (its own space),
+var jolt_way := Vector3.ZERO ## the way it went,
+var jolt_k := 0.0            ## and how hard, 0..1
 var posed := 0               ## (testing aid) how many times it has been posed
 var _turn := 0
 var stride_of := 1           ## how many physics steps this call of tick stands for (its owner thinks only so often)
@@ -1699,6 +1705,8 @@ func tick(delta: float) -> void:
 	pose_into(_d, strike if gait == "strike" else fposmod(ph + _off, 1.0), gait, _loc, _glob, toes, _fix, _way if gait != "stand" else Vector2(0, 1), stowed)
 	if wound != Vector4.ZERO or care_k > 0.0 or disarmed:
 		WoundPose.pose(self)
+	if reel > 0.0 or jolt_ms > 0:
+		WoundPose.react(self)
 	_look_pose(delta * every)
 	for i in _loc.size():
 		skel.set_bone_pose_position(i, _loc[i].origin)

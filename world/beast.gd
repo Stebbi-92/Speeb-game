@@ -494,6 +494,13 @@ func hurt(amount: float, dir: Vector3) -> bool:
 	if not Net.dedicated:
 		for wy in ways.slice(0, 2):
 			Stain.wound(self, wy[0], -(wy[1] as Vector3), Color(0.27, 0.012, 0.01), 0.3)
+		if _form:
+			# the part the round met jerks the way it went (WoundPose.struck)
+			var k := clampf(amount / (20.0 + float(spec.hp) * 0.15), 0.15, 1.0)
+			for wy in ways.slice(0, 3):
+				WoundPose.struck(_form, wy[0], wy[1], k)
+			if ways.is_empty() and dir.length() > 0.01:
+				WoundPose.struck(_form, global_position + Vector3.UP * float(spec.size) * 0.5 - dir.normalized() * 0.2, dir.normalized(), k)
 	if not Net.authority():
 		w.shared("_rq_beast_hit", [id, amount, Net.me(), LesserSpeeb.ways_to(self, ways), LesserSpeeb.harm_pierce])
 		_flash()

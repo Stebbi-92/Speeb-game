@@ -26027,6 +26027,272 @@ func debug_limp() -> void:
 
 ## Testing aid: what goes with the nerve death: the cap and the plain fall past it, the Ash Stalker's last strides,
 ## one knocked out that gets up again, how the wounded carry themselves, and the beasts.
+## A body drawn in code, struck and reeling (WoundPose.struck, react): a round to the head knocks the head the way
+## it went and it comes back; one to a leg drops the hips; an arm is flung; staggered, a foe sways on its feet and
+## stops when it finds them; frozen in ice it does not reel; a beast's struck part jerks too. Every bone stays whole.
+func debug_struckpose() -> void:
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	await _debug_home()
+	combat_frozen = true
+	player.set_physics_process(false)
+	var spots := _fall_spots()
+	var own := func(f: SculptForm, n: String) -> Vector3:   # (the middle of the bone, in its own space: a head turned on its neck moves it)
+		var i: int = f._d.names.find(n)
+		return (f._glob[i] as Transform3D) * ((f._d.axis[i] as Vector3) * 0.08) if i >= 0 else Vector3.ZERO
+	var pose_now := func(f: SculptForm) -> bool:
+		f.posed = 0
+		f.pace = 0.0
+		f._turn += 7   # (posed now, whatever its turn)
+		f.look_to = Vector3.INF   # (its head not turned to look: only what the blow does moves it)
+		f._look = Vector2.ZERO
+		f.tick(1.0 / 60.0)
+		var fine := true
+		for g in f._glob:
+			fine = fine and (g as Transform3D).is_finite()
+		return fine
+	var n := 0
+	for k in ["unlit_gun", "rusher", "spider", "hollow"]:
+		var e := _fall_foe(k, spots.flat[1] + Vector3(n * 2.5 - 3.0, 0, 3.0))
+		n += 1
+		var f := _form_of(e)
+		if f == null:
+			print("STRUCKPOSE %s none" % k)
+			continue
+		for i in 6:
+			await get_tree().physics_frame
+		var fine: bool = pose_now.call(f)
+		var head0: Vector3 = own.call(f, "head")
+		var root0: Vector3 = (f._glob[0] as Transform3D).origin
+		# a round through the head, from its left
+		var hw: Vector3 = f.global_transform * head0   # (the skull, above the neck)
+		var way := f.global_transform.basis.x.normalized()
+		WoundPose.struck(f, hw - way * 0.05, way, 0.6)   # (the pose alone: a real round there would kill it)
+		await get_tree().create_timer(0.06).timeout
+		fine = pose_now.call(f) and fine
+		var knocked: float = (own.call(f, "head") as Vector3).distance_to(head0)
+		var went: float = ((own.call(f, "head") as Vector3) - head0).x
+		await get_tree().create_timer(0.7).timeout
+		fine = pose_now.call(f) and fine
+		var back: float = (own.call(f, "head") as Vector3).distance_to(head0)
+		# a round through a leg: the hips drop a moment
+		var dropped := 0.0
+		if not f._d.legs.is_empty():
+			var li: int = f._d.legs[0].idx[1]
+			var lw: Vector3 = f.global_transform * (f._glob[li] as Transform3D).origin
+			WoundPose.struck(f, lw - way * 0.05, way, 0.6)
+			var leg_bone: String = f._d.names[f.jolt_bone]
+			if not _in_leg(f, f.jolt_bone):
+				print("STRUCKPOSE %s leg hit found %s" % [k, leg_bone])
+			await get_tree().create_timer(0.06).timeout
+			fine = pose_now.call(f) and fine
+			dropped = root0.y - (f._glob[0] as Transform3D).origin.y
+			await get_tree().create_timer(0.7).timeout
+		# a real blow on its trunk, through hurt(): the owner hands it on
+		var jolts0 := LesserSpeeb.jolts
+		var side := f.global_transform * (f._glob[0] as Transform3D).origin
+		LesserSpeeb.harm_kind = "blunt"
+		e.hurt(1.0, way)
+		LesserSpeeb.harm_kind = ""
+		var handed := LesserSpeeb.jolts > jolts0 and f.jolt_ms > 0
+		await get_tree().create_timer(0.7).timeout
+		var alive := is_instance_valid(e) and e.is_alive()
+		# reeling
+		e._stagger = 1.6
+		var tops := []
+		for i in 90:   # (a second and a half: round and round, and its head shaken)
+			await get_tree().physics_frame
+			e._stagger = maxf(e._stagger, 0.5)
+			if i > 20:
+				fine = pose_now.call(f) and fine
+				tops.append(own.call(f, "head"))
+		var reel_in := f.reel
+		var sway := 0.0
+		for t in tops:
+			sway = maxf(sway, (t as Vector3).distance_to(tops[0]))
+		e._stagger = 0.0
+		await get_tree().create_timer(0.8).timeout
+		var reel_out := f.reel
+		# ice holds it still
+		e._iced_ms = Time.get_ticks_msec() + 2000
+		e._stagger = 0.6
+		for i in 12:
+			await get_tree().physics_frame
+		var iced := f.reel
+		e._stagger = 0.0
+		print("STRUCKPOSE %s knocked=%s went=%s back=%s dropped=%s handed=%s reels=%s sways=%s steady=%s iced=%s fine=%s alive=%s %.3f %.3f %.3f %.3f %.3f %s" % [k, knocked > 0.012, went > 0.0, back < 0.03, dropped > 0.01 or f._d.legs.is_empty(), handed, reel_in > 0.9, sway > 0.02, reel_out == 0.0, iced == 0.0, fine, alive, knocked, back, dropped, reel_in, sway, side])
+		e.queue_free()
+	# a beast drawn in code: the struck part jerks
+	var b := WBeast.new().setup(self, 990500, "steppe_wolf")
+	add_child(b)
+	var bp: Vector3 = spots.flat[1] + Vector3(0, 0, -3.0)
+	b.global_position = Vector3(bp.x, terrain.height_at(bp.x, bp.z), bp.z)
+	for i in 6:
+		await get_tree().process_frame
+	var bf: SculptForm = b._form
+	if bf == null:
+		print("STRUCKBEAST none")
+	else:
+		var hi: int = bf._d.names.find("head")
+		var bh: Vector3 = bf.global_transform * (bf._glob[hi] as Transform3D).origin
+		var bw := bf.global_transform.basis.x.normalized()
+		LesserSpeeb.harm_ways = {b: [[bh - bw * 0.05, bw, 0.5, 1.0]]}
+		b.hurt(1.0, bw)
+		LesserSpeeb.harm_ways = {}
+		print("STRUCKBEAST struck=%s bone=%s" % [bf.jolt_ms > 0, bf._d.names[bf.jolt_bone] if bf.jolt_bone >= 0 else "none"])
+		b.queue_free()
+	_quit()
+
+
+func _in_leg(f: SculptForm, b: int) -> bool:
+	for l in f._d.legs:
+		if b in l.idx:
+			return true
+	return false
+
+
+## Testing aid: pictures of the struck and reeling poses (WoundPose.struck, react), an Unlit gunman and a rusher side
+## on: at rest, a round to the head, to the chest, to a leg, reeling, and short of breath. Saves SHOT_OUT_<n>.png.
+func debug_struckshot() -> void:
+	while not ready_world:
+		await get_tree().create_timer(0.5).timeout
+	_debug_open()
+	combat_frozen = true
+	player.pitch = 0.02
+	await get_tree().create_timer(1.0).timeout
+	var ahead := -player.global_transform.basis.z
+	ahead.y = 0
+	ahead = ahead.normalized()
+	var across := ahead.cross(Vector3.UP)
+	var forms := []
+	var foes := []
+	for i in 2:
+		var e = _fall_foe(["unlit_gun", "rusher"][i], player.global_position + ahead * 5.5 + across * (i - 0.5) * 2.2)
+		if e == null:
+			continue
+		e.set_physics_process(false)
+		e.rotation.y = atan2(ahead.x, ahead.z) + PI / 2
+		foes.append(e)
+	await get_tree().create_timer(0.8).timeout
+	for e in foes:
+		forms.append(_form_of(e))
+	var pose_all := func() -> void:
+		for f in forms:
+			f.posed = 0
+			f._turn += 7
+			f.tick(1.0 / 60.0)
+	var out := OS.get_environment("SHOT_OUT")
+	var shot := func(n: String) -> void:
+		pose_all.call()
+		await RenderingServer.frame_post_draw
+		get_viewport().get_texture().get_image().save_png("%s_%s.png" % [out, n])
+	await shot.call("1_rest")
+	var hit := func(bone: String, at: float) -> void:
+		for f in forms:
+			var i: int = (f as SculptForm)._d.names.find(bone)
+			if i < 0:
+				continue
+			var p: Vector3 = f.global_transform * ((f._glob[i] as Transform3D) * ((f._d.axis[i] as Vector3) * at))
+			WoundPose.struck(f, p, across, 1.0)
+	for pair in [["head", 0.08, "2_head"], ["chest", 0.1, "3_chest"]]:
+		hit.call(pair[0], pair[1])
+		await get_tree().create_timer(0.05).timeout
+		await shot.call(pair[2])
+		await get_tree().create_timer(0.7).timeout
+	for f in forms:
+		var l: Dictionary = f._d.legs[0]
+		var p: Vector3 = f.global_transform * (f._glob[l.idx[1]] as Transform3D).origin
+		WoundPose.struck(f, p, across, 1.0)
+	await get_tree().create_timer(0.05).timeout
+	await shot.call("4_leg")
+	await get_tree().create_timer(0.7).timeout
+	for f in forms:
+		f.reel = 1.0
+	await get_tree().create_timer(0.3).timeout
+	await shot.call("5_reel")
+	await get_tree().create_timer(0.45).timeout
+	await shot.call("6_reel")
+	for f in forms:
+		f.reel = 0.0
+		f.wound = Vector4(0, 0, 0, 1.0)
+	await get_tree().create_timer(0.2).timeout
+	await shot.call("7_breath")
+	print("STRUCKSHOT forms=%d" % forms.size())
+	_quit()
+
+
+## Testing aid: how far each drawn kind's feet skate over the ground while they bear its weight, walked and run at
+## paces from a stroll to past its run (metres a second, at its size). For each kind and pace: FOOTSYNC kind pace
+## gait skate (the share of the pace its planted feet slide) and jumps (feet set down again because stretched).
+## The kinds' own "v" is what one stride of the gait carries; the stride is kept to 0.45..2.2 times that.
+func debug_footsync() -> void:
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	await _debug_home()
+	combat_frozen = true
+	player.set_physics_process(false)
+	var cam := get_viewport().get_camera_3d()
+	var ahead := -cam.global_transform.basis.z
+	ahead.y = 0
+	ahead = ahead.normalized()
+	var only := OS.get_environment("KINDS")
+	var kinds: Array = Array(only.split(",")) if only != "" else SculptForm.KINDS
+	var bad := []
+	for k in kinds:
+		var d: Dictionary = SculptForm.data(k)
+		if d.legs.is_empty() or not d.has("mesh"):
+			continue
+		var walk_v: float = float(d.gaits.walk.v)
+		var run_v: float = float(d.gaits.run.v) if d.gaits.has("run") else walk_v
+		var run_at: float = float(d.get("run_at", 2.4))
+		for pace in [0.6 * walk_v, walk_v, 0.5 * (walk_v + run_at), run_v, 1.6 * run_v, 2.4 * run_v]:
+			var f := SculptForm.new()
+			add_child(f)
+			f.keep_near = true
+			f.setup(k, 1.0)
+			f.ground_at = func(x: float, z: float) -> float: return terrain.height_at(x, z)
+			var start: Vector3 = cam.global_position + ahead * 4.0
+			start.y = terrain.height_at(start.x, start.z)
+			f.global_position = start
+			f.look_at(start + ahead, Vector3.UP, true)
+			var held := {}
+			var skate := 0.0
+			var down_t := 0.0
+			var jumps := 0
+			var dt := 1.0 / 60.0
+			for i in 150:
+				f.global_position += ahead * pace * dt
+				var at := f.global_position
+				f.global_position = Vector3(at.x, terrain.height_at(at.x, at.z), at.z)
+				f.pace = pace
+				f.posed = 0
+				f._turn += 7
+				f.tick(dt)
+				if i < 30:
+					continue
+				for li in f.toes.size():
+					var t: Array = f.toes[li]
+					var w: Vector3 = f._gt * (t[0] as Vector3)
+					if t[1] and held.has(li):
+						var mv := Vector2(w.x - held[li].x, w.z - held[li].z).length()
+						if mv > 0.15:
+							jumps += 1
+						else:
+							skate += mv
+						down_t += dt
+					if t[1]:
+						held[li] = w
+					else:
+						held.erase(li)
+			var share := skate / maxf(down_t * pace, 1e-4)
+			print("FOOTSYNC %s pace=%.2f gait=%s skate=%.2f jumps=%d" % [k, pace, f.gait, share, jumps])
+			if (share > 0.2 or jumps > 2) and pace <= 1.6 * run_v:
+				bad.append("%s@%.1f" % [k, pace])
+			f.queue_free()
+	print("FOOTSYNC bad=%s" % [bad])
+	_quit()
+
+
 func debug_limpmore() -> void:
 	while not ready_world:
 		await get_tree().create_timer(1.0).timeout
