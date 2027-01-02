@@ -78,12 +78,22 @@ if (-not (Test-Path $godot)) {
     Remove-Item "$Root\godot.zip"
 }
 $mark = "$Game\.godot\bench_engine.txt"
-if (-not (Test-Path "$Game\.godot\imported") -or -not (Test-Path $mark) -or (Get-Content $mark) -ne $Engine) {
-    Write-Host "Importing the game's files for Godot $Engine (first time only, a few minutes)..."
+# The engine and the game's files as they stand (how many, and the newest): a new or changed script or asset since
+# the last import (a class_name script merged in, say) imports again, or the world cannot load and the run measures
+# the title screen
+function Get-GameSig {
+    $files = @(Get-ChildItem -Path $Game -Recurse -File -ErrorAction SilentlyContinue |
+        Where-Object { $_.FullName -notmatch '\\\.(godot|git)\\' })
+    $newest = ($files | ForEach-Object { $_.LastWriteTimeUtc.Ticks } | Measure-Object -Maximum).Maximum
+    return "$Engine|$($files.Count)|$newest"
+}
+$sig = Get-GameSig
+if (-not (Test-Path "$Game\.godot\imported") -or -not (Test-Path $mark) -or (Get-Content $mark -Raw).Trim() -ne $sig) {
+    Write-Host "Importing the game's files for Godot $Engine (when they have changed, a few minutes)..."
     $ErrorActionPreference = "Continue"
     & $godot --headless --path $Game --import 2>&1 | Out-File "$Root\import.log"
     $ErrorActionPreference = "Stop"
-    Set-Content -Path $mark -Value $Engine
+    Set-Content -Path $mark -Value (Get-GameSig)   # (after: the import writes its own .import files beside the assets)
 }
 }
 

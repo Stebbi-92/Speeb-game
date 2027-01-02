@@ -16,7 +16,26 @@ static var _key := ""
 ## p (a place on the road, flat) moved out of whatever stands there.
 static func round(w, p: Vector2) -> Vector2:
 	_refresh(w)
+	# (0.53 bench: every walker of every road band asked this every frame, of every ruin in the land, ~0.4 ms a
+	# frame in a raid. Now only the rings near enough to matter are looked at, in the same order, so the answer is
+	# the same; past the margin, which no push reaches in practice, the whole list as before)
+	var near: Array = _cells.get(Vector2i(floori(p.x / CELL), floori(p.y / CELL)), [])
+	var p0 := p
 	for i in 2:   # (twice: out of one ring may be into another beside it)
+		for rg in near:
+			var c: Vector2 = rg[0]
+			var r: float = rg[1]
+			var off := p - c
+			var d := off.length()
+			if d < r:
+				p = c + (off / d if d > 0.01 else Vector2(1, 0)) * r
+				if p.distance_to(p0) > _margin * 0.5:
+					return _round_all(p0)
+	return p
+
+
+static func _round_all(p: Vector2) -> Vector2:
+	for i in 2:
 		for rg in _rings:
 			var c: Vector2 = rg[0]
 			var r: float = rg[1]
@@ -25,6 +44,27 @@ static func round(w, p: Vector2) -> Vector2:
 			if d < r:
 				p = c + (off / d if d > 0.01 else Vector2(1, 0)) * r
 	return p
+
+
+const CELL := 96.0
+static var _cells := {}      ## cell -> the rings (in _rings' order) that reach within _margin of it
+static var _margin := 0.0
+
+
+static func _index() -> void:
+	_cells = {}
+	var rmax := 0.0
+	for rg in _rings:
+		rmax = maxf(rmax, float(rg[1]))
+	_margin = rmax * 4.0
+	for rg in _rings:
+		var c: Vector2 = rg[0]
+		var reach := float(rg[1]) + _margin
+		for cx in range(floori((c.x - reach) / CELL), floori((c.x + reach) / CELL) + 1):
+			for cy in range(floori((c.y - reach) / CELL), floori((c.y + reach) / CELL) + 1):
+				if not _cells.has(Vector2i(cx, cy)):
+					_cells[Vector2i(cx, cy)] = []
+				_cells[Vector2i(cx, cy)].append(rg)
 
 
 static func _refresh(w) -> void:
@@ -72,3 +112,4 @@ static func _refresh(w) -> void:
 			if group[i] == g:
 				far = maxf(far, c.distance_to(pts[i]))
 		_rings.append([c, far + BASE_PAD])
+	_index()

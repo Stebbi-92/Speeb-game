@@ -491,6 +491,7 @@ check update     sh:update_test.sh "UPDATE code ok" "UPDATE textures ok" "UPDATE
 check fogcap     debug_fogcap   "FOGCAP worst=[0-9.]+ capped=true"
 check isleground debug_isleground "ISLEGROUND tried=[0-9]+ holes=0 off=0"
 check figjoin   debug_figjoin  "FIGJOIN few=true"
+check roadkeep  debug_roadkeep "ROADKEEP n=[0-9]+ moved=[1-9][0-9]* bad=0 rings=[1-9]"
 check figlook   debug_figlook  "FIGLOOK shader=true kinds=true quick=true"
 check heldaway  debug_heldaway "HELDAWAY stood=true walking=true work=true lamp_day=true lamp_night=true pot_walk=true pot_carry=true robe_hands=true"
 check figpool   debug_figpool  "FIGPOOL off=true same=true fresh=true other=true posed=true capped=true quick=true"
