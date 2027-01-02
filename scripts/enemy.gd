@@ -206,7 +206,8 @@ const SCANS := {
 		"feet": ["joint5_05", "joint5_08", "joint31_032", "joint31_035"], "feet_ahead": Vector3(0, 0, -1),
 		"sculpt": "gwatch", "sculpt_tall": 2.6, "sculpt_own": true}],
 	"boss_marsh": ["res://assets/models/foes/widow/widow.glb", 1.4, "", 2.0, Vector2(0.55, 0.42),
-		{"own_head": true, "head_k": 0.75, "tint": Color(0.16, 0.13, 0.12), "bone_bounds": true, "only_skinned": true, "legs": 8}],
+		{"own_head": true, "head_k": 0.75, "tint": Color(0.16, 0.13, 0.12), "bone_bounds": true, "only_skinned": true, "legs": 8,
+		"sculpt": "gtar", "sculpt_own": true}],
 	# (lift, in metres for each of its size: its one clip holds the Watcher's feet well up off its rest's floor, measured)
 	# The far great ones wear the near ones' bodies, changed: glass, ice, red bone and old white bone
 	"boss_quiet": ["res://assets/models/foes/criatura/criatura.glb", 2.4, "", 1.5, Vector2(0.62, 1.05), {"own_head": true, "head_k": 0.5, "bone_bounds": true, "lift": -0.48, "turn": PI, "tint": Color(0.75, 0.85, 0.95),
