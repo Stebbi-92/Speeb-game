@@ -3,8 +3,15 @@
  "fps": 60,
  "length": 91.5,
  "music": {
-  "file": "music/beneath_the_iron_sky.mp3",
-  "gain": -3
+  "file": "beneath_the_iron_sky.mp3",
+  "gain": -3,
+  "hush": [
+   [
+    19.4,
+    24.0,
+    0.35
+   ]
+  ]
  },
  "fade_out": 90.7,
  "voices": [
@@ -37,52 +44,52 @@
   {
    "id": "dead_beacon",
    "len": 6.07,
-   "gain": -2
+   "level": -36
   },
   {
    "id": "ridge",
    "len": 6.0,
-   "gain": -2
+   "level": -36
   },
   {
    "id": "dunes_run",
    "len": 3.0,
-   "gain": -3
+   "level": -36
   },
   {
    "id": "forest",
    "len": 3.0,
-   "gain": -3
+   "level": -36
   },
   {
    "id": "cinderwick",
    "len": 6.0,
-   "gain": -3
+   "level": -21
   },
   {
    "id": "hesk_wide",
    "len": 3.0,
-   "gain": -6
+   "level": -38
   },
   {
    "id": "hesk_street",
    "len": 6.0,
-   "gain": -3
+   "level": -34
   },
   {
    "id": "lamps",
    "len": 3.0,
-   "gain": -4
+   "level": -36
   },
   {
    "id": "ears",
    "len": 5.65,
-   "gain": 4
+   "level": -33
   },
   {
    "id": "machine_gun",
    "len": 5.6,
-   "gain": 0
+   "gain": 4
   },
   {
    "id": "shotgun",
@@ -92,7 +99,7 @@
   {
    "id": "sniper",
    "len": 3.0,
-   "gain": 0
+   "gain": 2
   },
   {
    "id": "pistol",
@@ -112,7 +119,7 @@
   {
    "id": "bowl",
    "len": 5.47,
-   "gain": 2
+   "level": -34
   },
   {
    "id": "catches",
@@ -122,7 +129,7 @@
   {
    "id": "pillar",
    "len": 3.75,
-   "gain": -4
+   "level": -34
   },
   {
    "id": "gun_a",
@@ -142,7 +149,7 @@
   {
    "id": "title",
    "len": 8.18,
-   "gain": -4
+   "level": -36
   }
  ]
 }

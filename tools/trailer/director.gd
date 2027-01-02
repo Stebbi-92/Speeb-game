@@ -34,7 +34,8 @@ var _len := 0.0
 var _rolling := false
 var _frame0 := 0
 var _still_due := 0.0
-var _warm := 0
+var _warming := false
+var res := Vector2i.ZERO   ## the picture's size, in pixels
 var _fight = null       ## the foe being shot at, and how
 var _log: Array = []
 var _name := ""
@@ -59,6 +60,9 @@ func _ready() -> void:
 			out = a.substr(4)
 		elif a.begins_with("skip="):
 			skip = maxi(1, int(a.substr(5)))
+		elif a.begins_with("res="):
+			var wh := a.substr(4).split("x")
+			res = Vector2i(int(wh[0]), int(wh[1]))
 		elif a == "light=1":
 			light = true
 	timeline = JSON.parse_string(FileAccess.get_file_as_string("res://tools/trailer/timeline.json"))
@@ -99,6 +103,10 @@ func _settings() -> void:
 	Game.apply_volume()
 	if light:
 		Game.quality = 0
+	if res != Vector2i.ZERO:
+		# The film's size is the project's own window size, which film.py overrides; the words on it keep their share of it
+		get_window().content_scale_factor = res.x / 1600.0
+	get_viewport().scaling_3d_scale = 1.0
 	get_viewport().msaa_3d = Viewport.MSAA_DISABLED if light else Viewport.MSAA_4X
 	Engine.max_fps = 0
 
@@ -166,6 +174,7 @@ func _dress(long: String, other: String, ears := true) -> void:
 		if w.inv.count(i) < 20:
 			w.inv.add(i, 120 if not i in ["beacon_oil", "rockets"] else 4)
 	w.rearm()
+	p.weapon.light_on = false
 
 
 ## Films what order.json asks for, each time its number goes up, until it asks for nothing ("quit").
@@ -249,8 +258,11 @@ func _shoot(id: String) -> void:
 		p.cam.current = true
 	# The ground, the town's folk, the haze and the light come to rest before the film rolls
 	await wait(float(set_it.get("settle", 3.0)))
+	# Drawn in full for a moment: the sky's light on things follows the sky over some frames
+	_warming = true
+	await wait(0.25 if light or every > 0.0 else 1.0)
+	_warming = false
 	_draw = every <= 0.0
-	await wait(1.0)
 	if set_it.has("ready"):
 		set_it.ready.call()
 	_t = -HANDLE
@@ -265,6 +277,7 @@ func _shoot(id: String) -> void:
 		await get_tree().physics_frame
 	_rolling = false
 	_draw = false
+	RenderingServer.render_loop_enabled = false
 	marks.append({"id": id, "from": _frame0, "to": Engine.get_process_frames(), "handle": HANDLE, "len": _len, "log": _log})
 	_write_marks(false)
 	hand.let_go()
@@ -286,6 +299,9 @@ func _clear_stage() -> void:
 			e.queue_free()
 	w.enemies.clear()
 	p.health = p.max_health
+	for id in w.satchels.keys():     # what the last shot's foes dropped
+		w._w_satchel_gone(id)
+	w.wounds.clear()
 	p.crouched = false
 	p.velocity = Vector3.ZERO
 	w.food = 100.0
@@ -311,7 +327,8 @@ func _physics_process(dt: float) -> void:
 		return
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 	if god:
-		p.health = maxf(p.health, 45.0)
+		p.max_health = 1000000.0      # a blow is felt, and never ends the take
+		p.health = p.max_health
 	w.food = 100.0
 	w.rest = 100.0
 	if not _rolling:
@@ -366,7 +383,9 @@ func _title(t: float) -> void:
 func _process(dt: float) -> void:
 	Game.film_ms += dt * 1000.0
 	_title(_t - _title_from if _rolling and _title_from >= 0.0 else -1.0)
-	if every > 0.0:
+	if _warming:
+		RenderingServer.render_loop_enabled = true
+	elif every > 0.0:
 		if _rolling:
 			_still()
 	elif _name != "":
@@ -382,7 +401,8 @@ func _still() -> void:
 		if _t < _len + 0.02:
 			var img := get_viewport().get_texture().get_image()
 			img.save_jpg(out.path_join("%s_%02d.jpg" % [_name, _still_n]), 0.88)
-			_log.append([snappedf(_t, 0.01), "still yaw=%.3f pitch=%.3f pos=%s" % [p.yaw, p.pitch, p.global_position.snapped(Vector3.ONE * 0.1)]])
+			_log.append([snappedf(_t, 0.01), "still yaw=%.3f pitch=%.3f pos=%s gun=%s %d up=%d" % [p.yaw, p.pitch, p.global_position.snapped(Vector3.ONE * 0.1),
+				p.weapon.gun(), p.weapon.shells, shots.foes.filter(func(e): return _up(e)).size()]])
 			_still_n += 1
 
 
@@ -453,9 +473,8 @@ func _fight_tick(dt: float) -> void:
 		f.on = null
 		hand.press("fire", false)
 	if int(f.i) >= f.foes.size():
-		_fight = null
+		_fight = null              # (the sights stay up: nobody lowers them the moment the last one falls)
 		hand.press("fire", false)
-		hand.press("aim", false)
 		return
 	var e = _foe(f)
 	if f.on != e:

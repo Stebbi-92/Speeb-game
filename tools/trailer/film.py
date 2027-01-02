@@ -97,8 +97,8 @@ def film(args, shots, tag):
     run.mkdir(parents=True)
     w, h = args.size
     cmd = [str(args.godot), "--path", str(GAME), "--write-movie", str(run / "f.png"), "--fixed-fps", "60", "--disable-vsync",
-           "--windowed", "--resolution", f"{w}x{h}", *args.engine_args, "--", "level=12", f"seed={args.tl['seed']}",
-           "film=" + ",".join(shots), "out=" + str(run)]
+           "--windowed", *args.engine_args, "--", "level=12", f"seed={args.tl['seed']}",
+           "film=" + ",".join(shots), "out=" + str(run), f"res={w}x{h}"]
     if args.skip > 1:
         cmd.append(f"skip={args.skip}")
     if args.draft:
@@ -181,6 +181,13 @@ def find_voice(args, v):
     return None
 
 
+def level(args, f, want):
+    """The gain (dB) that brings a shot's sound to a mean level: wind and steps are far below a gun in the game, as in life."""
+    r = subprocess.run([args.ffmpeg, "-hide_banner", "-i", str(f), "-af", "volumedetect", "-f", "null", "-"], capture_output=True, text=True)
+    mean, peak = (float(re.search(k + r"_volume: (-?[0-9.]+|-inf)", r.stderr).group(1)) for k in ("mean", "max"))
+    return 0.0 if mean < -90 else round(max(-20.0, min(want - mean, -6.0 - peak, 28.0)), 1)
+
+
 def splice(args):
     tl, left = args.tl, []
     total = float(tl["length"])
@@ -214,8 +221,9 @@ def splice(args):
                 post = min(post, m["handle"])
                 inp += ["-i", snd]
                 ln = s["len"] + pre + post
+                gain = level(args, snd, s["level"]) if "level" in s else s.get("gain", 0)
                 chain.append(f"[{n}:a]atrim={m['handle'] - pre:.4f}:{m['handle'] + s['len'] + post:.4f},asetpts=PTS-STARTPTS,"
-                             f"volume={s.get('gain', 0)}dB,afade=t=in:d={max(pre, .01):.3f},afade=t=out:st={ln - post:.3f}:d={post:.3f},"
+                             f"volume={gain}dB,afade=t=in:d={max(pre, .01):.3f},afade=t=out:st={ln - post:.3f}:d={post:.3f},"
                              f"adelay={round((at - pre) * 1000)}:all=1[a{n}]")
                 game.append(f"[a{n}]")
                 n += 1
@@ -246,12 +254,15 @@ def splice(args):
     bus(voices, "voice")
     chain.append("[voice]asplit=3[voice0][duck1][duck2]")
     mus = tl.get("music")
-    song = (HERE / mus["file"]) if mus else None
-    if args.music:
-        song = Path(args.music)
+    # (The song is the author's own and is not in the repository: put it beside the film, or say where with --music)
+    song = next((f for f in [Path(args.music) if args.music else None, args.root / mus["file"], args.root / "music" / mus["file"],
+                             HERE / "music" / mus["file"]] if f and f.exists()), None)
     if song and song.exists():
         inp += ["-i", song]
-        chain.append(f"[{n}:a]{fmt},volume={mus.get('gain', 0)}dB,atrim=0:{total},apad=whole_dur={total}[song]")
+        # "hush": [[from, to, how loud]]: the song steps back for what someone in the game itself says
+        hush = "*".join(f"(1-{1 - lo}*clip((t-{a - 0.3:.2f})/0.3,0,1)*clip(({b + 0.5:.2f}-t)/0.5,0,1))" for a, b, lo in mus.get("hush", []))
+        hush = f",volume='{hush}':eval=frame" if hush else ""
+        chain.append(f"[{n}:a]{fmt},volume={mus.get('gain', 0)}dB{hush},atrim=0:{total},apad=whole_dur={total}[song]")
         n += 1
     else:
         left.append("the music")
@@ -262,7 +273,7 @@ def splice(args):
     (args.out / "graph.txt").write_text(";\n".join(chain))
 
     raw = args.out / "mix.wav"
-    ff(args, *inp, "-filter_complex_script", args.out / "graph.txt", "-map", "[mix]", "-ar", RATE, raw,
+    ff(args, *inp, "-filter_complex", ";".join(chain), "-map", "[mix]", "-ar", RATE, raw,
        "-map", "[pic]", "-c:v", "libx264", "-preset", "slow" if not args.draft else "veryfast", "-crf", 16 if not args.draft else 24,
        "-r", 60, "-t", total, args.out / "picture.mp4")
     # To the loudness that the video sites play at (-14 LUFS), by one even gain and no pumping
@@ -322,9 +333,15 @@ def main():
             with gate:
                 say("filming", ", ".join(r))
                 bad.extend(film(args, r, str(i)))
+        # Movie Maker films at the project's own window size, whatever it is asked for: this says another, while it runs
+        over = GAME / "override.cfg"
+        over.write_text("[display]\nwindow/size/viewport_width=%d\nwindow/size/viewport_height=%d\n" % args.size)
         ts = [threading.Thread(target=one, args=(i, r)) for i, r in enumerate(runs)]
-        [t.start() for t in ts]
-        [t.join() for t in ts]
+        try:
+            [t.start() for t in ts]
+            [t.join() for t in ts]
+        finally:
+            over.unlink(missing_ok=True)
         if bad:
             say("these shots did not come out:", ", ".join(bad))
     if not args.film_only:

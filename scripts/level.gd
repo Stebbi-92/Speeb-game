@@ -4609,6 +4609,8 @@ func _w_tell(what: String, at: Vector3) -> void:
 
 func _w_warn(at: Vector3, r: float, t: float, kind: int, angle := 0.0, half := 1.0) -> void:
 	marks_seen[kind] = int(marks_seen.get(kind, 0)) + 1
+	if Game.film_ms > 0.0:
+		return   # (the trailer shows the blow, not its mark on the ground)
 	var y := at.y
 	var hit := get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(at + Vector3(0, 6, 0), at - Vector3(0, 12, 0), 1))
 	if not hit.is_empty():

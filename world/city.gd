@@ -59,6 +59,7 @@ var lamps: Array = []      ## where the street lamps stand (off the middle)
 var _birds: Array = []     ## the market's hens: {node, home, to, wait, fly}
 var _candle_day := -1
 var _lit := true
+var evening := 18.5      ## the hour the windows are lit from
 var _m: StandardMaterial3D
 var _gm: StandardMaterial3D
 var shops: Array = []        ## each shop front built: [its counter's middle at the street, the way it faces]
@@ -924,7 +925,7 @@ func tick(delta: float) -> void:
 	if _birds.is_empty() and w.flock:
 		_hens()
 	# The windows lit from dusk; by day only a dull glass
-	var dark := bool(w.get("night")) or float(w.clock) < 6.5 or float(w.clock) > 18.5
+	var dark := bool(w.get("night")) or float(w.clock) < 6.5 or float(w.clock) > evening
 	if _gm and dark != _lit:
 		_lit = dark
 		_gm.emission_energy_multiplier = 1.6 if dark else 0.05
