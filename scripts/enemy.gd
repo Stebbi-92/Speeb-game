@@ -203,7 +203,8 @@ const SCANS := {
 	# (the Long Watcher's clip is a walk; its feet are named for Stride, as its bones' names do not say so. The Tar
 	# Mother's clip only breathes on her rock: her eight legs step by a LegStepper)
 	"boss_forest": ["res://assets/models/foes/criatura/criatura.glb", 2.0, "", 1.5, Vector2(0.62, 1.05), {"own_head": true, "head_k": 0.5, "bone_bounds": true, "lift": -0.36, "turn": PI,
-		"feet": ["joint5_05", "joint5_08", "joint31_032", "joint31_035"], "feet_ahead": Vector3(0, 0, -1)}],
+		"feet": ["joint5_05", "joint5_08", "joint31_032", "joint31_035"], "feet_ahead": Vector3(0, 0, -1),
+		"sculpt": "gwatch", "sculpt_tall": 2.6, "sculpt_own": true}],
 	"boss_marsh": ["res://assets/models/foes/widow/widow.glb", 1.4, "", 2.0, Vector2(0.55, 0.42),
 		{"own_head": true, "head_k": 0.75, "tint": Color(0.16, 0.13, 0.12), "bone_bounds": true, "only_skinned": true, "legs": 8}],
 	# (lift, in metres for each of its size: its one clip holds the Watcher's feet well up off its rest's floor, measured)
@@ -2252,7 +2253,8 @@ func _build_scan_form(cs: CollisionShape3D, sc: Array, opt: Dictionary) -> void:
 	f.scale = Vector3.ONE * k
 	_scan = Node3D.new()
 	_scan.add_child(f)
-	_scan.position.y = -float(spec.radius) / g + float(opt.get("lift", 0.0)) * float(spec.size) / g
+	# (a scan's "lift" set its file's feet to the ground; a form stands on its own)
+	_scan.position.y = -float(spec.radius) / g + float(opt.get("sculpt_lift", 0.0)) * float(spec.size) / g
 	add_child(_scan)
 	f.ground_at = _ground_fn()
 	if opt.has("tint") and not opt.has("sculpt_own"):

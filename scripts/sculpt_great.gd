@@ -31,8 +31,10 @@ class_name SculptGreat
 ##   gmatron  The Cinder Matron, the Ash Plains' great one: a cauldron grown into her back (see matron()).
 ##   gchoir   The Sand Choir, the Rust Dunes': a reared worm whose mouth is ringed by three singing faces (see sand_choir()).
 ##   gbasalt  The Basalt Idol, the Basalt Heights': a colossus of stacked columns, his gilded face turned away (see basalt_idol()).
+##   gwatch   The Long Watcher, the Dead Forest's: the first of the Unseen, in a sister's rags, a vigil candle in her hand
+##            and her graveside stool on her back, her eyes never shut (see watcher()).
 
-const KEYS := ["gmatron", "gchoir", "gbasalt", "aweaver", "gharrow", "uunseen", "ggaunt", "ddraugr", "hnykur", "hwild", "kkulsh", "esack", "swyrm", "seel", "slamp", "sbell"]
+const KEYS := ["gmatron", "gchoir", "gbasalt", "gwatch", "aweaver", "gharrow", "uunseen", "ggaunt", "ddraugr", "hnykur", "hwild", "kkulsh", "esack", "swyrm", "seel", "slamp", "sbell"]
 
 
 static func has(k: String) -> bool:
@@ -52,6 +54,7 @@ static func data(k: String) -> Dictionary:
 		"gmatron": return matron()
 		"gchoir": return sand_choir()
 		"gbasalt": return basalt_idol()
+		"gwatch": return watcher()
 		"swyrm", "seel", "slamp", "sbell": return sea(k)
 	return {}
 
@@ -69,6 +72,7 @@ static func pose(d: Dictionary, ph_: float, g: String, rot: Dictionary, add: Dic
 		"gmatron": return matron_pose(ph_, g, rot, add)
 		"gchoir": return sand_choir_pose(ph_, g, rot, add)
 		"gbasalt": return basalt_idol_pose(ph_, g, rot, add, hands)
+		"gwatch": return watcher_pose(ph_, g, rot, add)
 		"swyrm", "seel", "slamp", "sbell": return sea_pose(d, ph_, g, rot, add)
 	return []
 
@@ -1860,4 +1864,140 @@ static func basalt_idol_pose(ph_: float, g: String, rot: Dictionary, add: Dictio
 				var rest := Vector3(s * .58, .92, .22)
 				var at := rest.lerp(over + Vector3(s * .22, 0, 0), up).lerp(ground + Vector3(s * .25, 0, 0), down)
 				hands.append([i, at, Vector3(s, 0, -.5)])
+	return []
+
+
+## The Long Watcher: Sister Maelis, who sat one night by every new grave so no one was buried unwatched, and stopped
+## sleeping when the dead came faster than she could watch them. The first of the Unseen, and the tallest: starved
+## thin under a sister's habit gone to rags, a veil down her back, a wimple round a face whose eyes never close, lit
+## in the Unseen's violet. A stub of vigil candle still burns in her right hand; her graveside stool is roped to her
+## back (the bible's lair: "open graves, each with a stool beside it"); prayer beads hang from her long left hand.
+static func watcher() -> Dictionary:
+	var B := []
+	var C := []
+	var cap := func(b: String, a: Vector3, e: Vector3, r1: float, r2: float, m := 11, rigid := false) -> void:
+		C.append([b, a, e, r1, r2, m, rigid])
+	var k := 1.25
+	var h := 1.15
+	var lean := .5
+	var P := func(x: float, y: float, z: float) -> Vector3: return Vector3(x * k, h + y * k, z * k)
+	_starved(B, cap, h, k, 1.35, lean)
+	# the face: long and pale inside the wimple, the eyes wide and lidless, the mouth a thin line
+	var HC: Vector3 = P.call(0, .86, lean * .28 + .016)
+	cap.call("head", HC + Vector3(0, .06, -.03), HC + Vector3(0, -.08, .03), .1, .085)
+	cap.call("head", HC + Vector3(0, -.12, .04), HC + Vector3(0, -.15, .05), .058, .044)   # the long chin
+	for sd in [-1.0, 1.0]:
+		cap.call("head", HC + Vector3(sd * .042, .005, .078), HC + Vector3(sd * .042, .005, .078), .03, .03, 2, true)   # the sockets, sunk
+		cap.call("head", HC + Vector3(sd * .042, .005, .095), HC + Vector3(sd * .042, .005, .095), .019, .019, 3, true)   # the eyes, never shut
+		cap.call("head", HC + Vector3(sd * .07, -.05, .07), HC + Vector3(sd * .06, -.1, .06), .022, .016)   # the cheekbones
+	cap.call("jaw", HC + Vector3(-.025, -.1, .09), HC + Vector3(.025, -.1, .09), .006, .006, 2, true)   # the mouth, pressed thin
+	# the wimple close round the face, linen gone yellow; the veil over it and down her back
+	cap.call("head", HC + Vector3(0, .115, -.02), HC + Vector3(0, .1, -.1), .1, .11, 9)
+	for sd in [-1.0, 1.0]:
+		cap.call("head", HC + Vector3(sd * .1, .06, .02), HC + Vector3(sd * .085, -.14, .0), .032, .04, 1)
+		cap.call("head", HC + Vector3(sd * .12, .08, -.05), HC + Vector3(sd * .13, -.16, -.1), .04, .045, 9)   # the veil's fall
+	cap.call("neck", HC + Vector3(0, -.19, .02), HC + Vector3(0, -.2, -.06), .07, .08, 1)   # the wimple under the chin
+	for i in 5:   # the veil down her back, in strips
+		var x := (i - 2.0) * .06
+		cap.call("chest", P.call(x, .64, lean * .2 - .14), P.call(x * 1.3, .26 + .04 * sin(i * 2.1), lean * .06 - .19), .045, .03, 9)
+	# the habit: a narrow bodice, the skirt in long torn strips to the shins, a cord at the waist
+	cap.call("chest", P.call(0, .4, lean * .1 + .01), P.call(0, .58, lean * .17), .13 * k + .025, .12 * k + .025, 9)
+	cap.call("spine", P.call(0, .16, lean * .03), P.call(0, .34, lean * .09), .1 * k + .02, .1 * k + .025, 9)
+	cap.call("spine", P.call(-.12, .2, .07), P.call(.12, .2, .07), .018, .018, 4)   # the cord
+	cap.call("spine", P.call(.1, .2, .09), P.call(.12, -.15, .1), .012, .008, 4)   # its end, hanging
+	for i in 14:   # overlapping, so it reads as one skirt torn at the hem
+		var t := i / 14.0 * TAU
+		var dir := Vector3(sin(t), 0, cos(t) * .85)
+		var hem := -.5 - .14 * absf(sin(t * 2.5 + 1.0))
+		cap.call("body", P.call(0, .06, 0) + dir * .12 * k, P.call(0, hem, 0) + dir * .19 * k, .06, .05, 9)
+	# the sleeves, wide and torn at the elbow
+	for sd in [-1.0, 1.0]:
+		var Sd := "L" if sd < 0 else "R"
+		var sh: Vector3 = P.call(sd * .2, .58, lean * .17)
+		var el: Vector3 = sh + Vector3(sd * .04, -1.35 * .42, .04) * k
+		cap.call("arm" + Sd, sh, el, .07, .085, 9)
+	var wrR: Vector3 = P.call(.2, .58, lean * .17) + Vector3(.04, -1.35 * .82, .1) * k
+	var wrL: Vector3 = P.call(-.2, .58, lean * .17) + Vector3(-.04, -1.35 * .82, .1) * k
+	# the vigil candle, a stub in her right fist, still lit
+	cap.call("hand" + "R", wrR + Vector3(0, -.1, .07), wrR + Vector3(0, .04, .07), .042, .04, 1, true)
+	cap.call("hand" + "R", wrR + Vector3(0, .05, .07), wrR + Vector3(0, .05, .07), .03, .03, 1, true)   # the wax run down
+	cap.call("hand" + "R", wrR + Vector3(0, .09, .07), wrR + Vector3(0, .2, .07), .024, .003, 3, true)   # the flame
+	# the beads, hanging from her left hand
+	for i in 7:
+		var bp: Vector3 = wrL + Vector3(0, -.12 - i * .035, .03 + .01 * sin(i * 1.3))
+		cap.call("hand" + "L", bp, bp, .012, .012, 5, true)
+	cap.call("hand" + "L", wrL + Vector3(0, -.38, .03), wrL + Vector3(0, -.42, .03), .014, .014, 6, true)   # its little iron sign
+	# her stool, roped to her back: a round seat, three legs standing up past her shoulders
+	var st: Vector3 = P.call(0, .42, lean * .1 - .24)
+	cap.call("chest", st + Vector3(0, -.05, -.02), st + Vector3(0, .05, -.02), .13, .13, 5, true)
+	for i in 3:
+		var t := i / 3.0 * TAU + .5
+		var f := st + Vector3(sin(t) * .09, .04, -.02 + cos(t) * .03)
+		cap.call("chest", f, f + Vector3(sin(t) * .06, .36, -.06 + cos(t) * .02), .02, .016, 5, true)
+	for sd in [-1.0, 1.0]:   # the rope over each shoulder
+		cap.call("chest", P.call(sd * .14, .6, lean * .17 - .08), P.call(sd * .1, .4, lean * .1 + .12), .012, .012, 4)
+	# long legs on bare feet, under the rags
+	var legs := []
+	for sd in [-1.0, 1.0]:
+		var Sd := "L" if sd < 0 else "R"
+		var hip := Vector3(sd * .12, h, 0)
+		var knee := Vector3(sd * .13, h * .5, .05)
+		var ank := Vector3(sd * .13, .08, -.03)
+		B.append(["thigh" + Sd, "body", hip])
+		B.append(["shin" + Sd, "thigh" + Sd, knee])
+		B.append(["foot" + Sd, "shin" + Sd, ank])
+		cap.call("thigh" + Sd, hip, knee, .075, .05)
+		cap.call("shin" + Sd, knee, knee, .052, .052)
+		cap.call("shin" + Sd, knee, ank, .045, .03)
+		cap.call("foot" + Sd, ank, Vector3(sd * .13, .025, .17), .037, .031)
+		for t in 4:
+			cap.call("foot" + Sd, Vector3(sd * (.11 + t * .014), .02, .16), Vector3(sd * (.11 + t * .014), .015, .22), .012, .009)
+		legs.append({"chain": ["thigh" + Sd, "shin" + Sd, "foot" + Sd], "home": Vector2(sd * .13, .04), "up": Vector3(0, .06, -.12),
+			"pole": Vector3(0, 0, 1), "lift": .12, "end": Vector3(sd * .13, 0, .19)})
+	return {"key": "gwatch", "warn": Color("9a5cc8"), "pupil": 0.0, "grain": .9, "cell": .018, "k": .035, "sigma": .024,
+		"flesh": Color(.9, .9, .96), "cloth": Color(.34, .32, .33),
+		"bones": B, "caps": C, "legs": legs, "tall": 2.6, "run_at": 3.6,
+		"gaits": {"stand": {"v": 0.0, "f": 1.0 / 6.0, "duty": .6, "off": [0, .5]},
+			"walk": {"v": 1.5, "f": .55, "duty": .62, "off": [0, .5]},
+			"run": {"v": 5.5, "f": 1.05, "duty": .4, "off": [0, .5]},
+			"strike": {"v": 0.0, "f": 1.0 / 1.1, "duty": 1.0, "off": [0, 0]}}}
+
+
+## Idle she stands bowed as at the foot of a grave, the candle held up before her. She walks in long slow strides,
+## the candle kept level, the beads swinging. Her strike: her head comes up and straightens (she is watching you now),
+## the long left arm rises over the first half, and lands at the half-way mark as she lunges and the hand closes.
+static func watcher_pose(ph_: float, g: String, rot: Dictionary, add: Dictionary) -> Array:
+	var a := ph_ * TAU
+	var sm := SculptForm._sm
+	# the candle arm: the elbow in, the fist brought up before her breast, held level whatever she does
+	rot["armR"] = Vector3(-.55, 0, .15)
+	rot["foreR"] = Vector3(-1.65, 0, .4)
+	rot["handR"] = Vector3(-.5, 0, 0)
+	rot["armL"] = Vector3(0, 0, -.06)
+	rot["foreL"] = Vector3(-.15, 0, 0)
+	rot["handL"] = Vector3(.15, 0, 0)
+	match g:
+		"stand":
+			rot["chest"] = Vector3(.14, 0, 0)
+			rot["neck"] = Vector3(.2, 0, 0)
+			rot["head"] = Vector3(.3 + .03 * sin(a), .04 * sin(a * .5), .12)   # bowed over the grave
+			add["chest"] = Vector3(0, .008 * sin(a * 2.0), 0)
+		"walk", "run":
+			var r := 1.0 if g == "run" else .5
+			add["body"] = Vector3(0, -.03 * r + .02 * cos(a * 2.0), 0)
+			rot["body"] = Vector3(.04 + .06 * r, .07 * sin(a), 0)
+			rot["chest"] = Vector3(.1 * r, -.07 * sin(a), 0)
+			rot["head"] = Vector3(.18, .05 * sin(a), .3)   # laid over, as all her kind
+			rot["armL"] = Vector3(.15 * r + .12 * sin(a + PI), 0, -.06)
+			rot["handL"] = Vector3(.15 + .15 * sin(a * 2.0), 0, 0)
+		"strike":
+			var up: float = sm.call(0.0, .42, ph_) * (1.0 - sm.call(.8, 1.0, ph_))
+			var go: float = sm.call(.42, .52, ph_) * (1.0 - sm.call(.8, 1.0, ph_))
+			add["body"] = Vector3(0, -.04 * go, .35 * go)
+			rot["body"] = Vector3(.12 * go, 0, 0)
+			rot["chest"] = Vector3(-.08 * up + .35 * go, 0, 0)
+			rot["head"] = Vector3(.3 * (1.0 - up) - .1 * go, 0, .12 * (1.0 - up))   # up and straight: she looks at you
+			rot["armL"] = Vector3(-2.2 * up + .9 * go, 0, -.06 - .25 * up)
+			rot["foreL"] = Vector3(-.15 - .4 * up + .2 * go, 0, 0)
+			rot["handL"] = Vector3(.15 + .9 * go, 0, 0)
 	return []
