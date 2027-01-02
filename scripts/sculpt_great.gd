@@ -30,8 +30,9 @@ class_name SculptGreat
 ##   swyrm, seel, slamp, sbell  The sea's things, legless, each swimming its own way (see sea()).
 ##   gmatron  The Cinder Matron, the Ash Plains' great one: a cauldron grown into her back (see matron()).
 ##   gchoir   The Sand Choir, the Rust Dunes': a reared worm whose mouth is ringed by three singing faces (see sand_choir()).
+##   gbasalt  The Basalt Idol, the Basalt Heights': a colossus of stacked columns, his gilded face turned away (see basalt_idol()).
 
-const KEYS := ["gmatron", "gchoir", "aweaver", "gharrow", "uunseen", "ggaunt", "ddraugr", "hnykur", "hwild", "kkulsh", "esack", "swyrm", "seel", "slamp", "sbell"]
+const KEYS := ["gmatron", "gchoir", "gbasalt", "aweaver", "gharrow", "uunseen", "ggaunt", "ddraugr", "hnykur", "hwild", "kkulsh", "esack", "swyrm", "seel", "slamp", "sbell"]
 
 
 static func has(k: String) -> bool:
@@ -50,6 +51,7 @@ static func data(k: String) -> Dictionary:
 		"esack": return sack()
 		"gmatron": return matron()
 		"gchoir": return sand_choir()
+		"gbasalt": return basalt_idol()
 		"swyrm", "seel", "slamp", "sbell": return sea(k)
 	return {}
 
@@ -66,6 +68,7 @@ static func pose(d: Dictionary, ph_: float, g: String, rot: Dictionary, add: Dic
 		"esack": return sack_pose(ph_, g, rot, add)
 		"gmatron": return matron_pose(ph_, g, rot, add)
 		"gchoir": return sand_choir_pose(ph_, g, rot, add)
+		"gbasalt": return basalt_idol_pose(ph_, g, rot, add, hands)
 		"swyrm", "seel", "slamp", "sbell": return sea_pose(d, ph_, g, rot, add)
 	return []
 
@@ -1749,4 +1752,112 @@ static func sand_choir_pose(ph_: float, g: String, rot: Dictionary, add: Diction
 		var tan := -Vector3.RIGHT * sin(an) + upm * cos(an)
 		var open := .12 + .2 * sing + .45 * wide
 		rot["lip%d" % i] = Basis(tan.normalized(), -open).get_euler(EULER_ORDER_XYZ)
+	return []
+
+
+## The Basalt Idol: High Warden Ottokar, the proudest man in the Order, who had his face gilded to shine back the
+## fire of the Beacon of the Oath, and who turned his face to the wall rather than be seen afraid when the fire was
+## put out; he has never turned round (bible, Foes: the great ones in full). The Gilt Idol's shape grown to a
+## colossus: a hunched giant of basalt, its bulk stacked in columns of stone over the shoulders, back and thighs (the
+## shell that turns rounds), its joints bare and wet and dark between them (the gap). His gilded face is the one
+## idea: turned away over his shoulder, a hand half raised before it; he never looks at you (no_look), even as he
+## strikes.
+static func basalt_idol() -> Dictionary:
+	var B := [["body", "", Vector3(0, 1.0, 0)], ["pelvis", "body", Vector3(0, 1.0, 0)], ["spine", "pelvis", Vector3(0, 1.3, .0)],
+		["chest", "spine", Vector3(0, 1.6, .06)], ["neck", "chest", Vector3(0, 1.86, .16)], ["head", "neck", Vector3(0, 1.98, .22)]]
+	var C := []
+	var cap := func(b: String, a: Vector3, e: Vector3, r1: float, r2: float, m := 0, rigid := false) -> void:
+		C.append([b, a, e, r1, r2, m, rigid])
+	cap.call("pelvis", Vector3(-.17, 1.0, 0), Vector3(.17, 1.0, 0), .19, .19)
+	cap.call("pelvis", Vector3(0, 1.02, 0), Vector3(0, 1.34, .02), .22, .24)
+	cap.call("chest", Vector3(0, 1.4, .05), Vector3(0, 1.68, .08), .3, .32)
+	cap.call("chest", Vector3(0, 1.72, -.1), Vector3(0, 1.7, -.1), .28, .28)   # the hunch
+	for s in [-1.0, 1.0]:
+		cap.call("chest", Vector3(s * .34, 1.74, .04), Vector3(s * .34, 1.72, .04), .2, .2)
+	# the columns: stone stacked in six-sided posts over the shoulders and down the back, each its own height
+	var cols := []
+	for i in 7:
+		cols.append([-.3 + i * .1, -.24 - .04 * absf(i - 3.0), 1.38 + .06 * sin(i * 2.3), 1.96 - .07 * absf(i - 3.0) + .05 * cos(i * 1.7), .065])
+	for s in [-1.0, 1.0]:
+		for i in 3:   # over each shoulder, leaning out
+			cols.append([s * (.3 + i * .07), .05 - i * .08, 1.66, 2.0 - i * .07, .06])
+	for c in cols:
+		var x: float = c[0]
+		var z: float = c[1]
+		var b0 := "chest" if c[2] > 1.5 else "spine"
+		cap.call(b0, Vector3(x, c[2], z), Vector3(x * 1.04, c[3], z - .03), c[4], c[4] * .92, 0, true)   # set whole, not melted, so each post reads
+		cap.call(b0, Vector3(x * 1.04, c[3] - .02, z - .03), Vector3(x * 1.04, c[3] + .015, z - .03), c[4] * .8, c[4] * .5, 1, true)   # its weathered top, pale
+	cap.call("neck", Vector3(0, 1.78, .1), Vector3(0, 1.94, .18), .13, .12)
+	cap.call("head", Vector3(0, 2.02, .2), Vector3(0, 2.02, .24), .16, .155)
+	# the gilded face, set on the stone whole (gold is never melted into it): proud, still, the eyes lit
+	cap.call("head", Vector3(0, 2.05, .31), Vector3(0, 1.98, .32), .13, .115, 8, true)
+	cap.call("head", Vector3(0, 2.07, .44), Vector3(0, 1.98, .455), .026, .034, 8, true)   # the nose
+	cap.call("head", Vector3(-.08, 2.1, .41), Vector3(.08, 2.1, .41), .026, .026, 8, true)   # the brow
+	cap.call("head", Vector3(-.04, 1.925, .43), Vector3(.04, 1.925, .43), .017, .017, 8, true)   # the lips, pressed shut
+	cap.call("head", Vector3(0, 1.88, .38), Vector3(0, 1.86, .34), .05, .05, 8, true)   # the chin, raised
+	for s in [-1.0, 1.0]:
+		cap.call("head", Vector3(s * .05, 2.055, .425), Vector3(s * .05, 2.055, .425), .018, .018, 3, true)
+	var legs := []
+	var arms := []
+	SculptForm._biped_limbs(B, cap, legs, arms, {"hip": Vector3(.2, .98, 0), "knee": Vector3(.23, .56, .07), "ankle": Vector3(.23, .1, -.03),
+		"toe": Vector3(.23, .02, .2), "r": [.19, .13, .11, .12, .09, .1], "m": [0, 0, 0, 0], "knob": 2, "lift": .1,
+		"shoulder": Vector3(.42, 1.7, .04), "elbow": Vector3(.52, 1.26, .1), "wrist": Vector3(.54, .86, .2),
+		"fingers": Vector3(.55, .7, .26), "a": [.15, .12, .12, .095], "bone": 0})
+	for s in [-1.0, 1.0]:
+		var S := "L" if s < 0 else "R"
+		# stone laid over the bulk of each limb, the joints left bare between
+		cap.call("thigh" + S, Vector3(s * .2, .94, .06), Vector3(s * .23, .66, .12), .15, .13)
+		cap.call("arm" + S, Vector3(s * .45, 1.62, .06), Vector3(s * .5, 1.36, .1), .14, .12)
+		cap.call("fore" + S, Vector3(s * .525, 1.16, .13), Vector3(s * .54, .94, .19), .13, .12)
+		cap.call("fore" + S, Vector3(s * .52, 1.08, .14), Vector3(s * .53, .98, .17), .125, .12, 8, true)   # a gold band
+	return {"key": "gbasalt", "warn": Color("e0762e"), "hide": Color(.68, .68, .8), "no_look": true, "cell": .026, "k": .05, "sigma": .034,
+		"bones": B, "caps": C, "legs": legs, "arms": arms, "run_at": 4.0,
+		"gaits": {"stand": {"v": 0.0, "f": 1.0 / 5.0, "duty": .6, "off": [0, .5]},
+			"walk": {"v": 1.6, "f": .62, "duty": .7, "off": [0, .5]},
+			"run": {"v": 3.4, "f": 1.1, "duty": .45, "off": [0, .5]},
+			"strike": {"v": 0.0, "f": 1.0 / 1.2, "duty": 1.0, "off": [0, 0]}}}
+
+
+## He goes slowly, rolling, his face kept turned aside over his left shoulder and his left hand before it. His slam:
+## both fists raised over his head and brought down; even then his face stays turned away.
+static func basalt_idol_pose(ph_: float, g: String, rot: Dictionary, add: Dictionary, hands: Array) -> Array:
+	var sm := SculptForm._sm
+	var a := ph_ * TAU
+	var away := Vector3(.12, -1.15, .1)   # the face turned to the wall
+	match g:
+		"stand":
+			add["chest"] = Vector3(0, .012 * sin(a * 2.0), 0)
+			rot["spine"] = Vector3(.12, -.12, 0)
+			rot["neck"] = Vector3(0, -.2, 0)
+			rot["head"] = away + Vector3(.03 * sin(a), .05 * sin(a * .5), 0)
+			hands.append_array([[0, Vector3(-.36, 1.7 + .02 * sin(a), .42), Vector3(-1, -.3, -.5)], [1, Vector3(.58, .92, .22), Vector3(1, 0, -.5)]])
+		"walk":
+			add["body"] = Vector3(0, -.035 * cos(a * 2.0) - .04, 0)
+			rot["body"] = Vector3(0, .05 * sin(a), .07 * sin(a))
+			rot["spine"] = Vector3(.14, -.12, 0)
+			rot["chest"] = Vector3(0, -.08 * sin(a), 0)
+			rot["neck"] = Vector3(0, -.2, 0)
+			rot["head"] = away
+			hands.append_array([[0, Vector3(-.36, 1.66, .42), Vector3(-1, -.3, -.5)], [1, Vector3(.58, .94, .22 + .16 * sin(a)), Vector3(1, 0, -.5)]])
+		"run":
+			add["body"] = Vector3(0, -.05 * cos(a * 2.0) - .08, 0)
+			rot["body"] = Vector3(0, .08 * sin(a), .08 * sin(a))
+			rot["spine"] = Vector3(.26, -.1, 0)
+			rot["neck"] = Vector3(0, -.2, 0)
+			rot["head"] = away + Vector3(-.15, 0, 0)
+			hands.append_array([[0, Vector3(-.4, 1.5, .4), Vector3(-1, -.3, -.5)], [1, Vector3(.58, 1.0, .22 + .32 * sin(a)), Vector3(1, 0, -1)]])
+		"strike":
+			var up: float = sm.call(0.0, .45, ph_) * (1.0 - sm.call(.5, .6, ph_))
+			var down: float = sm.call(.5, .6, ph_) * (1.0 - sm.call(.85, 1.0, ph_))
+			add["body"] = Vector3(0, .06 * up - .16 * down, 0)
+			rot["spine"] = Vector3(.12 - .3 * up + .45 * down, -.12, 0)
+			rot["neck"] = Vector3(0, -.2, 0)
+			rot["head"] = away
+			var over := Vector3(0, 2.6, .2)
+			var ground := Vector3(0, .5, .9)
+			for i in 2:
+				var s := -1.0 if i == 0 else 1.0
+				var rest := Vector3(s * .58, .92, .22)
+				var at := rest.lerp(over + Vector3(s * .22, 0, 0), up).lerp(ground + Vector3(s * .25, 0, 0), down)
+				hands.append([i, at, Vector3(s, 0, -.5)])
 	return []

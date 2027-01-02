@@ -199,7 +199,7 @@ const SCANS := {
 		"sculpt": "gchoir", "sculpt_own": true}],
 	"boss_basalt": ["res://assets/models/foes/golem/golem.glb", 1.3, "Walk", 1.2, Vector2(0.9, 0.1),
 		{"own_head": true, "bone": "Head_0", "idle": "Idle", "head_k": 0.6, "tint": Color(0.42, 0.4, 0.42), "bone_bounds": true,
-		"feet": ["Leglow.l_6", "Leglow.r_5"]}],
+		"feet": ["Leglow.l_6", "Leglow.r_5"], "sculpt": "gbasalt", "sculpt_tall": 2.1, "sculpt_own": true}],
 	# (the Long Watcher's clip is a walk; its feet are named for Stride, as its bones' names do not say so. The Tar
 	# Mother's clip only breathes on her rock: her eight legs step by a LegStepper)
 	"boss_forest": ["res://assets/models/foes/criatura/criatura.glb", 2.0, "", 1.5, Vector2(0.62, 1.05), {"own_head": true, "head_k": 0.5, "bone_bounds": true, "lift": -0.36, "turn": PI,
