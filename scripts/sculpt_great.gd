@@ -28,8 +28,9 @@ class_name SculptGreat
 ##            and glides in over open ground (see kulshedra()).
 ##   esack    The Ember Sack: an oil-taster swollen to a bag of fire, on three stubby legs (see sack()).
 ##   swyrm, seel, slamp, sbell  The sea's things, legless, each swimming its own way (see sea()).
+##   gmatron  The Cinder Matron, the Ash Plains' great one: a cauldron grown into her back (see matron()).
 
-const KEYS := ["aweaver", "gharrow", "uunseen", "ggaunt", "ddraugr", "hnykur", "hwild", "kkulsh", "esack", "swyrm", "seel", "slamp", "sbell"]
+const KEYS := ["gmatron", "aweaver", "gharrow", "uunseen", "ggaunt", "ddraugr", "hnykur", "hwild", "kkulsh", "esack", "swyrm", "seel", "slamp", "sbell"]
 
 
 static func has(k: String) -> bool:
@@ -46,6 +47,7 @@ static func data(k: String) -> Dictionary:
 		"hnykur", "hwild": return horse(k)
 		"kkulsh": return kulshedra()
 		"esack": return sack()
+		"gmatron": return matron()
 		"swyrm", "seel", "slamp", "sbell": return sea(k)
 	return {}
 
@@ -60,6 +62,7 @@ static func pose(d: Dictionary, ph_: float, g: String, rot: Dictionary, add: Dic
 		"hnykur", "hwild": return horse_pose(d, ph_, g, rot, add)
 		"kkulsh": return kulsh_pose(ph_, g, rot, add)
 		"esack": return sack_pose(ph_, g, rot, add)
+		"gmatron": return matron_pose(ph_, g, rot, add)
 		"swyrm", "seel", "slamp", "sbell": return sea_pose(d, ph_, g, rot, add)
 	return []
 
@@ -1479,3 +1482,156 @@ static func sea_pose(d: Dictionary, ph_: float, g: String, rot: Dictionary, add:
 					var r: Vector3 = rot.get("s%d" % i, Vector3.ZERO)
 					rot["s%d" % i] = r * (1.0 - .7 * up)
 	return []
+
+
+# ---------------------------------------------------------------- the great ones of the six lands
+
+## The Cinder Matron: Warden Hilde Ashvale, who kept the Beacon of Bounty and fed anyone who came to her fire,
+## and kept the pot on when the oil carts stopped (bible, Foes: the great ones in full). The art bible's one
+## huge idea is her pot: an iron cauldron grown into her back, its coals still lit. The human tell is the cook
+## she was: a kerchief over a woman's long face, a burnt apron hanging under her chest, a ladle in her right
+## fist. She goes on her knuckles and her hind legs like a great ape of cinder, heavy in front. Her back is a
+## crust of cinder plates (the shell that turns rounds); her belly hangs low and glows through its cracks (the
+## gap to shoot into). To slam she rears on her hind legs and brings both fists down.
+static func matron() -> Dictionary:
+	var B := [["body", "", Vector3(0, .9, 0)], ["pelvis", "body", Vector3(0, .9, -.5)], ["spine", "body", Vector3(0, .94, -.1)],
+		["chest", "spine", Vector3(0, .98, .3)], ["pot", "spine", Vector3(0, 1.22, -.12)], ["belly", "spine", Vector3(0, .62, -.12)], ["neck", "chest", Vector3(0, 1.0, .6)],
+		["head", "neck", Vector3(0, 1.08, .8)], ["jaw", "head", Vector3(0, 1.0, .86)]]
+	var C := []
+	var cap := func(b: String, a: Vector3, e: Vector3, r1: float, r2: float, m := 0, rigid := false) -> void:
+		C.append([b, a, e, r1, r2, m, rigid])
+	# the body: a deep chest and heavy shoulders, the belly hung low, narrower haunches
+	cap.call("chest", Vector3(0, 1.02, .4), Vector3(0, .96, .06), .34, .36)
+	cap.call("spine", Vector3(0, 1.0, .0), Vector3(0, .98, -.34), .28, .26)
+	# the belly, hanging: a bone of its own, so it is struck as her low, soft part (the gap in her shell)
+	cap.call("belly", Vector3(0, .8, .04), Vector3(0, .78, -.34), .35, .32)
+	cap.call("pelvis", Vector3(0, .92, -.36), Vector3(0, .9, -.62), .28, .25)
+	for s in [-1.0, 1.0]:
+		cap.call("chest", Vector3(s * .22, 1.1, .38), Vector3(s * .3, 1.0, .3), .18, .16)   # the shoulders' hump
+	# the belly glowing through its cracks: embers just under the hide, showing where it has split
+	for x in [-.15, 0.0, .15]:
+		for z in [.08, -.1, -.28]:
+			cap.call("belly", Vector3(x, .49 + .02 * sin(z * 9.0 + x * 7.0), z), Vector3(x * 1.1, .5, z - .06), .085, .07, 3)
+	# the crust: plates of cinder over her shoulders, back and haunches, proud of the hide
+	for p in [[.2, 1.27, .42, .3, 1.2, .2, .11], [.34, 1.12, .44, .4, 1.0, .3, .08], [.26, 1.2, .06, .32, 1.12, -.12, .09],
+			[.2, 1.18, -.4, .28, 1.1, -.58, .09], [.12, 1.24, -.5, .16, 1.18, -.66, .07], [.3, 1.02, -.3, .34, .94, -.5, .07]]:
+		for s in [-1.0, 1.0]:
+			cap.call("chest" if p[2] > .1 else ("spine" if p[2] > -.35 else "pelvis"), Vector3(s * p[0], p[1], p[2]), Vector3(s * p[3], p[4], p[5]), p[6], p[6] * .8, 1)
+	# the pot: an iron cauldron grown into her back, a rim and two handles, its coals still lit
+	cap.call("pot", Vector3(0, 1.2, -.12), Vector3(0, 1.24, -.12), .32, .32, 6, true)
+	for i in 16:
+		var a0 := TAU * i / 16.0
+		var a1 := TAU * (i + 1) / 16.0
+		cap.call("pot", Vector3(cos(a0) * .24, 1.47, -.12 + sin(a0) * .24), Vector3(cos(a1) * .24, 1.47, -.12 + sin(a1) * .24), .04, .04, 6, true)
+	for c in [[0, 0, .09], [.11, .05, .07], [-.1, .06, .075], [.04, -.12, .07], [-.08, -.08, .065], [.12, -.08, .06], [-.02, .13, .06]]:
+		cap.call("pot", Vector3(c[0], 1.49, -.12 + c[1]), Vector3(c[0], 1.5, -.12 + c[1]), c[2], c[2], 3, true)
+	for s in [-1.0, 1.0]:
+		for i in 4:   # a handle either side, a ring of iron
+			var a0 := PI * i / 4.0
+			var a1 := PI * (i + 1) / 4.0
+			cap.call("pot", Vector3(s * (.33 + sin(a0) * .08), 1.32 + cos(a0) * .08, -.12), Vector3(s * (.33 + sin(a1) * .08), 1.32 + cos(a1) * .08, -.12), .018, .018, 6, true)
+	# the neck and head: a woman's long face under a kerchief, eyes of the Ash Plains' warning hue, mouth open
+	cap.call("neck", Vector3(0, 1.0, .5), Vector3(0, 1.05, .72), .2, .15)
+	cap.call("head", Vector3(0, 1.09, .8), Vector3(0, 1.0, .97), .14, .11, 11)   # the face
+	cap.call("head", Vector3(0, 1.17, .76), Vector3(0, 1.14, .9), .16, .125, 9)   # the kerchief over her head
+	cap.call("head", Vector3(0, 1.1, .64), Vector3(0, 1.08, .64), .07, .07, 9)   # its knot
+	for s in [-1.0, 1.0]:
+		cap.call("head", Vector3(s * .04, 1.08, .62), Vector3(s * .09, .9, .54), .04, .025, 9)   # its ends
+		cap.call("head", Vector3(s * .05, 1.1, 1.0), Vector3(s * .05, 1.1, 1.0), .032, .032, 2, true)   # deep sockets
+		cap.call("head", Vector3(s * .05, 1.1, 1.024), Vector3(s * .05, 1.1, 1.024), .018, .018, 3, true)
+		cap.call("head", Vector3(s * .02, 1.145, 1.0), Vector3(s * .085, 1.14, .98), .025, .02, 11)   # her brows, drawn together
+		cap.call("head", Vector3(s * .085, 1.03, .97), Vector3(s * .075, .99, 1.0), .035, .03, 11)   # sunken cheeks
+	cap.call("head", Vector3(0, 1.1, 1.03), Vector3(0, 1.05, 1.08), .022, .026, 11)   # the nose
+	cap.call("jaw", Vector3(0, .98, .86), Vector3(0, .95, .98), .08, .06, 11)
+	cap.call("jaw", Vector3(0, 1.0, .92), Vector3(0, 1.0, .92), .04, .04, 3, true)   # the fire in her throat
+	for t in 4:
+		var tx := -.03 + t * .02
+		cap.call("jaw", Vector3(tx, .985, 1.03), Vector3(tx, 1.015, 1.03), .008, .002, 7, true)
+	# her apron, burnt and hanging from under her chest between her arms
+	for x in [-.14, 0.0, .14]:
+		cap.call("chest", Vector3(x, .82, .6), Vector3(x * 1.15, .5, .5), .07, .08, 9)
+	var legs := []
+	for s in [-1.0, 1.0]:
+		var S := "L" if s < 0 else "R"
+		# the hind legs: short, thick, bowed
+		B.append(["thigh" + S, "pelvis", Vector3(s * .25, .95, -.55)])
+		B.append(["shin" + S, "thigh" + S, Vector3(s * .3, .52, -.38)])
+		B.append(["meta" + S, "shin" + S, Vector3(s * .3, .2, -.62)])
+		cap.call("thigh" + S, Vector3(s * .24, .98, -.55), Vector3(s * .3, .52, -.38), .24, .14)
+		cap.call("shin" + S, Vector3(s * .3, .52, -.38), Vector3(s * .3, .52, -.38), .1, .1, 1)
+		cap.call("shin" + S, Vector3(s * .3, .52, -.38), Vector3(s * .3, .2, -.62), .11, .08)
+		cap.call("meta" + S, Vector3(s * .3, .2, -.62), Vector3(s * .3, .05, -.52), .09, .1)
+		cap.call("meta" + S, Vector3(s * .3, .06, -.52), Vector3(s * .3, .05, -.42), .12, .1)
+		for d in [-1.0, -.33, .33, 1.0]:
+			cap.call("meta" + S, Vector3(s * .3 + d * .06, .03, -.38), Vector3(s * .3 + d * .065, .0, -.33), .024, .004, 7, true)
+		legs.append({"chain": ["thigh" + S, "shin" + S, "meta" + S], "home": Vector2(s * .3, -.46), "up": Vector3(0, .2, -.12),
+			"pole": Vector3(0, 0, 1), "lift": .16, "end": Vector3(s * .3, 0, -.42)})
+		# the arms: long, a woman's arms grown great, going on the knuckles
+		B.append(["arm" + S, "chest", Vector3(s * .34, 1.05, .4)])
+		B.append(["fore" + S, "arm" + S, Vector3(s * .46, .6, .28)])
+		B.append(["hand" + S, "fore" + S, Vector3(s * .4, .16, .52)])
+		cap.call("arm" + S, Vector3(s * .33, 1.06, .4), Vector3(s * .46, .6, .28), .17, .11)
+		cap.call("fore" + S, Vector3(s * .46, .6, .28), Vector3(s * .46, .6, .28), .1, .1, 1)   # the elbow's crust
+		cap.call("fore" + S, Vector3(s * .46, .6, .28), Vector3(s * .4, .16, .52), .12, .09)
+		cap.call("hand" + S, Vector3(s * .4, .14, .54), Vector3(s * .4, .07, .64), .11, .1)
+		for d in [-1.0, -.33, .33, 1.0]:   # the fingers curled under, the knuckles down
+			cap.call("hand" + S, Vector3(s * .4 + d * .055, .06, .66), Vector3(s * .4 + d * .058, .02, .7), .035, .028)
+			cap.call("hand" + S, Vector3(s * .4 + d * .058, .02, .7), Vector3(s * .4 + d * .058, .0, .66), .02, .004, 7, true)
+		legs.append({"chain": ["arm" + S, "fore" + S, "hand" + S], "home": Vector2(s * .4, .62), "up": Vector3(0, .16, -.08),
+			"pole": Vector3(s * .5, 0, -1), "lift": .18, "end": Vector3(s * .4, 0, .62)})
+	# the ladle in her right fist: its handle along her forearm, its bowl past her knuckles
+	cap.call("handR", Vector3(.43, .55, .33), Vector3(.41, .1, .7), .02, .02, 6, true)
+	cap.call("handR", Vector3(.41, .09, .78), Vector3(.41, .09, .78), .065, .065, 6, true)
+	return {"key": "gmatron", "warn": Color("e0762e"), "heat": .12, "flesh": Color(.62, .56, .52), "cell": .026, "k": .05, "sigma": .035, "bones": B, "caps": C, "legs": legs,
+		# legs: hind L, fore L, hind R, fore R
+		"run_at": 4.0, "gaits": {"stand": {"v": 0.0, "f": 1.0 / 4.0, "duty": .6, "off": [0, .5, .25, .75]},
+			"walk": {"v": 1.6, "f": .7, "duty": .68, "off": [0, .25, .5, .75]},
+			"run": {"v": 4.5, "f": 1.4, "duty": .45, "off": [0, .5, .1, .6]},
+			"strike": {"v": 0.0, "f": 1.0 / 1.6, "duty": 1.0, "off": [0, 0, 0, 0]}}}
+
+
+## Her gait: heavy in front, rolling from fist to fist, the pot swaying on her back; standing, she breathes
+## slowly and stirs the air with the ladle. Her slam: she rears back onto her haunches, both fists high, and
+## brings them down together.
+static func matron_pose(ph_: float, g: String, rot: Dictionary, add: Dictionary) -> Array:
+	var sm := SculptForm._sm
+	var a := ph_ * TAU
+	var feet := []
+	match g:
+		"stand":
+			add["chest"] = Vector3(0, .015 * sin(a * 2.0), 0)
+			rot["neck"] = Vector3(.08, .18 * sin(a), 0)
+			rot["head"] = Vector3(.04 * sin(a * 2.0), .12 * sin(a + .6), .06 * sin(a))
+			rot["jaw"] = Vector3(.12 + .06 * sin(a * 2.0), 0, 0)
+			rot["pot"] = Vector3(.03 * sin(a * 2.0), 0, .03 * sin(a))
+			add["belly"] = Vector3(0, -.012 * sin(a * 2.0), 0)   # her belly heaves with each breath
+		"walk":
+			add["body"] = Vector3(0, -.025 * cos(a * 4.0) - .03, 0)
+			rot["body"] = Vector3(0, 0, .05 * sin(a))   # she rolls from side to side
+			rot["chest"] = Vector3(0, .08 * sin(a), -.04 * sin(a))
+			rot["pelvis"] = Vector3(0, -.06 * sin(a), 0)
+			rot["pot"] = Vector3(.04 * sin(a * 2.0), 0, -.07 * sin(a))
+			rot["belly"] = Vector3(0, 0, -.06 * sin(a))   # swinging under her
+			rot["neck"] = Vector3(.12, -.06 * sin(a), 0)
+			rot["jaw"] = Vector3(.1, 0, 0)
+		"run":
+			add["body"] = Vector3(0, .05 * sin(a + 1.0) - .06, 0)
+			rot["spine"] = Vector3(.1 * sin(a + .4), 0, 0)
+			rot["chest"] = Vector3(-.08 * sin(a + .4), 0, 0)
+			rot["pelvis"] = Vector3(-.08 * sin(a + .4), 0, 0)
+			rot["pot"] = Vector3(-.1 * sin(a + .4), 0, 0)
+			rot["neck"] = Vector3(-.05, 0, 0)
+			rot["jaw"] = Vector3(.35, 0, 0)
+		"strike":
+			# up on her haunches, fists high; then down with all her weight
+			var rear: float = sm.call(0.0, .45, ph_) * (1.0 - sm.call(.5, .62, ph_))
+			var down: float = sm.call(.5, .62, ph_) * (1.0 - sm.call(.8, 1.0, ph_))
+			add["body"] = Vector3(0, .32 * rear - .08 * down, -.22 * rear + .1 * down)
+			rot["body"] = Vector3(-.75 * rear + .12 * down, 0, 0)
+			rot["neck"] = Vector3(.35 * rear - .15 * down, 0, 0)
+			rot["head"] = Vector3(.15 * rear, 0, 0)
+			rot["jaw"] = Vector3(.2 + .45 * rear, 0, 0)
+			rot["pot"] = Vector3(.15 * rear - .1 * down, 0, 0)
+			var lift := Vector2(-.1 * rear + .08 * down, 1.05 * rear)   # the fists, raised and brought down ahead
+			feet = [[0.0, 0.0], [lift.x, lift.y], [0.0, 0.0], [lift.x, lift.y]]
+	return feet
