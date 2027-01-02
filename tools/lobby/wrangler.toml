@@ -30,3 +30,7 @@ new_sqlite_classes = ["Meet"]
 
 [vars]
 GITHUB_REPO = "Stebbi-92/Speeb-game"
+
+# Keep the worker's console lines (why /latest could not reach GitHub, for one) in Workers Logs
+[observability]
+enabled = true

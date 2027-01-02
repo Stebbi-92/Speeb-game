@@ -72,6 +72,10 @@ var _http: HTTPRequest
 var _dl: HTTPRequest
 var _man: HTTPRequest
 var _tried_github := false
+## Looks again after a check that found no answer: the lobby and GitHub both out is most often a minute's
+## trouble (GitHub's rate limit, a restart), so try twice more, after half a minute and then two minutes
+const RETRY_S: Array[float] = [30.0, 120.0]
+var _retry := 0
 var _assets := {}            ## the newest release's files: {name: {url, size, digest}}
 var _queue: Array = []       ## files still to fetch: [{url, dest, size, sha}]
 var _q_total := 0            ## bytes in the whole fetch
@@ -222,6 +226,11 @@ func check() -> void:
 		_ask_github()
 
 
+func _check_again() -> void:
+	if _http.get_http_client_status() == HTTPClient.STATUS_DISCONNECTED and not busy:
+		check()
+
+
 func _ask_github() -> void:
 	_tried_github = true
 	_http.cancel_request()
@@ -239,7 +248,11 @@ func _on_latest(result: int, code: int, _h: PackedStringArray, body: PackedByteA
 			_ask_github()
 		else:
 			check_failed.emit("No answer came from the release list. Try again later.")
+			if _retry < RETRY_S.size():
+				get_tree().create_timer(RETRY_S[_retry]).timeout.connect(_check_again)
+				_retry += 1
 		return
+	_retry = 0
 	if data is Array:    # straight from GitHub: shape it like the worker's answer
 		var rel := {}
 		for r in data:
