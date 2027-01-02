@@ -63,7 +63,7 @@ The chronicle counts **years before the Kindling** (bK): the year the cast-out s
 | 61 | The same night: Hrafnsey’s people sail north and become Hearthholm’s; Ragna walks into the steam after them. The olive ship strikes Kalaja when a lamp is lit at Brine Cove. Solveig’s father drowns rowing out. Ottilie Brand locks the Engine Vault on Cogwright with the boy Tibbe inside. | The Saga Stones; Keeper’s Croft; the Engine Vault |
 | 61 | **The Lamp Fleet sails** for the Still Star and loses it. The *Corisande* comes home with half her crew; the flagship, the Lamp-Mother, runs aground on Quietglass. The shrine-bowls go cold, and their keepers stay, held past death. | The lighthouse logs; the Drowned Fleet |
 | 61 | Quietglass’s people go up into the Sleepers’ Towers to wait for the light. | The Sleepers’ Towers |
-| 60 | **The bargain.** The warden Ebba Kross writes the Mouth’s terms on the inside of a beacon bowl: every fire put out buys Gallowmere a generation of being passed over. | The bowl in Hal’s bell |
+| 60 | **The bargain.** The warden Ebba Kross scratches the Mouth’s terms on the inside of the Beacon of Restraint’s bowl, which burns on five more years: every fire put out buys Gallowmere a generation of being passed over. | The bowl in Hal’s bell |
 | 60 to 41 | **The Putting-Out.** Eight fires go out by living hands. | Keepers’ day-books |
 
 **The Putting-Out, fire by fire.**
@@ -84,21 +84,22 @@ The chronicle counts **years before the Kindling** (bK): the year the cast-out s
 | bK | Event | Left in the world |
 | --- | --- | --- |
 | 41 | **Night comes down on the whole waste.** The first winter: Kalaja’s garrison is sent to guard the oil roads on the salt flats and never ordered home. Maud, twenty and newly married, seals forty years of Order oil in a jar under her floor. | The Salt Riflemen; Maud’s jar |
-| 41 to 30 | **The Unmaking of the Six.** Six wardens go out to hold the dark alone and are slowly made into the great ones. | Six lairs |
+| 41 to 27 | **The Unmaking of the Six.** Six wardens go out to hold the dark alone and are slowly made into the great ones. | Six lairs |
 | 41 | Mattias Dren, keeping the Dark Light since the Swallowing, puts it out to see if anyone would notice. Mother Ruth does. | The twelfth lighthouse log |
 | About 40 | Mother Ruth gathers the first of the Unlit in the Dead Forest. | The Unlit’s camp |
-| 39 | Abel is born to Maud and Jory; he dies of fever at six. Elsbeth follows in 32 bK. (Maud married Jory, a wall-guard, at nineteen, in 42 bK.) | — |
+| 39 | Abel is born to Maud and Jory; he dies of fever at six. Elsbeth is born in 32 bK. (Maud married Jory, a wall-guard, at nineteen, in 42 bK.) | — |
 | 38 | The surface lake at Gallowmere drains into the dark lake below. The boats go with it. Aron takes his boat to sea and is wrecked on Hrafnsey. | The empty lake bed; the Ferryman’s Log |
 | 36 | Fen comes to Last Light as a boy on the last fen boat. | — |
-| 31 | **Maud becomes elder of Cinderwick** at thirty-one, when the old elder walks into the dark. | — |
+| 30 | **Maud becomes elder of Cinderwick** at thirty-one, when the old elder walks into the dark. | — |
 | 30 | The Order’s last free cleric, Sister Agna, leaves the walled vaults for the Lantern Well. | — |
 | 27 | **The Tar Marsh falls.** Agathe leads the last children out and goes back for three. Wren, five, is among those she brought out. | The Tar Mother’s lair; the small shoes |
 | 24 | Hob’s wife dies on the Round, one bead short. Hob keeps walking. | Her string |
 | 20 | Brannoch goes out to the deep pans and builds Saltreach from three tents. | Saltreach |
+| About 20 | Jory, Maud’s husband, dies. Garth, his last apprentice on the wall, takes the day watch. | Jory’s grave under the east wall |
 | 17 | Ivar leaves Ember Hollow when the thing in the shafts starts putting the lamps out. He begins lighting the roads. | The roadside lamps |
 | 15 | Tobin begins selling salt to Gallowmere. He sells for eleven years. | Tobin’s ledger |
 | 12 | **Elsbeth walks.** Maud’s daughter, twenty, follows her dead father’s voice past the wall. Maud digs an empty grave under the west wall. | The empty grave |
-| 10 | Wren’s brother Tam dies on the wall. Wren starts counting. | The notches on her bracer |
+| 12 | Wren’s brother Tam dies on the wall. Wren starts counting. | The notches on her bracer |
 | 9 | Pim is born. | — |
 | 4 | Marro begins buying Order relics through a go-between. The buyer is Mother Ruth. | — |
 | 4 | Tobin stops selling to Gallowmere. | — |
@@ -141,3 +142,4 @@ The game’s clock runs fast (a season is five days of play), so a whole road ta
 - **Fixed:** the shrine-bowls were built with the ninth beacon in 312 bK (FR 48).
 - **Fixed:** the Crossing’s wall and the Road Wardens are recent, two years before the Kindling, so older writing that calls the Crossing a market town is right for its time.
 - **Open:** who in the Order stopped the oil to the ninth beacon in 61 bK. The Order ledgers point at it; the traitor named by reading all the ledgers (main tab, section 7) is that person. Canon (approved 22 December): Brother Halloran, Archivist of the ninth, who was Mother Ruth’s teacher’s teacher’s last pupil and a Quiet heretic. Approved by Stefan.
+- **Fixed (1 January):** Maud, born 61 bK, becomes elder in 30 bK at thirty-one; Tam dies in 12 bK, when Wren is twenty; the Unmaking runs 41 to 27 bK, ending with Agathe at the Tar Marsh; Jory dies about 20 bK, which is why Garth has held the day watch for twenty years.

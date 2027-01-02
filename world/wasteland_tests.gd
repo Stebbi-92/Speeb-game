@@ -10343,7 +10343,7 @@ func debug_boatyard() -> void:
 	for i in 2:
 		boat_used(b)
 		await get_tree().create_timer(0.3).timeout
-	print("BOATYARD built=%d whole=%s sail_shown=%s cradle=%s light=%s" % [b.built, b.ready_to_launch(), b._sail_n != null and b._sail_n.visible, b._cradle.visible, b.shows_light()])
+	print("BOATYARD built=%d whole=%s sail_shown=%s cradle=%s light=%s" % [b.built, b.ready_to_launch(), b._sail_n != null and b._sail_n.is_visible_in_tree(), b._cradle.visible, b.shows_light()])
 	# Launch it, and it slides down into the water and can be boarded
 	boat_used(b)
 	await get_tree().create_timer(WBoat.SLIDE_S + 1.0).timeout
@@ -21951,6 +21951,48 @@ func debug_chatter() -> void:
 ## Testing aid: every way the found can speak has its recording named in the voices' manifest: for many "find"
 ## quests (every sort, many givers and places), each piece of each line, filled in as WLost fills it, is a line of
 ## that sort's voice. And at home they keep the voice they spoke in out in the waste.
+## The talk window's other answers (tools/voices TALK) are in the manifest as the game speaks them: each answer
+## below, in its speaker's voice with every clip of theirs laid in, is heard (not murmured), with the narration round
+## the words passed over; one the game fills in at play keeps the murmur.
+func debug_talkvoice() -> void:
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	var tone := AudioStreamWAV.new()
+	tone.mix_rate = 22050
+	var pcm := PackedByteArray()
+	pcm.resize(2205 * 2)
+	tone.format = AudioStreamWAV.FORMAT_16_BITS
+	tone.data = pcm
+	var m = JSON.parse_string(FileAccess.get_file_as_string("res://tools/voices/manifest.json"))
+	var cases := [["thora", WNinthBands.SAY_THORA, 1], ["bair", WNinthBands.SAY_BAIR, 1], ["ione", WQuests.RIDDLE, 2],
+		["ione", WQuests.RIDDLE_RIGHT, 1], ["benedek", WLampless.SAY_BENEDEK_TURN, 1], ["odile", WTowns.REFUSALS[1], 1],
+		["maud", WBands.SPOKEN[0], 1], ["hesk_marro", WQuests.LOST_SAY, 1], ["orla", WPost.SAY_ORDER + "\n\n" + WPost.SAY_LATE + "\n\n(The goods go to your camp.)", 2], ["brynja", "Let me hold it. Hm.\n\n" + str(WAfter.LINES.find_barrow_0) + "\n\nTake it back. A thing in a verse does not need to be in a skald's pocket too.", 3]]
+	var heard := 0
+	var bad: Array = []
+	for c in cases:
+		var vid := WVoices.of_person(str(c[0]))
+		WVoices.test_clips.clear()
+		for l in m.lines:
+			if str(l.voice) == vid and str(l.src) == "talk":
+				WVoices.test_clips[str(l.id)] = tone
+		var v := WVoices.on(self, vid, str(c[0]))
+		v.say(str(c[1]))
+		if v.spoken and 1 + v._queue.size() == int(c[2]):
+			heard += 1
+		else:
+			bad.append(str(c[0]))
+		v.queue_free()
+	# Filled in at play: murmured
+	WVoices.test_clips.clear()
+	var vm := WVoices.on(self, WVoices.of_person("sister_agna"), "sister_agna")
+	vm.say(WLampWalk.SAY_WRONG % "Hanne")
+	var filled := not vm.spoken
+	vm.queue_free()
+	var words := WVoices.quoted_words("\"I only wanted you to rest,\" they say. \"All of you.\"")
+	print("TALKVOICE heard=%d/%d bad=%s filled=%s words=%s" % [heard, cases.size(), ",".join(bad), filled, words])
+	get_tree().quit()
+
+
 func debug_lostvoice() -> void:
 	while not ready_world:
 		await get_tree().create_timer(1.0).timeout
@@ -34897,6 +34939,89 @@ func debug_beasthits() -> void:
 	_quit()
 
 
+## The Penitents (the road ledger, 13): not on the road until Corvin's bargain is heard; then by day at home in
+## Gallowmere, by night on its roads; met, they walk with the pilgrim; the turn from Corvin; the ends at Aldo: the
+## truth (Aldo at the Kiln; Hal hears it), home (they walk on without the pilgrim), or the lip (WMouth's rifles quicker).
+func debug_penitents() -> void:
+	while not ready_world:
+		await get_tree().create_timer(1.0).timeout
+	combat_frozen = true
+	dev.god = true
+	weather.kind = "clear"
+	var pn: WPenitents = penitents
+	for f in flags.keys():
+		if str(f).begins_with("penitents_") or str(f).begins_with("bandend_penitents") or str(f) in ["bandmet_penitents", "done_main"]:
+			flags.erase(f)
+	var stage0: int = int(quests.quests.main.stage)
+	var lit0: Array = lit.duplicate()
+	lit.erase(8)
+	var bi := WPenitents.bargain_step()
+	var step_ok: bool = bi < WQuests.MAIN.size() and str(WQuests.MAIN[bi].get("ask", "")) == "You put out the beacons."
+	# Before the bargain: nobody on the road, nothing drawn, nothing from Corvin
+	quests.quests.main.stage = bi
+	day = 4
+	clock = weather.dusk() + 2.0
+	var tn: Array = pn.tonight()
+	if not tn.is_empty():
+		player.place(pn.gpos_on(tn, 0.3) + Vector3(2, 0.5, 0), 0.0)
+	await get_tree().create_timer(1.0).timeout
+	var shut: bool = not pn.open() and pn.where() == Vector3.INF and pn._nodes.is_empty() and not flags.has("bandmet_penitents")
+	shut = shut and pn.corvin_options().is_empty()
+	# Heard: home by day, the road by night
+	quests.quests.main.stage = bi + 1
+	clock = 12.0
+	var by_day: bool = pn.open() and pn.where().distance_to(pn.home()) < 4.0
+	clock = weather.dusk() + 2.0
+	var a: Vector3 = pn.where()
+	clock = weather.dusk() + 3.0
+	var b: Vector3 = pn.where()
+	var by_night: bool = not pn.tonight().is_empty() and a.distance_to(b) > 5.0 and a.distance_to(pn.home()) > 15.0
+	player.place(b + Vector3(2, 0.5, 0), 0.0)
+	await get_tree().create_timer(1.0).timeout
+	var drawn: bool = not pn._nodes.is_empty() and (pn._nodes.figs as Array).size() == 4
+	var met: bool = flags.has("bandmet_penitents") and pn.said.has("Aldo Kross: " + WPenitents.SAY_MEET)
+	# They walk with the pilgrim: moved on, they follow
+	player.place(b + Vector3(25, 0.5, 10), 0.0)
+	for i in 120:
+		await get_tree().physics_frame
+	var fp: Vector3 = (pn._nodes.figs[0] as Node3D).global_position if not pn._nodes.is_empty() else Vector3.INF
+	var walks: bool = pn.walking_with() and fp.distance_to(player.global_position) < 12.0
+	# The turn, from Corvin
+	var opts: Array = pn.corvin_options()
+	var told: String = str(opts[0][1].call()) if opts.size() == 1 else ""
+	var turned: bool = told == WPenitents.SAY_CORVIN_TURN and flags.has("penitents_turn") and pn.corvin_options().is_empty()
+	ui.close_all()
+	pn.meet()
+	var ask: bool = ui.is_open() and pn.said.has(WPenitents.SAY_ASK)
+	ui.close_all()
+	# The lip: on the ninth vigil's lip, and Gallowmere's rifles quicker
+	pn.to_the_lip()
+	var lip: bool = pn.ended() == "lip" and finale.penitents() and finale.shot_every() == WMouth.PENITENT_SHOT
+	flags.erase("bandend_penitents_lip")
+	var unlip: bool = not finale.penitents() and finale.shot_every() == WMouth.SHOT_EVERY
+	# The truth: Aldo alone at the Kiln; Hal hears it
+	pn.tell_truth()
+	var kiln: Vector3 = gpos(WPlaces.spos("kiln"))
+	var hal: Array = pn.hal_options()
+	var heard: String = str(hal[0][1].call()) if hal.size() == 1 else ""
+	var truth: bool = pn.ended() == "truth" and pn.who() == ["Aldo Kross"] and Vector2(pn.where().x, pn.where().z).distance_to(Vector2(kiln.x, kiln.z)) < 15.0 \
+		and heard == WPenitents.SAY_HAL and flags.has("penitents_hal") and pn.hal_options().is_empty() and not pn.walking_with()
+	flags.erase("bandend_penitents_truth")
+	flags.erase("penitents_hal")
+	# Home: they walk on, without the pilgrim
+	pn.send_home()
+	clock = weather.dusk() + 2.0
+	pn.meet()
+	var home: bool = pn.ended() == "home" and pn.who().size() == 4 and not pn.walking_with() and pn.said.has(WPenitents.SAY_GONE) and pn.where() != Vector3.INF
+	flags.erase("bandend_penitents_home")
+	quests.quests.main.stage = stage0
+	lit = lit0
+	var ok := step_ok and shut and by_day and by_night and drawn and met and walks and turned and ask and lip and unlip and truth and home
+	print("PENITENTS step=%s shut=%s by_day=%s by_night=%s drawn=%s met=%s walks=%s turned=%s ask=%s lip=%s unlip=%s truth=%s home=%s" % [step_ok, shut, by_day, by_night, drawn, met, walks, turned, ask, lip, unlip, truth, home])
+	print("PENITENTS ok=%s" % ok)
+	_quit()
+
+
 ## The Lampless (the road ledger, 14): by day at their dry well, by night on the Well's cart roads; met, then the turn
 ## from Benedek; the ends at Mattie: to Benedek (oil after), broken (they rise; all down), or the measure (a flask fouled).
 func debug_lampless() -> void:
@@ -35303,7 +35428,7 @@ func debug_journalfull() -> void:
 	# Every end in the book is one its band can come to: its own key in its own code, and every raider end has a way
 	var keys_ok := true
 	var src := {"lamp_walk": "lamp_walk", "quiet_choir": "quiet_choir", "rook_brothers": "rook_brothers", "second_patrol": "wardens",
-		"long_line": "long_line", "lampless": "lampless", "dark_sailers": "dark_sailers", "low_brines": "low_brines", "gull_stack": "gull_stack",
+		"long_line": "long_line", "penitents": "penitents", "lampless": "lampless", "dark_sailers": "dark_sailers", "low_brines": "low_brines", "gull_stack": "gull_stack",
 		"bell_followers": "ninth_bands", "dry_hands": "ninth_bands", "ottilies_riders": "ninth_bands", "roadshow": "roadshow"}
 	for id in WBandBook.OWN:
 		var code := FileAccess.get_file_as_string("res://world/%s.gd" % src[id])
@@ -36579,7 +36704,7 @@ func debug_tickcost() -> void:
 			player.health = player.max_health
 		print("TICKCOST raid foes=%d" % foes.size())
 	var out := []
-	for nm in ["wardens", "unlit_road", "lamp_walk", "quiet_choir", "rook_brothers", "long_line", "lampless", "dark_sailers", "low_brines", "gull_stack", "ninth_bands", "post", "festivals", "towns", "roadshow"]:
+	for nm in ["wardens", "unlit_road", "lamp_walk", "quiet_choir", "rook_brothers", "long_line", "penitents", "lampless", "dark_sailers", "low_brines", "gull_stack", "ninth_bands", "post", "festivals", "towns", "roadshow"]:
 		var q = get(nm)
 		if q == null:
 			continue

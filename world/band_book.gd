@@ -2,7 +2,7 @@ class_name WBandBook
 extends RefCounted
 ## The journal's book of the written bands (overhaul, "Nothing unfinished": the journal holds every band met). The
 ## raider bands of the road ledger are WBands' rows; the rest keep their own ways (WLampWalk, WQuietChoir,
-## WRookBrothers, WLongLine, WLampless, WDarkSailers, WLowBrines, WGullStack, WNinthBands, the Second Patrol in
+## WRookBrothers, WLongLine, WPenitents, WLampless, WDarkSailers, WLowBrines, WGullStack, WNinthBands, the Second Patrol in
 ## WWardens, and the Sweetwater Mariachi in WRoadshow). Each is written here once, with how each of its written ends is
 ## come to (the bible's road ledger, as built) and what is heard when it is.
 ##
@@ -54,6 +54,15 @@ const OWN := {
 			["through", "Let the crate go through.", "The crate went through. Marro's customers were pleased, and Bertil passed on Marro's thanks."],
 			["orla", "Send the crate to Orla.", "The crate went back to Orla. She wants to know who is buying."],
 			["broke", "Break the crate open on the road.", "You broke the crate open on the road. Bertil was put off the wagons for it, and keeps your fire now."],
+		]},
+	"penitents": {"name": "The Penitents", "leader": "Aldo Kross", "folk": ["Teo", "Hesper", "Ban"],
+		"where": "Gallowmere by day. By night they walk its roads, in black coats with a white strip at the cuff.",
+		"met": "Gallowmere's young. They guard pilgrims who do not want them, to pay for what their grandparents did.",
+		"turn": ["penitents_turn", "Corvin wants them sent home before something tells Aldo what his great-grandmother Ebba wrote."],
+		"ends": [
+			["truth", "Tell Aldo the truth about Ebba's bowl. He will go to see it at {who}.", "Aldo went to the Kiln to read the inside of Hal's bowl. Hal knows what is in his bell now.", "hal"],
+			["home", "Send them home.", "The Penitents still walk Gallowmere's roads at night. They do not walk with you."],
+			["lip", "Let them walk with you to the lip at the ninth vigil.", "The Penitents will stand on the lip with Gallowmere when the ninth is lit."],
 		]},
 	"lampless": {"name": "The Lampless", "leader": "Mattie Sorrel", "folk": ["Grue", "Dwyn", "Annet"],
 		"where": "A dry well south of the Lantern Well. They walk its cart roads by night.",

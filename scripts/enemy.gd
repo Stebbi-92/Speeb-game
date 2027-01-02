@@ -190,8 +190,10 @@ const SCANS := {
 	# [file, height at size 1, walking clip, walking pace, head (height, forward) as parts of its height,
 	#  {bone: the head bone the face rides, shrink: its own head hidden, own_head: its own head kept and no Speeb's
 	#  head worn (the head bone still marks where a head shot lands), idle: standing clip, tint, turn}]
+	# (sculpt: drawn in code, SculptForm's kind, in place of the file, which stays for forms=old)
 	"boss_ash": ["res://assets/models/foes/magma_hound/magma_hound.glb", 1.15, "Walk", 1.6, Vector2(0.8, 0.45),
-		{"bone": "head_0137", "own_head": true, "idle": "Idle", "head_k": 0.55, "head_off": Vector3(0, 0.05, 0.08), "bone_bounds": true}],
+		{"bone": "head_0137", "own_head": true, "idle": "Idle", "head_k": 0.55, "head_off": Vector3(0, 0.05, 0.08), "bone_bounds": true,
+		"sculpt": "gmatron", "sculpt_tall": 1.45}],
 	"boss_dunes": ["res://assets/models/foes/sandworm/sandworm.glb", 6.0, "Sandworm|SandwormWiggle", 0.0, Vector2(0.95, 0.2),
 		{"own_head": true, "bone": "Bone.010_010", "idle": "Sandworm|SandwormIdle", "head_k": 0.7, "tint": Color(0.85, 0.72, 0.52), "bone_bounds": true, "by_long": true, "turn": PI / 2}],
 	"boss_basalt": ["res://assets/models/foes/golem/golem.glb", 1.3, "Walk", 1.2, Vector2(0.9, 0.1),
@@ -2077,6 +2079,9 @@ func _build_scan(cs: CollisionShape3D) -> void:
 	if not ResourceLoader.exists(sc[0]):
 		return
 	var opt: Dictionary = sc[5] if sc.size() > 5 else {}
+	if opt.has("sculpt") and SculptForm.ready_for(str(opt.sculpt)):
+		_build_scan_form(cs, sc, opt)
+		return
 	var with_head: bool = sc.size() > 5 and not bool(opt.get("own_head", false))
 	head.visible = with_head
 	for c in get_children():
@@ -2214,6 +2219,57 @@ func _build_scan(cs: CollisionShape3D) -> void:
 		_fit_bone_hits(m)
 
 
+## A great one drawn in code (SCANS "sculpt"): a SculptForm in place of the scanned body, sized and set as a scan
+## is, its bones struck as a scan's are (_fit_bone_hits), posed by its own gaits and its own slam (_scan_tick,
+## _scan_strike) and always drawn as itself, near or far.
+var _scan_form: SculptForm
+var _scan_strike_ms := 1.0
+
+
+func _build_scan_form(cs: CollisionShape3D, sc: Array, opt: Dictionary) -> void:
+	head.visible = false
+	for c in get_children():
+		if c is MeshInstance3D:
+			(c as MeshInstance3D).visible = false
+	var fk := str(opt.sculpt)
+	var f := SculptForm.new()
+	f.keep_near = true
+	f.setup(fk, 1.0)
+	var g := float(spec.get("grow", 1.0)) if boss != "" else 1.0
+	# its height at size 1 (its body's, not its raised parts': the pot is over it), given or measured
+	var rest_tall := float(opt.get("sculpt_tall", 0.0))
+	if rest_tall <= 0.0:
+		rest_tall = _skinned_bounds(f).size.y
+	var tall := float(sc[1]) * float(spec.size)
+	var k := tall / maxf(rest_tall, 0.001)
+	f.scale = Vector3.ONE * k
+	_scan = Node3D.new()
+	_scan.add_child(f)
+	_scan.position.y = -float(spec.radius) / g + float(opt.get("lift", 0.0)) * float(spec.size) / g
+	add_child(_scan)
+	f.ground_at = _ground_fn()
+	if opt.has("tint"):
+		# tinted to its land, as a scan's is: its hide's colour only
+		var m := (FormCrowd.skin_material(fk).duplicate() as ShaderMaterial)
+		m.set_shader_parameter("hide", opt.tint)
+		f.mesh.material_override = m
+	_scan_form = f
+	_scan_skel = f.skel
+	_scan_bone = f.skel.find_bone("head")
+	var hp: Vector2 = sc[4]
+	head.position = Vector3(0, tall * hp.x - float(spec.radius), tall * hp.y)
+	var r := float(spec.radius)
+	var capsh := CapsuleShape3D.new()
+	capsh.radius = r
+	capsh.height = maxf(2.0 * r, tall * g * (0.75 if hp.y > 0.3 else 1.0))
+	cs.shape = capsh
+	cs.position.y = -r + capsh.height * 0.5
+	if opt.has("hits"):
+		_add_hits(opt.hits, g, float(spec.size) / g if opt.get("hits_k", false) else 1.0)
+	if boss != "":
+		_fit_bone_hits(f)
+
+
 ## (0.52) A great one is struck where its body is, as it is posed: a capsule about each of its bones' share of its
 ## skin, measured once at rest (the main axis of the points each bone carries most), on a moving body on the hit
 ## layer that follows the bones every frame. Before, a great one was one upright post of its radius: the Sand
@@ -2232,10 +2288,13 @@ var _bone_hit_body: AnimatableBody3D
 
 
 func _fit_bone_hits(m: Node3D) -> void:
-	var path: String = SCANS[_sk][0]
+	var path: String = SCANS[_sk][0] if not _scan_form else "sculpt:" + _scan_form.kind
 	if not _bone_hit_fits.has(path):
 		var opt: Dictionary = SCANS[_sk][5]
-		_bone_hit_fits[path] = _measure_bone_hits(m, _scan_skel, str(opt.get("bone", "")), float(opt.get("turn", 0.0)))
+		if _scan_form:   # (drawn in code: its head bone is "head", and it already faces +Z)
+			_bone_hit_fits[path] = _measure_bone_hits(m, _scan_skel, "head", 0.0)
+		else:
+			_bone_hit_fits[path] = _measure_bone_hits(m, _scan_skel, str(opt.get("bone", "")), float(opt.get("turn", 0.0)))
 	var fits: Array = _bone_hit_fits[path]
 	if fits.is_empty():
 		return
@@ -2646,6 +2705,11 @@ var _scan_busy := 0   ## until when (msec) its own swing is playing
 ## A scanned body with a swing of its own (SCANS "strike": [clip, when the blow lands]) swings it, timed so the
 ## blade comes down as the wind-up ends.
 func _scan_strike(wind: float) -> void:
+	if _scan_form:
+		# its own strike gait, timed so the blow comes down (a little past the middle of it) as the wind-up ends
+		_scan_strike_ms = 1000.0 * maxf(wind, 0.3) / 0.56
+		_scan_busy = Game.ms() + int(_scan_strike_ms)
+		return
 	if not _scan_anim or SCANS[_sk].size() < 6 or not (SCANS[_sk][5] as Dictionary).has("strike"):
 		return
 	var st: Array = SCANS[_sk][5].strike
@@ -2714,7 +2778,13 @@ func _scan_tick(pace: float) -> void:
 	if _wound != Vector4.ZERO and has_meta("scan_stood"):
 		_scan_walked += pace * _tick_dt
 		WoundPose.carry(_scan, get_meta("scan_stood"), _wound, -1.0 if net_id % 2 == 0 else 1.0, 1.5 * float(spec.get("size", 1.0)), _scan_walked)
-	if _scan_anim and Game.ms() < _scan_busy:
+	if _scan_form:
+		var now := Game.ms()
+		_scan_form.pace = pace
+		_scan_form.strike = clampf(1.0 - float(_scan_busy - now) / _scan_strike_ms, 0.0, 0.999) if now < _scan_busy else -1.0
+		_scan_form.look_to = _prey.global_position + Vector3(0, 1.4, 0) if is_instance_valid(_prey) and _alive and not hidden else Vector3.INF
+		_scan_form.tick(_tick_dt)
+	elif _scan_anim and Game.ms() < _scan_busy:
 		pass   # its swing plays through
 	elif _scan_anim:
 		var walk: float = SCANS[_sk][3]
@@ -2925,6 +2995,8 @@ func _sculpt_tick(pace: float) -> void:
 		_sculpt.climb = up
 		_sculpt.rotation.x = lerpf(_sculpt.rotation.x, -1.15 if up else 0.0, minf(1.0, _tick_dt * 8.0))
 	_sculpt.stride_of = _steps_held
+	# its head follows the pilgrim it hunts (the body may be going round, or below, or above it)
+	_sculpt.look_to = _prey.global_position + Vector3(0, 1.4, 0) if is_instance_valid(_prey) and _alive and not hidden else Vector3.INF
 	_sculpt.unseen_yet = Engine.get_process_frames() == _posed_in
 	var was := _sculpt.posed
 	_sculpt.tick(_tick_dt)
@@ -4710,6 +4782,8 @@ func _go_slack() -> void:
 		_fb.anim.speed_scale = 0.0   # the walk stops where it was: the body goes slack
 	if _scan_anim:
 		_scan_anim.speed_scale = 0.0
+	if _scan_form:
+		_scan_form.dead = true
 	if _fb and _fb.form:
 		_fb.form.dead = true
 		_fb.form.far = false
@@ -4787,7 +4861,7 @@ func _drop_limp() -> void:
 
 ## Its bones given to Limp. False when it has none, or too many are falling, or it is too far off to see.
 func _start_limp(knocked: bool) -> bool:
-	var f: SculptForm = _sculpt if _sculpt else (_fb.form if _fb else null)
+	var f: SculptForm = _sculpt if _sculpt else (_fb.form if _fb else _scan_form)
 	var s: Skeleton3D = f.skel if f else _bones()
 	if s == null:
 		return false
@@ -5870,6 +5944,7 @@ func _slam() -> void:
 	level.sfx("great_roar", 4, global_position, 1.0)
 	_flash = 1.0
 	_busy = 1.0
+	_scan_strike(0.9)   # (a body with a swing of its own brings it down as the ground breaks)
 	var at := global_position
 	var r: float = 9.0 + spec.radius
 	level.shared("_w_warn", [at, r, 0.9, 0])

@@ -205,6 +205,7 @@ static func _make_form(k: String) -> FoeBody:
 	clear.albedo_color = Color(1, 1, 1, 0)
 	hb.material_override = clear
 	hb.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	hb.layers = 0   # never drawn, whatever is laid over it (a kin's tint, a blow's flash showed it as a glassy box)
 	var ha := BoneAttachment3D.new()
 	ha.bone_name = "head" if f.skel.find_bone("head") >= 0 else f.skel.get_bone_name(0)   # (a coal is all head)
 	f.skel.add_child(ha)
@@ -413,6 +414,7 @@ static func _make_real(kind: String, look: Array, own: Array = []) -> FoeBody:
 	clear.albedo_color = Color(1, 1, 1, 0)
 	hb.material_override = clear
 	hb.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	hb.layers = 0   # never drawn, whatever is laid over it (a kin's tint, a blow's flash showed it as a glassy box)
 	var head_at := _bone_node(sk, str(spec[4]))
 	if head_at:
 		head_at.add_child(hb)

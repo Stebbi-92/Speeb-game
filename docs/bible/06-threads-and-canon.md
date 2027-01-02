@@ -37,8 +37,8 @@ Each secret has a trigger in play. Most come out through a quest, some through a
 | Marro's buyer | The Unlit ledger | "Marro's Customers" |
 | Ottokar's shame | Idol's Gilt given to Corvin | Corvin turns his own face to the wall: the only time he shows anything |
 | Pell's shadow | Ember Hollow at Kin | New quest: "What Puts the Lamps Out" |
-| Fen's father | Chapel Bell quest done, then talk to Fen | New quest: "Cut the Rope" |
-| Tibbe the stoker | Engine Key quest done and the vault opened | New quest: "The Last Stoker" |
+| Fen's father | "The Bell on the Fen" done, then talk to Fen | New quest: "Cut the Rope" |
+| Tibbe the stoker | "What the Ferryman Saw" done and the vault opened | New quest: "The Last Stoker" |
 | Ragna the carver | Saga rubbing given to Ione | New quest: "The Half-Cut Name" |
 
 ## What they say about each other
