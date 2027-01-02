@@ -72,6 +72,10 @@ Dec 22, 2026 · The two holy texts of the waste, written out for use in the game
 
 **Writers’ notes.** The unfinished line in 9.III is canon (Deep lore, pass 2): Brelm did not refuse to write, he stopped. It is the last thing he wrote before the blank page. Finding it is the closest the game comes to saying Fenwick’s reading is the true one. It should be found last, in the Pilgrim ending’s road, never before.
 
+**The book itself** (Stefan approved, 2 January 2027). The journal is a plain book of 32 pages sewn into thin board, with nothing written on the outside, in brown ink and crooked lines. Brelm put the pages in the book out of order, leaving places and coming back to them, and no page names its trial. Page 28 holds all three Silent Lake lines, and pages 29 to 32 are empty; 29 has Odile’s tear stains. The only underlining in the book is under “I slept” (Hollow I). The tenth sheet, the Hall paper he left on the stone by the Silent Lake, was never in the book. The full book, leaf by leaf, is at speeb.org/book/journal/.
+
+Brelm’s order, by page: 1 to 3 Before the road I to III; 4 Cliffs III; 5 Heights III; 6 Hollow III; 7 Ruins II; 8 Verdant II; 9 Fields III; 10 Stone II; 11 Mirror II; 12 Ruins I; 13 Verdant III; 14 Heights I; 15 Hollow I; 16 Cliffs I; 17 Mirror I; 18 Fields I; 19 Stone III; 20 Ruins III; 21 Cliffs II; 22 Heights II; 23 Verdant I; 24 Hollow II; 25 Fields II; 26 Mirror III; 27 Stone I; 28 Silent Lake I to III.
+
 ## 2. The Book of Speeb
 
 **What it is.** The Book of Speeb is the scripture of the faithful. Its first book is the Church’s own text, the eight chapters and prologue kept by the Church of Speeb (at [speeb.org](https://www.speeb.org/)). The Order of the Silent Clerics later bound six books of its own after it: Lanterns, Salt, The Road, Hearths, Ash and The Blink. In the game, quotations from the first book use its chapter titles; quotations from the Order’s books use book, chapter and verse.
