@@ -22,17 +22,38 @@ if not exist python\python.exe (
   tar.exe -xf python.zip -C python || goto bad
   del python.zip
 )
-echo Getting the game's trailer branch...
-curl.exe -fL -o game.zip https://github.com/Stebbi-92/speeb-game/archive/refs/heads/%BRANCH%.zip || goto bad
-mkdir game 2>nul
-tar.exe -xf game.zip -C game || goto bad
-del game.zip
+rem The game is large (1.4 GB). With git only what changed is fetched the next time; without it, all of it if anything did.
+set GAME=%ROOT%\trailer-game
+where git >nul 2>nul
+if errorlevel 1 goto zip
+if exist "%GAME%\.git" goto pull
+echo Getting the game's trailer branch, 1.4 GB, the first time only...
+git clone --depth 1 --branch %BRANCH% https://github.com/Stebbi-92/speeb-game.git "%GAME%" || goto bad
+goto film
+:pull
+echo Looking for changes to the trailer...
+git -C "%GAME%" fetch --depth 1 origin %BRANCH% || goto bad
+git -C "%GAME%" reset --hard FETCH_HEAD || goto bad
+goto film
 
+:zip
+set GAME=%ROOT%\zip\%DIR%
+curl.exe -fsSL -H "Accept: application/vnd.github.sha" -o new.txt https://api.github.com/repos/Stebbi-92/speeb-game/commits/%BRANCH% || goto bad
+if exist have.txt fc new.txt have.txt >nul && goto film
+echo Getting the game's trailer branch, 1.4 GB...
+curl.exe -fL -o game.zip https://github.com/Stebbi-92/speeb-game/archive/refs/heads/%BRANCH%.zip || goto bad
+mkdir zip 2>nul
+echo Unpacking it...
+tar.exe -xf game.zip -C zip || goto bad
+del game.zip
+copy /y new.txt have.txt >nul
+
+:film
 set HOW=--res 1280x720 --out "%ROOT%\test"
 if /i "%1"=="FULL" set HOW=--res 1920x1080 --out "%ROOT%\film"
 if /i "%2"=="AGAIN" set HOW=%HOW% --again
 if /i "%1"=="AGAIN" set HOW=%HOW% --again
-python\python.exe "game\%DIR%\tools\trailer\film.py" --root "%ROOT%" %HOW%
+python\python.exe "%GAME%\tools\trailer\film.py" --root "%ROOT%" %HOW%
 echo.
 echo If it says "written" above, the film is the .mp4 file named there.
 pause
