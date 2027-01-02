@@ -38,6 +38,11 @@ const DEFAULT := {"build": 1, "skin": 1, "face": 1, "hair": 1, "head": 1, "coat"
 var look := DEFAULT.duplicate()
 var walk := 0.0            ## the stride's phase; the owner advances it
 const WALK_PER_M := 5.5      ## the stride's phase per metre walked, a step of about 0.57 m (the townsfolk's; 1.4 was a slow-motion glide)
+## How far each leg swings (radians) so that the foot on the ground goes back under the body just as fast as the body
+## goes on, and does not skate: over half a stride (PI of walk, PI / WALK_PER_M metres) it sweeps from SWING ahead to
+## SWING behind, 2 HIP_Y sin(SWING). (It swung 0.55 before, and the feet slid back two thirds as far again as they
+## were carried: a treadmill.)
+const SWING := 0.3156   ## asin(PI / WALK_PER_M / (2 HIP_Y))
 var stride := 0.0          ## 0 standing, 1 walking
 var seated := false        ## astride a riding cat, legs either side of it
 var sit := 0.0             ## 0 standing, 1 sat on the ground (a smoke break): the owner lowers the body by SIT_DROP
@@ -797,7 +802,7 @@ func _process(delta: float) -> void:
 		elif _mouth.scale.y != 1.0:
 			_mouth.scale.y = move_toward(_mouth.scale.y, 1.0, delta * 20.0)
 			_mouth.position.y = -0.058 - _mouth.scale.y * 0.002
-	var s := sin(walk) * 0.55 * stride
+	var s := sin(walk) * SWING * stride
 	if sit > 0.001 and not seated:
 		# Sat down: the legs fold up before them (see SIT_THIGH), the arms come down onto the knees
 		var k := smoothstep(0.0, 1.0, sit)
@@ -849,7 +854,7 @@ func _process(delta: float) -> void:
 		_reach_hands(delta)
 		return
 	# At their work (WDayBook.ACTS): the arms play the act while they stand, and give it up to walk or talk
-	var doing := act if stride < 0.3 and talk_t <= 0.0 else ""
+	var doing := act if stride < 0.3 and talk_t <= 0.0 else ("talk" if stride < 0.3 and talk_t > 0.0 and act in ["", "talk", "watch", "warm", "browse"] else "")
 	if doing != _prop_act:
 		_ready_hand(doing)
 	if is_instance_valid(_held_node):

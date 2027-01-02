@@ -821,7 +821,9 @@ func _physics_tick(delta: float) -> void:
 	if _form:
 		_bite_t -= delta
 		_form.pace = moving
-		_form.strike = clampf(1.0 - _bite_t / 0.6, 0.0, 0.999) if _bite_t > 0.0 else -1.0
+		# (the bite is dealt as it begins: its strike is played from just before the blow, so the jaws close on the
+		# wound and do not gather after it; the spring in is its gathering)
+		_form.strike = lerpf(0.4, 0.999, clampf(1.0 - _bite_t / 0.6, 0.0, 1.0)) if _bite_t > 0.0 else -1.0
 		_form.tick(delta)
 	if _anim and not _clips.is_empty():
 		# Its own gaits: standing, walking, trotting and running, each at the pace it was made for

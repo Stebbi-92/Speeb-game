@@ -106,6 +106,8 @@ func _ready() -> void:
 	player.place(spawn_pos, spawn_yaw)
 	player.set_armed(armed)
 	player.reset_max_health()
+	if not Net.dedicated:
+		WarnMark.warm(self)   # (the warnings' pictures on the decal sheet now, not at the first blow)
 	if env and not Net.dedicated:
 		_scrub(Game.quality != 0)
 	if Net.dedicated:
@@ -4616,6 +4618,16 @@ func _w_warn(at: Vector3, r: float, t: float, kind: int, angle := 0.0, half := 1
 	var tr = get("terrain")
 	if tr != null and tr.has_method("height_at"):
 		y = maxf(y, tr.height_at(at.x, at.z))
+	if Stain.has_decals() and not Net.dedicated:
+		# pressed into the ground, a fill running out to its edge as the blow gathers (WarnMark)
+		var ground := func(x: float, z: float) -> float:
+			var h := get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(Vector3(x, y + 6.0, z), Vector3(x, y - 12.0, z), 1))
+			var g: float = h.position.y if not h.is_empty() else y
+			if tr != null and tr.has_method("height_at"):
+				g = maxf(g, tr.height_at(x, z))
+			return g
+		WarnMark.make(self, at, r, t, kind, angle, half, ground)
+		return
 	var mi := MeshInstance3D.new()
 	var m := StandardMaterial3D.new()
 	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
