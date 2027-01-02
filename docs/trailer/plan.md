@@ -22,15 +22,14 @@ are out, the road still holds people worth walking for, the dark comes, and one 
 | 0:47.3 | 11. `shotgun` | First person, shotgun with red dot | In the forest. Unlit blades step out from between the trees, then a Breaker. |  |
 | 0:53.3 | 12. `sniper` | First person, sniper rifle | Salt flats, broad day. One breath, one Hearthless rifleman, a long way off. |  |
 | 0:56.3 | 13. `pistol` | First person, shotgun to 9 mm pistol | Black night. The shotgun fires its last shell, the pistol comes up, and its flashes are all the light there is. |  |
-| 1:00.8 | 14. `rocket` | First person, rocket launcher | A pack comes at a run out of the dusk. One rocket, for all of them. |  |
-| 1:03.8 | 15. `last_stand` | First person, machine gun from the hip | Backed up to the dead beacon with the gun light on and everything coming. It stops when the music does. |  |
-| 1:06.2 | 16. `bowl` | First person, walking | Silence. The foot of the beacon, then a long look up at the bowl. | *Light one. It is enough to begin.* |
-| 1:11.7 | 17. `catches` | First person, looking up | The bowl catches on the song's second heavy hit, and the pilgrim steps back from it. |  |
-| 1:15.1 | 18. `pillar` | Camera on a slow rail | The lit beacon at first light, its pillar of fire going up as the camera draws off. |  |
-| 1:18.8 | 19. `gun_a` | First person, shotgun with red dot | Two Unlit, two shells. |  |
-| 1:20.3 | 20. `gun_b` | First person, machine gun | One long burst into the dark. |  |
-| 1:21.8 | 21. `gun_c` | First person, 9 mm pistol | Three Hearthless on the salt at sundown, quick shots. |  |
-| 1:23.3 | 22. `title` | Camera on a slow rail, then black | Cinderwick asleep, and over it, far off, one fire burning. The name: BRELM. The picture goes dark as the song ends. | *Speeb sees.* |
+| 1:02.3 | 14. `last_stand` | First person, machine gun from the hip | Backed up to the dead beacon with the gun light on and everything coming. It stops when the music does. |  |
+| 1:06.2 | 15. `bowl` | First person, walking | Silence. The foot of the beacon, then a long look up at the bowl. | *Light one. It is enough to begin.* |
+| 1:11.7 | 16. `catches` | First person, looking up | The bowl catches on the song's second heavy hit, and the pilgrim steps back from it. |  |
+| 1:15.1 | 17. `pillar` | Camera on a slow rail | The lit beacon at first light, its pillar of fire going up as the camera draws off. |  |
+| 1:18.8 | 18. `gun_a` | First person, shotgun with red dot | Two Unlit, two shells. |  |
+| 1:20.3 | 19. `gun_b` | First person, machine gun | One long burst into the dark. |  |
+| 1:21.8 | 20. `gun_c` | First person, 9 mm pistol | Three Hearthless on the salt at sundown, quick shots. |  |
+| 1:23.3 | 21. `title` | Camera on a slow rail, then black | Cinderwick asleep, and over it, far off, one fire burning. The name: BRELM. The picture goes dark as the song ends. | *Speeb sees.* |
 
 ## Voices
 
@@ -48,8 +47,8 @@ the Brelm Voices app (`tools/voices/trailer.json`) and never packed with the gam
 
 ## Rules
 
-- **Guns** (Stefan's choice): the shotgun with a red dot and the 9 mm pistol, both unsuppressed, and the machine gun. The sniper rifle and the
-  rocket launcher get one short shot each, and go if they look forced.
+- **Guns** (Stefan's choice): the shotgun with a red dot and the 9 mm pistol, both unsuppressed, and the machine gun. The sniper rifle
+  gets one short shot. The rocket launcher was tried, looked forced, and was left out.
 - **Hearing:** the electronic earmuffs go on in `ears` and stay on, so the guns are heard through them as in play, and the quiet is heard louder.
 - **Played, not railed.** In every first-person shot the view is turned by mouse movement sent through the game's own input, and the feet are
   keys (`tools/trailer/hand.gd`): swipes that land a little off and are corrected, a mouse that is lifted on a wide turn, moving foes

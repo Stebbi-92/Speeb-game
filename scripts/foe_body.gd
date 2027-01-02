@@ -202,7 +202,6 @@ static func _make_form(k: String) -> FoeBody:
 	hb.mesh = box
 	var clear := StandardMaterial3D.new()
 	clear.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	clear.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED   # (lit, a torch close by put a shine on it: a pale box about the head)
 	clear.albedo_color = Color(1, 1, 1, 0)
 	hb.material_override = clear
 	hb.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF

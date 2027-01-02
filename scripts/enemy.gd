@@ -3286,12 +3286,12 @@ func _show_flash() -> void:
 		_body_glow.albedo_color = Color(1.0, 0.92, 0.8, 0.0)
 	if _body_glow.albedo_color.a <= 0.0:
 		body_flashes += 1
-		_body_meshes = find_children("*", "MeshInstance3D", true, false).filter(func(m): return not head.is_ancestor_of(m))
+		_body_meshes = find_children("*", "MeshInstance3D", true, false).filter(func(m): return not head.is_ancestor_of(m) and not (_fb and m == _fb.head_node))   # (the head box is for shots, and never seen)
 		_body_was.clear()
 		for m in _body_meshes:
 			_body_was[m] = m.material_overlay
 			m.material_overlay = _body_glow
-	_body_glow.albedo_color.a = clampf(_flash * 0.55, 0.0, 0.55)
+	_body_glow.albedo_color.a = clampf(_flash * 0.55, 0.0, 0.55) * (1.0 if Game.film_ms < 0.0 else 0.25)   # (hardly shown in the trailer)
 
 
 ## Iron rings and throws sparks where a blow is turned by plate or guard.

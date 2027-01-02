@@ -103,17 +103,12 @@
   },
   {
    "id": "pistol",
-   "len": 4.5,
-   "gain": 0
-  },
-  {
-   "id": "rocket",
-   "len": 3.0,
+   "len": 6.0,
    "gain": 0
   },
   {
    "id": "last_stand",
-   "len": 2.43,
+   "len": 3.93,
    "gain": 0
   },
   {

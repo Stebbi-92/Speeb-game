@@ -329,7 +329,7 @@ func machine_gun(_ln: float) -> Dictionary:
 	stand(a.x, a.z, off(a, h, 20))
 	for q in [[15, 0], [19, 3], [22, -4], [26, 2], [29, -2], [33, 5]]:
 		foe("cinder_hound", off(a, h, q[0], q[1]))
-	return {"settle": 2.0, "ready": func(): loose(0, 6), "beats": [
+	return {"settle": 3.5, "ready": func(): loose(0, 6), "beats": [
 		[-0.5, "look", foes[0], 0.6, 0.01], [-0.5, "down", "aim"],
 		[-0.04, "down", "fire"], [0.3, "up", "fire"],      # (the first round is the song's own blow, to the frame)
 		[0.32, "fight", {"foes": foes.duplicate(), "rounds": 7, "gap": 0.14}]]}
@@ -344,7 +344,7 @@ func shotgun(_ln: float) -> Dictionary:
 	stand(a.x, a.z, off(a, h, 20))
 	for q in [["unlit_blade", 9, 0.5], ["unlit_blade", 14, 4], ["unlit_blade", 17, -4], ["unlit_brute", 21, 1]]:
 		foe(q[0], off(a, h, q[1], q[2]))
-	return {"settle": 2.5, "ready": func(): loose(), "beats": [
+	return {"settle": 3.5, "ready": func(): loose(), "beats": [
 		[-0.5, "look", foes[0], 0.7, 0.02], [-0.4, "down", "aim"],
 		[-0.22, "fight", {"foes": foes.duplicate(), "rounds": 1, "gap": 0.1, "near": 0.03}]]}
 
@@ -358,7 +358,7 @@ func sniper(_ln: float) -> Dictionary:
 	stand(a.x, a.z, off(a, h, 20))
 	for q in [[60, 0], [66, 5]]:
 		foe("hl_rifle", off(a, h, q[0], q[1]))
-	return {"settle": 2.5, "ready": func(): loose(), "beats": [
+	return {"settle": 3.5, "ready": func(): loose(), "beats": [
 		[-0.5, "look", foes[0], 0.8, 0.006], [-0.5, "down", "aim"],
 		[0.55, "fight", {"foes": foes.duplicate(), "rounds": 1, "gap": 0.1, "near": 0.004}]]}
 
@@ -374,25 +374,10 @@ func pistol(_ln: float) -> Dictionary:
 	stand(a.x, a.z, off(a, h, 20))
 	for q in [["hollow", 7, -0.5], ["hollow", 10, 2.5], ["hollow", 11, -3], ["hollow", 14, 1]]:
 		foe(q[0], off(a, h, q[1], q[2]))
-	return {"settle": 2.5, "ready": func(): loose(), "beats": [
+	return {"settle": 3.5, "ready": func(): loose(), "beats": [
 		[-0.5, "look", foes[0], 0.7, 0.02], [0.0, "fight", {"foes": foes.slice(0, 1), "rounds": 1, "aim": false, "near": 0.05}],
 		[0.75, "ceasefire"], [0.75, "draw", "pistol"], [0.9, "look", foes[1], 0.7, 0.02],
 		[1.15, "fight", {"foes": foes.slice(1), "rounds": 1, "gap": 0.1}]]}
-
-
-func rocket(_ln: float) -> Dictionary:
-	sky(dusk(-0.12))
-	d._dress("rocket", "shotgun")
-	p.weapon.draw_named("rocket")
-	var a := g(-800, -620)
-	var h := 4.0
-	stand(a.x, a.z, off(a, h, 20))
-	# A pack at the run, and one round for all of it
-	for q in [[17, 0], [19, 1.5], [18, -1.4], [21, 0.6], [22, -2.4], [23, 2.6]]:
-		foe("hollow" if int(q[0]) % 2 else "rust_stalker", off(a, h, q[0], q[1]), 0.3)
-	# (from the shoulder and not down its sights, which would hide what it is fired at)
-	return {"settle": 2.5, "ready": func(): loose(), "beats": [
-		[-0.5, "look", foes[0], 0.8, 0.03], [0.55, "fight", {"foes": foes.duplicate(), "rounds": 1, "near": 0.05, "aim": false}]]}
 
 
 func stand_(hour: float, near: float) -> void:
@@ -410,7 +395,7 @@ func last_stand(_ln: float) -> Dictionary:
 	d._dress("machine_gun", "shotgun")
 	p.weapon.draw_named("machine_gun")
 	p.weapon.light_on = true
-	return {"settle": 2.5, "ready": func(): loose(), "beats": [
+	return {"settle": 3.5, "ready": func(): loose(), "beats": [
 		[-0.5, "look", foes[0], 0.6, 0.03], [0.0, "fight", {"foes": foes.duplicate(), "rounds": 8, "gap": 0.06, "aim": false, "near": 0.16}]]}
 
 
@@ -474,7 +459,7 @@ func gun_a(_ln: float) -> Dictionary:
 	stand(a.x, a.z, off(a, h, 20))
 	for q in [[5.5, 0.3], [8.5, -1.8]]:
 		foe("unlit_blade", off(a, h, q[0], q[1]))
-	return {"settle": 2.5, "ready": func(): loose(), "beats": [[-0.5, "look", foes[0], 0.6, 0.03], [-0.5, "down", "aim"],
+	return {"settle": 3.5, "ready": func(): loose(), "beats": [[-0.5, "look", foes[0], 0.6, 0.03], [-0.5, "down", "aim"],
 		[-0.05, "fight", {"foes": foes.duplicate(), "rounds": 1, "gap": 0.05, "near": 0.05}]]}
 
 
@@ -483,7 +468,7 @@ func gun_b(_ln: float) -> Dictionary:
 	d._dress("machine_gun", "shotgun")
 	p.weapon.draw_named("machine_gun")
 	p.weapon.light_on = true
-	return {"settle": 2.5, "ready": func(): loose(), "beats": [[-0.5, "look", foes[2], 0.6, 0.04], [-0.08, "down", "fire"],
+	return {"settle": 3.5, "ready": func(): loose(), "beats": [[-0.5, "look", foes[2], 0.6, 0.04], [-0.08, "down", "fire"],
 		[0.55, "look", foes[4], 0.6, 0.04], [1.1, "look", foes[5], 0.6, 0.04], [1.9, "up", "fire"]]}
 
 
@@ -495,7 +480,7 @@ func gun_c(_ln: float) -> Dictionary:
 	stand(a.x, a.z, off(a, 2.6, 20))
 	for q in [["hl_spear", 6, 0], ["hl_knife", 8, 2.2], ["hl_pistol", 11, -2]]:
 		foe(q[0], off(a, 2.6, q[1], q[2]), 0.3)
-	return {"settle": 2.5, "ready": func(): loose(), "beats": [[-0.5, "look", foes[0], 0.6, 0.03], [-0.5, "down", "aim"],
+	return {"settle": 3.5, "ready": func(): loose(), "beats": [[-0.5, "look", foes[0], 0.6, 0.03], [-0.5, "down", "aim"],
 		[-0.05, "fight", {"foes": foes.duplicate(), "rounds": 1, "gap": 0.04, "near": 0.1}]]}
 
 
