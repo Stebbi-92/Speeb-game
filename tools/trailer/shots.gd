@@ -379,8 +379,8 @@ func pistol(_ln: float) -> Dictionary:
 		foe(q[0], off(a, h, q[1], q[2]))
 	return {"settle": 3.5, "shells": 1, "ready": func(): loose(), "beats": [
 		[-0.5, "look", foes[0], 0.7, 0.02], [0.0, "fight", {"foes": foes.slice(0, 1), "rounds": 1, "aim": false, "near": 0.05}],
-		[0.75, "ceasefire"], [0.75, "draw", "pistol"], [0.9, "look", foes[1], 0.7, 0.02],
-		[1.15, "fight", {"foes": foes.slice(1), "rounds": 1, "gap": 0.16, "near": 0.03}],
+		[0.75, "ceasefire"], [0.75, "draw", "pistol"],
+		[1.15, "fight", {"foes": foes.duplicate(), "rounds": 1, "gap": 0.16, "near": 0.03}],
 		[-0.2, "dodge"]]}
 
 

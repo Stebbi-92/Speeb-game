@@ -106,6 +106,7 @@ def recipe(args, shot):
     name = lambda t: (re.match(r"func (\w+)", t) or [0, ""])[1]
     code = [re.sub(r"(?m)^##.*$", "", t).strip() for t in parts if name(t) not in ids or name(t) == shot["id"]]
     code += [(HERE / f).read_text(encoding="utf-8") for f in ("hand.gd", "director.gd")]
+    code += [(GAME / "scripts" / f).read_text(encoding="utf-8") for f in ("enemy.gd", "level.gd")]     # (the game's own that shows most in a fight)
     return hashlib.sha1("\n".join(code + [str(shot["len"]), str(args.tl["seed"]), str(args.size), str(args.skip)]).replace("\r", "").encode()).hexdigest()[:12]
 
 

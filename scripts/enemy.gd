@@ -3340,6 +3340,9 @@ static var body_flashes := 0   ## (for the tests)
 
 
 func _show_flash() -> void:
+	if Game.film_ms > 0.0:
+		head.set_flash(0.0)   # (in the trailer's dark even a faint one turns it into a flat grey shape)
+		return
 	head.set_flash(_flash)
 	if head.visible:
 		return
@@ -3363,7 +3366,7 @@ func _show_flash() -> void:
 		for m in _body_meshes:
 			_body_was[m] = m.material_overlay
 			m.material_overlay = _body_glow
-	_body_glow.albedo_color.a = clampf(_flash * 0.55, 0.0, 0.55) * (1.0 if Game.film_ms < 0.0 else 0.25)   # (hardly shown in the trailer)
+	_body_glow.albedo_color.a = clampf(_flash * 0.55, 0.0, 0.55)
 
 
 ## Iron rings and throws sparks where a blow is turned by plate or guard.
